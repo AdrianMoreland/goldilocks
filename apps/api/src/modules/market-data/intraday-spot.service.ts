@@ -51,7 +51,8 @@ export function dublinMidnight(now: Date): Date {
     // Dublin is UTC+0 or UTC+1. Take the offset in force near that midnight, then once more at the result, which
     // settles it when the clocks change a few hours after midnight.
     const offsetAt = (instant: number) =>
-        dublinWallClockMs(new Date(instant)) - Math.floor(instant / 1000) * 1000;
+        dublinWallClockMs(new Date(instant)) -
+        Math.floor(instant / 1000) * 1000;
     const first = midnightAsUtc - offsetAt(midnightAsUtc);
     return new Date(midnightAsUtc - offsetAt(first));
 }

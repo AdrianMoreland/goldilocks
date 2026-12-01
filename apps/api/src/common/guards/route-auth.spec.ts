@@ -228,12 +228,16 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     };
     const heldCutoff = {
         get: jest.fn().mockResolvedValue({ date: '2026-01-01' }),
-        save: jest.fn().mockImplementation((body: unknown) => Promise.resolve(body)),
+        save: jest
+            .fn()
+            .mockImplementation((body: unknown) => Promise.resolve(body)),
     };
     const intradaySpot = {
-        today: jest
-            .fn()
-            .mockResolvedValue({ since: '2026-12-01T00:00:00.000Z', minPoints: 12, points: [] }),
+        today: jest.fn().mockResolvedValue({
+            since: '2026-12-01T00:00:00.000Z',
+            minPoints: 12,
+            points: [],
+        }),
     };
     const productsService = { updateStock: jest.fn().mockResolvedValue({}) };
     const tradeService = { getBootstrap: jest.fn().mockResolvedValue({}) };
@@ -706,7 +710,9 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         });
 
         it('lets an admin save a real date', async () => {
-            const res = await put('admin').send({ date: '2026-03-01' }).expect(200);
+            const res = await put('admin')
+                .send({ date: '2026-03-01' })
+                .expect(200);
             expect(res.body).toEqual({ date: '2026-03-01' });
             expect(heldCutoff.save).toHaveBeenCalledWith(
                 { date: '2026-03-01' },
@@ -727,7 +733,9 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         });
 
         it('keeps the rest of the pricing workbook closed to that person', async () => {
-            await send({ method: 'GET', url: '/market-data' }, 'market').expect(403);
+            await send({ method: 'GET', url: '/market-data' }, 'market').expect(
+                403,
+            );
         });
 
         it('answers 401 without a token', async () => {

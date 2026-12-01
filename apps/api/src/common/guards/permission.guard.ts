@@ -43,7 +43,8 @@ export class PermissionGuard implements CanActivate {
         if (!user) throw new ForbiddenException('Insufficient permissions');
         const held = await this.permissions.forUser(user);
         const allHeld = (required ?? []).every((key) => held.includes(key));
-        const anyHeld = !anyOf?.length || anyOf.some((key) => held.includes(key));
+        const anyHeld =
+            !anyOf?.length || anyOf.some((key) => held.includes(key));
         if (!allHeld || !anyHeld) {
             throw new ForbiddenException('Insufficient permissions');
         }
