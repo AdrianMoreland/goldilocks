@@ -20,6 +20,7 @@ const Tradesheets = lazy(() => import('@/app/tradesheets/page'))
 const Inventory = lazy(() => import('@/app/inventory/page'))
 const Analytics = lazy(() => import('@/app/analytics/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
+const Assistant = lazy(() => import('@/app/assistant/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
 const ImportHub = lazy(() => import('@/app/import/page'))
 const Customers = lazy(() => import('@/app/customers/page'))
@@ -128,6 +129,7 @@ export const routes: RouteConfig[] = [
         { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
         // Settings replaces the unused template pages; their old addresses land on it.
         { path: "/settings", element: <RequireAuth><Settings /></RequireAuth> },
+        { path: "/assistant", element: <RequireAuth><Assistant /></RequireAuth> },
         // The old read-only stock page, kept so saved links still land on Inventory
         { path: "/stock", element: <Navigate to="/inventory" replace /> },
         { path: "/orders", element: <RequirePage page="page.orders"><Orders /></RequirePage> },

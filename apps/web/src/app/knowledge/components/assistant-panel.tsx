@@ -44,7 +44,7 @@ interface ModeInfo {
     pendingText: string;
 }
 
-const MODES: Record<AiMode, ModeInfo> = {
+export const MODES: Record<AiMode, ModeInfo> = {
     procedures: {
         label: 'Procedures',
         icon: BookOpen,
@@ -71,7 +71,7 @@ const MODES: Record<AiMode, ModeInfo> = {
     },
 };
 
-const MODE_ORDER: AiMode[] = ['procedures', 'email', 'whatsapp'];
+export const MODE_ORDER: AiMode[] = ['procedures', 'email', 'whatsapp'];
 
 const STATUS_LABEL: Record<AiAnswerStatus, { label: string; icon: typeof BadgeCheck; className: string }> = {
     answered: { label: 'Answered from the SOPs', icon: BadgeCheck, className: '' },
@@ -320,7 +320,7 @@ export function AssistantDock() {
     );
 }
 
-function ExchangeView({ exchange, library, onNavigate }: { exchange: Exchange; library: KnowledgeLibrary; onNavigate: () => void }) {
+export function ExchangeView({ exchange, library, onNavigate }: { exchange: Exchange; library: KnowledgeLibrary; onNavigate: () => void }) {
     const { response, error, mode } = exchange;
     const info = MODES[mode];
 

@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   PackageCheck,
   ShieldCheck,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react"
 import type { Capabilities, PermissionKey } from "@goldilocks/shared-types"
@@ -86,6 +87,12 @@ const navGroups: NavGroup[] = [
         keywords: ["procedures", "sop", "help", "how to"],
       },
       {
+        title: "Assistant",
+        url: "/assistant",
+        icon: Sparkles,
+        keywords: ["assistant", "chat", "ai", "usage"],
+      },
+      {
         title: "Rules",
         url: "/rules",
         icon: Workflow,
@@ -121,6 +128,8 @@ const adminItems: NavItem[] = [
 export function navGroupsFor({ isAdmin, can, grouped, capabilities }: NavAccess): NavGroup[] {
   const offered = (item: NavItem) =>
     (!item.requires || capabilities[item.requires]) &&
+    // The new Assistant page starts admin-only, like every new page (its page permission is switched in Roles).
+    (item.url !== "/assistant" || isAdmin) &&
     (!item.page || can(item.page)) &&
     !(item.hideForAdmin && isAdmin) &&
     (!item.preview || features.redesign)
