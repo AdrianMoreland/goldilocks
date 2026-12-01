@@ -110,7 +110,11 @@ export class AnalyticsController {
     @Get('stock-extra')
     // The Market, Trade and Stock tabs all read it. "Any of" replaces the class's page key, so it is set again here.
     @RequiresPermission('page.analytics')
-    @RequiresAnyPermission('analytics.trade', 'analytics.market', 'analytics.stock')
+    @RequiresAnyPermission(
+        'analytics.trade',
+        'analytics.market',
+        'analytics.stock',
+    )
     @ApiOperation({
         summary: 'Stock & orders: goods held for customers, states per month',
     })
