@@ -18,6 +18,9 @@ describe('AnalyticsController permissions', () => {
         ['customers', 'analytics.trade'],
         ['inventory', 'analytics.stock'],
         ['ai', 'assistant.usage'],
+        ['money', 'analytics.trade'],
+        ['stockExtra', 'analytics.trade'],
+        ['tokens', 'assistant.usage'],
         ['getHeldCutoff', 'analytics.trade'],
     ])('%s needs %s', (route, key) => {
         expect(permissionOf(route)).toEqual(key);

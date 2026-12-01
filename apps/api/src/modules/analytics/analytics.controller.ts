@@ -3,6 +3,9 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
     ChatbotAnalytics,
     HeldCutoff,
+    MoneyAnalytics,
+    StockExtraAnalytics,
+    TokenAnalytics,
     CustomersAnalytics,
     InventoryAnalytics,
     OpsAnalytics,
@@ -89,6 +92,34 @@ export class AnalyticsController {
     @ApiOperation({ summary: 'Price feed and imports (admin)' })
     ops(@Query() { preset }: AnalyticsQueryDto): Promise<OpsAnalytics> {
         return this.analytics.ops(preset);
+    }
+
+    @Get('money')
+    @RequiresPermission('analytics.trade')
+    @ApiOperation({
+        summary:
+            'Money: tradesheet money, flow, quotes, sheet against the books',
+    })
+    money(@Query() { preset }: AnalyticsQueryDto): Promise<MoneyAnalytics> {
+        return this.analytics.money(preset);
+    }
+
+    @Get('stock-extra')
+    @RequiresPermission('analytics.trade')
+    @ApiOperation({
+        summary: 'Stock & orders: goods held for customers, states per month',
+    })
+    stockExtra(
+        @Query() { preset }: AnalyticsQueryDto,
+    ): Promise<StockExtraAnalytics> {
+        return this.analytics.stockExtra(preset);
+    }
+
+    @Get('tokens')
+    @RequiresPermission('assistant.usage')
+    @ApiOperation({ summary: 'Assistant usage: tokens and cost per day' })
+    tokens(@Query() { preset }: AnalyticsQueryDto): Promise<TokenAnalytics> {
+        return this.analytics.tokens(preset);
     }
 
     @Get('held-cutoff')

@@ -18,6 +18,7 @@ import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
 import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
+import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
 import {
     DEFAULT_ROLE_PERMISSIONS,
     effectivePermissions,
@@ -246,6 +247,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: QuestionLogService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: {} },
+                { provide: IntradaySpotService, useValue: {} },
                 {
                     // The shipped presets, so the page permissions behave as they do in production.
                     provide: PermissionsService,

@@ -13,7 +13,14 @@ import {
     type OrdersAnalytics,
     type PricingAnalytics,
     type SalesAnalytics,
+    type MoneyAnalytics,
+    type MoneyFigures,
+    type StockExtraAnalytics,
+    type TokenAnalytics,
+    type LabelValue,
+    QUOTE_LINK_DAYS,
 } from '@goldilocks/shared-types';
+import { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { fillHeat, stepTransitions, waitingByStep } from './analytics.shape';
@@ -58,7 +65,10 @@ type Tab =
     | 'inventory'
     | 'customers'
     | 'chatbot'
-    | 'ops';
+    | 'ops'
+    | 'money'
+    | 'stockx'
+    | 'tokens';
 
 @Injectable()
 export class AnalyticsService {
@@ -888,4 +898,373 @@ export class AnalyticsService {
             };
         });
     }
+
+    /** The tradesheet columns every money chart sums, as SQL select items over trades aliased t. */
+    private static readonly FIGURES = Prisma.sql`
+        coalesce(sum(t.profit), 0)::float8 AS profit,
+        coalesce(sum(t.receipt) FILTER (WHERE t.state = 'INVOICED'), 0)::float8 AS invoiced,
+        coalesce(sum(t.receipt) FILTER (WHERE t.receipt > 0), 0)::float8 AS receipts,
+        coalesce(sum(t.cost), 0)::float8 AS costs,
+        coalesce(sum(t."vatDue"), 0)::float8 AS vat,
+        coalesce(sum(t."netHedging"), 0)::float8 AS hedging,
+        coalesce(sum(t.receipt) FILTER (WHERE t.receipt > 0 AND t.cost IS NULL), 0)::float8 AS "notCosted",
+        coalesce(sum(t.profit) FILTER (WHERE t.receipt > 0), 0)::float8 AS "marginProfit",
+        coalesce(sum(t.receipt) FILTER (WHERE t.receipt > 0 AND t.profit IS NOT NULL), 0)::float8 AS "marginReceipts"`;
+
+    /** Money: every money figure from the tradesheet, with the books used only for matching. */
+    money(preset: AnalyticsPreset): Promise<MoneyAnalytics> {
+        return this.cached('money', preset, async (period) => {
+            const { current, previous } = period;
+            const today = dublinToday();
+            const monthStart = `${today.slice(0, 7)}-01`;
+            const F = AnalyticsService.FIGURES;
+            const live = Prisma.sql`t."missingFromImport" = false AND t.date >= ${FIRST_REAL_TRADE_DATE}::date`;
+            const linked = Prisma.sql`EXISTS (SELECT 1 FROM entity_links l WHERE l.status = 'CONFIRMED' AND l."toTable" = 'trades'
+                AND l."linkType" IN ('invoice_line_trade', 'bc_trade') AND l."toKey" = 'T|' || t."referenceKey" || '|' || t.occurrence)`;
+            const [
+                months,
+                days,
+                calendar,
+                products,
+                quoteRows,
+                sheet,
+                zoho,
+                bc,
+                top,
+                status,
+                untilRows,
+                branches,
+                totals,
+                prevTotals,
+            ] = await Promise.all([
+                this.prisma.$queryRaw<MoneyAnalytics['months']>`
+                    SELECT to_char(t.date, 'YYYY-MM') AS month, coalesce(t."branchCode", 'Other') AS branch, t.metal::text AS metal, ${F}
+                    FROM trades t WHERE ${live} AND t.date BETWEEN ${current.from}::date AND ${current.to}::date
+                    GROUP BY 1, 2, 3 ORDER BY 1`,
+                this.prisma.$queryRaw<MoneyAnalytics['days']>`
+                    SELECT to_char(t.date, 'YYYY-MM-DD') AS day, coalesce(t."branchCode", 'Other') AS branch, t.metal::text AS metal, ${F}
+                    FROM trades t WHERE ${live} AND t.date BETWEEN ${monthStart}::date AND ${today}::date
+                    GROUP BY 1, 2, 3 ORDER BY 1`,
+                this.prisma.$queryRaw<MoneyAnalytics['calendar']>`
+                    SELECT to_char(t.date, 'YYYY-MM-DD') AS day, coalesce(sum(t.profit), 0)::float8 AS profit,
+                           coalesce(sum(t.receipt) FILTER (WHERE t.state = 'INVOICED'), 0)::float8 AS invoiced
+                    FROM trades t WHERE ${live} AND t.date BETWEEN ${current.from}::date AND ${current.to}::date
+                    GROUP BY 1 ORDER BY 1`,
+                this.prisma.$queryRaw<MoneyAnalytics['products']>`
+                    SELECT coalesce(p.name, t."productText") AS product, t.metal::text AS metal,
+                           max(p.weight)::float8 AS weight, max(p.category::text) AS category, count(*)::int AS trades,
+                           coalesce(sum(t.qty), 0)::int AS qty, coalesce(sum(t.receipt), 0)::float8 AS receipts,
+                           coalesce(sum(t.profit), 0)::float8 AS profit,
+                           coalesce(sum(t.profit) FILTER (WHERE t.receipt > 0), 0)::float8 AS "marginProfit",
+                           coalesce(sum(t.receipt) FILTER (WHERE t.receipt > 0 AND t.profit IS NOT NULL), 0)::float8 AS "marginReceipts"
+                    FROM trades t LEFT JOIN products p ON p.id = t."productId"
+                    WHERE ${live} AND t.receipt > 0 AND t.date BETWEEN ${current.from}::date AND ${current.to}::date
+                    GROUP BY 1, 2 ORDER BY receipts DESC LIMIT 60`,
+                this.prisma.$queryRaw<
+                    { client: string; day: string; quote: boolean }[]
+                >`
+                    SELECT lower(btrim(t.client)) AS client, to_char(t.date, 'YYYY-MM-DD') AS day, (t.state = 'QUOTE') AS quote
+                    FROM trades t WHERE ${live} AND (t.state = 'QUOTE' OR t.receipt > 0)
+                      AND t.date BETWEEN (${current.from}::date - ${QUOTE_LINK_DAYS}::int) AND (${current.to}::date + ${QUOTE_LINK_DAYS}::int)
+                    GROUP BY 1, 2, 3`,
+                this.prisma.$queryRaw<
+                    {
+                        month: string;
+                        matched: number;
+                        sheetOnly: number;
+                        matchedRows: number;
+                        sheetOnlyRows: number;
+                    }[]
+                >`
+                    SELECT to_char(t.date, 'YYYY-MM') AS month,
+                           coalesce(sum(t.receipt) FILTER (WHERE ${linked}), 0)::float8 AS matched,
+                           coalesce(sum(t.receipt) FILTER (WHERE NOT ${linked}), 0)::float8 AS "sheetOnly",
+                           count(*) FILTER (WHERE ${linked})::int AS "matchedRows",
+                           count(*) FILTER (WHERE NOT ${linked})::int AS "sheetOnlyRows"
+                    FROM trades t WHERE ${live} AND t.state = 'INVOICED' AND t.date BETWEEN ${current.from}::date AND ${current.to}::date
+                    GROUP BY 1`,
+                this.prisma.$queryRaw<
+                    { month: string; amount: number; docs: number }[]
+                >`
+                    SELECT to_char(i.date, 'YYYY-MM') AS month, coalesce(sum(i.total), 0)::float8 AS amount, count(*)::int AS docs
+                    FROM zoho_invoices i
+                    WHERE i."missingFromImport" = false AND i.status IS DISTINCT FROM 'Void' AND i.status IS DISTINCT FROM 'Draft'
+                      AND i.date BETWEEN ${current.from}::date AND ${current.to}::date
+                      AND NOT EXISTS (SELECT 1 FROM entity_links l WHERE l.status = 'CONFIRMED' AND l."linkType" = 'invoice_line_trade'
+                                      AND l."fromKey" LIKE 'IL|' || i."sourceKey" || '|%')
+                    GROUP BY 1`,
+                this.prisma.$queryRaw<
+                    { month: string; amount: number; docs: number }[]
+                >`
+                    SELECT to_char(d.day, 'YYYY-MM') AS month, coalesce(sum(d.amount), 0)::float8 AS amount, count(*)::int AS docs
+                    FROM (SELECT e."documentNo", min(e."postingDate") AS day, sum(e."salesAmount") AS amount
+                          FROM bc_ledger_entries e
+                          WHERE e."entryType" = 'Sale' AND e."documentType" = 'Sales Shipment' AND e."missingFromImport" = false
+                          GROUP BY 1) d
+                    WHERE d.day BETWEEN ${current.from}::date AND ${current.to}::date
+                      AND NOT EXISTS (SELECT 1 FROM entity_links l WHERE l.status = 'CONFIRMED' AND l."linkType" = 'bc_trade'
+                                      AND l."fromTable" = 'bc_shipments' AND l."fromKey" = d."documentNo")
+                    GROUP BY 1`,
+                this.prisma.$queryRaw<LabelValue[]>`
+                    SELECT coalesce(c.name, t.client) AS label, sum(t.receipt)::float8 AS value
+                    FROM trades t LEFT JOIN customers c ON c.id = t."customerId"
+                    WHERE ${live} AND t.receipt > 0 AND t.date BETWEEN ${current.from}::date AND ${current.to}::date
+                    GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
+                this.prisma.$queryRaw<LabelValue[]>`
+                    SELECT coalesce(status, 'Unknown') AS label, count(*)::int AS value FROM zoho_invoices GROUP BY 1 ORDER BY 2 DESC`,
+                this.prisma.$queryRaw<
+                    { until: Date | null }[]
+                >`SELECT max(date) AS until FROM zoho_invoices`,
+                this.prisma.$queryRaw<{ branch: string }[]>`
+                    SELECT DISTINCT "branchCode" AS branch FROM trades WHERE "branchCode" IS NOT NULL ORDER BY 1`,
+                this.prisma.$queryRaw<(MoneyFigures & { trades: number })[]>`
+                    SELECT ${F}, count(*) FILTER (WHERE t.receipt > 0)::int AS trades
+                    FROM trades t WHERE ${live} AND t.date BETWEEN ${current.from}::date AND ${current.to}::date`,
+                this.prisma.$queryRaw<(MoneyFigures & { trades: number })[]>`
+                    SELECT ${F}, count(*) FILTER (WHERE t.receipt > 0)::int AS trades
+                    FROM trades t WHERE ${live} AND t.date BETWEEN ${previous.from}::date AND ${previous.to}::date`,
+            ]);
+
+            const quotes = quoteEpisodes(
+                quoteRows,
+                current.from,
+                current.to,
+                today,
+            );
+            const bookMonths = new Map<
+                string,
+                MoneyAnalytics['books'][number]
+            >();
+            const book = (month: string) => {
+                if (!bookMonths.has(month)) {
+                    bookMonths.set(month, {
+                        month,
+                        matched: 0,
+                        sheetOnly: 0,
+                        booksOnly: 0,
+                        matchedRows: 0,
+                        sheetOnlyRows: 0,
+                        booksOnlyDocs: 0,
+                    });
+                }
+                return bookMonths.get(month)!;
+            };
+            sheet.forEach((r) =>
+                Object.assign(book(r.month), {
+                    matched: r.matched,
+                    sheetOnly: r.sheetOnly,
+                    matchedRows: r.matchedRows,
+                    sheetOnlyRows: r.sheetOnlyRows,
+                }),
+            );
+            [...zoho, ...bc].forEach((r) => {
+                const b = book(r.month);
+                b.booksOnly += r.amount;
+                b.booksOnlyDocs += r.docs;
+            });
+            const until = untilRows;
+            const cur = totals[0];
+            const prev = prevTotals[0];
+            const margin = (f?: MoneyFigures) =>
+                f && f.marginReceipts > 0
+                    ? f.marginProfit / f.marginReceipts
+                    : null;
+            const notes: AnalyticsNote[] = [];
+            if (until[0]?.until) {
+                notes.push({
+                    chart: 'books',
+                    text: `Zoho invoices run to ${until[0].until.toISOString().slice(0, 10)}; BC sales are imported from 1 Sept 2026, so August BC sales show as sheet only until a BC import covers August.`,
+                });
+            }
+            return {
+                period,
+                kpis: [
+                    kpi(
+                        'profit',
+                        'Gross profit',
+                        'eur',
+                        cur?.profit,
+                        prev?.profit,
+                    ),
+                    kpi(
+                        'receipts',
+                        'Receipts',
+                        'eur',
+                        cur?.receipts,
+                        prev?.receipts,
+                    ),
+                    kpi(
+                        'margin',
+                        'Margin',
+                        'pct',
+                        margin(cur),
+                        margin(prev),
+                        'profit ÷ receipts',
+                    ),
+                    kpi(
+                        'trades',
+                        'Paid trades',
+                        'count',
+                        cur?.trades,
+                        prev?.trades,
+                    ),
+                ],
+                notes,
+                months,
+                days,
+                calendar,
+                products,
+                quotes,
+                books: [...bookMonths.values()].sort((a, b) =>
+                    a.month.localeCompare(b.month),
+                ),
+                topCustomers: top,
+                invoiceStatus: status,
+                invoicesUntil: until[0]?.until
+                    ? until[0].until.toISOString().slice(0, 10)
+                    : null,
+                branches: branches.map((b) => b.branch),
+            };
+        });
+    }
+
+    /** Stock & orders extras: goods held for customers, and trade states per month. */
+    stockExtra(preset: AnalyticsPreset): Promise<StockExtraAnalytics> {
+        return this.cached('stockx', preset, async (period) => {
+            const { current } = period;
+            const [held, statesByMonth, lines, premiumCharged] =
+                await Promise.all([
+                    this.prisma.$queryRaw<StockExtraAnalytics['held']>`
+                    SELECT to_char(date, 'YYYY-MM-DD') AS day, count(*)::int AS trades, coalesce(sum(receipt), 0)::float8 AS receipts
+                    FROM trades WHERE "missingFromImport" = false AND collected = false AND receipt > 0 AND date >= ${FIRST_REAL_TRADE_DATE}::date
+                    GROUP BY 1 ORDER BY 1`,
+                    this.prisma.$queryRaw<StockExtraAnalytics['statesByMonth']>`
+                    SELECT to_char(date, 'YYYY-MM') AS month, state::text AS state, count(*)::int AS trades
+                    FROM trades WHERE "missingFromImport" = false AND date BETWEEN ${current.from}::date AND ${current.to}::date
+                    GROUP BY 1, 2 ORDER BY 1`,
+                    this.prisma.$queryRaw<StockExtraAnalytics['lines']>`
+                    SELECT metal::text AS metal, kind::text AS kind, family, variant, sum(qty)::int AS qty
+                    FROM live_stock_lines GROUP BY 1, 2, 3, 4 HAVING sum(qty) > 0`,
+                    this.prisma.$queryRaw<
+                        StockExtraAnalytics['premiumCharged']
+                    >`
+                    SELECT to_char(date_trunc('week', t.date), 'YYYY-MM-DD') AS week, t.metal::text AS metal,
+                           (percentile_cont(0.5) WITHIN GROUP (ORDER BY (t.receipt - coalesce(t."vatDue", 0)) / (t.qty * t.spot * p.weight / 31.1034768) - 1))::float8 AS median,
+                           count(*)::int AS trades
+                    FROM trades t JOIN products p ON p.id = t."productId"
+                    WHERE t."missingFromImport" = false AND t.state = 'INVOICED' AND t.metal = 'GOLD'
+                      AND t.receipt > 0 AND t.qty > 0 AND t.spot > 0 AND p.weight > 0
+                      AND t.date BETWEEN ${current.from}::date AND ${current.to}::date
+                      AND (t.receipt - coalesce(t."vatDue", 0)) / (t.qty * t.spot * p.weight / 31.1034768) - 1 BETWEEN -0.2 AND 1
+                    GROUP BY 1, 2 HAVING count(*) >= 3 ORDER BY 1`,
+                ]);
+            return {
+                period,
+                kpis: [],
+                notes: [],
+                held,
+                statesByMonth,
+                lines,
+                premiumCharged,
+                today: dublinToday(),
+            };
+        });
+    }
+
+    /** Assistant usage: tokens per day and what they cost. */
+    tokens(preset: AnalyticsPreset): Promise<TokenAnalytics> {
+        return this.cached('tokens', preset, async (period) => {
+            const { current } = period;
+            const byDay = await this.prisma.$queryRaw<TokenAnalytics['byDay']>`
+                SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS day,
+                       coalesce(sum("inputTokens"), 0)::int AS input, coalesce(sum("cachedInputTokens"), 0)::int AS "cachedInput",
+                       coalesce(sum("outputTokens"), 0)::int AS output, (coalesce(sum("costMicros"), 0) / 1e6)::float8 AS "costUsd"
+                FROM ai_question_logs WHERE ("createdAt" AT TIME ZONE ${TZ})::date BETWEEN ${current.from}::date AND ${current.to}::date
+                GROUP BY 1 ORDER BY 1`;
+            const costUsd = byDay.reduce((a, d) => a + d.costUsd, 0);
+            const tokens = byDay.reduce(
+                (a, d) => a + d.input + d.cachedInput + d.output,
+                0,
+            );
+            const [n] = await this.prisma.$queryRaw<{ n: number }[]>`
+                SELECT count(*)::int AS n FROM ai_question_logs
+                WHERE ("createdAt" AT TIME ZONE ${TZ})::date BETWEEN ${current.from}::date AND ${current.to}::date`;
+            return {
+                period,
+                kpis: [kpi('tokens', 'Tokens', 'count', tokens, null)],
+                notes: [],
+                byDay,
+                costUsd,
+                questions: n?.n ?? 0,
+            };
+        });
+    }
+}
+
+/**
+ * Quote episodes from the tradesheet. A quote paid on the day is edited in place, so it has no quote row; a later
+ * payment adds paid rows and leaves the quote row; a re-quote adds quote rows. So per customer: quote rows within
+ * QUOTE_LINK_DAYS of the previous one are one quote, converted when paid rows follow within QUOTE_LINK_DAYS; paid
+ * rows on a day no quote covers are a quote converted that same day. Counted by the month the quote started.
+ */
+export function quoteEpisodes(
+    rows: { client: string; day: string; quote: boolean }[],
+    from: string,
+    to: string,
+    today: string,
+): MoneyAnalytics['quotes'] {
+    const DAY = 86_400_000;
+    const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
+    const byClient = new Map<string, { quotes: number[]; paid: number[] }>();
+    for (const r of rows) {
+        if (!r.client) continue;
+        const c = byClient.get(r.client) ?? { quotes: [], paid: [] };
+        (r.quote ? c.quotes : c.paid).push(t(r.day));
+        byClient.set(r.client, c);
+    }
+    const months = new Map<
+        string,
+        { month: string; quotes: number; converted: number; open: number }
+    >();
+    const add = (start: number, converted: boolean, open: boolean) => {
+        const day = new Date(start).toISOString().slice(0, 10);
+        if (day < from || day > to) return;
+        const month = day.slice(0, 7);
+        const m = months.get(month) ?? {
+            month,
+            quotes: 0,
+            converted: 0,
+            open: 0,
+        };
+        m.quotes += 1;
+        if (converted) m.converted += 1;
+        else if (open) m.open += 1;
+        months.set(month, m);
+    };
+    const now = t(today);
+    const span = QUOTE_LINK_DAYS * DAY;
+    for (const { quotes, paid } of byClient.values()) {
+        quotes.sort((a, b) => a - b);
+        const paidDays = [...new Set(paid)].sort((a, b) => a - b);
+        const used = new Set<number>();
+        let i = 0;
+        while (i < quotes.length) {
+            const start = quotes[i];
+            let last = start;
+            while (i + 1 < quotes.length && quotes[i + 1] - last <= span)
+                last = quotes[++i];
+            i++;
+            const pay = paidDays.find(
+                (d) => d >= start && d <= last + span && !used.has(d),
+            );
+            if (pay !== undefined) used.add(pay);
+            add(
+                start,
+                pay !== undefined,
+                pay === undefined && now - last < span,
+            );
+        }
+        for (const d of paidDays) if (!used.has(d)) add(d, true, false);
+    }
+    return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
