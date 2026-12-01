@@ -22,6 +22,7 @@ import { IntradaySpotService } from '../../modules/market-data/intraday-spot.ser
 import {
     DEFAULT_ROLE_PERMISSIONS,
     effectivePermissions,
+    type PermissionOverrideRow,
     type PermissionRole,
 } from '@goldilocks/shared-types';
 import { PermissionsController } from '../../modules/permissions/permissions.controller';
@@ -196,11 +197,23 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         role: 'SALES',
         branch: { id: 9, name: 'Glasgow', region: 'UK' },
     };
+    // Holds the analytics market key but not the pricing workbook page: the any-of route is the only one it can read.
+    const marketOnly = {
+        id: 'u4',
+        email: 'market@example.com',
+        admin: false,
+        role: 'SALES',
+        overrides: [
+            { key: 'page.dashboard', granted: false, expiresAt: null },
+            { key: 'analytics.market', granted: true, expiresAt: null },
+        ],
+    };
     const authService = {
         validateToken: jest.fn(async (token: string) => {
             if (token === 'staff') return user;
             if (token === 'admin') return admin;
             if (token === 'uk') return ukStaff;
+            if (token === 'market') return marketOnly;
             throw new (await import('@nestjs/common')).UnauthorizedException(
                 'Invalid or expired token',
             );
@@ -212,6 +225,15 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         refresh: jest.fn().mockResolvedValue({}),
         fetchHistoricClose: jest.fn().mockResolvedValue(undefined),
         seedHistoricPrices: jest.fn().mockResolvedValue(undefined),
+    };
+    const heldCutoff = {
+        get: jest.fn().mockResolvedValue({ date: '2026-01-01' }),
+        save: jest.fn().mockImplementation((body: unknown) => Promise.resolve(body)),
+    };
+    const intradaySpot = {
+        today: jest
+            .fn()
+            .mockResolvedValue({ since: '2026-12-01T00:00:00.000Z', minPoints: 12, points: [] }),
     };
     const productsService = { updateStock: jest.fn().mockResolvedValue({}) };
     const tradeService = { getBootstrap: jest.fn().mockResolvedValue({}) };
@@ -246,8 +268,8 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: AskStreamResponder, useValue: {} },
                 { provide: QuestionLogService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
-                { provide: HeldCutoffService, useValue: {} },
-                { provide: IntradaySpotService, useValue: {} },
+                { provide: HeldCutoffService, useValue: heldCutoff },
+                { provide: IntradaySpotService, useValue: intradaySpot },
                 {
                     // The shipped presets, so the page permissions behave as they do in production.
                     provide: PermissionsService,
@@ -255,6 +277,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                         forUser: (u: {
                             role: PermissionRole;
                             admin: boolean;
+                            overrides?: PermissionOverrideRow[];
                         }) =>
                             Promise.resolve(
                                 effectivePermissions(
@@ -267,7 +290,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                                             key,
                                         })),
                                     ),
-                                    [],
+                                    u.overrides ?? [],
                                     new Date(),
                                 ),
                             ),
@@ -649,6 +672,66 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 7,
                 'boss@example.com',
             );
+        });
+    });
+
+    describe('held cut-off', () => {
+        const put = (token?: string) => {
+            const req = request(app.getHttpServer() as Server).put(
+                '/analytics/held-cutoff',
+            );
+            return token ? req.set('Authorization', `Bearer ${token}`) : req;
+        };
+
+        it.each(['not-a-date', '2026-02-30', '01/02/2026', '', '2026-13-01'])(
+            'answers 400 to an admin sending %p, and saves nothing',
+            async (date) => {
+                await put('admin').send({ date }).expect(400);
+                expect(heldCutoff.save).not.toHaveBeenCalled();
+            },
+        );
+
+        it('answers 400 to an admin sending no date', async () => {
+            await put('admin').send({}).expect(400);
+            expect(heldCutoff.save).not.toHaveBeenCalled();
+        });
+
+        it('answers 403 to a non-admin, even with a valid date', async () => {
+            await put('staff').send({ date: '2026-03-01' }).expect(403);
+            expect(heldCutoff.save).not.toHaveBeenCalled();
+        });
+
+        it('answers 401 to a caller with no token', async () => {
+            await put().send({ date: '2026-03-01' }).expect(401);
+        });
+
+        it('lets an admin save a real date', async () => {
+            const res = await put('admin').send({ date: '2026-03-01' }).expect(200);
+            expect(res.body).toEqual({ date: '2026-03-01' });
+            expect(heldCutoff.save).toHaveBeenCalledWith(
+                { date: '2026-03-01' },
+                'boss@example.com',
+            );
+        });
+    });
+
+    describe('GET /market-data/intraday', () => {
+        const intraday = { method: 'GET', url: '/market-data/intraday' };
+
+        it('is readable with the pricing workbook page', async () => {
+            await send(intraday, 'staff').expect(200);
+        });
+
+        it('is readable with the analytics market key alone', async () => {
+            await send(intraday, 'market').expect(200);
+        });
+
+        it('keeps the rest of the pricing workbook closed to that person', async () => {
+            await send({ method: 'GET', url: '/market-data' }, 'market').expect(403);
+        });
+
+        it('answers 401 without a token', async () => {
+            await send(intraday).expect(401);
         });
     });
 
