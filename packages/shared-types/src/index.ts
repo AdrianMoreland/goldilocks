@@ -35,6 +35,7 @@ export {
     SpotStatusResponseSchema,
     RecalculateOverridesSchema,
     HistoricCloseQuerySchema,
+    IntradaySpotResponseSchema,
 } from './market-data.schema';
 
 export type {
@@ -43,6 +44,7 @@ export type {
     SpotStatusResponse,
     RecalculateOverrides,
     HistoricCloseQuery,
+    IntradaySpotResponse,
 } from './market-data.schema';
 // All DTOs
 

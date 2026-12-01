@@ -1,10 +1,13 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { PermissionKey } from '@goldilocks/shared-types';
-import { RequiresPermission } from '../decorators/permission.decorator';
+import {
+    RequiresAnyPermission,
+    RequiresPermission,
+} from '../decorators/permission.decorator';
 import { PermissionGuard } from './permission.guard';
 
-@RequiresPermission('analytics.ops')
+@RequiresPermission('analytics.stock')
 class OpsController {
     summary() {
         return [];
@@ -16,8 +19,26 @@ class MixedController {
         return [];
     }
 
-    @RequiresPermission('analytics.pricing')
+    @RequiresPermission('analytics.market')
     pricing() {
+        return [];
+    }
+}
+
+@RequiresPermission('page.dashboard')
+class EitherController {
+    @RequiresAnyPermission('page.dashboard', 'analytics.market')
+    intraday() {
+        return [];
+    }
+
+    @RequiresAnyPermission('page.dashboard', 'analytics.market')
+    @RequiresPermission('analytics.stock')
+    both() {
+        return [];
+    }
+
+    plain() {
         return [];
     }
 }
@@ -55,7 +76,7 @@ describe('PermissionGuard', () => {
     });
 
     it('allows a person who holds the permission on the handler', async () => {
-        const { guard } = guardHolding(['analytics.pricing']);
+        const { guard } = guardHolding(['analytics.market']);
         await expect(
             guard.canActivate(
                 contextFor(MixedController, 'pricing', { id: 'u1' }),
@@ -64,7 +85,7 @@ describe('PermissionGuard', () => {
     });
 
     it('refuses a person without it, with the generic message', async () => {
-        const { guard } = guardHolding(['analytics.pricing']);
+        const { guard } = guardHolding(['analytics.market']);
         await expect(
             guard.canActivate(
                 contextFor(OpsController, 'summary', { id: 'u1' }),
@@ -73,7 +94,7 @@ describe('PermissionGuard', () => {
     });
 
     it('applies a class-level permission to every route in the controller', async () => {
-        const { guard } = guardHolding(['analytics.ops']);
+        const { guard } = guardHolding(['analytics.stock']);
         await expect(
             guard.canActivate(
                 contextFor(OpsController, 'summary', { id: 'u1' }),
@@ -82,9 +103,53 @@ describe('PermissionGuard', () => {
     });
 
     it('fails closed when there is no signed-in user', async () => {
-        const { guard } = guardHolding(['analytics.ops']);
+        const { guard } = guardHolding(['analytics.stock']);
         await expect(
             guard.canActivate(contextFor(OpsController, 'summary', undefined)),
         ).rejects.toThrow(ForbiddenException);
+    });
+
+    describe('any-of routes', () => {
+        const run = (held: PermissionKey[], method: string) =>
+            guardHolding(held).guard.canActivate(
+                contextFor(EitherController, method, { id: 'u1' }),
+            );
+
+        it('lets in someone who holds only the first key', async () => {
+            await expect(run(['page.dashboard'], 'intraday')).resolves.toBe(
+                true,
+            );
+        });
+
+        it('lets in someone who holds only the second key, despite the class-level key', async () => {
+            await expect(run(['analytics.market'], 'intraday')).resolves.toBe(
+                true,
+            );
+        });
+
+        it('refuses someone who holds neither', async () => {
+            await expect(run(['analytics.trade'], 'intraday')).rejects.toThrow(
+                new ForbiddenException('Insufficient permissions'),
+            );
+            await expect(run([], 'intraday')).rejects.toThrow(
+                ForbiddenException,
+            );
+        });
+
+        it('still requires the route’s own all-of keys', async () => {
+            await expect(run(['analytics.market'], 'both')).rejects.toThrow(
+                ForbiddenException,
+            );
+            await expect(
+                run(['analytics.market', 'analytics.stock'], 'both'),
+            ).resolves.toBe(true);
+        });
+
+        it('keeps the class-level key for routes that are not any-of', async () => {
+            await expect(run(['analytics.market'], 'plain')).rejects.toThrow(
+                ForbiddenException,
+            );
+            await expect(run(['page.dashboard'], 'plain')).resolves.toBe(true);
+        });
     });
 });

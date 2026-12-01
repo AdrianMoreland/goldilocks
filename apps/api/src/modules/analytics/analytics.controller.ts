@@ -1,7 +1,11 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Put, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type {
     ChatbotAnalytics,
+    HeldCutoff,
+    MoneyAnalytics,
+    StockExtraAnalytics,
+    TokenAnalytics,
     CustomersAnalytics,
     InventoryAnalytics,
     OpsAnalytics,
@@ -10,9 +14,17 @@ import type {
     SalesAnalytics,
 } from '@goldilocks/shared-types';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
-import { RequiresPermission } from '../../common/decorators/permission.decorator';
-import { AnalyticsQueryDto } from '../../common/dto/dtos';
+import { Roles } from '../../common/decorators/roles.decorator';
+import {
+    RequiresAnyPermission,
+    RequiresPermission,
+} from '../../common/decorators/permission.decorator';
+import type { RequestWithUser } from '../../common/guards/jwt-auth.guard';
+import { AnalyticsQueryDto, HeldCutoffDto } from '../../common/dto/dtos';
 import { AnalyticsService } from './analytics.service';
+import { stockExtraFor } from './stock-extra.filter';
+import { PermissionsService } from '../permissions/permissions.service';
+import { HeldCutoffService } from './held-cutoff.service';
 
 /** One route per Analytics tab, each behind that tab's permission. Read-only; cached 5 minutes. */
 @ApiTags('analytics')
@@ -21,17 +33,21 @@ import { AnalyticsService } from './analytics.service';
 @RequiresPermission('page.analytics')
 @Controller('analytics')
 export class AnalyticsController {
-    constructor(private readonly analytics: AnalyticsService) {}
+    constructor(
+        private readonly analytics: AnalyticsService,
+        private readonly heldCutoff: HeldCutoffService,
+        private readonly permissions: PermissionsService,
+    ) {}
 
     @Get('spot')
-    @RequiresPermission('analytics.pricing')
+    @RequiresPermission('analytics.market')
     @ApiOperation({ summary: 'Pricing tab: spot, premiums, market modes' })
     spot(@Query() { preset }: AnalyticsQueryDto): Promise<PricingAnalytics> {
         return this.analytics.pricing(preset);
     }
 
     @Get('sales')
-    @RequiresPermission('analytics.sales')
+    @RequiresPermission('analytics.trade')
     @ApiOperation({
         summary: 'Sales & margin tab: profit, margin, products, branches',
     })
@@ -40,7 +56,7 @@ export class AnalyticsController {
     }
 
     @Get('orders')
-    @RequiresPermission('analytics.orders')
+    @RequiresPermission('analytics.trade')
     @ApiOperation({
         summary: 'Orders tab: conversion, step times, waiting orders',
     })
@@ -49,7 +65,7 @@ export class AnalyticsController {
     }
 
     @Get('inventory')
-    @RequiresPermission('analytics.inventory')
+    @RequiresPermission('analytics.stock')
     @ApiOperation({
         summary: 'Inventory tab: pieces by branch, low lines, movements',
     })
@@ -60,7 +76,7 @@ export class AnalyticsController {
     }
 
     @Get('customers')
-    @RequiresPermission('analytics.customers')
+    @RequiresPermission('analytics.trade')
     @ApiOperation({ summary: 'Customers & invoices tab' })
     customers(
         @Query() { preset }: AnalyticsQueryDto,
@@ -69,7 +85,7 @@ export class AnalyticsController {
     }
 
     @Get('ai')
-    @RequiresPermission('analytics.chatbot')
+    @RequiresPermission('assistant.usage')
     @ApiOperation({
         summary: 'Chatbot tab: questions, outcomes, cost, feedback',
     })
@@ -78,9 +94,65 @@ export class AnalyticsController {
     }
 
     @Get('ops')
-    @RequiresPermission('analytics.ops')
-    @ApiOperation({ summary: 'Ops tab: price feed and imports' })
+    @Roles('admin')
+    @ApiOperation({ summary: 'Price feed and imports (admin)' })
     ops(@Query() { preset }: AnalyticsQueryDto): Promise<OpsAnalytics> {
         return this.analytics.ops(preset);
+    }
+
+    @Get('money')
+    @RequiresPermission('analytics.trade')
+    @ApiOperation({
+        summary:
+            'Money: tradesheet money, flow, quotes, sheet against the books',
+    })
+    money(@Query() { preset }: AnalyticsQueryDto): Promise<MoneyAnalytics> {
+        return this.analytics.money(preset);
+    }
+
+    @Get('stock-extra')
+    // The Market, Trade and Stock tabs all read it. "Any of" replaces the class's page key, so it is set again here.
+    @RequiresPermission('page.analytics')
+    @RequiresAnyPermission(
+        'analytics.trade',
+        'analytics.market',
+        'analytics.stock',
+    )
+    @ApiOperation({
+        summary: 'Stock & orders: goods held for customers, states per month',
+    })
+    async stockExtra(
+        @Query() { preset }: AnalyticsQueryDto,
+        @Req() req: RequestWithUser,
+    ): Promise<StockExtraAnalytics> {
+        const [data, held] = await Promise.all([
+            this.analytics.stockExtra(preset),
+            this.permissions.forUser(req.user),
+        ]);
+        return stockExtraFor(data, held);
+    }
+
+    @Get('tokens')
+    @RequiresPermission('assistant.usage')
+    @ApiOperation({ summary: 'Assistant usage: tokens and cost per day' })
+    tokens(@Query() { preset }: AnalyticsQueryDto): Promise<TokenAnalytics> {
+        return this.analytics.tokens(preset);
+    }
+
+    @Get('held-cutoff')
+    @RequiresPermission('analytics.trade')
+    @ApiOperation({ summary: 'The date from which held stock is counted' })
+    getHeldCutoff(): Promise<HeldCutoff> {
+        return this.heldCutoff.get();
+    }
+
+    @Put('held-cutoff')
+    @Roles('admin')
+    @ApiOperation({ summary: 'Change the held cut-off date (admin)' })
+    saveHeldCutoff(
+        @Req() req: RequestWithUser,
+        @Body() body: HeldCutoffDto,
+    ): Promise<HeldCutoff> {
+        return this.heldCutoff.save(body, req.user.email);
     }
 }

@@ -20,6 +20,7 @@ const Tradesheets = lazy(() => import('@/app/tradesheets/page'))
 const Inventory = lazy(() => import('@/app/inventory/page'))
 const Analytics = lazy(() => import('@/app/analytics/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
+const Assistant = lazy(() => import('@/app/assistant/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
 const ImportHub = lazy(() => import('@/app/import/page'))
 const Customers = lazy(() => import('@/app/customers/page'))
@@ -119,13 +120,15 @@ export const routes: RouteConfig[] = [
       ? <RequireAdmin><Navigate to="/project" replace /></RequireAdmin>
       : <RequireAdmin><Project2 /></RequireAdmin>
   },
+  // Analytics: each tab inside checks its own permission; the API refuses the rest.
+  { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
+  // Assistant: Chat for anyone holding the page; its Usage tab needs assistant.usage as well.
+  { path: "/assistant", element: <RequirePage page="page.assistant"><Assistant /></RequirePage> },
   // The redesign's stock and order pages: admins only for now (the API enforces the same).
   ...(features.redesign
     ? [
         // Inventory for every signed-in user; editing and the month-end tab are for admins and managers (the API enforces the same)
         { path: "/inventory", element: <RequirePage page="page.inventory"><Inventory /></RequirePage> },
-        // Each tab inside checks its own permission; the API refuses the rest.
-        { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
         // Settings replaces the unused template pages; their old addresses land on it.
         { path: "/settings", element: <RequireAuth><Settings /></RequireAuth> },
         // The old read-only stock page, kept so saved links still land on Inventory

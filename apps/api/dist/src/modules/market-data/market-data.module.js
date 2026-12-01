@@ -13,6 +13,8 @@ const market_data_service_1 = require("./market-data.service");
 const auth_module_1 = require("../auth/auth.module");
 const products_module_1 = require("../products/products.module");
 const metals_module_1 = require("../metals/metals.module");
+const prisma_module_1 = require("../../infrastructure/prisma/prisma.module");
+const intraday_spot_service_1 = require("./intraday-spot.service");
 let MarketDataModule = class MarketDataModule {
 };
 exports.MarketDataModule = MarketDataModule;
@@ -22,9 +24,10 @@ exports.MarketDataModule = MarketDataModule = __decorate([
             auth_module_1.AuthModule,
             products_module_1.ProductsModule,
             metals_module_1.MetalsModule,
+            prisma_module_1.PrismaModule,
         ],
         controllers: [market_data_controller_1.MarketDataController],
-        providers: [market_data_service_1.MarketDataService],
+        providers: [market_data_service_1.MarketDataService, intraday_spot_service_1.IntradaySpotService],
         exports: [market_data_service_1.MarketDataService],
     })
 ], MarketDataModule);

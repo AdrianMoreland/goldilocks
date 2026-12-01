@@ -264,6 +264,19 @@ var HistoricCloseQuerySchema = z5.object({
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
   }, "Not a real calendar date").optional()
 });
+var IntradaySpotResponseSchema = z5.object({
+  /** Midnight in Dublin, as an ISO instant. */
+  since: z5.iso.datetime(),
+  /** Fewest points a metal needs for the 1D range to be offered. */
+  minPoints: z5.number().int().nonnegative(),
+  points: z5.array(
+    z5.object({
+      metalType: MetalTypeEnum,
+      priceEur: z5.number(),
+      timestamp: z5.iso.datetime()
+    })
+  )
+});
 
 // src/trade.schema.ts
 import { z as z6 } from "zod";
@@ -3004,7 +3017,7 @@ function mergeRoadmap(baseText, fileText, appText) {
 // src/roadmap-sync.schema.ts
 import { z as z18 } from "zod";
 var RoadmapSyncStatusSchema = z18.object({
-  /** `unconfigured` no GitHub token; `in-sync` same text; `differs` the app and master disagree; `unavailable` GitHub could not be reached. */
+  /** `unconfigured` no GitHub token; `in-sync` same text; `differs` the app and main disagree; `unavailable` GitHub could not be reached. */
   state: z18.enum(["unconfigured", "in-sync", "differs", "unavailable"]),
   /** `owner/name` the status was read from. */
   repo: z18.string(),
@@ -3013,11 +3026,11 @@ var RoadmapSyncStatusSchema = z18.object({
   masterCommit: z18.string().nullable(),
   appVersion: z18.number().int().nonnegative(),
   appUpdatedAt: z18.iso.datetime().nullable(),
-  /** Lines in the app's copy that master does not have. */
+  /** Lines in the app's copy that main does not have. */
   appOnlyLines: z18.number().int().nonnegative(),
-  /** Lines on master that the app's copy does not have. */
+  /** Lines on main that the app's copy does not have. */
   masterOnlyLines: z18.number().int().nonnegative(),
-  /** A short `+`/`-` preview of the difference (app against master), capped. */
+  /** A short `+`/`-` preview of the difference (app against main), capped. */
   preview: z18.array(z18.string()),
   /** The open `[roadmap-sync]` pull request, if there is one. */
   openSyncPr: z18.object({ number: z18.number().int(), title: z18.string(), url: z18.string() }).nullable(),
@@ -3049,7 +3062,7 @@ var RoadmapPullResultSchema = z18.object({
   mode: z18.enum(["adopt", "merge", "nothing"]),
   /** False for a dry run. */
   applied: z18.boolean(),
-  /** Master commit the pull read. */
+  /** Main commit the pull read. */
   commit: z18.string(),
   /** Whether the app's text changes (or changed). */
   appChanged: z18.boolean(),
@@ -3058,10 +3071,10 @@ var RoadmapPullResultSchema = z18.object({
   /** First run only: tasks that exist only in the app, so would be replaced. Capped at 50. */
   appOnlyTasks: z18.array(TaskRefSchema),
   appOnlyTaskCount: z18.number().int().nonnegative(),
-  /** First run only: tasks ticked in the app but not on master. Capped at 50. */
+  /** First run only: tasks ticked in the app but not on main. Capped at 50. */
   ticksOnlyInApp: z18.array(TaskRefSchema),
   ticksOnlyInAppCount: z18.number().int().nonnegative(),
-  /** Lines only in the app and only on master (first run). */
+  /** Lines only in the app and only on main (first run). */
   appOnlyLines: z18.number().int().nonnegative(),
   masterOnlyLines: z18.number().int().nonnegative(),
   /** The snapshot of the app's previous text, when one was taken. */
@@ -3077,11 +3090,11 @@ var RoadmapPushResultSchema = z18.object({
   mode: z18.enum(["push", "nothing"]),
   /** False for a dry run. */
   applied: z18.boolean(),
-  /** Master commit the push was built on. */
+  /** Main commit the push was built on. */
   commit: z18.string(),
   /** The app's edits being sent (the merge log's `to-file` entries). */
   edits: z18.array(MergeEntrySchema),
-  /** A short `+`/`-` preview of master against the new file, capped. */
+  /** A short `+`/`-` preview of main against the new file, capped. */
   diffPreview: z18.array(z18.string()),
   /** The pull request opened or updated; null for a dry run or when there was nothing to push. */
   prNumber: z18.number().int().nullable(),
@@ -8982,13 +8995,10 @@ var COLLECTED_TASK = { sheet: "Tradesheet", what: "Tick Collected (C or the date
 // src/permissions.ts
 import { z as z34 } from "zod";
 var PERMISSION_KEYS = [
-  "analytics.pricing",
-  "analytics.sales",
-  "analytics.orders",
-  "analytics.inventory",
-  "analytics.customers",
-  "analytics.chatbot",
-  "analytics.ops",
+  "analytics.market",
+  "analytics.trade",
+  "analytics.stock",
+  "assistant.usage",
   "admin.audit",
   // Whole pages. A role without the key neither sees the page in the menu nor gets its API calls answered.
   "page.dashboard",
@@ -9003,18 +9013,16 @@ var PERMISSION_KEYS = [
   "page.invoices",
   "page.tradesheets",
   "page.rules",
+  "page.assistant",
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   "feature.stock-levels"
 ];
 var PermissionKeySchema = z34.enum(PERMISSION_KEYS);
 var PERMISSION_LABELS = {
-  "analytics.pricing": { group: "Analytics", label: "Pricing" },
-  "analytics.sales": { group: "Analytics", label: "Sales & margin" },
-  "analytics.orders": { group: "Analytics", label: "Orders" },
-  "analytics.inventory": { group: "Analytics", label: "Inventory" },
-  "analytics.customers": { group: "Analytics", label: "Customers & invoices" },
-  "analytics.chatbot": { group: "Analytics", label: "Chatbot" },
-  "analytics.ops": { group: "Analytics", label: "Ops" },
+  "analytics.market": { group: "Analytics", label: "Market data" },
+  "analytics.trade": { group: "Analytics", label: "Orders & finance" },
+  "analytics.stock": { group: "Analytics", label: "Stock" },
+  "assistant.usage": { group: "Assistant", label: "Assistant usage & cost" },
   "admin.audit": { group: "Admin", label: "Audit log (read)" },
   "page.dashboard": { group: "Pages", label: "Pricing workbook" },
   "page.inventory": { group: "Pages", label: "Inventory" },
@@ -9028,19 +9036,20 @@ var PERMISSION_LABELS = {
   "page.invoices": { group: "Pages", label: "Invoices" },
   "page.tradesheets": { group: "Pages", label: "Trade sheets" },
   "page.rules": { group: "Pages", label: "Rules" },
+  "page.assistant": { group: "Pages", label: "Assistant" },
   "feature.stock-levels": { group: "Features", label: "Stock levels in the pricing workbook" }
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
-var ALL_ANALYTICS = PERMISSION_KEYS.filter((k) => k.startsWith("analytics."));
 var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
 var DEFAULT_ROLE_PERMISSIONS = {
   ADMIN: PERMISSION_KEYS,
-  // Everything built but not yet released (inventory, analytics, orders, import, customers, invoices, trade sheets,
-  // rules, stock levels) starts admin-only: an admin turns it on for a role in Roles & permissions.
-  MANAGER: ["analytics.pricing", "analytics.sales", "analytics.orders", "analytics.inventory", "analytics.customers", ...EVERYONE_PAGES, "page.stocktake", "page.customer-orders"],
-  SALES: ["analytics.pricing", "analytics.orders", "analytics.inventory", ...EVERYONE_PAGES],
-  ACCOUNTING: ["analytics.sales", "analytics.customers", ...EVERYONE_PAGES],
-  AUDITOR: [...ALL_ANALYTICS, "admin.audit", ...EVERYONE_PAGES]
+  // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
+  // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
+  // Roles & permissions.
+  MANAGER: [...EVERYONE_PAGES, "page.stocktake", "page.customer-orders"],
+  SALES: [...EVERYONE_PAGES],
+  ACCOUNTING: [...EVERYONE_PAGES],
+  AUDITOR: ["admin.audit", ...EVERYONE_PAGES]
 };
 var KNOWN = new Set(PERMISSION_KEYS);
 function effectivePermissions(subject, presets, overrides, now) {
@@ -9057,7 +9066,7 @@ var PermissionListSchema = z34.array(PermissionKeySchema);
 
 // src/analytics.schema.ts
 import { z as z35 } from "zod";
-var ANALYTICS_PRESETS = ["30d", "90d", "12m", "ytd"];
+var ANALYTICS_PRESETS = ["30d", "90d", "12m", "ytd", "month"];
 var AnalyticsPresetSchema = z35.enum(ANALYTICS_PRESETS);
 var AnalyticsQuerySchema = z35.object({
   preset: AnalyticsPresetSchema.default("90d")
@@ -9072,7 +9081,8 @@ function resolveAnalyticsPeriod(preset, today) {
     const lastDay = new Date(Date.UTC(yearAgo.getUTCFullYear(), yearAgo.getUTCMonth() + 1, 0)).getUTCDate();
     yearAgo.setUTCDate(Math.min(end.getUTCDate(), lastDay) + 1);
     start.setTime(yearAgo.getTime());
-  } else start.setUTCMonth(0, 1);
+  } else if (preset === "month") start.setUTCDate(1);
+  else start.setUTCMonth(0, 1);
   const days = Math.round((end.getTime() - start.getTime()) / 864e5) + 1;
   const prevEnd = new Date(start);
   prevEnd.setUTCDate(prevEnd.getUTCDate() - 1);
@@ -9086,6 +9096,16 @@ function resolveAnalyticsPeriod(preset, today) {
   };
 }
 var AiFeedbackRequestSchema = z35.object({ helpful: z35.boolean() });
+var QUOTE_LINK_DAYS = 7;
+var HELD_CUTOFF_SETTING_KEY = "analytics.heldCutoff";
+var DEFAULT_HELD_CUTOFF = "2026-07-01";
+var isRealIsoDate = (v) => {
+  const d = /* @__PURE__ */ new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+var HeldCutoffSchema = z35.object({
+  date: z35.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD").refine(isRealIsoDate, "That is not a real date")
+});
 
 // src/people.schema.ts
 import { z as z36 } from "zod";
@@ -9361,6 +9381,7 @@ export {
   CustomerOrderSchema,
   CustomerOrderStatusEnum,
   CustomerProfileSchema,
+  DEFAULT_HELD_CUTOFF,
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema,
@@ -9398,10 +9419,12 @@ export {
   FetchSourceEnum,
   FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE,
+  HELD_CUTOFF_SETTING_KEY,
   HandoverSchema,
   HealthCheckSchema,
   HealthItemSchema,
   HealthStatusEnum,
+  HeldCutoffSchema,
   HistoricCloseQuerySchema,
   HistoricSpotSchema,
   HourlyStatsSchema,
@@ -9423,6 +9446,7 @@ export {
   ImportRowIssueCodeSchema,
   ImportRowIssueSchema,
   ImportTableSchemas,
+  IntradaySpotResponseSchema,
   InventoryBarRowSchema,
   InventoryBarsQuerySchema,
   InventoryBarsResponseSchema,
@@ -9564,6 +9588,7 @@ export {
   ProfitAnalysisMissingFieldEnum,
   ProfitAnalysisRequestSchema,
   ProfitAnalysisResponseSchema,
+  QUOTE_LINK_DAYS,
   QUOTE_PLACEHOLDERS,
   QuoteRowSchema,
   RECORD_PAGE_MAX,

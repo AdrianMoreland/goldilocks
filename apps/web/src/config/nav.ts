@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   PackageCheck,
   ShieldCheck,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react"
 import type { Capabilities, PermissionKey } from "@goldilocks/shared-types"
@@ -75,7 +76,6 @@ const navGroups: NavGroup[] = [
         icon: BarChart3,
         requires: "pricingWorkbook",
         page: "page.analytics",
-        preview: true,
         keywords: ["charts", "reports", "profit", "margin", "sales", "trends"],
       },
       {
@@ -84,6 +84,13 @@ const navGroups: NavGroup[] = [
         icon: BookOpen,
         page: "page.knowledge",
         keywords: ["procedures", "sop", "help", "how to"],
+      },
+      {
+        title: "Assistant",
+        url: "/assistant",
+        icon: Sparkles,
+        page: "page.assistant",
+        keywords: ["assistant", "chat", "ai", "usage"],
       },
       {
         title: "Rules",

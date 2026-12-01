@@ -61,4 +61,4 @@ export const STEP_LABEL: Record<string, string> = {
 /** Sentence case for enum labels such as INVOICED or AWAITING_HEDGE. */
 export const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ")
 
-export const PRESET_LABEL: Record<AnalyticsPreset, string> = { "30d": "30 days", "90d": "90 days", "12m": "12 months", ytd: "Year to date" }
+export const PRESET_LABEL: Record<AnalyticsPreset, string> = { month: "This month", "30d": "30 days", "90d": "90 days", ytd: "Year to date", "12m": "12 months" }

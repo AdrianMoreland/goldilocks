@@ -1,5 +1,7 @@
+import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Activity, Database, KeyRound, ScrollText, SquareTerminal, Table2, Users } from "lucide-react"
+import { Activity, Database, Gauge, KeyRound, ScrollText, SquareTerminal, Table2, Users } from "lucide-react"
+import { RangeSelect, type Range } from "@/app/analytics/components/range"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -11,19 +13,19 @@ import { ApiTesterTab } from "./components/api-tester/api-tester-tab"
 import { DatabaseTab } from "./components/database/database-tab"
 import { PeopleTab } from "./components/people/people-tab"
 import { RolesTab } from "./components/roles/roles-tab"
+import { OpsTab } from "./components/ops/ops-tab"
 
 const TABS = [
     { value: "overview", label: "Overview", icon: Activity },
+    // The price-feed and import charts and the held cut-off; they left Analytics.
+    { value: "ops", label: "Ops", icon: Gauge },
     { value: "logs", label: "Logs", icon: ScrollText },
     { value: "api", label: "API tester", icon: SquareTerminal },
     { value: "database", label: "Database", icon: Database },
-    // The redesign's People and Roles & permissions; without the flag the console is unchanged.
-    ...(features.redesign
-        ? ([
-              { value: "people", label: "People", icon: Users },
-              { value: "roles", label: "Roles & permissions", icon: KeyRound },
-          ] as const)
-        : []),
+    // The redesign's People tab; without the flag it stays out.
+    ...(features.redesign ? ([{ value: "people", label: "People", icon: Users }] as const) : []),
+    // Roles & permissions is where an admin hands the new pages (Assistant, Analytics tabs) to other roles.
+    { value: "roles", label: "Roles & permissions", icon: KeyRound },
 ] as const
 
 type TabValue = (typeof TABS)[number]["value"]
@@ -39,6 +41,7 @@ const isTab = (value: string | null): value is TabValue => TABS.some((t) => t.va
 export default function AdminPage() {
     const [params, setParams] = useSearchParams()
     const requested = params.get("tab")
+    const [opsRange, setOpsRange] = useState<Range>({ preset: "90d" })
     const tab: TabValue = isTab(requested) ? requested : "overview"
 
     return (
@@ -46,11 +49,14 @@ export default function AdminPage() {
             title="Admin Console"
             showLogo
             headerActions={() => (
-                <Button asChild variant="outline" size="sm" className="cursor-pointer">
-                    <Link to="/dashboard">
-                        <Table2 /> Pricing workbook
-                    </Link>
-                </Button>
+                <>
+                    {tab === "ops" && <RangeSelect value={opsRange} onChange={setOpsRange} />}
+                    <Button asChild variant="outline" size="sm" className="cursor-pointer">
+                        <Link to="/dashboard">
+                            <Table2 /> Pricing workbook
+                        </Link>
+                    </Button>
+                </>
             )}
         >
             <div className="px-4 lg:px-6">
@@ -66,6 +72,9 @@ export default function AdminPage() {
                     <TabsContent value="overview">
                         <OverviewTab onOpenLogs={() => setParams({ tab: "logs" }, { replace: true })} />
                     </TabsContent>
+                    <TabsContent value="ops">
+                        <OpsTab range={opsRange} />
+                    </TabsContent>
                     <TabsContent value="logs">
                         <LogsTab />
                     </TabsContent>
@@ -75,15 +84,13 @@ export default function AdminPage() {
                     <TabsContent value="database">
                         <DatabaseTab />
                     </TabsContent>
+                    <TabsContent value="roles">
+                        <RolesTab />
+                    </TabsContent>
                     {features.redesign && (
-                        <>
-                            <TabsContent value="people">
-                                <PeopleTab />
-                            </TabsContent>
-                            <TabsContent value="roles">
-                                <RolesTab />
-                            </TabsContent>
-                        </>
+                        <TabsContent value="people">
+                            <PeopleTab />
+                        </TabsContent>
                     )}
                 </Tabs>
             </div>

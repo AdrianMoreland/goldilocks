@@ -1,11 +1,10 @@
 import type { ReactNode } from "react"
-import type { AnalyticsKpi, AnalyticsNote, AnalyticsPreset } from "@goldilocks/shared-types"
+import type { AnalyticsKpi, AnalyticsNote } from "@goldilocks/shared-types"
 import { AlertTriangle, ArrowDown, ArrowUp } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { formatKpi, kpiChange, PRESET_LABEL } from "../format"
+import { formatKpi, kpiChange } from "../format"
 
 export function KpiRow({ kpis }: { kpis: AnalyticsKpi[] }) {
     return (
@@ -91,22 +90,3 @@ export function TabSkeleton() {
     )
 }
 
-
-export function PeriodPicker({ value, onChange }: { value: AnalyticsPreset; onChange: (p: AnalyticsPreset) => void }) {
-    return (
-        <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={value}
-            onValueChange={(v) => v && onChange(v as AnalyticsPreset)}
-            aria-label="Period"
-        >
-            {(Object.keys(PRESET_LABEL) as AnalyticsPreset[]).map((p) => (
-                <ToggleGroupItem key={p} value={p} className="flex-none px-3 text-xs">
-                    {PRESET_LABEL[p]}
-                </ToggleGroupItem>
-            ))}
-        </ToggleGroup>
-    )
-}

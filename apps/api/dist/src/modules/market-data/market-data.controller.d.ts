@@ -1,8 +1,11 @@
 import { MarketDataService } from './market-data.service';
+import { IntradaySpotService } from './intraday-spot.service';
 import { BackfillHistoryQueryDto, HistoricCloseQueryDto, MarketDataResponseDto, ProductResponseDto, SpotStatusResponseDto, RecalculateOverridesDto } from '../../common/dto/dtos';
 export declare class MarketDataController {
     private readonly marketDataService;
-    constructor(marketDataService: MarketDataService);
+    private readonly intraday;
+    constructor(marketDataService: MarketDataService, intraday: IntradaySpotService);
+    getIntraday(): Promise<import("./intraday-spot.service").IntradaySpotResponse>;
     getMarketData(): Promise<MarketDataResponseDto>;
     getSpotStatus(): Promise<SpotStatusResponseDto>;
     recalculate(overrides: RecalculateOverridesDto): Promise<ProductResponseDto[]>;

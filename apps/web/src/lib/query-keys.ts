@@ -4,12 +4,16 @@ export const queryKeys = {
     // Spot prices + products + historic data, fetched as one consistent snapshot from GET /market-data.
     marketData: {
         all: ['market-data'] as const,
+        // Today's points since Dublin midnight, behind the chart's 1D range.
+        intraday: ['market-data', 'intraday'] as const,
     },
     // GET /market-data/spot-status: the light 2-minute poll behind the price status.
     spotStatus: ['spot-status'] as const,
     marketMode: ['market-mode'] as const,
     // Keyed by user: signing in as someone else in the same browser must never show the previous person's tabs.
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
+    analyticsAll: ['analytics'] as const,
+    analyticsHeldCutoff: ['analytics', 'held-cutoff'] as const,
     analytics: (userId: string, tab: string, preset: string) => ['analytics', userId, tab, preset] as const,
     people: { list: ['people', 'list'] as const, matrix: ['people', 'matrix'] as const },
     settings: {

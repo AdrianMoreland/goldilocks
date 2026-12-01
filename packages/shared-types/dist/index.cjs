@@ -130,6 +130,7 @@ __export(index_exports, {
   CustomerOrderSchema: () => CustomerOrderSchema,
   CustomerOrderStatusEnum: () => CustomerOrderStatusEnum,
   CustomerProfileSchema: () => CustomerProfileSchema,
+  DEFAULT_HELD_CUTOFF: () => DEFAULT_HELD_CUTOFF,
   DEFAULT_ROLE_PERMISSIONS: () => DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES: () => DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema: () => DbColumnSchema,
@@ -167,10 +168,12 @@ __export(index_exports, {
   FetchSourceEnum: () => FetchSourceEnum,
   FetchTriggerEnum: () => FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE: () => GRAMS_PER_TROY_OUNCE,
+  HELD_CUTOFF_SETTING_KEY: () => HELD_CUTOFF_SETTING_KEY,
   HandoverSchema: () => HandoverSchema,
   HealthCheckSchema: () => HealthCheckSchema,
   HealthItemSchema: () => HealthItemSchema,
   HealthStatusEnum: () => HealthStatusEnum,
+  HeldCutoffSchema: () => HeldCutoffSchema,
   HistoricCloseQuerySchema: () => HistoricCloseQuerySchema,
   HistoricSpotSchema: () => HistoricSpotSchema,
   HourlyStatsSchema: () => HourlyStatsSchema,
@@ -192,6 +195,7 @@ __export(index_exports, {
   ImportRowIssueCodeSchema: () => ImportRowIssueCodeSchema,
   ImportRowIssueSchema: () => ImportRowIssueSchema,
   ImportTableSchemas: () => ImportTableSchemas,
+  IntradaySpotResponseSchema: () => IntradaySpotResponseSchema,
   InventoryBarRowSchema: () => InventoryBarRowSchema,
   InventoryBarsQuerySchema: () => InventoryBarsQuerySchema,
   InventoryBarsResponseSchema: () => InventoryBarsResponseSchema,
@@ -333,6 +337,7 @@ __export(index_exports, {
   ProfitAnalysisMissingFieldEnum: () => ProfitAnalysisMissingFieldEnum,
   ProfitAnalysisRequestSchema: () => ProfitAnalysisRequestSchema,
   ProfitAnalysisResponseSchema: () => ProfitAnalysisResponseSchema,
+  QUOTE_LINK_DAYS: () => QUOTE_LINK_DAYS,
   QUOTE_PLACEHOLDERS: () => QUOTE_PLACEHOLDERS,
   QuoteRowSchema: () => QuoteRowSchema,
   RECORD_PAGE_MAX: () => RECORD_PAGE_MAX,
@@ -966,6 +971,19 @@ var HistoricCloseQuerySchema = import_zod5.z.object({
     const parsed = /* @__PURE__ */ new Date(`${value}T00:00:00.000Z`);
     return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
   }, "Not a real calendar date").optional()
+});
+var IntradaySpotResponseSchema = import_zod5.z.object({
+  /** Midnight in Dublin, as an ISO instant. */
+  since: import_zod5.z.iso.datetime(),
+  /** Fewest points a metal needs for the 1D range to be offered. */
+  minPoints: import_zod5.z.number().int().nonnegative(),
+  points: import_zod5.z.array(
+    import_zod5.z.object({
+      metalType: MetalTypeEnum,
+      priceEur: import_zod5.z.number(),
+      timestamp: import_zod5.z.iso.datetime()
+    })
+  )
 });
 
 // src/trade.schema.ts
@@ -3707,7 +3725,7 @@ function mergeRoadmap(baseText, fileText, appText) {
 // src/roadmap-sync.schema.ts
 var import_zod18 = require("zod");
 var RoadmapSyncStatusSchema = import_zod18.z.object({
-  /** `unconfigured` no GitHub token; `in-sync` same text; `differs` the app and master disagree; `unavailable` GitHub could not be reached. */
+  /** `unconfigured` no GitHub token; `in-sync` same text; `differs` the app and main disagree; `unavailable` GitHub could not be reached. */
   state: import_zod18.z.enum(["unconfigured", "in-sync", "differs", "unavailable"]),
   /** `owner/name` the status was read from. */
   repo: import_zod18.z.string(),
@@ -3716,11 +3734,11 @@ var RoadmapSyncStatusSchema = import_zod18.z.object({
   masterCommit: import_zod18.z.string().nullable(),
   appVersion: import_zod18.z.number().int().nonnegative(),
   appUpdatedAt: import_zod18.z.iso.datetime().nullable(),
-  /** Lines in the app's copy that master does not have. */
+  /** Lines in the app's copy that main does not have. */
   appOnlyLines: import_zod18.z.number().int().nonnegative(),
-  /** Lines on master that the app's copy does not have. */
+  /** Lines on main that the app's copy does not have. */
   masterOnlyLines: import_zod18.z.number().int().nonnegative(),
-  /** A short `+`/`-` preview of the difference (app against master), capped. */
+  /** A short `+`/`-` preview of the difference (app against main), capped. */
   preview: import_zod18.z.array(import_zod18.z.string()),
   /** The open `[roadmap-sync]` pull request, if there is one. */
   openSyncPr: import_zod18.z.object({ number: import_zod18.z.number().int(), title: import_zod18.z.string(), url: import_zod18.z.string() }).nullable(),
@@ -3752,7 +3770,7 @@ var RoadmapPullResultSchema = import_zod18.z.object({
   mode: import_zod18.z.enum(["adopt", "merge", "nothing"]),
   /** False for a dry run. */
   applied: import_zod18.z.boolean(),
-  /** Master commit the pull read. */
+  /** Main commit the pull read. */
   commit: import_zod18.z.string(),
   /** Whether the app's text changes (or changed). */
   appChanged: import_zod18.z.boolean(),
@@ -3761,10 +3779,10 @@ var RoadmapPullResultSchema = import_zod18.z.object({
   /** First run only: tasks that exist only in the app, so would be replaced. Capped at 50. */
   appOnlyTasks: import_zod18.z.array(TaskRefSchema),
   appOnlyTaskCount: import_zod18.z.number().int().nonnegative(),
-  /** First run only: tasks ticked in the app but not on master. Capped at 50. */
+  /** First run only: tasks ticked in the app but not on main. Capped at 50. */
   ticksOnlyInApp: import_zod18.z.array(TaskRefSchema),
   ticksOnlyInAppCount: import_zod18.z.number().int().nonnegative(),
-  /** Lines only in the app and only on master (first run). */
+  /** Lines only in the app and only on main (first run). */
   appOnlyLines: import_zod18.z.number().int().nonnegative(),
   masterOnlyLines: import_zod18.z.number().int().nonnegative(),
   /** The snapshot of the app's previous text, when one was taken. */
@@ -3780,11 +3798,11 @@ var RoadmapPushResultSchema = import_zod18.z.object({
   mode: import_zod18.z.enum(["push", "nothing"]),
   /** False for a dry run. */
   applied: import_zod18.z.boolean(),
-  /** Master commit the push was built on. */
+  /** Main commit the push was built on. */
   commit: import_zod18.z.string(),
   /** The app's edits being sent (the merge log's `to-file` entries). */
   edits: import_zod18.z.array(MergeEntrySchema),
-  /** A short `+`/`-` preview of master against the new file, capped. */
+  /** A short `+`/`-` preview of main against the new file, capped. */
   diffPreview: import_zod18.z.array(import_zod18.z.string()),
   /** The pull request opened or updated; null for a dry run or when there was nothing to push. */
   prNumber: import_zod18.z.number().int().nullable(),
@@ -9685,13 +9703,10 @@ var COLLECTED_TASK = { sheet: "Tradesheet", what: "Tick Collected (C or the date
 // src/permissions.ts
 var import_zod34 = require("zod");
 var PERMISSION_KEYS = [
-  "analytics.pricing",
-  "analytics.sales",
-  "analytics.orders",
-  "analytics.inventory",
-  "analytics.customers",
-  "analytics.chatbot",
-  "analytics.ops",
+  "analytics.market",
+  "analytics.trade",
+  "analytics.stock",
+  "assistant.usage",
   "admin.audit",
   // Whole pages. A role without the key neither sees the page in the menu nor gets its API calls answered.
   "page.dashboard",
@@ -9706,18 +9721,16 @@ var PERMISSION_KEYS = [
   "page.invoices",
   "page.tradesheets",
   "page.rules",
+  "page.assistant",
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   "feature.stock-levels"
 ];
 var PermissionKeySchema = import_zod34.z.enum(PERMISSION_KEYS);
 var PERMISSION_LABELS = {
-  "analytics.pricing": { group: "Analytics", label: "Pricing" },
-  "analytics.sales": { group: "Analytics", label: "Sales & margin" },
-  "analytics.orders": { group: "Analytics", label: "Orders" },
-  "analytics.inventory": { group: "Analytics", label: "Inventory" },
-  "analytics.customers": { group: "Analytics", label: "Customers & invoices" },
-  "analytics.chatbot": { group: "Analytics", label: "Chatbot" },
-  "analytics.ops": { group: "Analytics", label: "Ops" },
+  "analytics.market": { group: "Analytics", label: "Market data" },
+  "analytics.trade": { group: "Analytics", label: "Orders & finance" },
+  "analytics.stock": { group: "Analytics", label: "Stock" },
+  "assistant.usage": { group: "Assistant", label: "Assistant usage & cost" },
   "admin.audit": { group: "Admin", label: "Audit log (read)" },
   "page.dashboard": { group: "Pages", label: "Pricing workbook" },
   "page.inventory": { group: "Pages", label: "Inventory" },
@@ -9731,19 +9744,20 @@ var PERMISSION_LABELS = {
   "page.invoices": { group: "Pages", label: "Invoices" },
   "page.tradesheets": { group: "Pages", label: "Trade sheets" },
   "page.rules": { group: "Pages", label: "Rules" },
+  "page.assistant": { group: "Pages", label: "Assistant" },
   "feature.stock-levels": { group: "Features", label: "Stock levels in the pricing workbook" }
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
-var ALL_ANALYTICS = PERMISSION_KEYS.filter((k) => k.startsWith("analytics."));
 var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
 var DEFAULT_ROLE_PERMISSIONS = {
   ADMIN: PERMISSION_KEYS,
-  // Everything built but not yet released (inventory, analytics, orders, import, customers, invoices, trade sheets,
-  // rules, stock levels) starts admin-only: an admin turns it on for a role in Roles & permissions.
-  MANAGER: ["analytics.pricing", "analytics.sales", "analytics.orders", "analytics.inventory", "analytics.customers", ...EVERYONE_PAGES, "page.stocktake", "page.customer-orders"],
-  SALES: ["analytics.pricing", "analytics.orders", "analytics.inventory", ...EVERYONE_PAGES],
-  ACCOUNTING: ["analytics.sales", "analytics.customers", ...EVERYONE_PAGES],
-  AUDITOR: [...ALL_ANALYTICS, "admin.audit", ...EVERYONE_PAGES]
+  // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
+  // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
+  // Roles & permissions.
+  MANAGER: [...EVERYONE_PAGES, "page.stocktake", "page.customer-orders"],
+  SALES: [...EVERYONE_PAGES],
+  ACCOUNTING: [...EVERYONE_PAGES],
+  AUDITOR: ["admin.audit", ...EVERYONE_PAGES]
 };
 var KNOWN = new Set(PERMISSION_KEYS);
 function effectivePermissions(subject, presets, overrides, now) {
@@ -9760,7 +9774,7 @@ var PermissionListSchema = import_zod34.z.array(PermissionKeySchema);
 
 // src/analytics.schema.ts
 var import_zod35 = require("zod");
-var ANALYTICS_PRESETS = ["30d", "90d", "12m", "ytd"];
+var ANALYTICS_PRESETS = ["30d", "90d", "12m", "ytd", "month"];
 var AnalyticsPresetSchema = import_zod35.z.enum(ANALYTICS_PRESETS);
 var AnalyticsQuerySchema = import_zod35.z.object({
   preset: AnalyticsPresetSchema.default("90d")
@@ -9775,7 +9789,8 @@ function resolveAnalyticsPeriod(preset, today) {
     const lastDay = new Date(Date.UTC(yearAgo.getUTCFullYear(), yearAgo.getUTCMonth() + 1, 0)).getUTCDate();
     yearAgo.setUTCDate(Math.min(end.getUTCDate(), lastDay) + 1);
     start.setTime(yearAgo.getTime());
-  } else start.setUTCMonth(0, 1);
+  } else if (preset === "month") start.setUTCDate(1);
+  else start.setUTCMonth(0, 1);
   const days = Math.round((end.getTime() - start.getTime()) / 864e5) + 1;
   const prevEnd = new Date(start);
   prevEnd.setUTCDate(prevEnd.getUTCDate() - 1);
@@ -9789,6 +9804,16 @@ function resolveAnalyticsPeriod(preset, today) {
   };
 }
 var AiFeedbackRequestSchema = import_zod35.z.object({ helpful: import_zod35.z.boolean() });
+var QUOTE_LINK_DAYS = 7;
+var HELD_CUTOFF_SETTING_KEY = "analytics.heldCutoff";
+var DEFAULT_HELD_CUTOFF = "2026-07-01";
+var isRealIsoDate = (v) => {
+  const d = /* @__PURE__ */ new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+var HeldCutoffSchema = import_zod35.z.object({
+  date: import_zod35.z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD").refine(isRealIsoDate, "That is not a real date")
+});
 
 // src/people.schema.ts
 var import_zod36 = require("zod");
@@ -10065,6 +10090,7 @@ function parseViewAs(raw) {
   CustomerOrderSchema,
   CustomerOrderStatusEnum,
   CustomerProfileSchema,
+  DEFAULT_HELD_CUTOFF,
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema,
@@ -10102,10 +10128,12 @@ function parseViewAs(raw) {
   FetchSourceEnum,
   FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE,
+  HELD_CUTOFF_SETTING_KEY,
   HandoverSchema,
   HealthCheckSchema,
   HealthItemSchema,
   HealthStatusEnum,
+  HeldCutoffSchema,
   HistoricCloseQuerySchema,
   HistoricSpotSchema,
   HourlyStatsSchema,
@@ -10127,6 +10155,7 @@ function parseViewAs(raw) {
   ImportRowIssueCodeSchema,
   ImportRowIssueSchema,
   ImportTableSchemas,
+  IntradaySpotResponseSchema,
   InventoryBarRowSchema,
   InventoryBarsQuerySchema,
   InventoryBarsResponseSchema,
@@ -10268,6 +10297,7 @@ function parseViewAs(raw) {
   ProfitAnalysisMissingFieldEnum,
   ProfitAnalysisRequestSchema,
   ProfitAnalysisResponseSchema,
+  QUOTE_LINK_DAYS,
   QUOTE_PLACEHOLDERS,
   QuoteRowSchema,
   RECORD_PAGE_MAX,

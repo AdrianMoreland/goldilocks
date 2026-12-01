@@ -4,7 +4,7 @@ import { z } from 'zod';
  * Analytics: one route per tab, each behind its own permission. Every route takes the same period and returns
  * the period it used plus the previous period of the same length, so KPI tiles can show the change.
  */
-export const ANALYTICS_PRESETS = ['30d', '90d', '12m', 'ytd'] as const;
+export const ANALYTICS_PRESETS = ['30d', '90d', '12m', 'ytd', 'month'] as const;
 export const AnalyticsPresetSchema = z.enum(ANALYTICS_PRESETS);
 export type AnalyticsPreset = z.infer<typeof AnalyticsPresetSchema>;
 
@@ -36,7 +36,8 @@ export function resolveAnalyticsPeriod(preset: AnalyticsPreset, today: string): 
     const lastDay = new Date(Date.UTC(yearAgo.getUTCFullYear(), yearAgo.getUTCMonth() + 1, 0)).getUTCDate();
     yearAgo.setUTCDate(Math.min(end.getUTCDate(), lastDay) + 1);
     start.setTime(yearAgo.getTime());
-  } else start.setUTCMonth(0, 1);
+  } else if (preset === 'month') start.setUTCDate(1);
+  else start.setUTCMonth(0, 1);
   const days = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
   const prevEnd = new Date(start);
   prevEnd.setUTCDate(prevEnd.getUTCDate() - 1);
@@ -173,3 +174,98 @@ export interface OpsAnalytics extends AnalyticsBase {
 
 export const AiFeedbackRequestSchema = z.object({ helpful: z.boolean() });
 export type AiFeedbackRequest = z.infer<typeof AiFeedbackRequestSchema>;
+
+/** One tradesheet figure set; every money chart is built from rows of these. */
+export interface MoneyFigures {
+  /** Sum of profit on every trade that has one. */
+  profit: number;
+  /** Receipts on trades marked invoiced. */
+  invoiced: number;
+  /** The tradesheet receipt column, every trade. */
+  receipts: number;
+  costs: number;
+  vat: number;
+  hedging: number;
+  /** Receipts on paid trades with no cost yet (hedged, waiting for a P-line). */
+  notCosted: number;
+  /** Margin = marginProfit ÷ marginReceipts (trades with both). */
+  marginProfit: number;
+  marginReceipts: number;
+}
+
+export interface MoneyAnalytics extends AnalyticsBase {
+  /** Per month × branch × metal over the period; the client sums what the filters keep. */
+  months: ({ month: string; branch: string; metal: AnalyticsMetal } & MoneyFigures)[];
+  /** The current month by day × branch × metal, whatever the period (Money by month's By day view). */
+  days: ({ day: string; branch: string; metal: AnalyticsMetal } & MoneyFigures)[];
+  /** Per day over the period, for the Profit ↔ Invoiced calendar. */
+  calendar: { day: string; profit: number; invoiced: number }[];
+  /** weight is fine grams from the catalogue (null when the sheet row isn't matched to a product); category BAR or COIN. */
+  products: {
+    product: string;
+    metal: AnalyticsMetal;
+    weight: number | null;
+    category: string | null;
+    trades: number;
+    qty: number;
+    receipts: number;
+    profit: number;
+    marginProfit: number;
+    marginReceipts: number;
+  }[];
+  /** Quote episodes by the month they started (see QUOTE_LINK_DAYS). */
+  quotes: { month: string; quotes: number; converted: number; open: number }[];
+  /** Invoiced sheet rows against the books (every Zoho invoice and BC sale), by month. */
+  books: {
+    month: string;
+    matched: number;
+    sheetOnly: number;
+    booksOnly: number;
+    matchedRows: number;
+    sheetOnlyRows: number;
+    booksOnlyDocs: number;
+  }[];
+  topCustomers: LabelValue[];
+  invoiceStatus: LabelValue[];
+  invoicesUntil: string | null;
+  branches: string[];
+}
+
+/** Days that link a quote to a later payment, and merge re-quotes for the same customer. */
+export const QUOTE_LINK_DAYS = 7;
+
+export interface StockExtraAnalytics extends AnalyticsBase {
+  /** Paid, not-collected trades per trade date (all dates); the client applies the cut-off and buckets. */
+  held: { day: string; trades: number; receipts: number }[];
+  /** Live stock by line description, for valuing the stock at today's spot (the weight is in the variant: 1oz, 1/10oz, 100g, 1kg). */
+  lines: { metal: string; kind: string; family: string; variant: string; qty: number }[];
+  /** Premium actually charged on invoiced gold sales, weekly median: (receipt − VAT) ÷ (qty × spot × fine oz) − 1. */
+  premiumCharged: { week: string; metal: AnalyticsMetal; median: number; trades: number }[];
+  /** Trade states per month over the period, for the 100% bar view. */
+  statesByMonth: { month: string; state: string; trades: number }[];
+  today: string;
+}
+
+export interface TokenAnalytics extends AnalyticsBase {
+  /** input is every input token, cachedInput the part of it served from the prompt cache (never add the two). */
+  byDay: { day: string; input: number; cachedInput: number; output: number; costUsd: number }[];
+  costUsd: number;
+  questions: number;
+}
+
+/** The first day whose held stock the analytics pages count; set by an admin as a company setting. */
+export const HELD_CUTOFF_SETTING_KEY = 'analytics.heldCutoff';
+export const DEFAULT_HELD_CUTOFF = '2026-07-01';
+
+const isRealIsoDate = (v: string) => {
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+
+export const HeldCutoffSchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the form YYYY-MM-DD')
+    .refine(isRealIsoDate, 'That is not a real date'),
+});
+export type HeldCutoff = z.infer<typeof HeldCutoffSchema>;

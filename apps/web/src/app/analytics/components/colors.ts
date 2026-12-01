@@ -6,3 +6,6 @@ export const METAL_COLOR: Record<string, string> = {
     PLATINUM: "var(--metal-platinum)",
     PALLADIUM: "var(--metal-palladium)",
 }
+
+/** The blue used for Dublin among the branches, quotes among the trade states and ordered among the order statuses. */
+export const BLUE = "#2a78d6"

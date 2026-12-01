@@ -59,7 +59,7 @@ function setup(
                 }) =>
                     (
                         opts.presets ?? [
-                            { role: 'SALES', key: 'analytics.pricing' },
+                            { role: 'SALES', key: 'analytics.market' },
                         ]
                     ).find(
                         (p) =>
@@ -73,7 +73,7 @@ function setup(
                 .fn()
                 .mockResolvedValue(
                     opts.presets ?? [
-                        { role: 'SALES', key: 'analytics.pricing' },
+                        { role: 'SALES', key: 'analytics.market' },
                     ],
                 ),
             deleteMany: jest.fn(),
@@ -179,7 +179,7 @@ describe('PeopleService.setOverrides', () => {
             target: user({
                 permissionOverrides: [
                     {
-                        key: 'analytics.sales',
+                        key: 'analytics.trade',
                         granted: false,
                         expiresAt: null,
                         reason: 'old',
@@ -193,9 +193,9 @@ describe('PeopleService.setOverrides', () => {
             'u1',
             {
                 overrides: [
-                    { key: 'analytics.sales', granted: false, expiresAt: null },
+                    { key: 'analytics.trade', granted: false, expiresAt: null },
                     {
-                        key: 'analytics.ops',
+                        key: 'analytics.stock',
                         granted: true,
                         expiresAt: '2026-12-12T00:00:00.000Z',
                     },
@@ -206,14 +206,14 @@ describe('PeopleService.setOverrides', () => {
         );
         expect(tx.userPermissionOverride.upsert).toHaveBeenCalledTimes(1);
         expect(tx.userPermissionOverride.upsert.mock.calls[0][0].where).toEqual(
-            { userId_key: { userId: 'u1', key: 'analytics.ops' } },
+            { userId_key: { userId: 'u1', key: 'analytics.stock' } },
         );
         expect(tx.userPermissionOverride.deleteMany).not.toHaveBeenCalled();
         expect(audit.record).toHaveBeenCalledTimes(1);
         expect(audit.record).toHaveBeenCalledWith(
             'boss@merrion.ie',
             'permission',
-            'sam@merrion.ie: analytics.ops none → grant until 2026-12-12 (reason: cover for Pat)',
+            'sam@merrion.ie: analytics.stock none → grant until 2026-12-12 (reason: cover for Pat)',
             tx,
         );
     });
@@ -223,7 +223,7 @@ describe('PeopleService.setOverrides', () => {
             target: user({
                 permissionOverrides: [
                     {
-                        key: 'analytics.ops',
+                        key: 'analytics.stock',
                         granted: true,
                         expiresAt: null,
                         reason: 'r',
@@ -239,7 +239,7 @@ describe('PeopleService.setOverrides', () => {
             ADMIN,
         );
         expect(tx.userPermissionOverride.deleteMany).toHaveBeenCalledWith({
-            where: { userId: 'u1', key: 'analytics.ops' },
+            where: { userId: 'u1', key: 'analytics.stock' },
         });
     });
 });
@@ -247,13 +247,13 @@ describe('PeopleService.setOverrides', () => {
 describe('PeopleService.setMatrix', () => {
     it('applies only the toggled cells, audits each and clears the presets cache', async () => {
         const { service, tx, audit, redis } = setup({
-            presets: [{ role: 'SALES', key: 'analytics.pricing' }],
+            presets: [{ role: 'SALES', key: 'analytics.market' }],
         });
         await service.setMatrix(
             {
                 changes: [
-                    { role: 'SALES', key: 'analytics.ops', granted: true },
-                    { role: 'SALES', key: 'analytics.pricing', granted: true },
+                    { role: 'SALES', key: 'analytics.stock', granted: true },
+                    { role: 'SALES', key: 'analytics.market', granted: true },
                 ],
                 reason: 'ops cover',
             },
@@ -261,13 +261,13 @@ describe('PeopleService.setMatrix', () => {
         );
         expect(tx.rolePermission.create).toHaveBeenCalledTimes(1);
         expect(tx.rolePermission.create).toHaveBeenCalledWith({
-            data: { role: 'SALES', key: 'analytics.ops' },
+            data: { role: 'SALES', key: 'analytics.stock' },
         });
         expect(audit.record).toHaveBeenCalledTimes(1);
         expect(audit.record).toHaveBeenCalledWith(
             'boss@merrion.ie',
             'permission',
-            'SALES: analytics.ops granted (reason: ops cover)',
+            'SALES: analytics.stock granted (reason: ops cover)',
             tx,
         );
         expect(redis.del).toHaveBeenCalledWith('permissions:role-presets');
@@ -278,7 +278,7 @@ describe('PeopleService.setMatrix', () => {
         await service.setMatrix(
             {
                 changes: [
-                    { role: 'ADMIN', key: 'analytics.ops', granted: false },
+                    { role: 'ADMIN', key: 'analytics.stock', granted: false },
                 ],
                 reason: 'tidy',
             },

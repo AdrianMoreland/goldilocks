@@ -1798,6 +1798,7 @@ export declare class ResolveSheetApplicationRequestDto extends ResolveSheetAppli
 }
 declare const AnalyticsQueryDto_base: import("nestjs-zod").ZodDto<import("zod").ZodObject<{
     preset: import("zod").ZodDefault<import("zod").ZodEnum<{
+        month: "month";
         "30d": "30d";
         "90d": "90d";
         "12m": "12m";
@@ -1829,13 +1830,10 @@ export declare class UpdateUserRequestDto extends UpdateUserRequestDto_base {
 declare const SetOverridesRequestDto_base: import("nestjs-zod").ZodDto<import("zod").ZodObject<{
     overrides: import("zod").ZodArray<import("zod").ZodObject<{
         key: import("zod").ZodEnum<{
-            "analytics.pricing": "analytics.pricing";
-            "analytics.sales": "analytics.sales";
-            "analytics.orders": "analytics.orders";
-            "analytics.inventory": "analytics.inventory";
-            "analytics.customers": "analytics.customers";
-            "analytics.chatbot": "analytics.chatbot";
-            "analytics.ops": "analytics.ops";
+            "analytics.market": "analytics.market";
+            "analytics.trade": "analytics.trade";
+            "analytics.stock": "analytics.stock";
+            "assistant.usage": "assistant.usage";
             "admin.audit": "admin.audit";
             "page.dashboard": "page.dashboard";
             "page.inventory": "page.inventory";
@@ -1849,6 +1847,8 @@ declare const SetOverridesRequestDto_base: import("nestjs-zod").ZodDto<import("z
             "page.invoices": "page.invoices";
             "page.tradesheets": "page.tradesheets";
             "page.rules": "page.rules";
+            "page.assistant": "page.assistant";
+            "feature.stock-levels": "feature.stock-levels";
         }>;
         granted: import("zod").ZodBoolean;
         expiresAt: import("zod").ZodNullable<import("zod").ZodString>;
@@ -1867,13 +1867,10 @@ declare const UpdatePermissionMatrixRequestDto_base: import("nestjs-zod").ZodDto
             AUDITOR: "AUDITOR";
         }>;
         key: import("zod").ZodEnum<{
-            "analytics.pricing": "analytics.pricing";
-            "analytics.sales": "analytics.sales";
-            "analytics.orders": "analytics.orders";
-            "analytics.inventory": "analytics.inventory";
-            "analytics.customers": "analytics.customers";
-            "analytics.chatbot": "analytics.chatbot";
-            "analytics.ops": "analytics.ops";
+            "analytics.market": "analytics.market";
+            "analytics.trade": "analytics.trade";
+            "analytics.stock": "analytics.stock";
+            "assistant.usage": "assistant.usage";
             "admin.audit": "admin.audit";
             "page.dashboard": "page.dashboard";
             "page.inventory": "page.inventory";
@@ -1887,6 +1884,8 @@ declare const UpdatePermissionMatrixRequestDto_base: import("nestjs-zod").ZodDto
             "page.invoices": "page.invoices";
             "page.tradesheets": "page.tradesheets";
             "page.rules": "page.rules";
+            "page.assistant": "page.assistant";
+            "feature.stock-levels": "feature.stock-levels";
         }>;
         granted: import("zod").ZodBoolean;
     }, import("zod/v4/core").$strip>>;
@@ -1948,6 +1947,11 @@ declare const MarkNotificationsReadDto_base: import("nestjs-zod").ZodDto<import(
     ids: import("zod").ZodOptional<import("zod").ZodArray<import("zod").ZodNumber>>;
 }, import("zod/v4/core").$strip>, false>;
 export declare class MarkNotificationsReadDto extends MarkNotificationsReadDto_base {
+}
+declare const HeldCutoffDto_base: import("nestjs-zod").ZodDto<import("zod").ZodObject<{
+    date: import("zod").ZodString;
+}, import("zod/v4/core").$strip>, false>;
+export declare class HeldCutoffDto extends HeldCutoffDto_base {
 }
 export {};
 //# sourceMappingURL=dtos.d.ts.map

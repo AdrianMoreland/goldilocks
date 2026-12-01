@@ -8,17 +8,17 @@ import {
 
 describe('diffPermissionMatrix', () => {
   it('lists each cell that changed, as granted or removed, roles in their usual order', () => {
-    const before = { ADMIN: [], MANAGER: ['analytics.sales'], SALES: ['analytics.pricing'], ACCOUNTING: [], AUDITOR: [] } as const;
-    const after = { ADMIN: [], MANAGER: [], SALES: ['analytics.pricing', 'analytics.ops'], ACCOUNTING: [], AUDITOR: [] } as const;
+    const before = { ADMIN: [], MANAGER: ['analytics.trade'], SALES: ['analytics.market'], ACCOUNTING: [], AUDITOR: [] } as const;
+    const after = { ADMIN: [], MANAGER: [], SALES: ['analytics.market', 'analytics.stock'], ACCOUNTING: [], AUDITOR: [] } as const;
     expect(diffPermissionMatrix(before, after)).toEqual([
-      { role: 'MANAGER', key: 'analytics.sales', granted: false },
-      { role: 'SALES', key: 'analytics.ops', granted: true },
+      { role: 'MANAGER', key: 'analytics.trade', granted: false },
+      { role: 'SALES', key: 'analytics.stock', granted: true },
     ]);
   });
 
   it('is empty when nothing changed, whatever the order of keys', () => {
-    const m = { ADMIN: [], MANAGER: ['analytics.sales', 'analytics.orders'], SALES: [], ACCOUNTING: [], AUDITOR: [] } as const;
-    const same = { ...m, MANAGER: ['analytics.orders', 'analytics.sales'] } as const;
+    const m = { ADMIN: [], MANAGER: ['analytics.trade', 'analytics.stock'], SALES: [], ACCOUNTING: [], AUDITOR: [] } as const;
+    const same = { ...m, MANAGER: ['analytics.stock', 'analytics.trade'] } as const;
     expect(diffPermissionMatrix(m, same)).toEqual([]);
   });
 });
@@ -41,24 +41,24 @@ describe('diffUserChanges', () => {
 describe('diffOverrides', () => {
   it('describes added, changed and removed overrides', () => {
     const before = [
-      { key: 'analytics.ops' as const, granted: true, expiresAt: null },
-      { key: 'analytics.sales' as const, granted: false, expiresAt: null },
+      { key: 'analytics.stock' as const, granted: true, expiresAt: null },
+      { key: 'analytics.trade' as const, granted: false, expiresAt: null },
     ];
     const after = [
-      { key: 'analytics.ops' as const, granted: true, expiresAt: '2026-12-12T00:00:00.000Z' },
-      { key: 'analytics.chatbot' as const, granted: true, expiresAt: null },
+      { key: 'analytics.stock' as const, granted: true, expiresAt: '2026-12-12T00:00:00.000Z' },
+      { key: 'assistant.usage' as const, granted: true, expiresAt: null },
     ];
     expect(diffOverrides(before, after)).toEqual([
-      { key: 'analytics.chatbot', from: null, to: 'grant' },
-      { key: 'analytics.ops', from: 'grant', to: 'grant until 2026-12-12' },
-      { key: 'analytics.sales', from: 'remove', to: null },
+      { key: 'analytics.stock', from: 'grant', to: 'grant until 2026-12-12' },
+      { key: 'analytics.trade', from: 'remove', to: null },
+      { key: 'assistant.usage', from: null, to: 'grant' },
     ]);
   });
 });
 
 describe('diffOverrides on the time of day', () => {
   it('sees a change in the expiry time even on the same date', () => {
-    const at = (iso: string) => [{ key: 'analytics.ops' as const, granted: true, expiresAt: iso }];
+    const at = (iso: string) => [{ key: 'analytics.stock' as const, granted: true, expiresAt: iso }];
     expect(diffOverrides(at('2026-12-12T00:00:00.000Z'), at('2026-12-12T18:00:00.000Z'))).toHaveLength(1);
     expect(diffOverrides(at('2026-12-12T18:00:00Z'), at('2026-12-12T18:00:00.000Z'))).toHaveLength(0);
   });
