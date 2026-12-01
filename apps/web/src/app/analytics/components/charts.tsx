@@ -167,19 +167,25 @@ export function Donut({
     center,
     sub,
     format = (n) => String(n),
+    colors,
+    size,
 }: {
     data: { label: string; value: number }[]
     center: string
     sub: string
     format?: (n: number) => string
+    /** One colour per label, for categories that must be told apart (states, statuses); otherwise one hue in steps. */
+    colors?: Record<string, string>
+    /** Fixed width and height in px; without it the chart sizes itself (and can end up small inside a wide card). */
+    size?: number
 }) {
     const sorted = [...data].sort((a, b) => b.value - a.value)
     const slices = sorted.length > 5 ? [...sorted.slice(0, 4), { label: "Other", value: sorted.slice(4).reduce((a, d) => a + d.value, 0) }] : sorted
     // One hue in steps (sequential), so slices never borrow the reserved Price, Buyback or status colours.
-    const shade = (i: number) => `color-mix(in oklab, var(--sequential) ${100 - i * 18}%, var(--card))`
+    const shade = (i: number) => colors?.[slices[i]?.label] ?? `color-mix(in oklab, var(--sequential) ${100 - i * 18}%, var(--card))`
     const config: ChartConfig = Object.fromEntries(slices.map((s, i) => [s.label, { label: s.label, color: shade(i) }]))
     return (
-        <ChartContainer config={config} className="mx-auto aspect-square h-56">
+        <ChartContainer config={config} className="mx-auto aspect-square h-56" style={size ? { width: size, height: size + 40, aspectRatio: "auto" } : undefined}>
             <PieChart>
                 <ChartTooltip content={<ChartTooltipContent nameKey="label" valueFormatter={(v) => format(Number(v))} />} />
                 <Pie data={slices} dataKey="value" nameKey="label" innerRadius="62%" outerRadius="92%" stroke="var(--card)" strokeWidth={2}>
@@ -257,10 +263,10 @@ function labelNudges(ends: { key: string; value: number }[], plotHeight: number)
 }
 
 /** Part of a whole in two levels (metal, then product family), sized by pieces. */
-export function TreeMap({ data, format }: { data: { group: string; name: string; value: number; color: string }[]; format: (n: number) => string }) {
+export function TreeMap({ data, format, onSelect, selected }: { data: { group: string; name: string; value: number; color: string; id?: string }[]; format: (n: number) => string; onSelect?: (id: string) => void; selected?: string | null }) {
     const groups = [...new Set(data.map((d) => d.group))].map((g) => ({
         name: g,
-        children: data.filter((d) => d.group === g).map((d) => ({ name: d.name, value: d.value, fill: d.color, group: g })),
+        children: data.filter((d) => d.group === g).map((d) => ({ name: d.name, value: d.value, fill: d.color, group: g, id: d.id ?? `${g}|${d.name}` })),
     }))
     const config: ChartConfig = {}
     return (
@@ -270,7 +276,8 @@ export function TreeMap({ data, format }: { data: { group: string; name: string;
                 dataKey="value"
                 stroke="var(--card)"
                 isAnimationActive={false}
-                content={<TreeCell />}
+                content={<TreeCell clickable={Boolean(onSelect)} selected={selected} />}
+                onClick={onSelect ? (node: { id?: string; depth?: number }) => node?.depth === 2 && node.id && onSelect(node.id) : undefined}
             >
                 <ChartTooltip
                     content={({ active, payload }) => {
@@ -289,14 +296,15 @@ export function TreeMap({ data, format }: { data: { group: string; name: string;
     )
 }
 
-function TreeCell(props: { x?: number; y?: number; width?: number; height?: number; name?: string; fill?: string; depth?: number }) {
-    const { x = 0, y = 0, width = 0, height = 0, name, fill, depth } = props
+function TreeCell(props: { x?: number; y?: number; width?: number; height?: number; name?: string; id?: string; fill?: string; depth?: number; clickable?: boolean; selected?: string | null }) {
+    const { x = 0, y = 0, width = 0, height = 0, name, id, fill, depth, clickable, selected } = props
     if (depth !== 2) return null
+    const on = selected != null && selected === id
     return (
-        <g>
-            <rect x={x} y={y} width={width} height={height} rx={4} fill={fill} stroke="var(--card)" strokeWidth={2} />
+        <g style={clickable ? { cursor: "pointer" } : undefined}>
+            <rect x={x} y={y} width={width} height={height} rx={4} fill={fill} stroke={on ? "var(--foreground)" : "var(--card)"} strokeWidth={on ? 3 : 2} fillOpacity={selected && !on ? 0.55 : 1} />
             {width > 70 && height > 22 && (
-                <text x={x + 6} y={y + 16} className="fill-foreground text-xs font-medium">
+                <text x={x + 6} y={y + 16} className="text-xs font-medium" style={{ fill: "oklch(0.16 0 0)", stroke: "none" }}>
                     {name}
                 </text>
             )}

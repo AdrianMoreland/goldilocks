@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { formatKpi, kpiChange, PRESET_LABEL } from "../format"
+import { formatKpi, kpiChange, LEGACY_PRESETS, PRESET_LABEL } from "../format"
 
 export function KpiRow({ kpis }: { kpis: AnalyticsKpi[] }) {
     return (
@@ -92,7 +92,7 @@ export function TabSkeleton() {
 }
 
 
-export function PeriodPicker({ value, onChange }: { value: AnalyticsPreset; onChange: (p: AnalyticsPreset) => void }) {
+export function PeriodPicker({ value, onChange, options = LEGACY_PRESETS }: { value: AnalyticsPreset; onChange: (p: AnalyticsPreset) => void; options?: AnalyticsPreset[] }) {
     return (
         <ToggleGroup
             type="single"
@@ -102,7 +102,7 @@ export function PeriodPicker({ value, onChange }: { value: AnalyticsPreset; onCh
             onValueChange={(v) => v && onChange(v as AnalyticsPreset)}
             aria-label="Period"
         >
-            {(Object.keys(PRESET_LABEL) as AnalyticsPreset[]).map((p) => (
+            {options.map((p) => (
                 <ToggleGroupItem key={p} value={p} className="flex-none px-3 text-xs">
                     {PRESET_LABEL[p]}
                 </ToggleGroupItem>

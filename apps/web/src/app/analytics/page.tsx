@@ -14,6 +14,8 @@ import { OpsTab } from "./tabs/ops-tab"
 import { OrdersTab } from "./tabs/orders-tab"
 import { PricingTab } from "./tabs/pricing-tab"
 import { SalesTab } from "./tabs/sales-tab"
+import { useRedesign } from "@/replica/mode"
+import { AnalyticsRedesign } from "./redesign"
 
 const TABS: { id: string; label: string; permission: PermissionKey; adminOnly?: boolean; Body: (p: { preset: AnalyticsPreset }) => React.ReactNode }[] = [
     { id: "pricing", label: "Pricing", permission: "analytics.market", Body: PricingTab },
@@ -37,6 +39,10 @@ const readTab = () => {
 
 /** Analytics: one tab per question area, each shown only to people who hold its permission (the API enforces the same). */
 export default function AnalyticsPage() {
+    return useRedesign() ? <AnalyticsRedesign /> : <AnalyticsCurrent />
+}
+
+function AnalyticsCurrent() {
     const permissions = useMyPermissions()
     const { user, isAdmin } = useAuth()
     const [chosen, setChosen] = useState<string | null>(readTab)
