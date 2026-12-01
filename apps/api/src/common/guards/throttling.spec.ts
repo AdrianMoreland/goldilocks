@@ -13,6 +13,7 @@ import { AuthService } from '../../modules/auth/auth.service';
 import { RequestMetricsService } from '../../modules/request-metrics/request-metrics.service';
 import { MarketDataController } from '../../modules/market-data/market-data.controller';
 import { MarketDataService } from '../../modules/market-data/market-data.service';
+import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
 
 /** Same shape as AppModule: JwtAuthGuard, RolesGuard, then the throttler, so it can key on the user. */
 describe('rate limiting', () => {
@@ -48,6 +49,7 @@ describe('rate limiting', () => {
                 { provide: APP_PIPE, useClass: ZodValidationPipe },
                 { provide: AuthService, useValue: authService },
                 { provide: MarketDataService, useValue: marketData },
+                { provide: IntradaySpotService, useValue: {} },
                 {
                     provide: RequestMetricsService,
                     useValue: { recordLogin: jest.fn() },
