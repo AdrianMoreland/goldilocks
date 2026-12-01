@@ -1,4 +1,7 @@
-import { RequiresPermission } from '../../common/decorators/permission.decorator';
+import {
+    RequiresAnyPermission,
+    RequiresPermission,
+} from '../../common/decorators/permission.decorator';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import {
@@ -40,6 +43,7 @@ export class MarketDataController {
             'Every stored point since midnight Dublin time, for each metal, oldest first.',
     })
     @Get('intraday')
+    @RequiresAnyPermission('page.dashboard', 'analytics.market')
     async getIntraday() {
         return this.intraday.today();
     }

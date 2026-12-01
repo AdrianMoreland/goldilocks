@@ -1,7 +1,10 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { PermissionKey } from '@goldilocks/shared-types';
-import { RequiresPermission } from '../decorators/permission.decorator';
+import {
+    RequiresAnyPermission,
+    RequiresPermission,
+} from '../decorators/permission.decorator';
 import { PermissionGuard } from './permission.guard';
 
 @RequiresPermission('analytics.stock')
@@ -18,6 +21,24 @@ class MixedController {
 
     @RequiresPermission('analytics.market')
     pricing() {
+        return [];
+    }
+}
+
+@RequiresPermission('page.dashboard')
+class EitherController {
+    @RequiresAnyPermission('page.dashboard', 'analytics.market')
+    intraday() {
+        return [];
+    }
+
+    @RequiresAnyPermission('page.dashboard', 'analytics.market')
+    @RequiresPermission('analytics.stock')
+    both() {
+        return [];
+    }
+
+    plain() {
         return [];
     }
 }
@@ -86,5 +107,49 @@ describe('PermissionGuard', () => {
         await expect(
             guard.canActivate(contextFor(OpsController, 'summary', undefined)),
         ).rejects.toThrow(ForbiddenException);
+    });
+
+    describe('any-of routes', () => {
+        const run = (held: PermissionKey[], method: string) =>
+            guardHolding(held).guard.canActivate(
+                contextFor(EitherController, method, { id: 'u1' }),
+            );
+
+        it('lets in someone who holds only the first key', async () => {
+            await expect(run(['page.dashboard'], 'intraday')).resolves.toBe(
+                true,
+            );
+        });
+
+        it('lets in someone who holds only the second key, despite the class-level key', async () => {
+            await expect(run(['analytics.market'], 'intraday')).resolves.toBe(
+                true,
+            );
+        });
+
+        it('refuses someone who holds neither', async () => {
+            await expect(run(['analytics.trade'], 'intraday')).rejects.toThrow(
+                new ForbiddenException('Insufficient permissions'),
+            );
+            await expect(run([], 'intraday')).rejects.toThrow(
+                ForbiddenException,
+            );
+        });
+
+        it('still requires the route’s own all-of keys', async () => {
+            await expect(run(['analytics.market'], 'both')).rejects.toThrow(
+                ForbiddenException,
+            );
+            await expect(
+                run(['analytics.market', 'analytics.stock'], 'both'),
+            ).resolves.toBe(true);
+        });
+
+        it('keeps the class-level key for routes that are not any-of', async () => {
+            await expect(run(['analytics.market'], 'plain')).rejects.toThrow(
+                ForbiddenException,
+            );
+            await expect(run(['page.dashboard'], 'plain')).resolves.toBe(true);
+        });
     });
 });
