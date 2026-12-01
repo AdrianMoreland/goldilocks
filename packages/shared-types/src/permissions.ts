@@ -26,6 +26,7 @@ export const PERMISSION_KEYS = [
   'page.invoices',
   'page.tradesheets',
   'page.rules',
+  'page.assistant',
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   'feature.stock-levels',
 ] as const;
@@ -53,6 +54,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'page.invoices': { group: 'Pages', label: 'Invoices' },
   'page.tradesheets': { group: 'Pages', label: 'Trade sheets' },
   'page.rules': { group: 'Pages', label: 'Rules' },
+  'page.assistant': { group: 'Pages', label: 'Assistant' },
   'feature.stock-levels': { group: 'Features', label: 'Stock levels in the pricing workbook' },
 };
 

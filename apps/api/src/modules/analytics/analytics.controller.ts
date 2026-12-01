@@ -15,7 +15,10 @@ import type {
 } from '@goldilocks/shared-types';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { RequiresPermission } from '../../common/decorators/permission.decorator';
+import {
+    RequiresAnyPermission,
+    RequiresPermission,
+} from '../../common/decorators/permission.decorator';
 import type { RequestWithUser } from '../../common/guards/jwt-auth.guard';
 import { AnalyticsQueryDto, HeldCutoffDto } from '../../common/dto/dtos';
 import { AnalyticsService } from './analytics.service';
@@ -105,7 +108,9 @@ export class AnalyticsController {
     }
 
     @Get('stock-extra')
-    @RequiresPermission('analytics.trade')
+    // The Market, Trade and Stock tabs all read it. "Any of" replaces the class's page key, so it is set again here.
+    @RequiresPermission('page.analytics')
+    @RequiresAnyPermission('analytics.trade', 'analytics.market', 'analytics.stock')
     @ApiOperation({
         summary: 'Stock & orders: goods held for customers, states per month',
     })

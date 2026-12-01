@@ -67,3 +67,8 @@ ON CONFLICT ("userId", "key") DO NOTHING;
 DELETE FROM "user_permission_overrides" WHERE "key" IN (SELECT "old_key" FROM "_permission_key_map");
 
 DROP TABLE "_permission_key_map";
+
+-- The Assistant page starts admin-only, like every new page: only ADMIN gets a row.
+INSERT INTO "role_permissions" ("role", "key", "updatedAt")
+VALUES ('ADMIN'::"UserRole", 'page.assistant', CURRENT_TIMESTAMP)
+ON CONFLICT ("role", "key") DO NOTHING;

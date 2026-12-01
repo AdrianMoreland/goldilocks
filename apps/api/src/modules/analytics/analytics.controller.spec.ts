@@ -1,4 +1,7 @@
-import { PERMISSION_KEY } from '../../common/decorators/permission.decorator';
+import {
+    ANY_PERMISSION_KEY,
+    PERMISSION_KEY,
+} from '../../common/decorators/permission.decorator';
 import { AnalyticsController } from './analytics.controller';
 
 const proto = AnalyticsController.prototype as unknown as Record<
@@ -19,7 +22,6 @@ describe('AnalyticsController permissions', () => {
         ['inventory', 'analytics.stock'],
         ['ai', 'assistant.usage'],
         ['money', 'analytics.trade'],
-        ['stockExtra', 'analytics.trade'],
         ['tokens', 'assistant.usage'],
         ['getHeldCutoff', 'analytics.trade'],
     ])('%s needs %s', (route, key) => {
@@ -29,5 +31,12 @@ describe('AnalyticsController permissions', () => {
     it.each(['ops', 'saveHeldCutoff'])('%s is admin-only', (route) => {
         expect(rolesOf(route)).toEqual(['admin']);
         expect(permissionOf(route)).toBeUndefined();
+    });
+
+    it('stockExtra is readable with any of trade, market or stock, and still needs the Analytics page', () => {
+        expect(
+            Reflect.getMetadata(ANY_PERMISSION_KEY, proto['stockExtra']),
+        ).toEqual(['analytics.trade', 'analytics.market', 'analytics.stock']);
+        expect(permissionOf('stockExtra')).toEqual('page.analytics');
     });
 });

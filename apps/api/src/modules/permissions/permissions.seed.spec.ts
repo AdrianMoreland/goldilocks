@@ -23,6 +23,14 @@ const keyMap = () =>
         ].map((m) => [m[1], m[2] ?? null] as const),
     );
 
+/** Keys the analytics migration adds after the merge: only ADMIN gets a row (new pages start admin-only). */
+const addedKeys = () =>
+    [
+        ...migration('20261201120000_analytics_permission_keys').matchAll(
+            /VALUES \('([A-Z]+)'::"UserRole", '([a-z.-]+)', CURRENT_TIMESTAMP\)\s+ON CONFLICT \("role", "key"\) DO NOTHING/g,
+        ),
+    ].map((m) => `${m[1]}:${m[2]}`);
+
 const MERGED_KEYS = new Set([
     'analytics.market',
     'analytics.trade',
@@ -39,6 +47,7 @@ describe('role preset seed', () => {
             ),
             ...seeded(migration('20261122120000_page_permissions')),
             ...seeded(migration('20261123120000_stock_levels_feature')),
+            ...addedKeys(),
         ]
             .map((row) => {
                 const [role, key] = row.split(':');
@@ -55,6 +64,10 @@ describe('role preset seed', () => {
             .flatMap(([role, keys]) => keys.map((k) => `${role}:${k}`))
             .sort();
         expect([...new Set(actual)].sort()).toEqual(expected);
+    });
+
+    it('adds the Assistant page for ADMIN only, and idempotently', () => {
+        expect(addedKeys()).toEqual(['ADMIN:page.assistant']);
     });
 
     it('writes only ADMIN rows for the merged keys, and deletes the other roles’ rows', () => {
