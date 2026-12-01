@@ -64,5 +64,21 @@ export const HistoricCloseQuerySchema = z.object({
 });
 export type HistoricCloseQuery = z.infer<typeof HistoricCloseQuerySchema>;
 
+/** Today's stored spot points since Dublin midnight: the chart's 1D range. */
+export const IntradaySpotResponseSchema = z.object({
+  /** Midnight in Dublin, as an ISO instant. */
+  since: z.iso.datetime(),
+  /** Fewest points a metal needs for the 1D range to be offered. */
+  minPoints: z.number().int().nonnegative(),
+  points: z.array(
+    z.object({
+      metalType: MetalTypeEnum,
+      priceEur: z.number(),
+      timestamp: z.iso.datetime(),
+    }),
+  ),
+});
+export type IntradaySpotResponse = z.infer<typeof IntradaySpotResponseSchema>;
+
 export type MarketDataResponse = z.infer<typeof MarketDataResponseSchema>;
 export type RefreshResponse = z.infer<typeof RefreshResponseSchema>;

@@ -4,6 +4,8 @@ export const queryKeys = {
     // Spot prices + products + historic data, fetched as one consistent snapshot from GET /market-data.
     marketData: {
         all: ['market-data'] as const,
+        // Today's points since Dublin midnight, behind the chart's 1D range.
+        intraday: ['market-data', 'intraday'] as const,
     },
     // GET /market-data/spot-status: the light 2-minute poll behind the price status.
     spotStatus: ['spot-status'] as const,
