@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { ArrowUp, Loader2, MessageSquarePlus, Sparkles } from "lucide-react"
-import { aiInputLimit, type AiMode } from "@goldilocks/shared-types"
+import { aiInputLimit, type AiMode, type ChatbotAnalytics, type TokenAnalytics } from "@goldilocks/shared-types"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -27,9 +27,9 @@ const SUGGESTIONS: Record<AiMode, string[]> = {
 }
 
 /** The Assistant page: a full conversation (Chat), and how the assistant is used (Usage, for people allowed to see it). */
-export function AssistantRedesign() {
+export function AssistantView() {
     const permissions = useMyPermissions()
-    const canUsage = permissions.can("analytics.chatbot")
+    const canUsage = permissions.can("assistant.usage")
     const [params, setParams] = useSearchParams()
     const tab = params.get("tab") === "usage" && canUsage ? "usage" : "chat"
     const [range, setRange] = useState<Range>({ preset: "month" })
@@ -205,13 +205,13 @@ function Usage({ range }: { range: Range }) {
             ) : q.isError ? (
                 <TabError onRetry={() => void q.refetch()} />
             ) : (
-                <UsageBody d={q.data} tokens={t.data} />
+                <UsageBody d={q.data} tokens={t.data} tokensError={t.isError} />
             )}
         </div>
     )
 }
 
-function UsageBody({ d, tokens }: { d: NonNullable<ReturnType<typeof useAnalyticsTab<"chatbot">>["data"]>; tokens: ReturnType<typeof useAnalyticsTab<"tokens">>["data"] }) {
+function UsageBody({ d, tokens, tokensError }: { d: ChatbotAnalytics; tokens: TokenAnalytics | undefined; tokensError: boolean }) {
     const asked = d.outcome.reduce((a, s) => a + s.value, 0)
     const rated = d.feedback.helpful + d.feedback.notHelpful
     return (
@@ -232,7 +232,9 @@ function UsageBody({ d, tokens }: { d: NonNullable<ReturnType<typeof useAnalytic
                     )
                 }
             >
-                {!tokens ? (
+                {tokensError ? (
+                    <Empty>Token usage isn&apos;t available right now.</Empty>
+                ) : !tokens ? (
                     <TabSkeleton />
                 ) : tokens.byDay.length === 0 ? (
                     <Empty>No questions in this range.</Empty>
@@ -259,18 +261,18 @@ function UsageBody({ d, tokens }: { d: NonNullable<ReturnType<typeof useAnalytic
                     <div className="grid gap-4 sm:grid-cols-2">
                         <div className="min-w-0 space-y-1">
                             <div className="text-muted-foreground text-xs">Questions</div>
-                            <RankedBars data={d.byMode.map((m) => ({ label: MODE[m.label] ?? m.label, value: m.value }))} format={fmt.count} />
+                            {d.byMode.length === 0 ? <Empty>No questions.</Empty> : <RankedBars data={d.byMode.map((m) => ({ label: MODE[m.label] ?? m.label, value: m.value }))} format={fmt.count} />}
                         </div>
                         <div className="min-w-0 space-y-1">
                             <div className="text-muted-foreground text-xs">Average answer time</div>
-                            <RankedBars data={d.latencyByMode.map((m) => ({ label: MODE[m.label] ?? m.label, value: m.value }))} format={fmt.seconds} />
+                            {d.latencyByMode.length === 0 ? <Empty>No questions.</Empty> : <RankedBars data={d.latencyByMode.map((m) => ({ label: MODE[m.label] ?? m.label, value: m.value }))} format={fmt.seconds} />}
                         </div>
                     </div>
                 </ChartCard>
             </div>
             <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
                 <ChartCard title="When people ask" description="By weekday and hour (Dublin time)">
-                    <WeekHourHeatmap cells={d.hours} unit="questions" />
+                    {d.hours.every((c) => c.value === 0) ? <Empty>No questions in this range.</Empty> : <WeekHourHeatmap cells={d.hours} unit="questions" />}
                 </ChartCard>
                 <ChartCard title="Helpful?" description="Thumbs up or down on answers" notes={d.notes} chart="feedback">
                     {rated === 0 ? (
@@ -286,14 +288,18 @@ function UsageBody({ d, tokens }: { d: NonNullable<ReturnType<typeof useAnalytic
                 </ChartCard>
             </div>
             <ChartCard title="Recent questions" description="Reply requests show only their length: they hold customer messages">
-                <ul className="divide-y text-sm">
-                    {d.recent.map((r) => (
-                        <li key={r.at} className="flex items-center justify-between gap-3 py-2">
-                            <span className="min-w-0 truncate">{r.text}</span>
-                            <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{titleCase(r.status)} · {fmt.seconds(r.seconds)}</span>
-                        </li>
-                    ))}
-                </ul>
+                {d.recent.length === 0 ? (
+                    <Empty>No questions in this range.</Empty>
+                ) : (
+                    <ul className="divide-y text-sm">
+                        {d.recent.map((r) => (
+                            <li key={`${r.at}:${r.text}`} className="flex items-center justify-between gap-3 py-2">
+                                <span className="min-w-0 truncate">{r.text}</span>
+                                <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{titleCase(r.status)} · {fmt.seconds(r.seconds)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </ChartCard>
         </>
     )
@@ -304,8 +310,8 @@ function QuestionsPerDay() {
     const [range, setRange] = useState<Range>({ preset: "month" })
     const q = useAnalyticsTab("chatbot", range.preset)
     return (
-        <ChartCard title="Questions per day" action={<RangeSelect value={range} onChange={setRange} options={["month", "ytd"]} label="Questions per day range" />}>
-            {!q.data ? <TabSkeleton /> : q.data.byDay.length === 0 ? <Empty>No questions in this range.</Empty> : <Columns data={q.data.byDay} xKey="day" xFormat={dayLabel} series={[{ key: "value", label: "Questions", color: SINGLE }]} format={fmt.count} />}
+        <ChartCard title="Questions per day" action={<RangeSelect value={range} onChange={setRange} options={["month", "ytd"]} custom={false} label="Questions per day range" />}>
+            {q.isError ? <TabError onRetry={() => void q.refetch()} /> : !q.data ? <TabSkeleton /> : q.data.byDay.length === 0 ? <Empty>No questions in this range.</Empty> : <Columns data={q.data.byDay} xKey="day" xFormat={dayLabel} series={[{ key: "value", label: "Questions", color: SINGLE }]} format={fmt.count} />}
         </ChartCard>
     )
 }

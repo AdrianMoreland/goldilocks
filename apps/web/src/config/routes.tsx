@@ -120,16 +120,17 @@ export const routes: RouteConfig[] = [
       ? <RequireAdmin><Navigate to="/project" replace /></RequireAdmin>
       : <RequireAdmin><Project2 /></RequireAdmin>
   },
+  // Analytics: each tab inside checks its own permission; the API refuses the rest.
+  { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
+  // Assistant: Chat for anyone holding the page; its Usage tab needs assistant.usage as well.
+  { path: "/assistant", element: <RequirePage page="page.assistant"><Assistant /></RequirePage> },
   // The redesign's stock and order pages: admins only for now (the API enforces the same).
   ...(features.redesign
     ? [
         // Inventory for every signed-in user; editing and the month-end tab are for admins and managers (the API enforces the same)
         { path: "/inventory", element: <RequirePage page="page.inventory"><Inventory /></RequirePage> },
-        // Each tab inside checks its own permission; the API refuses the rest.
-        { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
         // Settings replaces the unused template pages; their old addresses land on it.
         { path: "/settings", element: <RequireAuth><Settings /></RequireAuth> },
-        { path: "/assistant", element: <RequireAuth><Assistant /></RequireAuth> },
         // The old read-only stock page, kept so saved links still land on Inventory
         { path: "/stock", element: <Navigate to="/inventory" replace /> },
         { path: "/orders", element: <RequirePage page="page.orders"><Orders /></RequirePage> },

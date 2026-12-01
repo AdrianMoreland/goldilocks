@@ -76,7 +76,6 @@ const navGroups: NavGroup[] = [
         icon: BarChart3,
         requires: "pricingWorkbook",
         page: "page.analytics",
-        preview: true,
         keywords: ["charts", "reports", "profit", "margin", "sales", "trends"],
       },
       {
@@ -90,6 +89,7 @@ const navGroups: NavGroup[] = [
         title: "Assistant",
         url: "/assistant",
         icon: Sparkles,
+        page: "page.assistant",
         keywords: ["assistant", "chat", "ai", "usage"],
       },
       {
@@ -128,8 +128,6 @@ const adminItems: NavItem[] = [
 export function navGroupsFor({ isAdmin, can, grouped, capabilities }: NavAccess): NavGroup[] {
   const offered = (item: NavItem) =>
     (!item.requires || capabilities[item.requires]) &&
-    // The new Assistant page starts admin-only, like every new page (its page permission is switched in Roles).
-    (item.url !== "/assistant" || isAdmin) &&
     (!item.page || can(item.page)) &&
     !(item.hideForAdmin && isAdmin) &&
     (!item.preview || features.redesign)
