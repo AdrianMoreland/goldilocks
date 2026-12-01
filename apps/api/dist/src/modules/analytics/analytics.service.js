@@ -801,7 +801,7 @@ let AnalyticsService = class AnalyticsService {
                 FROM ai_question_logs WHERE ("createdAt" AT TIME ZONE ${TZ})::date BETWEEN ${current.from}::date AND ${current.to}::date
                 GROUP BY 1 ORDER BY 1`;
             const costUsd = byDay.reduce((a, d) => a + d.costUsd, 0);
-            const tokens = byDay.reduce((a, d) => a + d.input + d.cachedInput + d.output, 0);
+            const tokens = byDay.reduce((a, d) => a + d.input + d.output, 0);
             const [n] = await this.prisma.$queryRaw `
                 SELECT count(*)::int AS n FROM ai_question_logs
                 WHERE ("createdAt" AT TIME ZONE ${TZ})::date BETWEEN ${current.from}::date AND ${current.to}::date`;

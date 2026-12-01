@@ -1,0 +1,1 @@
+import{cY as c,cZ as o,c_ as t,c$ as i,E as r}from"./index-2F08hoJl.js";function a(){const s=r();return{customers:e=>s.post("/customers/search",e,i),customer:e=>s.get(`/customers/${e}`,t),invoices:e=>s.post("/invoices/search",e,o),invoice:e=>s.get(`/invoices/${e}`,c)}}export{a as u};

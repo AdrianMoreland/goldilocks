@@ -1,1 +1,0 @@
-import{j as a,g as n}from"./index-DJrk4lvU.js";const r={ok:"bg-status-ok",warn:"bg-status-warn",stale:"bg-status-stale",bad:"bg-status-bad",info:"bg-status-info",active:"bg-primary",muted:"bg-muted-foreground/50"};function o({tone:t,className:s}){return a.jsx("span",{"aria-hidden":!0,className:n("inline-block size-1.5 shrink-0 rounded-full",r[t],s)})}export{o as S};

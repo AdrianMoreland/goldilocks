@@ -9199,6 +9199,7 @@ interface StockExtraAnalytics extends AnalyticsBase {
     today: string;
 }
 interface TokenAnalytics extends AnalyticsBase {
+    /** input is every input token, cachedInput the part of it served from the prompt cache (never add the two). */
     byDay: {
         day: string;
         input: number;
