@@ -26,11 +26,10 @@ import {Button} from "@/components/ui/button"
 import {useQuery} from "@tanstack/react-query"
 import {useMarketDataApi} from "@/api/market-data.api"
 import {queryKeys} from "@/lib/query-keys"
-import {useRedesign} from "@/replica/mode"
 
 
 import type {HistoricSpot, MetalType,} from "@/lib/types"
-import {METAL_ACCENT} from "./pricing-tools/tab-theme"
+import {METAL_ACCENT} from "@/app/dashboard/components/pricing-tools/tab-theme"
 
 // Same metal colours as the spot cards (METAL_ACCENT) — a metal must read as
 // one colour everywhere on the page, not violet on its card and rose here.
@@ -70,18 +69,18 @@ type ChartMode = | "all" | "selected";
 type DisplayMode = | "absolute" | "performance";
 type TimeRange = | "1d" | "7d" | "30d" | "90d" | "180d" | "365d" | "1825d";
 
-interface ChartAreaInteractiveProps {
+interface SpotChartProps {
     data: HistoricSpot[];
     selectedMetal: MetalType | null;
     /** Hides the chart; the page leaves a one-line bar to bring it back. */
     onCollapse?: () => void;
 }
 
-export function ChartAreaInteractive({
+export function SpotChart({
                                          data,
                                          selectedMetal,
                                          onCollapse
-                                     }: ChartAreaInteractiveProps) {
+                                     }: SpotChartProps) {
     // Defaults: 1Y range, just the selected metal (Gold on first launch —
     // see usePricingWorkbook's selectedMetal), absolute prices. Every change
     // is remembered per user. (A mobile-only "force 7D" effect used to live
@@ -89,18 +88,19 @@ export function ChartAreaInteractive({
     const [timeRange, setTimeRange] = useUserPreference<TimeRange>("chart-range", "365d");
     const [chartMode, setChartMode] = useUserPreference<ChartMode>("chart-mode", "selected");
     const [displayMode, setDisplayMode] = useUserPreference<DisplayMode>("chart-display", "absolute");
-    const redesign = useRedesign();
     const [showAverage, setShowAverage] = useUserPreference<boolean>("chart-average", false);
     const marketApi = useMarketDataApi();
     const intraday = useQuery({
-        queryKey: queryKeys.intraday,
+        queryKey: queryKeys.marketData.intraday,
         queryFn: () => marketApi.getIntraday(),
-        enabled: redesign,
         refetchInterval: 5 * 60_000,
     });
 
     // 1D: today since midnight (Dublin), offered only when today has enough points for the metal(s) on screen.
-    const visibleMetals: ChartMetalKey[] = chartMode === "selected" && selectedMetal ? [selectedMetal.toLowerCase() as ChartMetalKey] : chartMetalKeys;
+    const visibleMetals = React.useMemo<ChartMetalKey[]>(
+        () => (chartMode === "selected" && selectedMetal ? [selectedMetal.toLowerCase() as ChartMetalKey] : chartMetalKeys),
+        [chartMode, selectedMetal],
+    );
     const intradayRows = React.useMemo(() => {
         const grouped = new Map<string, ChartRow>();
         (intraday.data?.points ?? []).forEach((p) => {
@@ -110,7 +110,7 @@ export function ChartAreaInteractive({
         });
         return Array.from(grouped.values()).sort((a, b) => a.date.localeCompare(b.date));
     }, [intraday.data]);
-    const oneDayReady = redesign && visibleMetals.some((metal) =>
+    const oneDayReady = visibleMetals.some((metal) =>
         intradayRows.filter((row) => typeof row[metal] === "number").length >= (intraday.data?.minPoints ?? 12));
     const effectiveRange: TimeRange = timeRange === "1d" && !oneDayReady ? "7d" : timeRange;
 
@@ -214,13 +214,13 @@ export function ChartAreaInteractive({
 
     // The optional period-average line: the mean of each visible metal over the range on screen.
     const averages = React.useMemo(() => {
-        if (!redesign || !showAverage) return [];
+        if (!showAverage) return [];
         return visibleMetals.flatMap((metal) => {
             const values = filteredData.map((row) => row[metal]).filter((v): v is number => typeof v === "number" && isFinite(v));
             if (values.length === 0) return [];
             return [{metal, value: values.reduce((a, b) => a + b, 0) / values.length}];
         });
-    }, [redesign, showAverage, visibleMetals.join(","), filteredData]);
+    }, [showAverage, visibleMetals, filteredData]);
 
 
     // Scale the Y axis to the range actually on screen (padded a little)
@@ -270,7 +270,7 @@ export function ChartAreaInteractive({
                     )}
                     Spot price history
                 </CardTitle>
-                <CardAction className="flex items-center gap-2">
+                <CardAction className="col-span-full col-start-1 row-span-1 row-start-2 flex flex-wrap items-center gap-2 justify-self-start @2xl/card:col-span-1 @2xl/card:col-start-2 @2xl/card:row-span-2 @2xl/card:row-start-1 @2xl/card:flex-nowrap @2xl/card:justify-self-end">
 
                     {/* All Metals / Selected toggle */}
                     <Button
@@ -308,17 +308,15 @@ export function ChartAreaInteractive({
 
 
 
-                    {redesign && (
-                        <Button
-                            size="sm"
-                            variant={showAverage ? "default" : "secondary"}
-                            aria-pressed={showAverage}
-                            title="Show the average over the range on screen"
-                            onClick={() => setShowAverage(!showAverage)}
-                        >
-                            Avg
-                        </Button>
-                    )}
+                    <Button
+                        size="sm"
+                        variant={showAverage ? "default" : "secondary"}
+                        aria-pressed={showAverage}
+                        title="Show the average over the range on screen"
+                        onClick={() => setShowAverage(!showAverage)}
+                    >
+                        Avg
+                    </Button>
 
                     {/* Date range */}
                     <ToggleGroup
@@ -338,16 +336,14 @@ export function ChartAreaInteractive({
         [&_[data-state=on]]:border-primary
     "
                     >
-                        {redesign && (
-                            <ToggleGroupItem
-                                value="1d"
-                                disabled={!oneDayReady}
-                                title={oneDayReady ? "Today since midnight" : "Not enough prices yet today for a 1D chart"}
-                                className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary"
-                            >
-                                1D
-                            </ToggleGroupItem>
-                        )}
+                        <ToggleGroupItem
+                            value="1d"
+                            disabled={!oneDayReady}
+                            title={oneDayReady ? "Today since midnight" : "Not enough prices yet today for a 1D chart"}
+                            className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary"
+                        >
+                            1D
+                        </ToggleGroupItem>
                         <ToggleGroupItem
                             value="7d"
                             className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary"

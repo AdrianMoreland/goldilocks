@@ -313,26 +313,6 @@ export function DivergingBars({ data, format }: { data: { day: string; in: numbe
     )
 }
 
-/** Shares of a whole per month: each column adds to 100%. */
-export function ShareColumns({ data, keys, labels, colors }: { data: { month: string; [k: string]: number | string }[]; keys: string[]; labels: Record<string, string>; colors: Record<string, string> }) {
-    const config: ChartConfig = Object.fromEntries(keys.map((k) => [k, { label: labels[k] ?? k, color: colors[k] }]))
-    const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`
-    return (
-        <ChartContainer config={config} className="aspect-auto h-60 w-full">
-            <BarChart data={data} stackOffset="expand" margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                {GRID}
-                <XAxis dataKey="month" tickLine={false} axisLine={false} tickFormatter={monthLabel} fontSize={12} />
-                <YAxis tickLine={false} axisLine={false} width={40} fontSize={12} tickFormatter={(v) => `${Math.round(v * 100)}%`} />
-                <ChartTooltip content={<ChartTooltipContent labelFormatter={(v) => monthLabel(String(v))} />} />
-                {keys.map((k, i) => (
-                    <Bar key={k} dataKey={k} stackId="s" fill={`var(--color-${k})`} stroke="var(--card)" strokeWidth={1} radius={i === keys.length - 1 ? [3, 3, 0, 0] : 0} maxBarSize={36} />
-                ))}
-                <ChartLegend content={<ChartLegendContent />} />
-            </BarChart>
-        </ChartContainer>
-    )
-}
-
 /** Ranked bars where each bar keeps its category's colour (the same colour as in the donut view). */
 export function ColorBars({ data, format }: { data: { label: string; value: number; color: string }[]; format: (n: number) => string }) {
     const sorted = [...data].sort((a, b) => b.value - a.value)

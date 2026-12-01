@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import type { AnalyticsMetal, MoneyAnalytics, MoneyFigures } from "@goldilocks/shared-types"
-import { useAuth } from "@/contexts/auth-context"
+import type { AnalyticsMetal, MoneyAnalytics, MoneyFigures, PermissionKey } from "@goldilocks/shared-types"
 import { useMyPermissions } from "@/api/permissions.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { CountTabs } from "@/components/ui/count-tabs"
@@ -12,13 +11,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useMarketData } from "@/hooks/use-market-data.hook"
 import { cn } from "@/lib/utils"
-import { useHeldCutoff } from "@/lib/held-cutoff"
-import { ChartAreaInteractive } from "@/app/dashboard/components/chart-area-interactive"
+import { useHeldCutoff } from "@/api/analytics.api"
 import type { MetalType } from "@/lib/types"
+import { SpotChart } from "./components/spot-chart"
 import { ChartCard, Empty, KpiRow, TabSkeleton } from "./components/kit"
 import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "./components/charts"
-import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, ShareColumns, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
-import { OwnRange, RangePicker, RangeSelect, type Range } from "./components/range"
+import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
+import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
 import { METAL_COLOR, SINGLE } from "./components/colors"
 import { dayLabel, fmt, monthLabel, PRESET_LABEL, STEP_LABEL, titleCase } from "./format"
@@ -26,16 +25,17 @@ import { useAnalyticsTab } from "./tabs/use-tab"
 import { TabError } from "./tabs/tab-error"
 
 type TabId = "market" | "trade" | "stock"
-/** The redesign's three tabs. Permission keys analytics.market / trade / stock replace the seven old ones; until that migration ships, each maps to the old keys it absorbs. */
-const TABS: { id: TabId; label: string; can: (can: (k: Parameters<ReturnType<typeof useMyPermissions>["can"]>[0]) => boolean) => boolean }[] = [
-    { id: "market", label: "Market", can: (c) => c("analytics.pricing") },
-    { id: "trade", label: "Trade", can: (c) => c("analytics.sales") || c("analytics.customers") || c("analytics.orders") },
-    { id: "stock", label: "Stock", can: (c) => c("analytics.inventory") },
+/** Three tabs, each shown only to people who hold its permission (the API enforces the same). */
+const TABS: { id: TabId; label: string; permission: PermissionKey }[] = [
+    { id: "market", label: "Market", permission: "analytics.market" },
+    { id: "trade", label: "Trade", permission: "analytics.trade" },
+    { id: "stock", label: "Stock", permission: "analytics.stock" },
 ]
-const TAB_KEY = "analytics-tab-redesign"
+const TAB_KEY = "analytics-tab"
 const read = () => {
     try {
-        return localStorage.getItem(TAB_KEY) as TabId | null
+        const saved = localStorage.getItem(TAB_KEY)
+        return TABS.some((t) => t.id === saved) ? (saved as TabId) : null
     } catch {
         return null
     }
@@ -43,10 +43,9 @@ const read = () => {
 
 export function AnalyticsRedesign() {
     const permissions = useMyPermissions()
-    useAuth()
     const [chosen, setChosen] = useState<TabId | null>(read)
     const [range, setRange] = useState<Range>({ preset: "90d" })
-    const visible = TABS.filter((t) => t.can(permissions.can))
+    const visible = TABS.filter((t) => permissions.can(t.permission))
     const active = visible.find((t) => t.id === chosen) ?? visible[0]
     const choose = (id: string) => {
         setChosen(id as TabId)
@@ -71,7 +70,7 @@ export function AnalyticsRedesign() {
                         </div>
                         {range.custom && (
                             <p className="text-muted-foreground text-xs">
-                                Custom {range.custom.from} to {range.custom.to}: this replica shows {PRESET_LABEL[range.preset].toLowerCase()}, the smallest standard range that covers it.
+                                Custom {range.custom.from} to {range.custom.to}: this page shows {PRESET_LABEL[range.preset].toLowerCase()}, the smallest standard range that covers it.
                             </p>
                         )}
                         {active.id === "market" && <Market range={range} />}
@@ -155,13 +154,17 @@ function Market({ range }: { range: Range }) {
                     </div>
                 }
             >
-                {moves.length === 0 ? <Empty>No closes in this range.</Empty> : <MoveCalendar moves={moves} from={moveFrom} to={today} unit={moveUnit} live={live} />}
+                {moves.length === 0 ? (
+                    market.loading ? <TabSkeleton /> : <Empty>{market.error ? "The price history couldn't be loaded." : "No closes in this range."}</Empty>
+                ) : <MoveCalendar moves={moves} from={moveFrom} to={today} unit={moveUnit} live={live} />}
             </ChartCard>
             <div className="h-[340px]">
                 {market.historicSpot.length > 0 ? (
-                    <ChartAreaInteractive data={market.historicSpot} selectedMetal={metal as MetalType} />
-                ) : (
+                    <SpotChart data={market.historicSpot} selectedMetal={metal as MetalType} />
+                ) : market.loading ? (
                     <TabSkeleton />
+                ) : (
+                    <Empty>{market.error ? "The price history couldn't be loaded." : "No price history yet."}</Empty>
                 )}
             </div>
             <ChartCard
@@ -169,7 +172,9 @@ function Market({ range }: { range: Range }) {
                 description={premiumRows.length > 0 ? "Average Price premium per metal, from the daily price snapshot" : "Premium charged on invoiced gold sales, weekly median · (receipt − VAT) ÷ (pieces × spot × fine oz) − 1"}
             >
                 {premiumRows.length === 0 ? (
-                    !charged.data ? (
+                    charged.isError ? (
+                        <Empty>The premium charged couldn&apos;t be loaded.</Empty>
+                    ) : !charged.data ? (
                         <TabSkeleton />
                     ) : charged.data.premiumCharged.length === 0 ? (
                         <Empty>No invoiced gold sales in this range.</Empty>
@@ -673,7 +678,9 @@ const BUCKETS = [
 ]
 
 function TradesAndOrders({ o, x, preset }: { preset: string; o: NonNullable<ReturnType<typeof useAnalyticsTab<"orders">>["data"]>; x: NonNullable<ReturnType<typeof useAnalyticsTab<"stockExtra">>["data"]> }) {
-    const cutoff = useHeldCutoff()
+    // Read-only here; the date is edited in Admin.
+    const held = useHeldCutoff()
+    const cutoff = held.cutoff?.date
     const [stateView, setStateView] = useState<"donut" | "months">("donut")
     const [statusView, setStatusView] = useState<"donut" | "bars">("donut")
     const statusTotal = o.orderItemStatus.reduce((a, s) => a + s.value, 0)
@@ -684,8 +691,8 @@ function TradesAndOrders({ o, x, preset }: { preset: string; o: NonNullable<Retu
         ...Object.fromEntries(states.map((st) => [st, x.statesByMonth.find((s) => s.month === month && s.state === st)?.trades ?? 0])),
     }))
     const todayMs = Date.parse(`${x.today}T00:00:00Z`)
-    const counted = x.held.filter((h) => h.day >= cutoff)
-    const older = x.held.filter((h) => h.day < cutoff)
+    const counted = cutoff ? x.held.filter((h) => h.day >= cutoff) : []
+    const older = cutoff ? x.held.filter((h) => h.day < cutoff) : []
     const buckets = BUCKETS.map((b) => {
         const rows = counted.filter((h) => {
             const age = Math.round((todayMs - Date.parse(`${h.day}T00:00:00Z`)) / 86_400_000)
@@ -697,7 +704,7 @@ function TradesAndOrders({ o, x, preset }: { preset: string; o: NonNullable<Retu
     const olderReceipts = older.reduce((a, r) => a + r.receipts, 0)
     return (
         <>
-            {/* The old quote KPI counted quote rows only; Quote to invoice above replaces it. */}
+            {/* Quotes are covered by the Quote to invoice chart above, so the quote KPI is left out. */}
             <KpiRow kpis={o.kpis.filter((k) => !k.key.toLowerCase().includes("quote"))} />
             <div className="grid gap-4 xl:grid-cols-2">
                 <ChartCard
@@ -736,12 +743,16 @@ function TradesAndOrders({ o, x, preset }: { preset: string; o: NonNullable<Retu
                 </ChartCard>
             </div>
             <div className="grid gap-4 xl:grid-cols-2">
-                <ChartCard title="Goods held for customers, by age" description={`Paid and not collected, by days since the trade · counted from ${dayLabel(cutoff)} (Admin · Ops)`}>
-                    <Columns data={buckets} xKey="label" series={[{ key: "trades", label: "Trades", color: SINGLE }]} format={fmt.count} />
-                    <p className="text-muted-foreground text-xs tabular-nums">
+                <ChartCard title="Goods held for customers, by age" description={`Paid and not collected, by days since the trade · ${cutoff ? `counted from ${dayLabel(cutoff)}` : "cut-off date not available"} (Admin · Ops)`}>
+                    {!cutoff ? (
+                        held.loading ? <TabSkeleton /> : <Empty>The held cut-off date couldn&apos;t be loaded.</Empty>
+                    ) : (
+                        <Columns data={buckets} xKey="label" series={[{ key: "trades", label: "Trades", color: SINGLE }]} format={fmt.count} />
+                    )}
+                    {cutoff && <p className="text-muted-foreground text-xs tabular-nums">
                         {buckets.map((b) => `${b.label}: ${fmt.eurCompact(b.receipts)}`).join(" · ")}
-                    </p>
-                    {olderTrades > 0 && (
+                    </p>}
+                    {cutoff && olderTrades > 0 && (
                         <details className="text-xs">
                             <summary className="text-muted-foreground cursor-pointer">
                                 Cleanup list: {fmt.count(olderTrades)} paid trades before {dayLabel(cutoff)} are not marked collected ({fmt.eurCompact(olderReceipts)})
@@ -826,6 +837,12 @@ function Stock({ range }: { range: Range }) {
                         <Empty>No stock lines.</Empty>
                     ) : measure === "pieces" ? (
                         <TreeMap data={inv.tree.map((t) => ({ group: titleCase(t.metal), name: t.family, value: t.qty, color: METAL_COLOR[t.metal] ?? "var(--chart-1)" }))} format={(n) => `${fmt.count(n)} pieces`} />
+                    ) : extra.isError ? (
+                        <Empty>Stock values couldn&apos;t be loaded.</Empty>
+                    ) : extra.isPending || market.loading ? (
+                        <TabSkeleton />
+                    ) : valued.size === 0 ? (
+                        <Empty>{market.spotPrices.length === 0 ? "No spot prices yet to value the stock at." : "No stock line has a weight in its description."}</Empty>
                     ) : (
                         <>
                             <TreeMap data={[...valued.values()].map((v) => ({ group: titleCase(v.metal), name: v.family, value: v.value, color: METAL_COLOR[v.metal] ?? "var(--chart-1)" }))} format={fmt.eurCompact} />
