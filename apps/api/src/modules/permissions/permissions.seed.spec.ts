@@ -23,6 +23,13 @@ const keyMap = () =>
         ].map((m) => [m[1], m[2] ?? null] as const),
     );
 
+const MERGED_KEYS = new Set([
+    'analytics.market',
+    'analytics.trade',
+    'analytics.stock',
+    'assistant.usage',
+]);
+
 describe('role preset seed', () => {
     it('seeds exactly DEFAULT_ROLE_PERMISSIONS across the migrations', () => {
         const map = keyMap();
@@ -37,11 +44,20 @@ describe('role preset seed', () => {
                 const [role, key] = row.split(':');
                 return map.has(key) ? [role, map.get(key)] : [role, key];
             })
-            .filter(([, key]) => key !== null)
+            // The four merged keys are admin-only: the migration keeps ADMIN's rows and drops everyone else's.
+            .filter(([role, key]) => key !== null && (role === 'ADMIN' || !MERGED_KEYS.has(key as string)))
             .map(([role, key]) => `${role}:${key}`);
         const expected = Object.entries(DEFAULT_ROLE_PERMISSIONS)
             .flatMap(([role, keys]) => keys.map((k) => `${role}:${k}`))
             .sort();
         expect([...new Set(actual)].sort()).toEqual(expected);
+    });
+
+    it('writes only ADMIN rows for the merged keys, and deletes the other roles’ rows', () => {
+        const sql = migration('20261201120000_analytics_permission_keys');
+        expect(sql).toContain(`WHERE m."new_key" IS NOT NULL AND rp."role" = 'ADMIN'`);
+        expect(sql).toMatch(
+            /DELETE FROM "role_permissions"\s+WHERE "role" <> 'ADMIN' AND "key" IN \('analytics.market', 'analytics.trade', 'analytics.stock', 'assistant.usage'\)/,
+        );
     });
 });

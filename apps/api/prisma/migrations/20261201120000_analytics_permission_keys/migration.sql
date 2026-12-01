@@ -13,15 +13,25 @@ INSERT INTO "_permission_key_map" ("old_key", "new_key") VALUES
   ('analytics.chatbot', 'assistant.usage'),
   ('analytics.ops', NULL);
 
--- Role presets: a role holding any old key of a group now holds the new key once (several old rows collapse into one).
+-- Role presets: the four merged keys are admin-only for now, so only ADMIN keeps a row for them. An admin hands them to
+-- other roles later in Roles & permissions. ADMIN gets each new key once (several old rows collapse into one).
 INSERT INTO "role_permissions" ("role", "key", "updatedAt")
 SELECT DISTINCT rp."role", m."new_key", CURRENT_TIMESTAMP
 FROM "role_permissions" rp
 JOIN "_permission_key_map" m ON m."old_key" = rp."key"
-WHERE m."new_key" IS NOT NULL
+WHERE m."new_key" IS NOT NULL AND rp."role" = 'ADMIN'
 ON CONFLICT ("role", "key") DO NOTHING;
 
+-- The old keys go for every role; any non-admin row already on a new key goes too.
 DELETE FROM "role_permissions" WHERE "key" IN (SELECT "old_key" FROM "_permission_key_map");
+DELETE FROM "role_permissions"
+WHERE "role" <> 'ADMIN' AND "key" IN ('analytics.market', 'analytics.trade', 'analytics.stock', 'assistant.usage');
+
+-- ADMIN always holds all four, even if it held none of the old keys.
+INSERT INTO "role_permissions" ("role", "key", "updatedAt")
+SELECT 'ADMIN'::"UserRole", k."key", CURRENT_TIMESTAMP
+FROM (VALUES ('analytics.market'), ('analytics.trade'), ('analytics.stock'), ('assistant.usage')) AS k("key")
+ON CONFLICT ("role", "key") DO NOTHING;
 
 -- Personal overrides. The resolver (effectivePermissions in shared-types) skips an override whose end date has passed,
 -- then applies the rest one after another, a grant adding the key and a removal deleting it; the rows are read with

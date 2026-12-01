@@ -7,10 +7,9 @@ describe('DEFAULT_ROLE_PERMISSIONS', () => {
   it('matches the agreed starting matrix', () => {
     const analytics = (role: keyof typeof DEFAULT_ROLE_PERMISSIONS) =>
       DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('analytics.') || k.startsWith('assistant.')).sort();
-    expect(analytics('SALES')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade']);
-    expect(analytics('ACCOUNTING')).toEqual(['analytics.trade']);
-    expect(analytics('MANAGER')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade']);
-    expect(analytics('AUDITOR')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade', 'assistant.usage']);
+    // The merged keys are admin-only for now; an admin hands them to a role in Roles & permissions.
+    for (const role of ['SALES', 'ACCOUNTING', 'MANAGER', 'AUDITOR'] as const) expect(analytics(role)).toEqual([]);
+    expect(analytics('ADMIN')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade', 'assistant.usage']);
     expect(DEFAULT_ROLE_PERMISSIONS.AUDITOR).toContain('admin.audit');
     expect([...DEFAULT_ROLE_PERMISSIONS.ADMIN].sort()).toEqual([...PERMISSION_KEYS].sort());
   });
@@ -109,10 +108,15 @@ describe('analytics key merge', () => {
     chatbot: 'assistant.usage',
     ops: null,
   };
+  const MERGED = (k: string) => k.startsWith('analytics.') || k.startsWith('assistant.');
 
-  it.each(Object.keys(OLD_ANALYTICS) as (keyof typeof OLD_ANALYTICS)[])('gives %s the new keys for its old ones', (role) => {
-    const expected = [...new Set(OLD_ANALYTICS[role].map((k) => MAP[k]).filter((k): k is string => k !== null))].sort();
-    const actual = DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('analytics.') || k.startsWith('assistant.')).sort();
-    expect(actual).toEqual(expected);
+  it('gives ADMIN the new keys for its old ones', () => {
+    const expected = [...new Set(OLD_ANALYTICS.ADMIN.map((k) => MAP[k]).filter((k): k is string => k !== null))].sort();
+    expect(DEFAULT_ROLE_PERMISSIONS.ADMIN.filter(MERGED).sort()).toEqual(expected);
+  });
+
+  // Owner's decision: the four merged keys are admin-only until an admin hands them to a role.
+  it.each(['MANAGER', 'SALES', 'ACCOUNTING', 'AUDITOR'] as const)('gives %s none of the merged keys', (role) => {
+    expect(DEFAULT_ROLE_PERMISSIONS[role].filter(MERGED)).toEqual([]);
   });
 });

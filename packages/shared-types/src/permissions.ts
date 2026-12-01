@@ -62,20 +62,19 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
  */
 export const ADMIN_ONLY_PAGES = ['Admin console', 'Project (roadmap)'] as const;
 
-const ALL_ANALYTICS = PERMISSION_KEYS.filter((k) => k.startsWith('analytics.') || k === 'assistant.usage');
-
 /** Pages every signed-in role has always had. */
 const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge'];
 
 /** The starting presets, seeded once by the migration. Admins change them later in Roles & permissions. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<PermissionRole, readonly PermissionKey[]> = {
   ADMIN: PERMISSION_KEYS,
-  // Everything built but not yet released (inventory, analytics, orders, import, customers, invoices, trade sheets,
-  // rules, stock levels) starts admin-only: an admin turns it on for a role in Roles & permissions.
-  MANAGER: ['analytics.market', 'analytics.trade', 'analytics.stock', ...EVERYONE_PAGES, 'page.stocktake', 'page.customer-orders'],
-  SALES: ['analytics.market', 'analytics.trade', 'analytics.stock', ...EVERYONE_PAGES],
-  ACCOUNTING: ['analytics.trade', ...EVERYONE_PAGES],
-  AUDITOR: [...ALL_ANALYTICS, 'admin.audit', ...EVERYONE_PAGES],
+  // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
+  // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
+  // Roles & permissions.
+  MANAGER: [...EVERYONE_PAGES, 'page.stocktake', 'page.customer-orders'],
+  SALES: [...EVERYONE_PAGES],
+  ACCOUNTING: [...EVERYONE_PAGES],
+  AUDITOR: ['admin.audit', ...EVERYONE_PAGES],
 };
 
 export interface RolePermissionRow {
