@@ -247,6 +247,7 @@ export interface StockExtraAnalytics extends AnalyticsBase {
 }
 
 export interface TokenAnalytics extends AnalyticsBase {
+  /** input is every input token, cachedInput the part of it served from the prompt cache (never add the two). */
   byDay: { day: string; input: number; cachedInput: number; output: number; costUsd: number }[];
   costUsd: number;
   questions: number;

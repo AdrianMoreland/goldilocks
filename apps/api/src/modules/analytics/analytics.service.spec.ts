@@ -169,7 +169,8 @@ describe('AnalyticsService.tokens', () => {
         const out = await service.tokens('ytd');
         expect(out.costUsd).toBeCloseTo(0.75);
         expect(out.questions).toBe(7);
-        expect(out.kpis[0]).toMatchObject({ key: 'tokens', value: 185 });
+        // Cached input is part of input, so it is not counted twice: 100 + 20 + 10 + 5.
+        expect(out.kpis[0]).toMatchObject({ key: 'tokens', value: 135 });
     });
 
     it('is zero when nobody asked anything', async () => {

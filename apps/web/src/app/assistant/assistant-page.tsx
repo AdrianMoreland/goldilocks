@@ -226,7 +226,7 @@ function UsageBody({ d, tokens, tokensError }: { d: ChatbotAnalytics; tokens: To
                         <div className="text-right">
                             <div className="text-xl font-semibold tabular-nums">{usd(tokens.costUsd)}</div>
                             <div className="text-muted-foreground text-xs">
-                                cost in the range · {tokensCompact(tokens.byDay.reduce((a, x) => a + x.input + x.cachedInput + x.output, 0))} tokens
+                                cost in the range · {tokensCompact(tokens.byDay.reduce((a, x) => a + x.input + x.output, 0))} tokens
                             </div>
                         </div>
                     )
