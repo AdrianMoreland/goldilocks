@@ -11,23 +11,49 @@ export interface IntradaySpotResponse {
     points: { metalType: string; priceEur: number; timestamp: string }[];
 }
 
-/** Midnight of the current day in Europe/Dublin, as a Date. */
-export function dublinMidnight(now: Date): Date {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/Dublin',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-    }).formatToParts(now);
+const DUBLIN = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Dublin',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+});
+
+/** Dublin's wall clock at an instant, read as if it were UTC. */
+function dublinWallClockMs(instant: Date): number {
+    const parts = DUBLIN.formatToParts(instant);
     const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
-    const sinceMidnightMs =
-        ((get('hour') * 60 + get('minute')) * 60 + get('second')) * 1000 +
-        now.getMilliseconds();
-    return new Date(now.getTime() - sinceMidnightMs);
+    return Date.UTC(
+        get('year'),
+        get('month') - 1,
+        get('day'),
+        get('hour'),
+        get('minute'),
+        get('second'),
+    );
+}
+
+/**
+ * Midnight of the current day in Europe/Dublin, as a Date. Takes the Dublin calendar date, then finds the instant at
+ * which Dublin's clock reads 00:00 on it, so a 23-hour or 25-hour day (the last Sundays of March and October) still
+ * starts at its own midnight.
+ */
+export function dublinMidnight(now: Date): Date {
+    const wall = new Date(dublinWallClockMs(now));
+    const midnightAsUtc = Date.UTC(
+        wall.getUTCFullYear(),
+        wall.getUTCMonth(),
+        wall.getUTCDate(),
+    );
+    // Dublin is UTC+0 or UTC+1. Take the offset in force near that midnight, then once more at the result, which
+    // settles it when the clocks change a few hours after midnight.
+    const offsetAt = (instant: number) =>
+        dublinWallClockMs(new Date(instant)) - Math.floor(instant / 1000) * 1000;
+    const first = midnightAsUtc - offsetAt(midnightAsUtc);
+    return new Date(midnightAsUtc - offsetAt(first));
 }
 
 @Injectable()
