@@ -20,8 +20,9 @@ const prisma_service_1 = require("../../infrastructure/prisma/prisma.service");
 const audit_log_service_1 = require("../audit-log/audit-log.service");
 const roadmap_file_1 = require("./roadmap-file");
 const roadmap_service_1 = require("./roadmap.service");
+const roadmap_branch_1 = require("./roadmap-branch");
 const FILE_PATH = 'docs/ROADMAP.md';
-const BASE_BRANCH = 'master';
+const BASE_BRANCH = roadmap_branch_1.APP_REPO_BRANCH;
 exports.PUSH_BRANCH = 'roadmap-sync/app';
 const PR_TITLE = '[roadmap-sync] app edits';
 const COMMIT_MESSAGE = 'roadmap-sync: app edits';
@@ -83,7 +84,7 @@ let RoadmapPushService = class RoadmapPushService {
         }
         if ((0, roadmap_file_1.normalizeRoadmap)(merged.forFile).length <
             (0, roadmap_file_1.normalizeRoadmap)(file.content).length * MIN_LENGTH_RATIO) {
-            throw new common_1.BadRequestException('This would delete more than 10% of the roadmap on master, so nothing was sent.');
+            throw new common_1.BadRequestException('This would delete more than 10% of the roadmap on main, so nothing was sent.');
         }
         const diff = (0, roadmap_file_1.diffRoadmap)(file.content, merged.forFile);
         const preview = {

@@ -82,7 +82,7 @@ __decorate([
 ], LiveStockController.prototype, "branches", null);
 __decorate([
     (0, common_1.Get)('product-levels'),
-    (0, permission_decorator_1.RequiresPermission)('page.dashboard'),
+    (0, permission_decorator_1.RequiresPermission)('feature.stock-levels'),
     (0, capability_decorator_1.RequiresCapability)('pricingWorkbook'),
     (0, swagger_1.ApiOperation)({
         summary: 'Stock per priced product, for the dashboard flag',

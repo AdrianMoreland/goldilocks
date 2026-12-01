@@ -19,6 +19,7 @@ const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
 const throttler_1 = require("@nestjs/throttler");
 const market_data_service_1 = require("./market-data.service");
+const intraday_spot_service_1 = require("./intraday-spot.service");
 const dtos_1 = require("../../common/dto/dtos");
 const jwt_auth_guard_1 = require("../../common/guards/jwt-auth.guard");
 const roles_guard_1 = require("../../common/guards/roles.guard");
@@ -26,8 +27,13 @@ const roles_decorator_1 = require("../../common/decorators/roles.decorator");
 const date_utils_1 = require("../../common/utils/date.utils");
 let MarketDataController = class MarketDataController {
     marketDataService;
-    constructor(marketDataService) {
+    intraday;
+    constructor(marketDataService, intraday) {
         this.marketDataService = marketDataService;
+        this.intraday = intraday;
+    }
+    async getIntraday() {
+        return this.intraday.today();
     }
     async getMarketData() {
         return this.marketDataService.getMarketData();
@@ -57,6 +63,17 @@ let MarketDataController = class MarketDataController {
     }
 };
 exports.MarketDataController = MarketDataController;
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: "Today's intraday spot prices (the chart's 1D range)",
+        description: 'Every stored point since midnight Dublin time, for each metal, oldest first.',
+    }),
+    (0, common_1.Get)('intraday'),
+    (0, permission_decorator_1.RequiresAnyPermission)('page.dashboard', 'analytics.market'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], MarketDataController.prototype, "getIntraday", null);
 __decorate([
     (0, swagger_1.ApiOperation)({
         summary: 'Get application market data',
@@ -180,6 +197,7 @@ exports.MarketDataController = MarketDataController = __decorate([
     (0, permission_decorator_1.RequiresPermission)('page.dashboard'),
     (0, swagger_1.ApiTags)('market-data'),
     (0, common_1.Controller)('market-data'),
-    __metadata("design:paramtypes", [market_data_service_1.MarketDataService])
+    __metadata("design:paramtypes", [market_data_service_1.MarketDataService,
+        intraday_spot_service_1.IntradaySpotService])
 ], MarketDataController);
 //# sourceMappingURL=market-data.controller.js.map

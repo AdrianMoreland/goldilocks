@@ -20,8 +20,9 @@ const github_port_1 = require("../../infrastructure/github/github.port");
 const prisma_service_1 = require("../../infrastructure/prisma/prisma.service");
 const roadmap_file_1 = require("./roadmap-file");
 const roadmap_service_1 = require("./roadmap.service");
+const roadmap_branch_1 = require("./roadmap-branch");
 const FILE_PATH = 'docs/ROADMAP.md';
-const BRANCH = 'master';
+const BRANCH = roadmap_branch_1.APP_REPO_BRANCH;
 const PREVIEW_LINES = 40;
 let RoadmapSyncService = RoadmapSyncService_1 = class RoadmapSyncService {
     roadmap;
