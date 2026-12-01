@@ -20,13 +20,17 @@ const roles_decorator_1 = require("../../common/decorators/roles.decorator");
 const permission_decorator_1 = require("../../common/decorators/permission.decorator");
 const dtos_1 = require("../../common/dto/dtos");
 const analytics_service_1 = require("./analytics.service");
+const stock_extra_filter_1 = require("./stock-extra.filter");
+const permissions_service_1 = require("../permissions/permissions.service");
 const held_cutoff_service_1 = require("./held-cutoff.service");
 let AnalyticsController = class AnalyticsController {
     analytics;
     heldCutoff;
-    constructor(analytics, heldCutoff) {
+    permissions;
+    constructor(analytics, heldCutoff, permissions) {
         this.analytics = analytics;
         this.heldCutoff = heldCutoff;
+        this.permissions = permissions;
     }
     spot({ preset }) {
         return this.analytics.pricing(preset);
@@ -52,8 +56,12 @@ let AnalyticsController = class AnalyticsController {
     money({ preset }) {
         return this.analytics.money(preset);
     }
-    stockExtra({ preset }) {
-        return this.analytics.stockExtra(preset);
+    async stockExtra({ preset }, req) {
+        const [data, held] = await Promise.all([
+            this.analytics.stockExtra(preset),
+            this.permissions.forUser(req.user),
+        ]);
+        return (0, stock_extra_filter_1.stockExtraFor)(data, held);
     }
     tokens({ preset }) {
         return this.analytics.tokens(preset);
@@ -156,8 +164,9 @@ __decorate([
         summary: 'Stock & orders: goods held for customers, states per month',
     }),
     __param(0, (0, common_1.Query)()),
+    __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [dtos_1.AnalyticsQueryDto]),
+    __metadata("design:paramtypes", [dtos_1.AnalyticsQueryDto, Object]),
     __metadata("design:returntype", Promise)
 ], AnalyticsController.prototype, "stockExtra", null);
 __decorate([
@@ -194,6 +203,7 @@ exports.AnalyticsController = AnalyticsController = __decorate([
     (0, permission_decorator_1.RequiresPermission)('page.analytics'),
     (0, common_1.Controller)('analytics'),
     __metadata("design:paramtypes", [analytics_service_1.AnalyticsService,
-        held_cutoff_service_1.HeldCutoffService])
+        held_cutoff_service_1.HeldCutoffService,
+        permissions_service_1.PermissionsService])
 ], AnalyticsController);
 //# sourceMappingURL=analytics.controller.js.map

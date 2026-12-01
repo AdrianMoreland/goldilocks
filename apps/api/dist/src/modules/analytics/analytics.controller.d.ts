@@ -2,11 +2,13 @@ import type { ChatbotAnalytics, HeldCutoff, MoneyAnalytics, StockExtraAnalytics,
 import type { RequestWithUser } from '../../common/guards/jwt-auth.guard';
 import { AnalyticsQueryDto, HeldCutoffDto } from '../../common/dto/dtos';
 import { AnalyticsService } from './analytics.service';
+import { PermissionsService } from '../permissions/permissions.service';
 import { HeldCutoffService } from './held-cutoff.service';
 export declare class AnalyticsController {
     private readonly analytics;
     private readonly heldCutoff;
-    constructor(analytics: AnalyticsService, heldCutoff: HeldCutoffService);
+    private readonly permissions;
+    constructor(analytics: AnalyticsService, heldCutoff: HeldCutoffService, permissions: PermissionsService);
     spot({ preset }: AnalyticsQueryDto): Promise<PricingAnalytics>;
     sales({ preset }: AnalyticsQueryDto): Promise<SalesAnalytics>;
     orders({ preset }: AnalyticsQueryDto): Promise<OrdersAnalytics>;
@@ -15,7 +17,7 @@ export declare class AnalyticsController {
     ai({ preset }: AnalyticsQueryDto): Promise<ChatbotAnalytics>;
     ops({ preset }: AnalyticsQueryDto): Promise<OpsAnalytics>;
     money({ preset }: AnalyticsQueryDto): Promise<MoneyAnalytics>;
-    stockExtra({ preset }: AnalyticsQueryDto): Promise<StockExtraAnalytics>;
+    stockExtra({ preset }: AnalyticsQueryDto, req: RequestWithUser): Promise<StockExtraAnalytics>;
     tokens({ preset }: AnalyticsQueryDto): Promise<TokenAnalytics>;
     getHeldCutoff(): Promise<HeldCutoff>;
     saveHeldCutoff(req: RequestWithUser, body: HeldCutoffDto): Promise<HeldCutoff>;
