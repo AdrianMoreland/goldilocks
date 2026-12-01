@@ -15,14 +15,14 @@ import { OrdersTab } from "./tabs/orders-tab"
 import { PricingTab } from "./tabs/pricing-tab"
 import { SalesTab } from "./tabs/sales-tab"
 
-const TABS: { id: string; label: string; permission: PermissionKey; Body: (p: { preset: AnalyticsPreset }) => React.ReactNode }[] = [
-    { id: "pricing", label: "Pricing", permission: "analytics.pricing", Body: PricingTab },
-    { id: "sales", label: "Sales & margin", permission: "analytics.sales", Body: SalesTab },
-    { id: "orders", label: "Orders", permission: "analytics.orders", Body: OrdersTab },
-    { id: "inventory", label: "Inventory", permission: "analytics.inventory", Body: InventoryTab },
-    { id: "customers", label: "Customers & invoices", permission: "analytics.customers", Body: CustomersTab },
-    { id: "chatbot", label: "Chatbot", permission: "analytics.chatbot", Body: ChatbotTab },
-    { id: "ops", label: "Ops", permission: "analytics.ops", Body: OpsTab },
+const TABS: { id: string; label: string; permission: PermissionKey; adminOnly?: boolean; Body: (p: { preset: AnalyticsPreset }) => React.ReactNode }[] = [
+    { id: "pricing", label: "Pricing", permission: "analytics.market", Body: PricingTab },
+    { id: "sales", label: "Sales & margin", permission: "analytics.trade", Body: SalesTab },
+    { id: "orders", label: "Orders", permission: "analytics.trade", Body: OrdersTab },
+    { id: "inventory", label: "Inventory", permission: "analytics.stock", Body: InventoryTab },
+    { id: "customers", label: "Customers & invoices", permission: "analytics.trade", Body: CustomersTab },
+    { id: "chatbot", label: "Chatbot", permission: "assistant.usage", Body: ChatbotTab },
+    { id: "ops", label: "Ops", permission: "analytics.stock", adminOnly: true, Body: OpsTab },
 ]
 
 const TAB_KEY = "analytics-tab"
@@ -38,10 +38,10 @@ const readTab = () => {
 /** Analytics: one tab per question area, each shown only to people who hold its permission (the API enforces the same). */
 export default function AnalyticsPage() {
     const permissions = useMyPermissions()
-    const { user } = useAuth()
+    const { user, isAdmin } = useAuth()
     const [chosen, setChosen] = useState<string | null>(readTab)
     const [preset, setPreset] = useState<AnalyticsPreset>("90d")
-    const visible = TABS.filter((t) => permissions.can(t.permission))
+    const visible = TABS.filter((t) => permissions.can(t.permission) && (!t.adminOnly || isAdmin))
     const active = visible.find((t) => t.id === chosen) ?? visible[0]
     // Reads the active tab's cached query (no fetch of its own) to say how fresh the figures are.
     const shown = useQuery({ queryKey: queryKeys.analytics(user?.id ?? "", active?.id ?? "none", preset), queryFn: skipToken })

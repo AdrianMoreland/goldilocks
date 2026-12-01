@@ -8,13 +8,10 @@ import { SessionUserRoleEnum } from './session.schema';
  * so a removed key is simply ignored.
  */
 export const PERMISSION_KEYS = [
-  'analytics.pricing',
-  'analytics.sales',
-  'analytics.orders',
-  'analytics.inventory',
-  'analytics.customers',
-  'analytics.chatbot',
-  'analytics.ops',
+  'analytics.market',
+  'analytics.trade',
+  'analytics.stock',
+  'assistant.usage',
   'admin.audit',
   // Whole pages. A role without the key neither sees the page in the menu nor gets its API calls answered.
   'page.dashboard',
@@ -39,13 +36,10 @@ export type PermissionRole = z.infer<typeof SessionUserRoleEnum>;
 
 /** What each key means, for the roles matrix and the user sheet. */
 export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: string }> = {
-  'analytics.pricing': { group: 'Analytics', label: 'Pricing' },
-  'analytics.sales': { group: 'Analytics', label: 'Sales & margin' },
-  'analytics.orders': { group: 'Analytics', label: 'Orders' },
-  'analytics.inventory': { group: 'Analytics', label: 'Inventory' },
-  'analytics.customers': { group: 'Analytics', label: 'Customers & invoices' },
-  'analytics.chatbot': { group: 'Analytics', label: 'Chatbot' },
-  'analytics.ops': { group: 'Analytics', label: 'Ops' },
+  'analytics.market': { group: 'Analytics', label: 'Market data' },
+  'analytics.trade': { group: 'Analytics', label: 'Orders & finance' },
+  'analytics.stock': { group: 'Analytics', label: 'Stock' },
+  'assistant.usage': { group: 'Assistant', label: 'Assistant usage & cost' },
   'admin.audit': { group: 'Admin', label: 'Audit log (read)' },
   'page.dashboard': { group: 'Pages', label: 'Pricing workbook' },
   'page.inventory': { group: 'Pages', label: 'Inventory' },
@@ -68,7 +62,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
  */
 export const ADMIN_ONLY_PAGES = ['Admin console', 'Project (roadmap)'] as const;
 
-const ALL_ANALYTICS = PERMISSION_KEYS.filter((k) => k.startsWith('analytics.'));
+const ALL_ANALYTICS = PERMISSION_KEYS.filter((k) => k.startsWith('analytics.') || k === 'assistant.usage');
 
 /** Pages every signed-in role has always had. */
 const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge'];
@@ -78,9 +72,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<PermissionRole, readonly Permissio
   ADMIN: PERMISSION_KEYS,
   // Everything built but not yet released (inventory, analytics, orders, import, customers, invoices, trade sheets,
   // rules, stock levels) starts admin-only: an admin turns it on for a role in Roles & permissions.
-  MANAGER: ['analytics.pricing', 'analytics.sales', 'analytics.orders', 'analytics.inventory', 'analytics.customers', ...EVERYONE_PAGES, 'page.stocktake', 'page.customer-orders'],
-  SALES: ['analytics.pricing', 'analytics.orders', 'analytics.inventory', ...EVERYONE_PAGES],
-  ACCOUNTING: ['analytics.sales', 'analytics.customers', ...EVERYONE_PAGES],
+  MANAGER: ['analytics.market', 'analytics.trade', 'analytics.stock', ...EVERYONE_PAGES, 'page.stocktake', 'page.customer-orders'],
+  SALES: ['analytics.market', 'analytics.trade', 'analytics.stock', ...EVERYONE_PAGES],
+  ACCOUNTING: ['analytics.trade', ...EVERYONE_PAGES],
   AUDITOR: [...ALL_ANALYTICS, 'admin.audit', ...EVERYONE_PAGES],
 };
 

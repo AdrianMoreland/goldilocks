@@ -4,7 +4,7 @@ import type { PermissionKey } from '@goldilocks/shared-types';
 import { RequiresPermission } from '../decorators/permission.decorator';
 import { PermissionGuard } from './permission.guard';
 
-@RequiresPermission('analytics.ops')
+@RequiresPermission('analytics.stock')
 class OpsController {
     summary() {
         return [];
@@ -16,7 +16,7 @@ class MixedController {
         return [];
     }
 
-    @RequiresPermission('analytics.pricing')
+    @RequiresPermission('analytics.market')
     pricing() {
         return [];
     }
@@ -55,7 +55,7 @@ describe('PermissionGuard', () => {
     });
 
     it('allows a person who holds the permission on the handler', async () => {
-        const { guard } = guardHolding(['analytics.pricing']);
+        const { guard } = guardHolding(['analytics.market']);
         await expect(
             guard.canActivate(
                 contextFor(MixedController, 'pricing', { id: 'u1' }),
@@ -64,7 +64,7 @@ describe('PermissionGuard', () => {
     });
 
     it('refuses a person without it, with the generic message', async () => {
-        const { guard } = guardHolding(['analytics.pricing']);
+        const { guard } = guardHolding(['analytics.market']);
         await expect(
             guard.canActivate(
                 contextFor(OpsController, 'summary', { id: 'u1' }),
@@ -73,7 +73,7 @@ describe('PermissionGuard', () => {
     });
 
     it('applies a class-level permission to every route in the controller', async () => {
-        const { guard } = guardHolding(['analytics.ops']);
+        const { guard } = guardHolding(['analytics.stock']);
         await expect(
             guard.canActivate(
                 contextFor(OpsController, 'summary', { id: 'u1' }),
@@ -82,7 +82,7 @@ describe('PermissionGuard', () => {
     });
 
     it('fails closed when there is no signed-in user', async () => {
-        const { guard } = guardHolding(['analytics.ops']);
+        const { guard } = guardHolding(['analytics.stock']);
         await expect(
             guard.canActivate(contextFor(OpsController, 'summary', undefined)),
         ).rejects.toThrow(ForbiddenException);

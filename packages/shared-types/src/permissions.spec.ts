@@ -6,17 +6,11 @@ const NOW = new Date('2026-11-21T12:00:00Z');
 describe('DEFAULT_ROLE_PERMISSIONS', () => {
   it('matches the agreed starting matrix', () => {
     const analytics = (role: keyof typeof DEFAULT_ROLE_PERMISSIONS) =>
-      DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('analytics.')).sort();
-    expect(analytics('SALES')).toEqual(['analytics.inventory', 'analytics.orders', 'analytics.pricing']);
-    expect(analytics('ACCOUNTING')).toEqual(['analytics.customers', 'analytics.sales']);
-    expect(analytics('MANAGER')).toEqual([
-      'analytics.customers',
-      'analytics.inventory',
-      'analytics.orders',
-      'analytics.pricing',
-      'analytics.sales',
-    ]);
-    expect(DEFAULT_ROLE_PERMISSIONS.AUDITOR).toContain('analytics.ops');
+      DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('analytics.') || k.startsWith('assistant.')).sort();
+    expect(analytics('SALES')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade']);
+    expect(analytics('ACCOUNTING')).toEqual(['analytics.trade']);
+    expect(analytics('MANAGER')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade']);
+    expect(analytics('AUDITOR')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade', 'assistant.usage']);
     expect(DEFAULT_ROLE_PERMISSIONS.AUDITOR).toContain('admin.audit');
     expect([...DEFAULT_ROLE_PERMISSIONS.ADMIN].sort()).toEqual([...PERMISSION_KEYS].sort());
   });
@@ -42,47 +36,47 @@ describe('page defaults', () => {
 
 describe('effectivePermissions', () => {
   const presets = [
-    { role: 'SALES' as const, key: 'analytics.pricing' as const },
-    { role: 'SALES' as const, key: 'analytics.orders' as const },
-    { role: 'MANAGER' as const, key: 'analytics.sales' as const },
+    { role: 'SALES' as const, key: 'analytics.market' as const },
+    { role: 'SALES' as const, key: 'analytics.trade' as const },
+    { role: 'MANAGER' as const, key: 'analytics.trade' as const },
   ];
 
   it('gives a person the permissions of their role preset only', () => {
     expect(effectivePermissions({ role: 'SALES', admin: false }, presets, [], NOW)).toEqual([
-      'analytics.orders',
-      'analytics.pricing',
+      'analytics.market',
+      'analytics.trade',
     ]);
   });
 
   it('adds a grant override and removes a removal override', () => {
     const overrides = [
-      { key: 'analytics.chatbot' as const, granted: true, expiresAt: null },
-      { key: 'analytics.orders' as const, granted: false, expiresAt: null },
+      { key: 'assistant.usage' as const, granted: true, expiresAt: null },
+      { key: 'analytics.trade' as const, granted: false, expiresAt: null },
     ];
     expect(effectivePermissions({ role: 'SALES', admin: false }, presets, overrides, NOW)).toEqual([
-      'analytics.chatbot',
-      'analytics.pricing',
+      'analytics.market',
+      'assistant.usage',
     ]);
   });
 
   it('ignores an override whose end date has passed', () => {
     const overrides = [
-      { key: 'analytics.chatbot' as const, granted: true, expiresAt: new Date('2026-11-20T00:00:00Z') },
-      { key: 'analytics.orders' as const, granted: false, expiresAt: new Date('2026-11-21T11:59:59Z') },
+      { key: 'assistant.usage' as const, granted: true, expiresAt: new Date('2026-11-20T00:00:00Z') },
+      { key: 'analytics.trade' as const, granted: false, expiresAt: new Date('2026-11-21T11:59:59Z') },
     ];
     expect(effectivePermissions({ role: 'SALES', admin: false }, presets, overrides, NOW)).toEqual([
-      'analytics.orders',
-      'analytics.pricing',
+      'analytics.market',
+      'analytics.trade',
     ]);
   });
 
   it('keeps an override that ends later', () => {
-    const overrides = [{ key: 'analytics.ops' as const, granted: true, expiresAt: new Date('2026-12-12T00:00:00Z') }];
-    expect(effectivePermissions({ role: 'SALES', admin: false }, presets, overrides, NOW)).toContain('analytics.ops');
+    const overrides = [{ key: 'analytics.stock' as const, granted: true, expiresAt: new Date('2026-12-12T00:00:00Z') }];
+    expect(effectivePermissions({ role: 'SALES', admin: false }, presets, overrides, NOW)).toContain('analytics.stock');
   });
 
   it('gives the admin flag every permission, whatever the role and overrides say', () => {
-    const overrides = [{ key: 'analytics.pricing' as const, granted: false, expiresAt: null }];
+    const overrides = [{ key: 'analytics.market' as const, granted: false, expiresAt: null }];
     expect(effectivePermissions({ role: 'SALES', admin: true }, presets, overrides, NOW)).toEqual(
       [...PERMISSION_KEYS].sort(),
     );
@@ -91,8 +85,34 @@ describe('effectivePermissions', () => {
   it('drops keys that are no longer in the permission list', () => {
     const stale = [...presets, { role: 'SALES' as const, key: 'analytics.removed' as never }];
     expect(effectivePermissions({ role: 'SALES', admin: false }, stale, [], NOW)).toEqual([
-      'analytics.orders',
-      'analytics.pricing',
+      'analytics.market',
+      'analytics.trade',
     ]);
+  });
+});
+
+describe('analytics key merge', () => {
+  // What each role held before the merge, mapped the way the migration rewrites rows.
+  const OLD_ANALYTICS = {
+    ADMIN: ['pricing', 'sales', 'orders', 'inventory', 'customers', 'chatbot', 'ops'],
+    MANAGER: ['pricing', 'sales', 'orders', 'inventory', 'customers'],
+    SALES: ['pricing', 'orders', 'inventory'],
+    ACCOUNTING: ['sales', 'customers'],
+    AUDITOR: ['pricing', 'sales', 'orders', 'inventory', 'customers', 'chatbot', 'ops'],
+  } as const;
+  const MAP: Record<string, string | null> = {
+    pricing: 'analytics.market',
+    sales: 'analytics.trade',
+    orders: 'analytics.trade',
+    customers: 'analytics.trade',
+    inventory: 'analytics.stock',
+    chatbot: 'assistant.usage',
+    ops: null,
+  };
+
+  it.each(Object.keys(OLD_ANALYTICS) as (keyof typeof OLD_ANALYTICS)[])('gives %s the new keys for its old ones', (role) => {
+    const expected = [...new Set(OLD_ANALYTICS[role].map((k) => MAP[k]).filter((k): k is string => k !== null))].sort();
+    const actual = DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('analytics.') || k.startsWith('assistant.')).sort();
+    expect(actual).toEqual(expected);
   });
 });
