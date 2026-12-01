@@ -10,6 +10,8 @@ export const queryKeys = {
     marketMode: ['market-mode'] as const,
     // Keyed by user: signing in as someone else in the same browser must never show the previous person's tabs.
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
+    analyticsAll: ['analytics'] as const,
+    analyticsHeldCutoff: ['analytics', 'held-cutoff'] as const,
     analytics: (userId: string, tab: string, preset: string) => ['analytics', userId, tab, preset] as const,
     people: { list: ['people', 'list'] as const, matrix: ['people', 'matrix'] as const },
     settings: {

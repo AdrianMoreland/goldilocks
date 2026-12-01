@@ -173,3 +173,20 @@ export interface OpsAnalytics extends AnalyticsBase {
 
 export const AiFeedbackRequestSchema = z.object({ helpful: z.boolean() });
 export type AiFeedbackRequest = z.infer<typeof AiFeedbackRequestSchema>;
+
+/** The first day whose held stock the analytics pages count; set by an admin as a company setting. */
+export const HELD_CUTOFF_SETTING_KEY = 'analytics.heldCutoff';
+export const DEFAULT_HELD_CUTOFF = '2026-07-01';
+
+const isRealIsoDate = (v: string) => {
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+
+export const HeldCutoffSchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the form YYYY-MM-DD')
+    .refine(isRealIsoDate, 'That is not a real date'),
+});
+export type HeldCutoff = z.infer<typeof HeldCutoffSchema>;

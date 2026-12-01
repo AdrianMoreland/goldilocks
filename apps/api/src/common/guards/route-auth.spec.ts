@@ -17,6 +17,7 @@ import { NotificationsService } from '../../modules/settings/notifications.servi
 import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
+import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
 import {
     DEFAULT_ROLE_PERMISSIONS,
     effectivePermissions,
@@ -244,6 +245,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: AskStreamResponder, useValue: {} },
                 { provide: QuestionLogService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
+                { provide: HeldCutoffService, useValue: {} },
                 {
                     // The shipped presets, so the page permissions behave as they do in production.
                     provide: PermissionsService,

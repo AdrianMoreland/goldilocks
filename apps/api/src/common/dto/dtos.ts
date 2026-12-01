@@ -1,6 +1,7 @@
 import {
     AnalyticsQuerySchema,
     CompanyQuoteTemplateSchema,
+    HeldCutoffSchema,
     MarkNotificationsReadSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
@@ -802,4 +803,9 @@ export class CompanyQuoteTemplateDto extends createDto(
 export class MarkNotificationsReadDto extends createDto(
     MarkNotificationsReadSchema,
     'MarkNotificationsReadDto',
+) {}
+
+export class HeldCutoffDto extends createDto(
+    HeldCutoffSchema,
+    'HeldCutoffDto',
 ) {}
