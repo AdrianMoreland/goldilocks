@@ -10,6 +10,9 @@ import {
     ChatbotAnalytics,
     CustomersAnalytics,
     InventoryAnalytics,
+    MoneyAnalytics,
+    StockExtraAnalytics,
+    TokenAnalytics,
     OpsAnalytics,
     OrdersAnalytics,
     PricingAnalytics,
@@ -29,6 +32,9 @@ export function useAnalyticsApi() {
         customers: (preset: AnalyticsPreset) => get<CustomersAnalytics>('customers', preset),
         chatbot: (preset: AnalyticsPreset) => get<ChatbotAnalytics>('ai', preset),
         ops: (preset: AnalyticsPreset) => get<OpsAnalytics>('ops', preset),
+        money: (preset: AnalyticsPreset) => get<MoneyAnalytics>('money', preset),
+        stockExtra: (preset: AnalyticsPreset) => get<StockExtraAnalytics>('stock-extra', preset),
+        tokens: (preset: AnalyticsPreset) => get<TokenAnalytics>('tokens', preset),
     };
 }
 
