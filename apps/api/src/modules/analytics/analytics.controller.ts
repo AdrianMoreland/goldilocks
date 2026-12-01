@@ -22,6 +22,8 @@ import {
 import type { RequestWithUser } from '../../common/guards/jwt-auth.guard';
 import { AnalyticsQueryDto, HeldCutoffDto } from '../../common/dto/dtos';
 import { AnalyticsService } from './analytics.service';
+import { stockExtraFor } from './stock-extra.filter';
+import { PermissionsService } from '../permissions/permissions.service';
 import { HeldCutoffService } from './held-cutoff.service';
 
 /** One route per Analytics tab, each behind that tab's permission. Read-only; cached 5 minutes. */
@@ -34,6 +36,7 @@ export class AnalyticsController {
     constructor(
         private readonly analytics: AnalyticsService,
         private readonly heldCutoff: HeldCutoffService,
+        private readonly permissions: PermissionsService,
     ) {}
 
     @Get('spot')
@@ -118,10 +121,15 @@ export class AnalyticsController {
     @ApiOperation({
         summary: 'Stock & orders: goods held for customers, states per month',
     })
-    stockExtra(
+    async stockExtra(
         @Query() { preset }: AnalyticsQueryDto,
+        @Req() req: RequestWithUser,
     ): Promise<StockExtraAnalytics> {
-        return this.analytics.stockExtra(preset);
+        const [data, held] = await Promise.all([
+            this.analytics.stockExtra(preset),
+            this.permissions.forUser(req.user),
+        ]);
+        return stockExtraFor(data, held);
     }
 
     @Get('tokens')
