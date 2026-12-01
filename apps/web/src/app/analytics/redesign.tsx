@@ -19,7 +19,7 @@ import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
 import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
-import { METAL_COLOR, SINGLE } from "./components/colors"
+import { BLUE, METAL_COLOR, SINGLE } from "./components/colors"
 import { dayLabel, fmt, monthLabel, PRESET_LABEL, STEP_LABEL, titleCase } from "./format"
 import { useAnalyticsTab } from "./tabs/use-tab"
 import { TabError } from "./tabs/tab-error"
@@ -273,7 +273,7 @@ function Trade({ range }: { range: Range }) {
 }
 
 const BRANCH_COLOR: Record<string, string> = {
-    DU: "#2a78d6",
+    DU: BLUE,
     BL: "oklch(0.68 0.16 150)",
     CO: "oklch(0.62 0.21 27)",
     BC: "oklch(0.62 0.18 300)",
@@ -655,14 +655,14 @@ function SheetVsBooks({ d }: { d: MoneyAnalytics }) {
 
 /** One colour per trade state and per order status, used by both the donut and the bar views. */
 const STATE_COLOR: Record<string, string> = {
-    QUOTE: "#2a78d6",
+    QUOTE: BLUE,
     HEDGED: "oklch(0.75 0.15 75)",
     INVOICED: "oklch(0.68 0.16 150)",
     DEFERRED: "oklch(0.62 0.18 300)",
     UNKNOWN: "color-mix(in oklab, var(--foreground) 40%, var(--card))",
 }
 const STATUS_COLOR: Record<string, string> = {
-    ORDERED: "#2a78d6",
+    ORDERED: BLUE,
     ARRIVED: "oklch(0.72 0.13 200)",
     ALLOCATED: "oklch(0.75 0.15 75)",
     BAGGED: "oklch(0.62 0.18 300)",
