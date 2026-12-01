@@ -22,13 +22,10 @@ const TABS = [
     { value: "logs", label: "Logs", icon: ScrollText },
     { value: "api", label: "API tester", icon: SquareTerminal },
     { value: "database", label: "Database", icon: Database },
-    // The redesign's People and Roles & permissions; without the flag the console is unchanged.
-    ...(features.redesign
-        ? ([
-              { value: "people", label: "People", icon: Users },
-              { value: "roles", label: "Roles & permissions", icon: KeyRound },
-          ] as const)
-        : []),
+    // The redesign's People tab; without the flag it stays out.
+    ...(features.redesign ? ([{ value: "people", label: "People", icon: Users }] as const) : []),
+    // Roles & permissions is where an admin hands the new pages (Assistant, Analytics tabs) to other roles.
+    { value: "roles", label: "Roles & permissions", icon: KeyRound },
 ] as const
 
 type TabValue = (typeof TABS)[number]["value"]
@@ -87,15 +84,13 @@ export default function AdminPage() {
                     <TabsContent value="database">
                         <DatabaseTab />
                     </TabsContent>
+                    <TabsContent value="roles">
+                        <RolesTab />
+                    </TabsContent>
                     {features.redesign && (
-                        <>
-                            <TabsContent value="people">
-                                <PeopleTab />
-                            </TabsContent>
-                            <TabsContent value="roles">
-                                <RolesTab />
-                            </TabsContent>
-                        </>
+                        <TabsContent value="people">
+                            <PeopleTab />
+                        </TabsContent>
                     )}
                 </Tabs>
             </div>
