@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { toast } from "sonner"
 import { ChartCard, Empty, KpiRow, TabSkeleton } from "@/app/analytics/components/kit"
 import { CalendarHeatmap, RankedBars, WeekHourHeatmap } from "@/app/analytics/components/charts"
 import { type Range } from "@/app/analytics/components/range"
@@ -9,7 +8,8 @@ import { useAnalyticsTab } from "@/app/analytics/tabs/use-tab"
 import { TabError } from "@/app/analytics/tabs/tab-error"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DEFAULT_HELD_CUTOFF, setHeldCutoff, useHeldCutoff } from "@/lib/held-cutoff"
+import { DEFAULT_HELD_CUTOFF } from "@goldilocks/shared-types"
+import { useHeldCutoff } from "@/api/analytics.api"
 
 const KIND: Record<string, string> = { TRADESHEET: "Tradesheet", WORKBOOK: "Workbook", BC_HISTORY: "BC history" }
 const kindLabel = (k: string) => KIND[k] ?? titleCase(k)
@@ -23,7 +23,7 @@ export function OpsTab({ range }: { range: Range }) {
     const year = useAnalyticsTab("ops", "12m")
     return (
         <div className="space-y-4">
-            <p className="text-muted-foreground max-w-xl text-sm">The price feed, the imports, and the settings Analytics depends on. Moved here from Analytics · Ops. The range is in the page header.</p>
+            <p className="text-muted-foreground max-w-xl text-sm">The price feed, the imports, and the settings Analytics depends on. The range is in the page header.</p>
             {q.isPending ? (
                 <TabSkeleton />
             ) : q.isError ? (
@@ -82,29 +82,38 @@ export function OpsTab({ range }: { range: Range }) {
 }
 
 function HeldCutoffCard() {
-    const cutoff = useHeldCutoff()
-    const [draft, setDraft] = useState(cutoff)
+    const { cutoff, loading, save, saving } = useHeldCutoff()
+    // Only what the admin has typed; until then the saved date shows.
+    const [typed, setTyped] = useState<string | null>(null)
+    const saved = cutoff?.date
+    const value = typed ?? saved ?? ""
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(value)
     return (
         <ChartCard title="Goods held: count from" description="Analytics · Stock & orders ages paid, not-collected trades from this date. Before it, collections were not ticked reliably.">
-            <form
-                className="flex flex-wrap items-end gap-2"
-                onSubmit={(e) => {
-                    e.preventDefault()
-                    setHeldCutoff(draft)
-                    toast.success(`Goods held now counts from ${dayLabel(draft || DEFAULT_HELD_CUTOFF)}`)
-                }}
-            >
-                <label className="space-y-1 text-xs">
-                    <span className="text-muted-foreground">Cut-off date</span>
-                    <Input id="held-cutoff" type="date" value={draft} onChange={(e) => setDraft(e.target.value)} className="w-44" />
-                </label>
-                <Button type="submit" size="sm" className="cursor-pointer" disabled={draft === cutoff}>Save</Button>
-                {cutoff !== DEFAULT_HELD_CUTOFF && (
-                    <Button type="button" size="sm" variant="ghost" className="cursor-pointer" onClick={() => { setDraft(DEFAULT_HELD_CUTOFF); setHeldCutoff(DEFAULT_HELD_CUTOFF) }}>
-                        Reset to {dayLabel(DEFAULT_HELD_CUTOFF)}
+            {!loading && !saved ? (
+                <Empty>Couldn&apos;t load the cut-off date. Try again in a moment.</Empty>
+            ) : (
+                <form
+                    className="flex flex-wrap items-end gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        if (valid) save({ date: value }, { onSuccess: () => setTyped(null) })
+                    }}
+                >
+                    <label className="space-y-1 text-xs">
+                        <span className="text-muted-foreground">Cut-off date</span>
+                        <Input id="held-cutoff" type="date" value={value} disabled={loading} onChange={(e) => setTyped(e.target.value)} className="w-44" />
+                    </label>
+                    <Button type="submit" size="sm" className="cursor-pointer" disabled={loading || saving || !valid || value === saved}>
+                        {saving ? "Saving…" : "Save"}
                     </Button>
-                )}
-            </form>
+                    {saved && saved !== DEFAULT_HELD_CUTOFF && (
+                        <Button type="button" size="sm" variant="ghost" className="cursor-pointer" disabled={saving} onClick={() => save({ date: DEFAULT_HELD_CUTOFF }, { onSuccess: () => setTyped(null) })}>
+                            Reset to {dayLabel(DEFAULT_HELD_CUTOFF)}
+                        </Button>
+                    )}
+                </form>
+            )}
         </ChartCard>
     )
 }

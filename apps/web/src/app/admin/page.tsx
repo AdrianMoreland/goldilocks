@@ -1,8 +1,6 @@
+import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Activity, Database, Gauge, KeyRound, ScrollText, SquareTerminal, Table2, Users } from "lucide-react"
-import { useRedesign } from "@/replica/mode"
-import { OpsTab } from "./components/ops/ops-tab"
-import { useState } from "react"
 import { RangeSelect, type Range } from "@/app/analytics/components/range"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
@@ -15,9 +13,12 @@ import { ApiTesterTab } from "./components/api-tester/api-tester-tab"
 import { DatabaseTab } from "./components/database/database-tab"
 import { PeopleTab } from "./components/people/people-tab"
 import { RolesTab } from "./components/roles/roles-tab"
+import { OpsTab } from "./components/ops/ops-tab"
 
 const TABS = [
     { value: "overview", label: "Overview", icon: Activity },
+    // The price-feed and import charts and the held cut-off; they left Analytics.
+    { value: "ops", label: "Ops", icon: Gauge },
     { value: "logs", label: "Logs", icon: ScrollText },
     { value: "api", label: "API tester", icon: SquareTerminal },
     { value: "database", label: "Database", icon: Database },
@@ -32,8 +33,7 @@ const TABS = [
 
 type TabValue = (typeof TABS)[number]["value"]
 
-const OPS_TAB = { value: "ops", label: "Ops", icon: Gauge } as const
-const isTab = (value: string | null, tabs: readonly { value: string }[]): value is TabValue => tabs.some((t) => t.value === value)
+const isTab = (value: string | null): value is TabValue => TABS.some((t) => t.value === value)
 
 /**
  * The admin console: system health, logs, an endpoint tester and a database
@@ -44,11 +44,8 @@ const isTab = (value: string | null, tabs: readonly { value: string }[]): value 
 export default function AdminPage() {
     const [params, setParams] = useSearchParams()
     const requested = params.get("tab")
-    const redesign = useRedesign()
     const [opsRange, setOpsRange] = useState<Range>({ preset: "90d" })
-    // Redesign: an Ops tab right after Overview, with the feed and import charts that leave Analytics.
-    const tabs = redesign ? [TABS[0], OPS_TAB, ...TABS.slice(1)] : TABS
-    const tab = (isTab(requested, tabs) ? requested : "overview") as TabValue | "ops"
+    const tab: TabValue = isTab(requested) ? requested : "overview"
 
     return (
         <BaseLayout
@@ -56,19 +53,19 @@ export default function AdminPage() {
             showLogo
             headerActions={() => (
                 <>
-                {redesign && tab === "ops" && <RangeSelect value={opsRange} onChange={setOpsRange} />}
-                <Button asChild variant="outline" size="sm" className="cursor-pointer">
-                    <Link to="/dashboard">
-                        <Table2 /> Pricing workbook
-                    </Link>
-                </Button>
+                    {tab === "ops" && <RangeSelect value={opsRange} onChange={setOpsRange} />}
+                    <Button asChild variant="outline" size="sm" className="cursor-pointer">
+                        <Link to="/dashboard">
+                            <Table2 /> Pricing workbook
+                        </Link>
+                    </Button>
                 </>
             )}
         >
             <div className="px-4 lg:px-6">
                 <Tabs value={tab} onValueChange={(value) => setParams(value === "overview" ? {} : { tab: value }, { replace: true })} className="gap-4">
                     <TabsList className={features.redesign ? UNDERLINE_TAB_LIST : "h-10 w-full justify-start overflow-x-auto sm:w-fit"}>
-                        {tabs.map(({ value, label, icon: Icon }) => (
+                        {TABS.map(({ value, label, icon: Icon }) => (
                             <TabsTrigger key={value} value={value} className={features.redesign ? UNDERLINE_TAB : "cursor-pointer px-3.5"}>
                                 <Icon /> {label}
                             </TabsTrigger>
@@ -78,11 +75,9 @@ export default function AdminPage() {
                     <TabsContent value="overview">
                         <OverviewTab onOpenLogs={() => setParams({ tab: "logs" }, { replace: true })} />
                     </TabsContent>
-                    {redesign && (
-                        <TabsContent value="ops">
-                            <OpsTab range={opsRange} />
-                        </TabsContent>
-                    )}
+                    <TabsContent value="ops">
+                        <OpsTab range={opsRange} />
+                    </TabsContent>
                     <TabsContent value="logs">
                         <LogsTab />
                     </TabsContent>
