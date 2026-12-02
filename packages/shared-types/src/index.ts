@@ -53,6 +53,8 @@ export * from './portfolio.schema';
 export * from './pricing-math';
 export * from './spot-freshness';
 export * from './product-pricing';
+export * from './public-catalog';
+export * from './public-catalog.schema';
 export * from './portfolio-builder-math';
 export * from './session.schema';
 export * from './query.schema';
