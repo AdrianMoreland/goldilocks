@@ -56,11 +56,11 @@ export function ChartCard({
     return (
         <Card className={cn("min-w-0 gap-3 py-4", className)}>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 px-4">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                     <CardTitle className="text-sm">{title}</CardTitle>
                     {description && <CardDescription className="text-xs">{description}</CardDescription>}
                 </div>
-                {action}
+                {action && <div className="max-w-full min-w-0">{action}</div>}
             </CardHeader>
             <CardContent className="space-y-2 px-4">
                 {children}
