@@ -246,6 +246,9 @@ importers:
       react-router:
         specifier: ^7.18.4
         version: 7.18.4(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      zod:
+        specifier: ^4.3.6
+        version: 4.4.3
     devDependencies:
       '@goldilocks/typescript-config':
         specifier: workspace:*

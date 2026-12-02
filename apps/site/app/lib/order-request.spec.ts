@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+
+import { loadOrderRequest, saveOrderRequest, validateDetails, type OrderRequest } from "./order-request";
+
+const valid = { name: "Jane Murphy", email: "jane@example.ie", phone: "+353 87 123 4567", branch: "dublin" as const, notes: "", terms: true as const };
+
+describe("validateDetails", () => {
+  it("accepts complete details", () => {
+    expect(validateDetails(valid).ok).toBe(true);
+  });
+  it("reports each bad field", () => {
+    const result = validateDetails({ name: "J", email: "nope", phone: "abc", branch: undefined, notes: "", terms: undefined });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(Object.keys(result.errors).sort()).toEqual(["branch", "email", "name", "phone", "terms"]);
+  });
+  it("requires accepting the terms", () => {
+    expect(validateDetails({ ...valid, terms: undefined }).ok).toBe(false);
+  });
+  it("trims the values it keeps", () => {
+    const result = validateDetails({ ...valid, name: "  Jane Murphy ", email: " jane@example.ie " });
+    expect(result.ok && result.data.name).toBe("Jane Murphy");
+    expect(result.ok && result.data.email).toBe("jane@example.ie");
+  });
+});
+
+describe("order request storage", () => {
+  const request: OrderRequest = {
+    reference: "MG-261202-ABCD",
+    createdAt: "2026-12-02T10:00:00.000Z",
+    spotAsOf: "2026-12-02T09:59:00.000Z",
+    customer: { name: "Jane", email: "jane@example.ie", phone: "0871234567", notes: "" },
+    branch: "cork",
+    lines: [{ name: "1 oz Gold Bar", quantity: 1, unitPrice: 3465, lineTotal: 3465 }],
+    indicativeTotal: 3465,
+    placedWhileClosed: false,
+  };
+  const memory = () => {
+    const data: Record<string, string> = {};
+    return { getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) };
+  };
+
+  it("round-trips a request", () => {
+    const storage = memory();
+    saveOrderRequest(request, storage);
+    expect(loadOrderRequest(storage)).toEqual(request);
+  });
+  it("returns null for nothing stored or damaged data", () => {
+    const storage = memory();
+    expect(loadOrderRequest(storage)).toBeNull();
+    storage.setItem("mg-order-request-v1", "{oops");
+    expect(loadOrderRequest(storage)).toBeNull();
+  });
+});
