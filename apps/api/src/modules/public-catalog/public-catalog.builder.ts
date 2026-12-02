@@ -1,0 +1,83 @@
+import { Injectable } from '@nestjs/common';
+import {
+    MetalType,
+    PublicCatalog,
+    publicAvailability,
+    publicCategory,
+    publicMint,
+    publicSlug,
+    spotFreshness,
+} from '@goldilocks/shared-types';
+import { MarketDataService } from '../market-data/market-data.service';
+
+const METAL_ORDER: MetalType[] = ['GOLD', 'SILVER', 'PLATINUM', 'PALLADIUM'];
+
+function round2(value: number): number {
+    return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/**
+ * Turns the dashboard's priced products into the public shape. Prices are the dashboard's own
+ * (MarketDataService prices them with calculateProductPrice); this only chooses what may leave the building.
+ */
+@Injectable()
+export class PublicCatalogBuilder {
+    constructor(private readonly marketData: MarketDataService) {}
+
+    async build(now: Date = new Date()): Promise<PublicCatalog> {
+        const quote = await this.marketData.getPublicQuote();
+
+        const freshness = spotFreshness({
+            snapshotAt: quote.snapshotAt,
+            lastFetchAt: quote.lastFetchAt,
+            now,
+        });
+        const stale =
+            quote.degradedMetals.length > 0 ||
+            quote.hasFallback ||
+            freshness.state === 'stale' ||
+            freshness.state === 'unknown';
+
+        const spot = METAL_ORDER.flatMap((metal) => {
+            const s = quote.spots.find((x) => x.metalType === metal);
+            return s
+                ? [
+                      {
+                          metal,
+                          eurPerOz: round2(s.priceEur),
+                          changePct: s.changePercent,
+                      },
+                  ]
+                : [];
+        });
+
+        const products = quote.products
+            .filter((p) => p.isActive)
+            .map((p) => {
+                const sellPrice = stale ? null : p.priceSell;
+                return {
+                    id: p.id,
+                    slug: publicSlug(p.sku),
+                    sku: p.sku,
+                    name: p.name,
+                    metal: p.metalType,
+                    category: publicCategory(p.category, p.sku),
+                    weightGrams: p.weight,
+                    mint: publicMint(p.name),
+                    availability: publicAvailability(p.stock),
+                    sellPrice,
+                    pricePerGram:
+                        sellPrice !== null && p.weight > 0
+                            ? round2(sellPrice / p.weight)
+                            : null,
+                };
+            });
+
+        return {
+            asOf: quote.snapshotAt ?? now.toISOString(),
+            stale,
+            spot,
+            products,
+        };
+    }
+}

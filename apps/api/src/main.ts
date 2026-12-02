@@ -115,8 +115,13 @@ async function bootstrap() {
         'FRONTEND_URL',
         'http://localhost:5173',
     );
+    // The public shop site calls GET /public/catalog from its own origin.
+    const allowedOrigins = [frontendUrl, config.get<string>('SITE_ORIGIN', '')]
+        .flatMap((list) => list.split(','))
+        .map((origin) => origin.trim())
+        .filter(Boolean);
     app.enableCors({
-        origin: frontendUrl.split(',').map((origin) => origin.trim()),
+        origin: allowedOrigins,
         credentials: true,
     });
 
