@@ -585,6 +585,7 @@ Behind the preview flag until the redesign ships. Access is a role preset plus p
 - [ ] People and Roles & permissions in Admin: staff directory, invite by email or temporary password, disable with sign-out everywhere, per-person overrides with an optional end date, roles × permissions matrix; every change needs a reason and is audit-logged - L
 - [ ] Settings page: profile and preferences, company quote template with a personal sign-off, keyboard shortcut list, branch and board preferences, in-app notifications for admins, sessions with sign-out per device, theme - L
 - [ ] Data fixes the Analytics notes point to: product names typed several ways on the tradesheet, silver rows missing for February to June 2026, the nightly price-feed gap between 00:00 and 02:00 - M
+- [ ] CRM page: Customers, Customer orders and Invoices as tabs at /crm (segmented control on mobile), Import behind a header button, one nav entry, old addresses redirect, per-tab permissions unchanged; Orders, Inventory and the CRM tabs link to each other - M
 
 ---
 

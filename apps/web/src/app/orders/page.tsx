@@ -6,6 +6,8 @@ import { useOrdersApi } from "@/api/orders.api"
 import { queryKeys } from "@/lib/query-keys"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
 import { BaseLayout } from "@/components/layouts/base-layout"
+import { Receipt, Users } from "lucide-react"
+import { CrossLinks, INVENTORY_LINK } from "@/app/crm/crm-shell"
 import { CloseDayDialog } from "@/components/orders/close-day-dialog"
 import { OrderPanel } from "@/components/orders/order-panel"
 import { LifecycleLabel, MiniProgress, QueueChips, StepDialog, TaskRow } from "@/components/orders/orders-ui"
@@ -126,6 +128,13 @@ export default function OrdersPage() {
     return (
         <BaseLayout title="Orders" description="Every order from quote to collection, and what needs doing next">
             <div className="space-y-3 px-4 lg:px-6">
+                <CrossLinks
+                    links={[
+                        { label: "Customers", to: "/crm/customers", icon: Users, page: "page.customers" },
+                        { label: "Invoices", to: "/crm/invoices", icon: Receipt, page: "page.invoices" },
+                        INVENTORY_LINK,
+                    ]}
+                />
                 <div className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm">
                     <div className="min-w-0 flex-1">
                         <p className="text-muted-foreground text-xs">{note ? `Handover from ${note.by} · ${new Date(note.createdAt).toLocaleString("en-IE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "No handover note yet"}</p>
