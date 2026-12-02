@@ -37,7 +37,7 @@ const COLUMNS = [
 /** The site footer: sections, legal links, company details, and one mention of Merrion Vaults. */
 export function PublicFooter() {
   return (
-    <footer className="bg-card border-t px-6 py-12">
+    <footer className="bg-card border-t px-6 py-12 print:hidden">
       <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="flex flex-col gap-3">
           <Logo />

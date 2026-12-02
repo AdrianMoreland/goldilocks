@@ -1,6 +1,7 @@
 import { Button } from "@goldilocks/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@goldilocks/ui/dialog";
 
+import { en } from "../i18n/en";
 import { formatDublinDateTime } from "../lib/format";
 
 export interface MarketClosedDialogProps {
@@ -17,18 +18,18 @@ export function MarketClosedDialog({ open, onOpenChange, nextOpening, onConfirm 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="border-warning-text/30 bg-warning text-warning-text">
         <DialogHeader>
-          <DialogTitle className="font-heading text-xl">The market is closed</DialogTitle>
+          <DialogTitle className="font-heading text-xl">{en.dialogs.closedTitle}</DialogTitle>
           <DialogDescription className="text-warning-text">
-            You can send your request now, but it will not be processed, priced or locked until{" "}
+            {en.dialogs.closedBody}{" "}
             <strong className="font-semibold tabular-nums">{formatDublinDateTime(nextOpening)}</strong>.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" className="border-warning-text bg-transparent text-warning-text hover:bg-warning-text/10" onClick={() => onOpenChange(false)}>
-            Cancel
+            {en.dialogs.cancel}
           </Button>
           <Button type="button" className="bg-warning-text text-warning hover:bg-warning-text/90" onClick={onConfirm}>
-            Send request anyway
+            {en.dialogs.sendAnyway}
           </Button>
         </DialogFooter>
       </DialogContent>

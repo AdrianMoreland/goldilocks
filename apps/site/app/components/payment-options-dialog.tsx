@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@goldilocks/ui/label";
 import { Separator } from "@goldilocks/ui/separator";
 
+import { en } from "../i18n/en";
 import { PAYMENT_OPTIONS, PRICE_NOTICE } from "../config/order-notices";
 
 export interface PaymentOptionsDialogProps {
@@ -27,7 +28,7 @@ export function PaymentOptionsDialog({ open, onOpenChange, onConfirm }: PaymentO
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="font-heading text-xl">How you pay</DialogTitle>
+          <DialogTitle className="font-heading text-xl">{en.dialogs.paymentTitle}</DialogTitle>
           <DialogDescription>{PAYMENT_OPTIONS.afterQuote}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 text-sm">
@@ -38,15 +39,15 @@ export function PaymentOptionsDialog({ open, onOpenChange, onConfirm }: PaymentO
           <p className="text-muted-foreground">{PRICE_NOTICE}</p>
           <div className="flex items-center gap-2">
             <Checkbox id="payment-understood" checked={understood} onCheckedChange={(on) => setUnderstood(on === true)} />
-            <Label htmlFor="payment-understood">I understand</Label>
+            <Label htmlFor="payment-understood">{en.dialogs.understood}</Label>
           </div>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {en.dialogs.cancel}
           </Button>
           <Button type="button" disabled={!understood} onClick={onConfirm}>
-            Send order request
+            {en.dialogs.send}
           </Button>
         </DialogFooter>
       </DialogContent>

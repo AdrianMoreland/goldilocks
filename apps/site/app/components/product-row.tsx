@@ -1,63 +1,53 @@
 import { useState } from "react";
 import { Button } from "@goldilocks/ui/button";
 
-import { formatEuro, formatEuroCents, formatWeight } from "../lib/format";
+import { en } from "../i18n/en";
+import { formatEuro, formatEuroCents } from "../lib/format";
 import type { StoreProduct } from "../lib/store-types";
 import { ProductAvailability } from "./product-availability";
+import { specLine, type ProductCardProps } from "./product-card";
+import { ProductImage } from "./product-image";
 import { QuantityStepper } from "./quantity-stepper";
 
-export interface ProductRowProps {
-  product: StoreProduct;
-  onAddToCart?: (product: StoreProduct, quantity: number) => void;
-  onDetails?: (product: StoreProduct) => void;
-}
+export type ProductRowProps = ProductCardProps;
 
-/** One product as a table-like row, for comparing many products (the compact view of the store). */
+/** One product as a table-like row, for comparing many products (the list view of the store). */
 export function ProductRow({ product, onAddToCart, onDetails }: ProductRowProps) {
   const [quantity, setQuantity] = useState(1);
-  const unavailable = product.availability === "unavailable";
   const { sellPrice, pricePerGram } = product;
-  const priced = sellPrice !== null;
+  const canBuy = product.availability !== "unavailable" && sellPrice !== null;
 
   return (
-    <div className="flex flex-wrap items-center gap-4 border-b px-4 py-3 last:border-b-0">
-      <div className="bg-muted text-muted-foreground flex size-14 shrink-0 items-center justify-center rounded-md text-xs">
-        {product.imageUrl ? <img src={product.imageUrl} alt="" className="size-full object-contain p-1" loading="lazy" /> : "img"}
-      </div>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3 last:border-b-0">
+      <ProductImage src={product.imageUrl} alt="" className="size-14 shrink-0 rounded-md text-xs [&_img]:p-1" />
       <div className="min-w-48 flex-1 basis-64">
         <p className="font-medium">{product.name}</p>
-        <p className="text-muted-foreground text-sm">
-          {formatWeight(product.weightGrams)} · {product.purity} · {product.mint}
-        </p>
+        <p className="text-muted-foreground text-sm">{specLine(product)}</p>
       </div>
-      <div className="w-48">
-        <ProductAvailability availability={product.availability} note={product.availabilityNote} />
+      <div className="w-32">
+        <ProductAvailability availability={product.availability} />
       </div>
       <div className="w-28 tabular-nums">
         {sellPrice !== null ? (
           <>
             <p className="text-price-text font-semibold">{formatEuro(sellPrice)}</p>
-            {pricePerGram !== null && <p className="text-muted-foreground text-sm">{formatEuroCents(pricePerGram)} per g</p>}
+            {pricePerGram !== null && (
+              <p className="text-muted-foreground text-sm">
+                {formatEuroCents(pricePerGram)} {en.product.perGram}
+              </p>
+            )}
           </>
         ) : (
-          <p className="text-muted-foreground text-sm">Unavailable</p>
+          <p className="text-muted-foreground text-sm">{en.product.unavailable}</p>
         )}
       </div>
-      <QuantityStepper value={quantity} onChange={setQuantity} disabled={unavailable || !priced} label={`Quantity of ${product.name}`} />
-      <Button type="button" size="sm" disabled={unavailable || !priced} onClick={() => onAddToCart?.(product, quantity)}>
-        Add to cart
+      <QuantityStepper value={quantity} onChange={setQuantity} disabled={!canBuy} label={en.product.quantityOf(product.name)} />
+      <Button type="button" size="sm" disabled={!canBuy} onClick={() => onAddToCart?.(product, quantity)}>
+        {en.product.addToCart}
       </Button>
-      <Button asChild variant="link" size="sm">
-        <a
-          href={`/products/${product.slug}/`}
-          onClick={(event) => {
-            if (!onDetails) return;
-            event.preventDefault();
-            onDetails(product);
-          }}
-        >
-          Details
-        </a>
+      <Button type="button" variant="link" size="sm" onClick={() => onDetails?.(product)}>
+        {en.product.details}
+        <span className="sr-only"> for {product.name}</span>
       </Button>
     </div>
   );

@@ -1,21 +1,14 @@
 import { Badge } from "@goldilocks/ui/badge";
 
+import { en } from "../i18n/en";
 import type { Availability } from "../lib/store-types";
 
-const LABELS: Record<Availability, string> = {
-  "in-stock": "In stock",
-  "supplier-order": "Supplier order",
-  unavailable: "Unavailable",
-};
+export const availabilityLabel = (availability: Availability): string => en.product.availability[availability];
 
-export function availabilityLabel(availability: Availability, note?: string): string {
-  return note ? `${LABELS[availability]} · ${note}` : LABELS[availability];
-}
-
-export function ProductAvailability({ availability, note }: { availability: Availability; note?: string }) {
+export function ProductAvailability({ availability }: { availability: Availability }) {
   return (
     <Badge variant={availability === "in-stock" ? "secondary" : "outline"} className="w-fit">
-      {availabilityLabel(availability, note)}
+      {availabilityLabel(availability)}
     </Badge>
   );
 }
