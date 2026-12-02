@@ -1373,6 +1373,7 @@ var PublicBranchEnum = import_zod8.z.enum(["DU", "BL", "CO"]);
 var PublicSpotSchema = import_zod8.z.object({
   metal: MetalTypeEnum,
   eurPerOz: import_zod8.z.number(),
+  /** Day change as a percent: 1.5 is +1.5%. */
   changePct: import_zod8.z.number(),
   /** Euro per ounce over the last 24 hours, oldest first, at most 25 points; empty when there is too little data. */
   history24h: import_zod8.z.array(import_zod8.z.number())

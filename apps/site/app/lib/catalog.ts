@@ -45,8 +45,8 @@ export interface Catalog {
   products: StoreProduct[];
 }
 
-// The recorded sample sends changePct as a fraction (0.0011 is +0.11%). Confirm against GET /public/catalog and set to 1 if it is already a percent.
-export const CHANGE_TO_PERCENT = 100;
+// GET /public/catalog sends changePct as a percent (1.5 is +1.5%), as does the recorded sample.
+export const CHANGE_TO_PERCENT = 1;
 
 const METAL_LABELS: Record<Metal, string> = { gold: "Gold", silver: "Silver", platinum: "Platinum", palladium: "Palladium" };
 

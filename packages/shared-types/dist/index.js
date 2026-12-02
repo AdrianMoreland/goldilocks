@@ -653,6 +653,7 @@ var PublicBranchEnum = z8.enum(["DU", "BL", "CO"]);
 var PublicSpotSchema = z8.object({
   metal: MetalTypeEnum,
   eurPerOz: z8.number(),
+  /** Day change as a percent: 1.5 is +1.5%. */
   changePct: z8.number(),
   /** Euro per ounce over the last 24 hours, oldest first, at most 25 points; empty when there is too little data. */
   history24h: z8.array(z8.number())
