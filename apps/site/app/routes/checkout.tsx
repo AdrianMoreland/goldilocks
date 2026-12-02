@@ -1,27 +1,30 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Button } from "@goldilocks/ui/button";
 import { Checkbox } from "@goldilocks/ui/checkbox";
 import { Input } from "@goldilocks/ui/input";
 import { Label } from "@goldilocks/ui/label";
 
-import { MarketClosedDialog } from "../components/market-closed-dialog";
-import { PaymentOptionsDialog } from "../components/payment-options-dialog";
+import { ProductImage } from "../components/product-image";
 import { StoreLayout } from "../components/store-layout";
 import { BRANCHES, getBranch } from "../config/company";
+import { PAYMENT_OPTIONS, PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
-import { priceCart, useCart } from "../lib/cart";
+import { priceCart, useCart, useCartBranch } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
-import { estimateCollectionDate, formatLongDate, isOpen, nextOpening } from "../lib/dates";
-import { formatEuro } from "../lib/format";
-import { saveOrderRequest, validateDetails, type CheckoutDetails, type FieldErrors } from "../lib/order-request";
+import { readinessForAll, soonestBranch, type BranchReadiness, type ReadyLine } from "../lib/collection";
+import { formatShortDate, isOpen, nextOpening } from "../lib/dates";
+import { formatDublinDateTime, formatEuro } from "../lib/format";
+import { saveOrderRequest, STEP_FIELDS, stepErrors, validateDetails, type CheckoutDetails, type CheckoutStep, type FieldErrors } from "../lib/order-request";
 import { generateReference } from "../lib/reference";
+import type { StoreProduct } from "../lib/store-types";
 
 export function meta() {
   return [{ title: en.checkout.metaTitle }];
 }
 
-const INITIAL: Partial<CheckoutDetails> = { name: "", email: "", phone: "", branch: undefined, notes: "", terms: undefined };
+const STEPS = Object.keys(STEP_FIELDS) as CheckoutStep[];
+const INITIAL: Partial<CheckoutDetails> = { name: "", email: "", phone: "", branch: undefined, notes: "", paymentAck: undefined, terms: undefined };
 
 function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
   return (
@@ -37,50 +40,184 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   );
 }
 
+function readyText(line: ReadyLine): string {
+  const name = line.product.name;
+  switch (line.kind) {
+    case "here":
+      return en.checkout.readyHere(name);
+    case "moved":
+      return en.checkout.readyMoved(name, getBranch(line.from!)?.shortName ?? line.from!, formatShortDate(line.ready!));
+    case "supplier":
+      return en.checkout.readySupplier(name, formatShortDate(line.ready!));
+    default:
+      return en.checkout.readyUnavailable(name);
+  }
+}
+
+/** One branch to collect from, with a ready line per item. */
+function BranchOption({ option, checked, onSelect }: { option: BranchReadiness; checked: boolean; onSelect: () => void }) {
+  const { branch, lines, readyBy } = option;
+  return (
+    <label className={`has-[:focus-visible]:ring-ring/50 flex cursor-pointer gap-3 rounded-md border p-4 transition-colors has-[:focus-visible]:ring-[3px] ${checked ? "border-gold bg-secondary/60 ring-gold ring-1" : "hover:border-gold/60"}`}>
+      <input type="radio" name="branch" value={branch.code} checked={checked} onChange={onSelect} className="mt-1 size-4 shrink-0 accent-[var(--gold)]" />
+      <span className="flex min-w-0 flex-1 flex-col gap-2">
+        <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <span className="font-semibold">{branch.name}</span>
+          {readyBy && <span className={`text-sm font-semibold tabular-nums ${checked ? "text-gold-text" : "text-muted-foreground"}`}>{en.checkout.everythingReady(formatShortDate(readyBy))}</span>}
+        </span>
+        <span className="text-muted-foreground -mt-1.5 text-xs">{branch.address}</span>
+        <span className="flex flex-col gap-1">
+          {lines.map((line) => (
+            <span key={line.product.id} className="flex items-start gap-2 text-sm">
+              <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${line.kind === "here" ? "bg-gold" : "border-muted-foreground border"}`} />
+              <span>{readyText(line)}</span>
+            </span>
+          ))}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+interface StepProps {
+  step: CheckoutStep;
+  index: number;
+  state: "open" | "done" | "next";
+  summary?: React.ReactNode;
+  onEdit: () => void;
+  headingRef: (el: HTMLHeadingElement | null) => void;
+  children: React.ReactNode;
+}
+
+/** A folding step: open with its fields, folded to one line with Edit once done, or waiting its turn. */
+function Step({ step, index, state, summary, onEdit, headingRef, children }: StepProps) {
+  const title = en.checkout.steps[step];
+  const id = `step-${step}`;
+  if (state === "open") {
+    return (
+      <section aria-labelledby={id} className="bg-card ring-gold/70 rounded-lg border p-5 ring-1 sm:p-6">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="border-gold text-gold-text flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold">
+            {index + 1}
+          </span>
+          <h2 id={id} ref={headingRef} tabIndex={-1} className="text-xl outline-hidden sm:text-2xl">
+            {title}
+          </h2>
+        </div>
+        <div className="mt-4">{children}</div>
+      </section>
+    );
+  }
+  if (state === "done") {
+    return (
+      <section aria-labelledby={id} className="bg-card flex items-center gap-3 rounded-lg border px-5 py-4">
+        <span aria-hidden="true" className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+            <path d="m5 12 5 5 9-10" />
+          </svg>
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id={id} className="font-sans text-[0.9375rem] font-semibold tracking-normal">
+            {title} <span className="sr-only">({en.checkout.stepDone})</span>
+          </h2>
+          <p className="text-muted-foreground truncate text-sm">{summary}</p>
+        </div>
+        <button type="button" onClick={onEdit} className="text-gold-text focus-visible:ring-ring/50 rounded-sm text-sm font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden">
+          {en.checkout.edit}
+          <span className="sr-only"> {title}</span>
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby={id} className="bg-card/50 flex items-center gap-3 rounded-lg border border-dashed px-5 py-4">
+      <span aria-hidden="true" className="text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full border text-sm font-semibold">
+        {index + 1}
+      </span>
+      <h2 id={id} className="text-muted-foreground font-sans text-[0.9375rem] font-medium tracking-normal">
+        {title}
+      </h2>
+    </section>
+  );
+}
+
 export default function Checkout() {
   const catalog = useCatalog();
   const cart = useCart();
+  const [cartBranch] = useCartBranch();
   const navigate = useNavigate();
   const priced = priceCart(cart.lines, catalog.products);
 
   const [form, setForm] = useState<Partial<CheckoutDetails>>(INITIAL);
   const [errors, setErrors] = useState<FieldErrors>({});
-  const [closedOpen, setClosedOpen] = useState(false);
-  const [paymentOpen, setPaymentOpen] = useState(false);
-  const [placedWhileClosed, setPlacedWhileClosed] = useState(false);
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [open, setOpen] = useState<CheckoutStep>("details");
+  const [done, setDone] = useState<CheckoutStep[]>([]);
+  // The clock is read after hydration, so the prerendered page and the first render agree.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
 
-  const branch = form.branch ? getBranch(form.branch) : undefined;
+  const products = useMemo(() => priced.lines.flatMap((l) => (l.product ? [l.product] : [])) as StoreProduct[], [priced.lines]);
+  const options = useMemo(() => (now ? readinessForAll(products, now) : []), [products, now]);
+
+  // Offer the branch chosen in the cart, else the one where everything is ready first.
+  useEffect(() => {
+    if (form.branch || !options.length) return;
+    const preferred = cartBranch ?? soonestBranch(options);
+    if (preferred) setForm((f) => ({ ...f, branch: preferred }));
+  }, [cartBranch, options, form.branch]);
+
+  const headings = useRef<Partial<Record<CheckoutStep, HTMLHeadingElement | null>>>({});
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    headings.current[open]?.focus();
+  }, [open]);
+
   const set = <K extends keyof CheckoutDetails>(key: K, value: CheckoutDetails[K] | undefined) => setForm((f) => ({ ...f, [key]: value }));
-  const estimate = useMemo(() => (branch ? estimateCollectionDate(now, branch.collectionLeadDays) : null), [branch, now]);
-  const canPlace = priced.total !== null;
+  const branch = form.branch ? getBranch(form.branch) : undefined;
+  const chosen = options.find((o) => o.branch.code === form.branch);
+  const closedFor = branch ?? BRANCHES[0]!;
+  const closed = now !== null && !isOpen(now, closedFor.hours);
+  const canSend = priced.total !== null;
 
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    const result = validateDetails(form);
-    setErrors(result.ok ? {} : result.errors);
-    if (!result.ok || !canPlace) return;
-    const at = new Date();
-    setNow(at);
-    const open = isOpen(at, getBranch(result.data.branch)!.hours);
-    setPlacedWhileClosed(!open);
-    if (open) setPaymentOpen(true);
-    else setClosedOpen(true);
+  const go = (step: CheckoutStep) => {
+    moved.current = true;
+    setOpen(step);
   };
 
-  const place = () => {
+  const finish = (step: CheckoutStep) => {
+    const found = stepErrors(form, step);
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    const nextDone = done.includes(step) ? done : [...done, step];
+    setDone(nextDone);
+    const next = STEPS.find((s) => !nextDone.includes(s) && s !== step) ?? "review";
+    go(next);
+  };
+
+  const send = (event: React.FormEvent) => {
+    event.preventDefault();
     const result = validateDetails(form);
-    if (!result.ok || priced.total === null) return;
+    if (!result.ok) {
+      setErrors(result.errors);
+      const first = STEPS.find((s) => (STEP_FIELDS[s] as readonly string[]).some((f) => f in result.errors));
+      if (first && first !== open) go(first);
+      return;
+    }
+    if (priced.total === null) return;
     const at = new Date();
+    const target = getBranch(result.data.branch)!;
+    const readyBy = readinessForAll(products, at).find((o) => o.branch.code === target.code)?.readyBy ?? null;
     saveOrderRequest({
       reference: generateReference(at),
       createdAt: at.toISOString(),
       spotAsOf: catalog.asOf,
       customer: { name: result.data.name, email: result.data.email, phone: result.data.phone, notes: result.data.notes },
       branch: result.data.branch,
+      readyBy: readyBy ? readyBy.toISOString() : null,
       lines: priced.lines.map((l) => ({ name: l.line.name, quantity: l.line.quantity, unitPrice: l.unitPrice ?? 0, lineTotal: l.lineTotal ?? 0 })),
       indicativeTotal: priced.total,
-      placedWhileClosed,
+      placedWhileClosed: !isOpen(at, target.hours),
     });
     cart.clear();
     void navigate("/checkout/confirmation");
@@ -90,7 +227,7 @@ export default function Checkout() {
     return (
       <StoreLayout>
         <div className="mx-auto max-w-3xl px-6 py-16 text-center">
-          <h1 className="font-heading text-4xl">{en.checkout.title}</h1>
+          <h1 className="text-4xl">{en.checkout.title}</h1>
           <p className="text-muted-foreground mt-4">{en.checkout.emptyCart}</p>
           <Button asChild className="mt-6">
             <Link to="/buy">{en.cart.backToStore}</Link>
@@ -101,83 +238,164 @@ export default function Checkout() {
   }
 
   const invalid = (key: keyof CheckoutDetails) => (errors[key] ? { "aria-invalid": true, "aria-describedby": `${String(key)}-error` } : {});
-  const closedFor = branch ?? BRANCHES[0]!;
+  const stateOf = (step: CheckoutStep): StepProps["state"] => (open === step ? "open" : done.includes(step) ? "done" : "next");
+  const stepProps = (step: CheckoutStep) => ({
+    step,
+    index: STEPS.indexOf(step),
+    state: stateOf(step),
+    onEdit: () => go(step),
+    headingRef: (el: HTMLHeadingElement | null) => {
+      headings.current[step] = el;
+    },
+  });
+  const collectLine = branch ? (chosen?.readyBy ? en.checkout.collectSummary(branch.name, formatShortDate(chosen.readyBy)) : branch.name) : "";
 
   return (
-    <StoreLayout>
-      <div className="mx-auto max-w-5xl px-6 py-10">
-        <h1 className="font-heading text-4xl">{en.checkout.title}</h1>
+    <StoreLayout cartBar={false}>
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
+        {closed && now && (
+          <p role="status" className="bg-warning text-warning-text mb-6 flex items-start gap-3 rounded-md border border-current/25 px-4 py-3 text-sm">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-px shrink-0">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
+            <span>
+              <strong className="font-semibold">{en.checkout.marketClosed}</strong> {en.checkout.marketClosedBody} <strong className="font-semibold tabular-nums">{formatDublinDateTime(nextOpening(now, closedFor.hours))}</strong>.
+            </span>
+          </p>
+        )}
+
+        <h1 className="text-3xl sm:text-4xl">{en.checkout.title}</h1>
         <p className="text-muted-foreground mt-2 max-w-2xl">{en.checkout.intro}</p>
 
-        <form noValidate onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
-          <div className="flex flex-col gap-8">
-            <section className="bg-card flex flex-col gap-4 rounded-lg border p-5">
-              <h2 className="font-heading text-xl">{en.checkout.yourDetails}</h2>
-              <Field id="name" label={en.checkout.name} error={errors.name}>
-                <Input id="name" autoComplete="name" value={form.name ?? ""} onChange={(e) => set("name", e.target.value)} {...invalid("name")} />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="email" label={en.checkout.email} error={errors.email}>
-                  <Input id="email" type="email" autoComplete="email" value={form.email ?? ""} onChange={(e) => set("email", e.target.value)} {...invalid("email")} />
+        <form noValidate onSubmit={send} className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8">
+          <div className="flex flex-col gap-3">
+            <Step {...stepProps("details")} summary={[form.name, form.email, form.phone].filter(Boolean).join(" · ")}>
+              <div className="flex flex-col gap-4">
+                <Field id="name" label={en.checkout.name} error={errors.name}>
+                  <Input id="name" autoComplete="name" value={form.name ?? ""} onChange={(e) => set("name", e.target.value)} {...invalid("name")} />
                 </Field>
-                <Field id="phone" label={en.checkout.phone} error={errors.phone}>
-                  <Input id="phone" type="tel" autoComplete="tel" value={form.phone ?? ""} onChange={(e) => set("phone", e.target.value)} {...invalid("phone")} />
-                </Field>
-              </div>
-            </section>
-
-            <fieldset className="bg-card flex flex-col gap-3 rounded-lg border p-5" aria-describedby="branch-hint">
-              <legend className="font-heading px-1 text-xl">{en.checkout.collection}</legend>
-              <p id="branch-hint" className="text-muted-foreground text-sm">
-                {en.checkout.collectionHint}
-              </p>
-              <div role="radiogroup" aria-label={en.checkout.branch} className="grid gap-3 sm:grid-cols-2">
-                {BRANCHES.map((b) => (
-                  <label key={b.id} className={`flex cursor-pointer flex-col gap-1 rounded-md border p-4 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/50 ${form.branch === b.id ? "border-gold bg-secondary ring-1 ring-gold" : "hover:bg-accent/50"}`}>
-                    <span className="flex items-center gap-2 font-medium">
-                      <input type="radio" name="branch" value={b.id} checked={form.branch === b.id} onChange={() => set("branch", b.id)} className="accent-[var(--gold)]" />
-                      {b.name}
-                    </span>
-                    <span className="text-muted-foreground text-sm">{b.address}</span>
-                  </label>
-                ))}
-              </div>
-              {errors.branch && <p className="text-destructive text-sm">{errors.branch}</p>}
-              {estimate && <p className="text-sm font-medium">{en.checkout.estimate(formatLongDate(estimate))}</p>}
-            </fieldset>
-
-            <section className="bg-card flex flex-col gap-3 rounded-lg border p-5">
-              <Field id="notes" label={en.checkout.notes} error={errors.notes}>
-                <textarea id="notes" rows={3} value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} {...invalid("notes")} className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-20 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-4 focus-visible:outline-hidden" />
-              </Field>
-              <p className="text-muted-foreground -mt-1 text-xs">{en.checkout.notesHint}</p>
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-start gap-2">
-                  <Checkbox id="terms" className="mt-0.5" checked={form.terms === true} onCheckedChange={(on) => set("terms", on === true ? true : undefined)} aria-invalid={errors.terms ? true : undefined} aria-describedby={errors.terms ? "terms-error" : undefined} />
-                  <Label htmlFor="terms" className="font-normal leading-snug">
-                    <span>
-                      {en.checkout.terms}{" "}
-                      <Link to="/terms-and-conditions/" className="text-gold-text underline underline-offset-4">
-                        {en.checkout.termsLink}
-                      </Link>
-                    </span>
-                  </Label>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field id="email" label={en.checkout.email} error={errors.email}>
+                    <Input id="email" type="email" autoComplete="email" value={form.email ?? ""} onChange={(e) => set("email", e.target.value)} {...invalid("email")} />
+                  </Field>
+                  <Field id="phone" label={en.checkout.phone} error={errors.phone}>
+                    <Input id="phone" type="tel" autoComplete="tel" value={form.phone ?? ""} onChange={(e) => set("phone", e.target.value)} {...invalid("phone")} />
+                  </Field>
                 </div>
-                {errors.terms && (
-                  <p id="terms-error" className="text-destructive text-sm">
-                    {errors.terms}
+                <Button type="button" className="w-fit" onClick={() => finish("details")}>
+                  {en.checkout.continue}
+                </Button>
+              </div>
+            </Step>
+
+            <Step {...stepProps("collection")} summary={collectLine}>
+              <div className="flex flex-col gap-4">
+                <p className="text-muted-foreground text-sm">{en.checkout.collectionIntro}</p>
+                <div role="radiogroup" aria-label={en.checkout.branch} className="flex flex-col gap-3">
+                  {options.map((option) => (
+                    <BranchOption key={option.branch.code} option={option} checked={form.branch === option.branch.code} onSelect={() => set("branch", option.branch.code)} />
+                  ))}
+                </div>
+                {errors.branch && <p className="text-destructive text-sm">{errors.branch}</p>}
+                <p className="text-muted-foreground text-xs">{en.checkout.collectionHint}</p>
+                <Field id="notes" label={en.checkout.notes} error={errors.notes}>
+                  <textarea id="notes" rows={2} value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} {...invalid("notes")} className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-16 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-[3px] focus-visible:outline-hidden" />
+                </Field>
+                <Button type="button" className="w-fit" onClick={() => finish("collection")}>
+                  {en.checkout.continue}
+                </Button>
+              </div>
+            </Step>
+
+            <Step {...stepProps("payment")} summary={en.checkout.paymentSummary}>
+              <div className="flex flex-col gap-3 text-sm leading-relaxed">
+                <p className="font-semibold">{PAYMENT_OPTIONS.afterQuote}</p>
+                <p>{PAYMENT_OPTIONS.bankTransfer}</p>
+                <p>{PAYMENT_OPTIONS.inPerson}</p>
+                <p className="bg-muted/60 w-fit rounded-md px-3 py-1.5 font-medium">{PAYMENT_OPTIONS.cashFee}</p>
+                <div className="mt-1 flex flex-col gap-1.5">
+                  <div className="flex items-start gap-2">
+                    <Checkbox id="paymentAck" className="mt-0.5" checked={form.paymentAck === true} onCheckedChange={(on) => set("paymentAck", on === true ? true : undefined)} aria-invalid={errors.paymentAck ? true : undefined} aria-describedby={errors.paymentAck ? "paymentAck-error" : undefined} />
+                    <Label htmlFor="paymentAck" className="leading-snug font-medium">
+                      {en.checkout.paymentAck}
+                    </Label>
+                  </div>
+                  {errors.paymentAck && (
+                    <p id="paymentAck-error" className="text-destructive text-sm">
+                      {errors.paymentAck}
+                    </p>
+                  )}
+                </div>
+                <Button type="button" className="mt-1 w-fit" onClick={() => finish("payment")}>
+                  {en.checkout.continue}
+                </Button>
+              </div>
+            </Step>
+
+            <Step {...stepProps("review")}>
+              <div className="flex flex-col gap-4">
+                <p className="text-muted-foreground text-sm">{en.checkout.reviewIntro}</p>
+                <dl className="divide-y rounded-md border text-sm">
+                  {(
+                    [
+                      [en.checkout.steps.details, [form.name, form.email, form.phone].filter(Boolean).join(" · "), "details"],
+                      [en.checkout.collection, collectLine, "collection"],
+                      [en.checkout.steps.payment, en.checkout.paymentSummary, "payment"],
+                      ...(form.notes?.trim() ? [[en.checkout.notes, form.notes.trim(), "collection"]] : []),
+                    ] as [string, string, CheckoutStep][]
+                  ).map(([label, value, step]) => (
+                    <div key={label} className="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                      <dt className="text-muted-foreground w-36 shrink-0">{label}</dt>
+                      <dd className="flex-1">{value || en.none}</dd>
+                      <dd>
+                        <button type="button" onClick={() => go(step)} className="text-gold-text focus-visible:ring-ring/50 rounded-sm text-xs underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden">
+                          {en.checkout.editStep(label.toLowerCase())}
+                        </button>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-start gap-2">
+                    <Checkbox id="terms" className="mt-0.5" checked={form.terms === true} onCheckedChange={(on) => set("terms", on === true ? true : undefined)} aria-invalid={errors.terms ? true : undefined} aria-describedby={errors.terms ? "terms-error" : undefined} />
+                    <Label htmlFor="terms" className="leading-snug font-normal">
+                      <span>
+                        {en.checkout.terms}{" "}
+                        <Link to="/terms-and-conditions/" className="text-gold-text underline underline-offset-4">
+                          {en.checkout.termsLink}
+                        </Link>
+                      </span>
+                    </Label>
+                  </div>
+                  {errors.terms && (
+                    <p id="terms-error" className="text-destructive text-sm">
+                      {errors.terms}
+                    </p>
+                  )}
+                </div>
+                {closed && now && <p className="text-warning-text bg-warning rounded-md px-3 py-2 text-sm">{en.checkout.closedNote}</p>}
+                {Object.keys(errors).length > 0 && (
+                  <p role="alert" className="text-destructive text-sm">
+                    {en.checkout.fixErrors}
                   </p>
                 )}
+                <Button type="submit" size="lg" className="w-full sm:w-fit" disabled={!canSend}>
+                  {en.checkout.place}
+                </Button>
               </div>
-            </section>
+            </Step>
           </div>
 
-          <aside className="bg-card h-fit rounded-lg border p-5 lg:sticky lg:top-6" aria-label={en.checkout.summary}>
-            <h2 className="font-heading text-xl">{en.checkout.summary}</h2>
+          <aside className="bg-card rounded-lg border p-5 lg:sticky lg:top-6" aria-labelledby="summary-title">
+            <h2 id="summary-title" className="text-muted-foreground font-sans text-xs font-semibold tracking-widest uppercase">
+              {en.checkout.summary}
+            </h2>
             <ul className="mt-4 flex flex-col gap-3">
-              {priced.lines.map(({ line, lineTotal }) => (
-                <li key={line.productId} className="flex justify-between gap-3 text-sm">
-                  <span>
+              {priced.lines.map(({ line, product, lineTotal }) => (
+                <li key={line.productId} className="flex items-center gap-3 text-sm">
+                  <ProductImage src={product?.imageUrl} alt="" className="bg-muted/50 size-10 shrink-0 rounded-md p-1" />
+                  <span className="min-w-0 flex-1 leading-snug">
                     {line.quantity} × {line.name}
                   </span>
                   <span className="font-medium tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</span>
@@ -185,40 +403,24 @@ export default function Checkout() {
               ))}
             </ul>
             <div className="mt-4 flex items-baseline justify-between border-t pt-4">
-              <span className="text-sm font-semibold">{en.cart.total}</span>
-              <span className="text-price-text text-xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</span>
+              <span className="text-sm font-medium">{en.cart.total}</span>
+              <span className="text-price-text text-2xl font-bold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</span>
             </div>
-            <p className="text-muted-foreground mt-2 text-sm">{en.cart.notice}</p>
-            {!canPlace && (
+            {collectLine && <p className="mt-2 text-sm">{en.drawer.collectFrom}: {collectLine}</p>}
+            <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+              {PRICE_NOTICE} {PAYMENT_OPTIONS.cashFee}
+            </p>
+            {!canSend && (
               <p role="status" className="bg-warning text-warning-text mt-3 rounded-md border px-3 py-2 text-sm">
                 {catalog.state === "stale" ? en.cart.stale : en.cart.lineUnavailable}
               </p>
             )}
-            {Object.keys(errors).length > 0 && (
-              <p role="alert" className="text-destructive mt-3 text-sm">
-                {en.checkout.fixErrors}
-              </p>
-            )}
-            <Button type="submit" className="mt-5 w-full" disabled={!canPlace}>
-              {en.checkout.place}
-            </Button>
-            <Button asChild variant="link" className="text-gold-text mt-1 w-full underline decoration-1 underline-offset-4">
-              <Link to="/cart">{en.checkout.editCart}</Link>
+            <Button asChild variant="link" className="text-gold-text mt-2 h-auto w-full px-0 underline decoration-1 underline-offset-4">
+              <Link to="/cart">{en.checkout.backToCart}</Link>
             </Button>
           </aside>
         </form>
       </div>
-
-      <MarketClosedDialog
-        open={closedOpen}
-        onOpenChange={setClosedOpen}
-        nextOpening={nextOpening(now, closedFor.hours)}
-        onConfirm={() => {
-          setClosedOpen(false);
-          setPaymentOpen(true);
-        }}
-      />
-      <PaymentOptionsDialog open={paymentOpen} onOpenChange={setPaymentOpen} onConfirm={place} />
     </StoreLayout>
   );
 }

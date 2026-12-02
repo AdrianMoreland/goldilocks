@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { BRANCH_CODES, isBranchCode, type BranchCode } from "../config/company";
+import branchStockSample from "../data/branch-stock.sample.json";
 import sample from "../data/catalog.sample.json";
 import { getProductImageUrl } from "./product-images";
 import type { Availability, Metal, PriceState, ProductType, StoreProduct, TickerPrice } from "./store-types";
@@ -21,6 +23,10 @@ export interface PublicCatalog {
     availability: Availability;
     sellPrice: number | null;
     pricePerGram: number | null;
+    /** Branches with the product in stock. Planned for GET /public/catalog; until then read from the sample. */
+    branches?: BranchCode[];
+    /** Fineness as printed on the product. Not in the contract yet; until then derived by sampleFineness. */
+    purity?: string;
   }[];
 }
 
@@ -36,6 +42,23 @@ export interface Catalog {
 export const CHANGE_TO_PERCENT = 100;
 
 const METAL_LABELS: Record<Metal, string> = { gold: "Gold", silver: "Silver", platinum: "Platinum", palladium: "Palladium" };
+
+// SAMPLE: per-branch stock until GET /public/catalog sends `branches` (no counts, branch codes only).
+const BRANCH_STOCK: Record<string, string[]> = branchStockSample;
+
+/** Branches holding a product, in the fixed branch order. Only in-stock products are held anywhere. */
+function branchesOf(product: PublicCatalog["products"][number]): BranchCode[] {
+  if (product.availability !== "in-stock") return [];
+  const codes = product.branches ?? BRANCH_STOCK[product.slug] ?? [];
+  return BRANCH_CODES.filter((code) => codes.some((c) => isBranchCode(c) && c === code));
+}
+
+// SAMPLE: the usual fineness of each product family, until the catalogue carries it.
+export function sampleFineness(slug: string, metal: Metal): string {
+  if (metal === "platinum" || metal === "palladium") return "999.5";
+  if (metal === "gold") return /krugerrand|sovereign|useagle|-us-coin/.test(slug) ? "916.7" : "999.9";
+  return /mapleleaf|kangaroo/.test(slug) ? "999.9" : "999";
+}
 
 export function toCatalog(raw: PublicCatalog): Catalog {
   const stale = raw.stale;
@@ -56,6 +79,8 @@ export function toCatalog(raw: PublicCatalog): Catalog {
       weightGrams: p.weightGrams,
       mint: p.mint,
       availability: p.availability,
+      branches: branchesOf(p),
+      purity: p.purity ?? sampleFineness(p.slug, p.metal.toLowerCase() as Metal),
       // Stale prices are never shown: the contract sends null, and this guards a catalogue that does not.
       sellPrice: stale ? null : p.sellPrice,
       pricePerGram: stale ? null : p.pricePerGram,

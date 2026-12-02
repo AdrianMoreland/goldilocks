@@ -1,3 +1,5 @@
+import type { BranchCode } from "../config/company";
+
 // The shapes the store components take as props. They are mapped from the public catalogue contract in lib/catalog.ts.
 
 export const METALS = ["gold", "silver", "platinum", "palladium"] as const;
@@ -25,6 +27,8 @@ export interface StoreProduct {
   /** Euro per gram, cent precision, or null with the price. */
   pricePerGram: number | null;
   availability: Availability;
+  /** Branches holding the product in stock, never a count. Empty for supplier orders and unavailable products. */
+  branches: BranchCode[];
   imageUrl?: string;
 }
 

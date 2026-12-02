@@ -83,3 +83,7 @@ export function estimateCollectionDate(from: Date, days: number): Date {
 
 const longDate = new Intl.DateTimeFormat("en-IE", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" });
 export const formatLongDate = (date: Date) => longDate.format(date);
+
+const shortDate = new Intl.DateTimeFormat("en-IE", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" });
+/** "Mon 7 Dec", for ready dates. */
+export const formatShortDate = (date: Date) => shortDate.format(date).replace(",", "");

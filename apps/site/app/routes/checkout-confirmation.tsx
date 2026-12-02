@@ -3,9 +3,9 @@ import { Link } from "react-router";
 import { Button } from "@goldilocks/ui/button";
 
 import { StoreLayout } from "../components/store-layout";
-import { BANK, getBranch } from "../config/company";
+import { BANK, COMPANY, getBranch } from "../config/company";
 import { en } from "../i18n/en";
-import { estimateCollectionDate, formatLongDate } from "../lib/dates";
+import { formatLongDate } from "../lib/dates";
 import { formatDublinDateTime, formatEuro } from "../lib/format";
 import { loadOrderRequest, type OrderRequest } from "../lib/order-request";
 
@@ -19,6 +19,50 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
       <dt className="text-muted-foreground text-sm">{label}</dt>
       <dd className="font-medium tabular-nums">{children}</dd>
     </div>
+  );
+}
+
+/** Where the request is: sent (done), confirmed quote (now), then funds received, ready to collect and collected. */
+function StatusTrack({ branchName }: { branchName: string }) {
+  const CURRENT = 1;
+  return (
+    <section aria-labelledby="track-title" className="bg-card mt-8 rounded-lg border p-5 sm:p-6">
+      <h2 id="track-title" className="sr-only">
+        {en.confirmation.trackLabel}
+      </h2>
+      <ol className="grid gap-4 sm:grid-cols-5 sm:gap-0">
+        {en.confirmation.track.map((step, i) => {
+          const state = i < CURRENT ? "done" : i === CURRENT ? "current" : "next";
+          const text = i === 3 ? branchName : step.text;
+          return (
+            <li key={step.title} className="relative flex gap-3 sm:flex-col sm:gap-2 sm:pr-4" aria-current={state === "current" ? "step" : undefined}>
+              {/* The joining line: down the side on a phone, across on wider screens. */}
+              {i < en.confirmation.track.length - 1 && (
+                <span aria-hidden="true" className={`absolute top-5 left-[9px] h-[calc(100%-4px)] w-0.5 sm:top-[9px] sm:left-6 sm:h-0.5 sm:w-[calc(100%-1.75rem)] ${i < CURRENT ? "bg-primary" : "bg-border"}`} />
+              )}
+              <span
+                aria-hidden="true"
+                className={`relative z-10 flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${state === "done" ? "border-primary bg-primary" : state === "current" ? "border-gold bg-background ring-gold/25 ring-4" : "border-border bg-card"}`}
+              >
+                {state === "done" && (
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--primary-foreground)" strokeWidth="4">
+                    <path d="m5 12 5 5 9-10" />
+                  </svg>
+                )}
+                {state === "current" && <span className="bg-gold size-2 rounded-full" />}
+              </span>
+              <span className="flex flex-col">
+                <span className={`text-sm font-semibold ${state === "next" ? "text-muted-foreground" : ""}`}>
+                  {step.title}
+                  <span className="sr-only"> ({en.confirmation.trackState[state]})</span>
+                </span>
+                {text && <span className="text-muted-foreground text-xs">{text}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 
@@ -54,15 +98,17 @@ export default function CheckoutConfirmation() {
 
   const { request } = state;
   const branch = getBranch(request.branch);
-  const collection = branch ? estimateCollectionDate(new Date(request.createdAt), branch.collectionLeadDays) : null;
+  const collection = request.readyBy ? new Date(request.readyBy) : null;
 
   return (
     <StoreLayout>
       <div className="mx-auto max-w-4xl px-6 py-10">
-        <p className="text-gold-text text-xs font-semibold tracking-widest uppercase">{en.confirmation.title}</p>
-        <h1 className="font-heading mt-2 text-4xl">{en.confirmation.thanks}</h1>
+        <p className="text-gold-text text-xs font-semibold tracking-widest uppercase">{en.confirmation.sent(request.reference)}</p>
+        <h1 className="mt-2 text-3xl sm:text-4xl">{en.confirmation.thanks}</h1>
         <p className="text-muted-foreground mt-2">{en.confirmation.thanksHint}</p>
         {request.placedWhileClosed && <p className="bg-warning text-warning-text mt-4 rounded-md border px-4 py-3 text-sm">{en.confirmation.placedClosed}</p>}
+
+        <StatusTrack branchName={branch?.name ?? request.branch} />
 
         <div className="bg-card mt-8 rounded-lg border p-6">
           <p className="text-muted-foreground text-sm">{en.confirmation.reference}</p>
@@ -143,6 +189,14 @@ export default function CheckoutConfirmation() {
             {en.confirmation.print}
           </Button>
           <Button asChild variant="outline">
+            <a href={COMPANY.whatsapp.href} target="_blank" rel="noopener">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 21l1.7-4.6A8.5 8.5 0 1 1 8 20z" />
+              </svg>
+              {en.confirmation.whatsapp(COMPANY.whatsapp.display)}
+            </a>
+          </Button>
+          <Button asChild variant="ghost">
             <Link to="/buy">{en.confirmation.backToStore}</Link>
           </Button>
         </div>

@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
+import { isBranchCode, type BranchCode } from "../config/company";
 import type { StoreProduct } from "./store-types";
 
 export const CART_STORAGE_KEY = "mg-cart-v1";
+/** The branch chosen in the cart drawer, kept with the cart and offered first at checkout. */
+export const CART_BRANCH_KEY = "mg-cart-branch-v1";
 export const MAX_LINE_QUANTITY = 99;
 
 const lineSchema = z.object({
@@ -127,4 +130,61 @@ export const cartStore = {
 export function useCart() {
   const lines = useSyncExternalStore(cartStore.subscribe, cartStore.getSnapshot, () => EMPTY);
   return { lines, count: cartItemCount(lines), ...cartStore };
+}
+
+export const parseStoredBranch = (raw: string | null): BranchCode | null => (isBranchCode(raw) ? raw : null);
+
+/** A tiny store for one value shared by every component, optionally kept in localStorage. */
+function createValueStore<T>(initial: T, persist?: { key: string; parse: (raw: string | null) => T; serialise: (value: T) => string | null }) {
+  let value = initial;
+  let loaded = !persist;
+  const listeners = new Set<() => void>();
+  const read = () => {
+    if (!loaded && typeof window !== "undefined" && persist) {
+      loaded = true;
+      try {
+        value = persist.parse(window.localStorage.getItem(persist.key));
+      } catch {
+        // Storage blocked: start from the initial value.
+      }
+    }
+    return value;
+  };
+  return {
+    get: read,
+    set(next: T) {
+      value = next;
+      if (persist) {
+        try {
+          const raw = persist.serialise(next);
+          if (raw === null) window.localStorage.removeItem(persist.key);
+          else window.localStorage.setItem(persist.key, raw);
+        } catch {
+          // Storage blocked: the value still applies to this page view.
+        }
+      }
+      listeners.forEach((l) => l());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    initial,
+  };
+}
+
+export const cartBranchStore = createValueStore<BranchCode | null>(null, { key: CART_BRANCH_KEY, parse: parseStoredBranch, serialise: (v) => v });
+
+/** The collection branch chosen with the cart, or null for "decide at checkout". */
+export function useCartBranch(): [BranchCode | null, (code: BranchCode | null) => void] {
+  const value = useSyncExternalStore(cartBranchStore.subscribe, cartBranchStore.get, () => null);
+  return [value, cartBranchStore.set];
+}
+
+const drawerStore = createValueStore(false);
+
+/** The cart drawer is opened from the header, the phone cart bar and every first Add to cart. */
+export function useCartDrawer() {
+  const open = useSyncExternalStore(drawerStore.subscribe, drawerStore.get, () => false);
+  return { open, setOpen: drawerStore.set, show: () => drawerStore.set(true) };
 }

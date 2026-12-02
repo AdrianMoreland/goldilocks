@@ -4,7 +4,8 @@ import { en } from "../i18n/en";
 import { formatDublinDateTime, formatEuro, formatEuroCents, formatWeight } from "../lib/format";
 import type { Catalog } from "../lib/catalog";
 import type { StoreProduct } from "../lib/store-types";
-import { ProductAvailability } from "./product-availability";
+import { BuyControl } from "./buy-control";
+import { StockBadge } from "./stock-badge";
 import { ProductImage } from "./product-image";
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -37,7 +38,8 @@ export function ProductDetailsSheet({ product, catalog, onClose }: ProductDetail
               <SheetDescription>{en.product.detailsTitle}</SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-6 px-4 pb-6">
-              <ProductImage src={product.imageUrl} alt={product.name} className="h-56 rounded-lg border p-4" />
+              <ProductImage src={product.imageUrl} alt={product.name} className="bg-muted/40 h-56 rounded-lg border p-4" />
+              <BuyControl product={product} />
               <section aria-labelledby="breakdown-title">
                 <h3 id="breakdown-title" className="mb-1 text-sm font-semibold">
                   {en.product.breakdown}
@@ -70,7 +72,7 @@ export function ProductDetailsSheet({ product, catalog, onClose }: ProductDetail
                 <h3 id="availability-title" className="text-sm font-semibold">
                   {en.filters.availability}
                 </h3>
-                <ProductAvailability availability={product.availability} />
+                <StockBadge product={product} />
                 <p className="text-muted-foreground text-sm">{en.product.availabilityHint[product.availability]}</p>
               </section>
             </div>

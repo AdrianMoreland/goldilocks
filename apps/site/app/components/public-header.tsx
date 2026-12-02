@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@gol
 
 import { COMPANY } from "../config/company";
 import { en } from "../i18n/en";
+import { useCartDrawer } from "../lib/cart";
 import { ThemeToggle } from "./theme-toggle";
 
 export const NAV_ITEMS = [
@@ -39,7 +40,7 @@ export function Logo() {
   return (
     <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${COMPANY.name}, home`}>
       <CoinEmblem />
-      <span className="text-sm font-semibold tracking-[0.18em] whitespace-nowrap sm:text-lg sm:tracking-[0.22em]">MERRION GOLD</span>
+      <span className="font-heading text-[0.95rem] font-semibold tracking-[0.2em] whitespace-nowrap sm:text-[1.2rem] sm:tracking-[0.24em]">MERRION GOLD</span>
     </Link>
   );
 }
@@ -53,6 +54,7 @@ export interface PublicHeaderProps {
 
 /** The site header: logo, the six sections, the phone number and the cart. Collapses into a sheet on a phone. */
 export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
+  const drawer = useCartDrawer();
   return (
     <header className="bg-background flex items-center gap-3 border-b px-4 py-4 sm:gap-6 sm:px-6 lg:px-8 print:hidden">
       <Logo />
@@ -71,10 +73,13 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
           {en.header.whatsapp}
         </a>
         <ThemeToggle />
-        <Button asChild size="sm">
-          <Link to="/cart/" aria-label={en.header.cartLabel(cartCount)}>
-            {en.header.cart(cartCount)}
-          </Link>
+        <Button type="button" size="sm" className="tabular-nums" aria-label={en.header.cartLabel(cartCount)} aria-haspopup="dialog" onClick={drawer.show}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 7h12l-1 13H7L6 7Z" />
+            <path d="M9 7a3 3 0 0 1 6 0" />
+          </svg>
+          <span className="hidden sm:inline">{en.header.cart(cartCount)}</span>
+          <span className="sm:hidden">{cartCount}</span>
         </Button>
         <Sheet>
           <SheetTrigger asChild>

@@ -3,9 +3,10 @@ import { Button } from "@goldilocks/ui/button";
 import { Checkbox } from "@goldilocks/ui/checkbox";
 import { Label } from "@goldilocks/ui/label";
 import { RangeSlider } from "@goldilocks/ui/range-slider";
-import { Separator } from "@goldilocks/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@goldilocks/ui/select";
 import { Sheet, SheetContent, SheetClose, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@goldilocks/ui/sheet";
 
+import { BRANCHES, getBranch, isBranchCode } from "../config/company";
 import { en } from "../i18n/en";
 import { activeFilterCount, emptyFilters, type Bounds, type Range, type StoreFilterState } from "../lib/filters";
 import { formatEuro, formatWeight } from "../lib/format";
@@ -18,14 +19,16 @@ export interface StoreFiltersProps {
   mints: string[];
   /** Keeps ids unique when the filters are rendered twice (sidebar and sheet). */
   idPrefix?: string;
+  /** Without the card frame, inside the phone sheet. */
+  bare?: boolean;
 }
 
 const toggle = <T,>(list: T[], item: T, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
 
-function CheckGroup<T extends string>({ legend, items, selected, label, onToggle, idPrefix }: { legend: string; items: readonly T[]; selected: T[]; label: (item: T) => string; onToggle: (item: T, on: boolean) => void; idPrefix: string }) {
+function CheckGroup<T extends string>({ legend, items, selected, label, onToggle, idPrefix, hideLegend }: { legend: string; items: readonly T[]; selected: T[]; label: (item: T) => string; onToggle: (item: T, on: boolean) => void; idPrefix: string; hideLegend?: boolean }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-semibold">{legend}</legend>
+    <fieldset className="flex flex-col gap-2.5">
+      <legend className={hideLegend ? "sr-only" : "mb-2.5 text-sm font-semibold"}>{legend}</legend>
       {items.map((item) => (
         <div key={item} className="flex items-center gap-2">
           <Checkbox id={`${idPrefix}-${item}`} checked={selected.includes(item)} onCheckedChange={(on) => onToggle(item, on === true)} />
@@ -39,14 +42,14 @@ function CheckGroup<T extends string>({ legend, items, selected, label, onToggle
 }
 
 /** A two-thumb slider that moves freely while dragging and writes to the filters (and so the URL) only on release. */
-function RangeFilter({ title, bounds, value, onCommit, format, thumbLabels, step }: { title: string; bounds: Range; value: Range | null; onCommit: (value: Range | null) => void; format: (n: number) => string; thumbLabels: [string, string]; step: number }) {
+function RangeFilter({ title, bounds, value, onCommit, format, thumbLabels, step, hideTitle }: { title: string; bounds: Range; value: Range | null; onCommit: (value: Range | null) => void; format: (n: number) => string; thumbLabels: [string, string]; step: number; hideTitle?: boolean }) {
   const current = value ?? bounds;
   const [draft, setDraft] = useState<Range>(current);
   useEffect(() => setDraft([value?.[0] ?? bounds[0], value?.[1] ?? bounds[1]]), [value, bounds]);
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm font-semibold">{title}</p>
+      <p className={hideTitle ? "sr-only" : "mb-1 text-sm font-semibold"}>{title}</p>
       <RangeSlider
         min={bounds[0]}
         max={bounds[1]}
@@ -64,26 +67,72 @@ function RangeFilter({ title, bounds, value, onCommit, format, thumbLabels, step
   );
 }
 
-/** The store's filter panel: metal, type, weight, price, mint and availability. */
-export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f" }: StoreFiltersProps) {
+/** A filter section that starts folded; it opens by itself when one of its filters is in use. */
+function Collapsible({ title, active, children }: { title: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <details className="group border-t pt-3" open={active || undefined}>
+      <summary className="focus-visible:ring-ring/50 -mx-1 flex cursor-pointer list-none items-center justify-between rounded-sm px-1 py-1 text-sm font-semibold focus-visible:ring-[3px] focus-visible:outline-hidden">
+        {title}
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground transition-transform group-open:rotate-180">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="pt-3 pb-1">{children}</div>
+    </details>
+  );
+}
+
+const ANY = "any";
+
+/** The store's filter panel. Metal, type, price and Collect from are open; weight, mint and availability fold. */
+export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f", bare }: StoreFiltersProps) {
   const count = activeFilterCount(value);
   return (
-    <div className="bg-card flex w-full flex-col gap-4 rounded-lg border p-4">
-      <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{en.filters.title}</p>
+    <div className={`flex w-full flex-col gap-4 ${bare ? "" : "bg-card rounded-lg border p-4"}`}>
+      <div className={`flex items-center justify-between ${bare ? "hidden" : ""}`}>
+        <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{en.filters.title}</p>
+        {count > 0 && (
+          <button type="button" className="text-gold-text focus-visible:ring-ring/50 rounded-sm text-xs font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => onChange(emptyFilters())}>
+            {en.filters.clearAll}
+          </button>
+        )}
+      </div>
       <CheckGroup legend={en.filters.metal} items={METALS} selected={value.metals} label={(m) => en.filters.metals[m]} idPrefix={`${idPrefix}-metal`} onToggle={(m, on) => onChange({ ...value, metals: toggle(value.metals, m, on) })} />
-      <Separator />
-      <CheckGroup legend={en.filters.type} items={PRODUCT_TYPES} selected={value.types} label={(t) => en.filters.types[t]} idPrefix={`${idPrefix}-type`} onToggle={(t, on) => onChange({ ...value, types: toggle(value.types, t, on) })} />
-      <Separator />
-      <RangeFilter title={en.filters.price} bounds={bounds.price} value={value.price} format={formatEuro} step={10} thumbLabels={[en.filters.minPrice, en.filters.maxPrice]} onCommit={(price) => onChange({ ...value, price })} />
-      <Separator />
-      <RangeFilter title={en.filters.weight} bounds={bounds.weight} value={value.weight} format={formatWeight} step={1} thumbLabels={[en.filters.minWeight, en.filters.maxWeight]} onCommit={(weight) => onChange({ ...value, weight })} />
-      <Separator />
-      <CheckGroup legend={en.filters.mint} items={mints} selected={value.mints} label={(m) => m} idPrefix={`${idPrefix}-mint`} onToggle={(m, on) => onChange({ ...value, mints: toggle(value.mints, m, on) })} />
-      <Separator />
-      <CheckGroup legend={en.filters.availability} items={AVAILABILITIES} selected={value.availability} label={(a) => en.product.availability[a]} idPrefix={`${idPrefix}-avail`} onToggle={(a, on) => onChange({ ...value, availability: toggle(value.availability, a, on) })} />
-      <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit" disabled={count === 0} onClick={() => onChange(emptyFilters())}>
-        {en.filters.clearAll}
-      </Button>
+      <div className="border-t pt-4">
+        <CheckGroup legend={en.filters.type} items={PRODUCT_TYPES} selected={value.types} label={(t) => en.filters.types[t]} idPrefix={`${idPrefix}-type`} onToggle={(t, on) => onChange({ ...value, types: toggle(value.types, t, on) })} />
+      </div>
+      <div className="border-t pt-4">
+        <RangeFilter title={en.filters.price} bounds={bounds.price} value={value.price} format={formatEuro} step={10} thumbLabels={[en.filters.minPrice, en.filters.maxPrice]} onCommit={(price) => onChange({ ...value, price })} />
+      </div>
+      <div className="flex flex-col gap-2 border-t pt-4">
+        <Label htmlFor={`${idPrefix}-collect`} className="text-sm font-semibold">
+          {en.filters.collectFrom}
+        </Label>
+        <Select value={value.branch ?? ANY} onValueChange={(v) => onChange({ ...value, branch: isBranchCode(v) ? v : null })}>
+          <SelectTrigger id={`${idPrefix}-collect`} className="bg-background dark:bg-background w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY}>{en.filters.anyBranch}</SelectItem>
+            {BRANCHES.map((b) => (
+              <SelectItem key={b.code} value={b.code}>
+                {b.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="-mt-1 flex flex-col gap-1">
+        <Collapsible title={en.filters.weight} active={value.weight !== null}>
+          <RangeFilter hideTitle title={en.filters.weight} bounds={bounds.weight} value={value.weight} format={formatWeight} step={1} thumbLabels={[en.filters.minWeight, en.filters.maxWeight]} onCommit={(weight) => onChange({ ...value, weight })} />
+        </Collapsible>
+        <Collapsible title={en.filters.mint} active={value.mints.length > 0}>
+          <CheckGroup hideLegend legend={en.filters.mint} items={mints} selected={value.mints} label={(m) => m} idPrefix={`${idPrefix}-mint`} onToggle={(m, on) => onChange({ ...value, mints: toggle(value.mints, m, on) })} />
+        </Collapsible>
+        <Collapsible title={en.filters.availability} active={value.availability.length > 0}>
+          <CheckGroup hideLegend legend={en.filters.availability} items={AVAILABILITIES} selected={value.availability} label={(a) => en.product.availability[a]} idPrefix={`${idPrefix}-avail`} onToggle={(a, on) => onChange({ ...value, availability: toggle(value.availability, a, on) })} />
+        </Collapsible>
+      </div>
     </div>
   );
 }
@@ -98,17 +147,22 @@ export function StoreFiltersSheet(props: Omit<StoreFiltersProps, "idPrefix">) {
           {en.filters.button(count)}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto">
+      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-xl">
         <SheetHeader>
-          <SheetTitle>{en.filters.title}</SheetTitle>
+          <SheetTitle className="text-xl">{en.filters.title}</SheetTitle>
           <SheetDescription>{en.filters.sheetDescription}</SheetDescription>
         </SheetHeader>
         <div className="px-4">
-          <StoreFilters {...props} idPrefix="sheet" />
+          <StoreFilters {...props} idPrefix="sheet" bare />
         </div>
-        <SheetFooter>
+        <SheetFooter className="bg-background sticky bottom-0 flex-row border-t">
+          <Button type="button" variant="outline" className="flex-1" disabled={count === 0} onClick={() => props.onChange(emptyFilters())}>
+            {en.filters.clearAll}
+          </Button>
           <SheetClose asChild>
-            <Button type="button">{en.filters.done}</Button>
+            <Button type="button" className="flex-1">
+              {en.filters.done}
+            </Button>
           </SheetClose>
         </SheetFooter>
       </SheetContent>
@@ -124,8 +178,10 @@ export interface ActiveFilterChipsProps {
 /** One removable chip per active filter, so the customer always sees what is narrowing the list. */
 export function ActiveFilterChips({ value, onChange }: ActiveFilterChipsProps) {
   const chips: { key: string; label: string; remove: () => void }[] = [
+    ...(value.search.trim() ? [{ key: "search", label: en.filters.search(value.search.trim()), remove: () => onChange({ ...value, search: "" }) }] : []),
     ...value.metals.map((m) => ({ key: `metal-${m}`, label: en.filters.metals[m], remove: () => onChange({ ...value, metals: value.metals.filter((x) => x !== m) }) })),
     ...value.types.map((t) => ({ key: `type-${t}`, label: en.filters.types[t], remove: () => onChange({ ...value, types: value.types.filter((x) => x !== t) }) })),
+    ...(value.branch ? [{ key: "branch", label: en.filters.inStockAt(getBranch(value.branch)?.shortName ?? value.branch), remove: () => onChange({ ...value, branch: null }) }] : []),
     ...value.mints.map((m) => ({ key: `mint-${m}`, label: m, remove: () => onChange({ ...value, mints: value.mints.filter((x) => x !== m) }) })),
     ...value.availability.map((a) => ({ key: `avail-${a}`, label: en.product.availability[a], remove: () => onChange({ ...value, availability: value.availability.filter((x) => x !== a) }) })),
     ...(value.weight ? [{ key: "weight", label: en.filters.range(formatWeight(value.weight[0]), formatWeight(value.weight[1])), remove: () => onChange({ ...value, weight: null }) }] : []),
@@ -136,16 +192,16 @@ export function ActiveFilterChips({ value, onChange }: ActiveFilterChipsProps) {
     <ul aria-label={en.filters.active} className="flex flex-wrap items-center gap-2">
       {chips.map((chip) => (
         <li key={chip.key}>
-          <button type="button" onClick={chip.remove} aria-label={en.filters.remove(chip.label)} className="bg-secondary hover:bg-accent focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-sm focus-visible:ring-4 focus-visible:outline-hidden">
+          <button type="button" onClick={chip.remove} aria-label={en.filters.remove(chip.label)} className="bg-card hover:border-gold focus-visible:ring-ring/50 inline-flex h-8 items-center gap-2 rounded-full border px-3 text-sm focus-visible:ring-4 focus-visible:outline-hidden">
             {chip.label}
-            <span aria-hidden="true">×</span>
+            <span aria-hidden="true" className="text-muted-foreground">×</span>
           </button>
         </li>
       ))}
       <li>
-        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(emptyFilters())}>
+        <button type="button" className="text-gold-text focus-visible:ring-ring/50 rounded-sm px-1 text-sm font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => onChange(emptyFilters())}>
           {en.filters.clearAll}
-        </Button>
+        </button>
       </li>
     </ul>
   );

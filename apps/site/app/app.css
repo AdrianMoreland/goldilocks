@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource/playfair-display/600.css";
+@import "@fontsource/playfair-display/700.css";
 @source "../../../packages/ui/src";
 
 /* Night is the `.dark` class on <html>, set before first paint by the script in root.tsx. */
@@ -80,7 +82,7 @@
 
 @theme inline {
   --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-heading: "Inter Variable", system-ui, sans-serif;
+  --font-heading: "Playfair Display", Georgia, "Times New Roman", serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -122,8 +124,23 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
+  /* Playfair Display for h1 to h3 and the wordmark; Inter for body text and every figure. */
+  h1,
+  h2,
+  h3,
   .font-heading {
-    font-weight: 700;
-    letter-spacing: -0.015em;
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    font-variant-numeric: lining-nums;
+  }
+  /* Prices and quantities line up in columns. */
+  .tabular-nums,
+  [data-figure] {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  summary::-webkit-details-marker {
+    display: none;
   }
 }

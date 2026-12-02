@@ -2,19 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@goldilocks/ui/select";
 import { Label } from "@goldilocks/ui/label";
-import { Button } from "@goldilocks/ui/button";
 
+import { BudgetStrip } from "../components/budget-strip";
 import { ProductCard } from "../components/product-card";
 import { ProductDetailsSheet } from "../components/product-details-sheet";
-import { ProductRow } from "../components/product-row";
+import { ProductTable } from "../components/product-table";
 import { ActiveFilterChips, StoreFilters, StoreFiltersSheet } from "../components/store-filters";
 import { StoreLayout } from "../components/store-layout";
 import { PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
-import { useCart } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
 import { formatDublinTime } from "../lib/format";
-import { applyFilters, boundsOf, mintsOf, parseQuery, SORTS, sortProducts, toSearchParams, type SortKey, type StoreFilterState, type ViewMode } from "../lib/filters";
+import { applyFilters, boundsOf, mintsOf, parseQuery, SORTS, sortProducts, toSearchParams, VIEWS, type SortKey, type StoreFilterState, type ViewMode } from "../lib/filters";
 import type { StoreProduct } from "../lib/store-types";
 
 export function meta() {
@@ -23,7 +22,6 @@ export function meta() {
 
 export default function Buy() {
   const catalog = useCatalog();
-  const cart = useCart();
   const [params, setParams] = useSearchParams();
   // The page is prerendered without filters, so the URL's filters apply after hydration to keep both renders identical.
   const [hydrated, setHydrated] = useState(false);
@@ -50,24 +48,24 @@ export default function Buy() {
 
   const update = (patch: Partial<{ filters: StoreFilterState; sort: SortKey; view: ViewMode }>) => setParams(toSearchParams({ ...query, ...patch }), { replace: true, preventScrollReset: true });
 
-  const add = (product: StoreProduct, quantity: number) => {
-    cart.add(product, quantity);
-    setNotice(en.product.added(product.name));
-  };
-  const Item = query.view === "list" ? ProductRow : ProductCard;
+  const added = (product: StoreProduct) => setNotice(en.product.added(product.name));
+  const setFilters = (filters: StoreFilterState) => update({ filters });
 
   return (
     <StoreLayout>
-      <section className="bg-inverse text-inverse-foreground px-6 py-10 lg:px-8 xl:px-20">
+      <section className="bg-inverse text-inverse-foreground px-6 py-9 lg:px-8 xl:px-20">
         <div className="mx-auto max-w-[1312px]">
-          <h1 className="font-heading text-3xl leading-tight md:text-[2rem]">{en.store.heroTitle}</h1>
-          <p className="text-inverse-muted mt-2 text-base">{en.store.heroText}</p>
+          <p className="text-inverse-muted text-xs font-semibold tracking-[0.2em] uppercase">{en.store.eyebrow}</p>
+          <h1 className="mt-2 text-3xl leading-tight md:text-[2.5rem]">{en.store.heroTitle}</h1>
+          <p className="text-inverse-muted mt-2 max-w-2xl text-base">{en.store.heroText}</p>
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-[1472px] gap-8 px-6 py-8 md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr] lg:px-8 xl:px-20">
+      <div className="mx-auto grid max-w-[1472px] gap-8 px-4 py-8 sm:px-6 md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr] lg:px-8 xl:px-20">
         <aside className="hidden md:block" aria-label={en.filters.title}>
-          <StoreFilters value={query.filters} onChange={(filters) => update({ filters })} bounds={bounds} mints={mints} />
+          <div className="sticky top-4">
+            <StoreFilters value={query.filters} onChange={setFilters} bounds={bounds} mints={mints} />
+          </div>
         </aside>
 
         <div className="flex min-w-0 flex-col gap-4">
@@ -76,25 +74,36 @@ export default function Buy() {
               {en.store.stalePrices}
             </p>
           )}
+
+          <BudgetStrip products={catalog.products} spot={catalog.spot} onAdded={setNotice} />
+
           <div className="flex flex-wrap items-center gap-3">
-            <p className="text-muted-foreground mr-auto text-sm" aria-live="polite">
-              {en.store.resultCount(shown.length, catalog.products.length)}
-              {catalog.state === "live" && (
-                <span className="tabular-nums">
-                  {" · "}
-                  {en.store.updatedAt(formatDublinTime(new Date(catalog.asOf)))}
-                </span>
-              )}
-            </p>
+            <div className="relative min-w-0 flex-1 basis-64">
+              <Label htmlFor="store-search" className="sr-only">
+                {en.store.searchLabel}
+              </Label>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
+              <input
+                id="store-search"
+                type="search"
+                value={query.filters.search}
+                placeholder={en.store.searchPlaceholder}
+                onChange={(e) => setFilters({ ...query.filters, search: e.target.value })}
+                className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 placeholder:text-muted-foreground h-10 w-full rounded-md border pr-3 pl-9 text-sm focus-visible:ring-[3px] focus-visible:outline-hidden"
+              />
+            </div>
             <div className="md:hidden">
-              <StoreFiltersSheet value={query.filters} onChange={(filters) => update({ filters })} bounds={bounds} mints={mints} />
+              <StoreFiltersSheet value={query.filters} onChange={setFilters} bounds={bounds} mints={mints} />
             </div>
             <div className="flex items-center gap-2">
-              <Label htmlFor="sort" className="text-sm">
+              <Label htmlFor="sort" className="text-muted-foreground text-sm">
                 {en.store.sortLabel}
               </Label>
               <Select value={query.sort} onValueChange={(sort) => update({ sort: sort as SortKey })}>
-                <SelectTrigger id="sort" className="bg-background dark:bg-background w-48 sm:w-60">
+                <SelectTrigger id="sort" className="bg-card dark:bg-card h-10 w-44 sm:w-56">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -106,34 +115,47 @@ export default function Buy() {
                 </SelectContent>
               </Select>
             </div>
-            <div role="group" aria-label={en.store.view.label} className="hidden gap-1 sm:flex">
-              {(["grid", "list"] as const).map((mode) => (
-                <Button key={mode} type="button" size="sm" variant={query.view === mode ? "secondary" : "ghost"} className={query.view === mode ? "border" : "text-muted-foreground"} aria-pressed={query.view === mode} onClick={() => update({ view: mode })}>
+            <div role="group" aria-label={en.store.view.label} className="bg-card flex h-10 overflow-hidden rounded-md border">
+              {VIEWS.map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={query.view === mode}
+                  onClick={() => update({ view: mode })}
+                  className={`focus-visible:ring-ring/50 px-3.5 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden focus-visible:ring-inset ${query.view === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
                   {en.store.view[mode]}
-                </Button>
+                </button>
               ))}
             </div>
           </div>
 
-          <p className="bg-muted rounded-lg border px-4 py-2.5 text-sm">{PRICE_NOTICE}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className="text-muted-foreground text-sm" aria-live="polite">
+              {en.store.resultCount(shown.length, catalog.products.length)}
+              {catalog.state === "live" && (
+                <span className="tabular-nums">
+                  {" · "}
+                  {en.store.updatedAt(formatDublinTime(new Date(catalog.asOf)))}
+                </span>
+              )}
+            </p>
+            <p className="text-muted-foreground text-xs">{PRICE_NOTICE}</p>
+          </div>
 
-          <ActiveFilterChips value={query.filters} onChange={(filters) => update({ filters })} />
+          <ActiveFilterChips value={query.filters} onChange={setFilters} />
 
           {shown.length === 0 ? (
             <div className="rounded-md border border-dashed px-6 py-16 text-center">
               <p className="font-heading text-xl">{en.store.noResults}</p>
               <p className="text-muted-foreground mt-2 text-sm">{en.store.noResultsHint}</p>
             </div>
-          ) : query.view === "list" ? (
-            <div className="bg-card overflow-hidden rounded-lg border">
-              {shown.map((product) => (
-                <Item key={product.id} product={product} onAddToCart={add} onDetails={setDetails} />
-              ))}
-            </div>
+          ) : query.view === "table" ? (
+            <ProductTable products={shown} sort={query.sort} onDetails={setDetails} onAdded={added} />
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:gap-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:gap-5">
               {shown.map((product) => (
-                <Item key={product.id} product={product} onAddToCart={add} onDetails={setDetails} />
+                <ProductCard key={product.id} product={product} onAdded={added} onDetails={setDetails} />
               ))}
             </div>
           )}

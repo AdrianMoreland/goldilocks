@@ -15,6 +15,7 @@ const product = (id: string, sellPrice: number | null, availability: StoreProduc
   sellPrice,
   pricePerGram: sellPrice === null ? null : sellPrice / 10,
   availability,
+  branches: availability === "in-stock" ? ["DU"] : [],
 });
 
 describe("cart operations", () => {

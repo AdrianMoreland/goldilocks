@@ -202,7 +202,7 @@
    "category": "BAR",
    "weightGrams": 2,
    "mint": null,
-   "availability": "supplier-order",
+   "availability": "unavailable",
    "sellPrice": 278,
    "pricePerGram": 139.0
   },
