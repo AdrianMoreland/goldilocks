@@ -5,7 +5,8 @@ import { Button } from "@goldilocks/ui/button";
 import { StoreLayout } from "../components/store-layout";
 import { BANK, COMPANY, getBranch } from "../config/company";
 import { en } from "../i18n/en";
-import { formatLongDate } from "../lib/dates";
+import { bankText, collectionIcs } from "../lib/calendar";
+import { formatLongDate, formatShortDate } from "../lib/dates";
 import { formatDublinDateTime, formatEuro } from "../lib/format";
 import { loadOrderRequest, type OrderRequest } from "../lib/order-request";
 
@@ -66,6 +67,66 @@ function StatusTrack({ branchName }: { branchName: string }) {
   );
 }
 
+function Tile({ title, hint, icon, ...rest }: { title: string; hint: string; icon: React.ReactNode } & ({ href: string; download?: string; target?: string } | { onClick: () => void })) {
+  const className = "bg-card hover:border-gold focus-visible:ring-ring/50 flex items-start gap-3 rounded-lg border p-4 text-left focus-visible:ring-[3px] focus-visible:outline-hidden";
+  const body = (
+    <>
+      <span aria-hidden="true" className="text-gold-text mt-0.5 shrink-0">
+        {icon}
+      </span>
+      <span className="flex flex-col">
+        <span className="font-semibold">{title}</span>
+        <span className="text-muted-foreground text-[0.8125rem]">{hint}</span>
+      </span>
+    </>
+  );
+  return "href" in rest ? (
+    <a className={className} href={rest.href} download={rest.download} target={rest.target} rel={rest.target ? "noopener" : undefined}>
+      {body}
+    </a>
+  ) : (
+    <button type="button" className={className} onClick={rest.onClick}>
+      {body}
+    </button>
+  );
+}
+
+const icon = (d: string) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+
+/** Four one-tap jobs after sending: copy the bank details, put the collection in a calendar, WhatsApp, print. */
+function ActionTiles({ request }: { request: OrderRequest }) {
+  const [copied, setCopied] = useState(false);
+  const branch = getBranch(request.branch);
+  const date = request.readyBy ? new Date(request.readyBy) : null;
+  const ics = date
+    ? `data:text/calendar;charset=utf-8,${encodeURIComponent(collectionIcs({ reference: request.reference, date, title: en.confirmation.calendarTitle(request.reference), location: branch ? `${branch.name}, ${branch.address}` : request.branch }))}`
+    : null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(bankText(BANK, request.reference));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked: the details stay on the page below.
+    }
+  };
+  return (
+    <section aria-label={en.confirmation.actions} className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
+      <Tile title={copied ? en.confirmation.copied : en.confirmation.copyBank} hint={en.confirmation.copyBankHint} onClick={copy} icon={icon("M8 8h11v13H8zM5 16H4V3h11v1")} />
+      {ics && date && <Tile title={en.confirmation.calendar} hint={en.confirmation.calendarHint(formatShortDate(date), branch?.shortName ?? request.branch)} href={ics} download={`${request.reference}.ics`} icon={icon("M4 5h16v16H4zM4 10h16M9 3v4M15 3v4")} />}
+      <Tile title={en.confirmation.whatsappTile} hint={en.confirmation.whatsappHint} href={`${COMPANY.whatsapp.href}?text=${encodeURIComponent(en.confirmation.whatsappText(request.reference))}`} target="_blank" icon={icon("M3 21l1.7-4.6A8.5 8.5 0 1 1 8 20z")} />
+      <Tile title={en.confirmation.printTile} hint={en.confirmation.printHint} onClick={() => window.print()} icon={icon("M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z")} />
+      <p role="status" className="sr-only">
+        {copied ? en.confirmation.copied : ""}
+      </p>
+    </section>
+  );
+}
+
 export default function CheckoutConfirmation() {
   // sessionStorage exists only in the browser, so the request is read after hydration.
   const [state, setState] = useState<{ status: "loading" } | { status: "missing" } | { status: "ready"; request: OrderRequest }>({ status: "loading" });
@@ -107,6 +168,8 @@ export default function CheckoutConfirmation() {
         <h1 className="mt-2 text-3xl sm:text-4xl">{en.confirmation.thanks}</h1>
         <p className="text-muted-foreground mt-2">{en.confirmation.thanksHint}</p>
         {request.placedWhileClosed && <p className="bg-warning text-warning-text mt-4 rounded-md border px-4 py-3 text-sm">{en.confirmation.placedClosed}</p>}
+
+        <ActionTiles request={request} />
 
         <StatusTrack branchName={branch?.name ?? request.branch} />
 
@@ -185,17 +248,6 @@ export default function CheckoutConfirmation() {
         </section>
 
         <div className="mt-6 flex flex-wrap gap-3 print:hidden">
-          <Button type="button" onClick={() => window.print()}>
-            {en.confirmation.print}
-          </Button>
-          <Button asChild variant="outline">
-            <a href={COMPANY.whatsapp.href} target="_blank" rel="noopener">
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 21l1.7-4.6A8.5 8.5 0 1 1 8 20z" />
-              </svg>
-              {en.confirmation.whatsapp(COMPANY.whatsapp.display)}
-            </a>
-          </Button>
           <Button asChild variant="ghost">
             <Link to="/buy">{en.confirmation.backToStore}</Link>
           </Button>

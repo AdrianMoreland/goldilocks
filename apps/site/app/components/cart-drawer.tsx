@@ -1,21 +1,38 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { Button } from "@goldilocks/ui/button";
-import { Label } from "@goldilocks/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@goldilocks/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@goldilocks/ui/sheet";
 
-import { BRANCHES, isBranchCode } from "../config/company";
+import { BRANCHES, getBranch, type BranchCode } from "../config/company";
 import { PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
 import { stockLabel } from "../lib/availability";
-import { cartItemCount, priceCart, useCart, useCartBranch, useCartDrawer } from "../lib/cart";
+import { cartItemCount, markAdded, priceCart, useCart, useCartBranch, useCartDrawer, useLastAdded } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
+import { readinessAt, type ReadyLine } from "../lib/collection";
+import { formatShortDate } from "../lib/dates";
 import { formatEuro } from "../lib/format";
+import { similarProducts } from "../lib/insights";
+import type { StoreProduct } from "../lib/store-types";
+import { useNow } from "../lib/use-now";
+import { EmptyCart } from "./empty-cart";
 import { ProductImage } from "./product-image";
 import { QuantityStepper } from "./quantity-stepper";
 
-const LATER = "later";
+function readyChip(line: ReadyLine | undefined, branchName: string): { text: string; ok: boolean } | null {
+  if (!line?.ready) return null;
+  const date = formatShortDate(line.ready);
+  if (line.kind === "here") return { text: en.drawer.readyAt(branchName, date), ok: true };
+  if (line.kind === "moved") return { text: en.drawer.movedReady(branchName, date), ok: true };
+  return { text: en.drawer.supplierReady(date), ok: false };
+}
+
+/** An in-stock alternative at the chosen branch for a supplier-order line: same metal and weight, cheapest first. */
+function swapFor(product: StoreProduct | undefined, branch: BranchCode | null, products: StoreProduct[]) {
+  if (!product || !branch || product.availability !== "supplier-order") return null;
+  const held = similarProducts(product, products, 20).filter((s) => s.product.branches.includes(branch));
+  return held.find((s) => s.product.type === product.type) ?? held[0] ?? null;
+}
 
 /** The cart as a slide-over: lines, Collect from, indicative total and the way on to the request page. */
 export function CartDrawer() {
@@ -23,9 +40,24 @@ export function CartDrawer() {
   const cart = useCart();
   const drawer = useCartDrawer();
   const [branch, setBranch] = useCartBranch();
+  const [lastAdded, setLastAdded] = useLastAdded();
+  const now = useNow();
   const priced = priceCart(cart.lines, catalog.products);
   const blocked = priced.total === null;
   const title = useRef<HTMLHeadingElement>(null);
+  const chosen = branch ? getBranch(branch) : undefined;
+  const lineProducts = priced.lines.flatMap((l) => (l.product ? [l.product] : []));
+  const readiness = chosen && now ? readinessAt(chosen, lineProducts, now) : null;
+  const lineReady = (id: string) => readiness?.lines.find((l) => l.product.id === id);
+  // "Just added" is for this opening of the drawer only.
+  useEffect(() => {
+    if (!drawer.open) setLastAdded(null);
+  }, [drawer.open, setLastAdded]);
+  const swap = (fromId: string, to: StoreProduct, quantity: number) => {
+    cart.remove(fromId);
+    cart.add(to, quantity);
+    markAdded(to.id);
+  };
 
   return (
     <Sheet open={drawer.open} onOpenChange={drawer.setOpen}>
@@ -47,60 +79,85 @@ export function CartDrawer() {
         </SheetHeader>
 
         {cart.lines.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-            <p className="font-heading text-xl">{en.cart.empty}</p>
-            <p className="text-muted-foreground text-sm">{en.cart.emptyHint}</p>
-            <Button type="button" variant="outline" className="mt-2" onClick={() => drawer.setOpen(false)}>
-              {en.drawer.keepBrowsing}
-            </Button>
+          <div className="flex flex-1 flex-col items-center justify-center">
+            <EmptyCart products={catalog.products}>
+              <button type="button" className="focus-visible:ring-ring/50 mt-2 rounded-sm text-sm underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => drawer.setOpen(false)}>
+                {en.drawer.keepBrowsing}
+              </button>
+            </EmptyCart>
           </div>
         ) : (
           <>
-            <ul className="flex-1 divide-y overflow-y-auto px-5" aria-label={en.drawer.title}>
-              {priced.lines.map(({ line, product, unitPrice, lineTotal }) => (
-                <li key={line.productId} className="flex gap-3 py-4">
+            <div className="border-b px-5 py-3">
+              <p id="drawer-collect" className="text-muted-foreground mb-2 text-xs font-semibold tracking-widest uppercase">
+                {en.drawer.collectFrom}
+              </p>
+              <div role="group" aria-labelledby="drawer-collect" className="flex flex-wrap gap-2">
+                {BRANCHES.map((b) => (
+                  <button
+                    key={b.code}
+                    type="button"
+                    aria-pressed={branch === b.code}
+                    onClick={() => setBranch(branch === b.code ? null : b.code)}
+                    className={`focus-visible:ring-ring/50 h-8 rounded-md border px-3 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden ${branch === b.code ? "bg-primary text-primary-foreground border-primary" : "hover:border-gold"}`}
+                  >
+                    {b.shortName}
+                  </button>
+                ))}
+              </div>
+              {!branch && <p className="text-muted-foreground mt-2 text-xs">{en.drawer.decideLater}</p>}
+            </div>
+            <ul className="flex-1 divide-y overflow-y-auto" aria-label={en.drawer.title}>
+              {priced.lines.map(({ line, product, unitPrice, lineTotal }) => {
+                const chip = chosen ? readyChip(lineReady(line.productId), chosen.shortName) : null;
+                const alt = swapFor(product, branch, catalog.products);
+                const fresh = lastAdded === line.productId;
+                return (
+                <li key={line.productId} className={`flex gap-3 px-5 py-4 ${fresh ? "just-added" : ""}`}>
                   <ProductImage src={product?.imageUrl} alt="" className="bg-muted/50 size-[4.5rem] shrink-0 rounded-md p-1.5" />
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="text-sm leading-snug font-semibold">{line.name}</p>
                       <p className="text-sm font-bold tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</p>
                     </div>
-                    <p className="text-muted-foreground text-xs tabular-nums">
-                      {product ? stockLabel(product) : en.cart.unavailableLine}
-                      {unitPrice !== null && ` · ${en.drawer.each(formatEuro(unitPrice))}`}
-                    </p>
+                    {fresh && <p className="text-gold-text -mt-1 text-xs font-semibold">{en.drawer.justAdded}</p>}
+                    {chip ? (
+                      <p className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
+                        <span className={`inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 font-semibold ${chip.ok ? "bg-secondary" : "bg-warning text-warning-text"}`}>
+                          <span aria-hidden="true" className={`size-1.5 rounded-full ${chip.ok ? "bg-emerald-500" : "bg-current"}`} />
+                          {chip.text}
+                        </span>
+                        {unitPrice !== null && line.quantity > 1 && <span className="text-muted-foreground">{en.drawer.each(formatEuro(unitPrice))}</span>}
+                      </p>
+                    ) : (
+                      <p className="text-muted-foreground text-xs tabular-nums">
+                        {product ? stockLabel(product) : en.cart.unavailableLine}
+                        {unitPrice !== null && ` · ${en.drawer.each(formatEuro(unitPrice))}`}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between gap-3">
                       <QuantityStepper size="sm" value={line.quantity} onChange={(q) => cart.setQuantity(line.productId, q)} label={en.product.quantityOf(line.name)} />
                       <button type="button" className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-xs underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" aria-label={en.cart.remove(line.name)} onClick={() => cart.remove(line.productId)}>
                         {en.cart.removeButton}
                       </button>
                     </div>
+                    {alt && chosen && (
+                      <button type="button" onClick={() => swap(line.productId, alt.product, line.quantity)} aria-label={en.drawer.swapLabel(line.name, alt.product.name)} className="text-gold-text focus-visible:ring-ring/50 w-fit rounded-sm text-left text-xs underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden">
+                        {en.drawer.swap(alt.product.name, chosen.shortName, alt.delta < 0 ? en.drawer.less(formatEuro(-alt.delta * line.quantity)) : alt.delta > 0 ? en.drawer.more(formatEuro(alt.delta * line.quantity)) : en.drawer.same)}
+                      </button>
+                    )}
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
 
             <div className="bg-card flex flex-col gap-4 border-t px-5 pt-4 pb-5">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="drawer-collect">{en.drawer.collectFrom}</Label>
-                <Select value={branch ?? LATER} onValueChange={(v) => setBranch(isBranchCode(v) ? v : null)}>
-                  <SelectTrigger id="drawer-collect" className="bg-background dark:bg-background w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={LATER}>{en.drawer.decideLater}</SelectItem>
-                    {BRANCHES.map((b) => (
-                      <SelectItem key={b.code} value={b.code}>
-                        {b.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="flex items-baseline justify-between gap-4">
                 <p className="text-sm font-medium">{en.cart.total}</p>
                 <p className="text-price-text text-2xl font-bold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</p>
               </div>
+              {readiness?.readyBy && chosen && <p className="-mt-2 text-sm">{en.drawer.everythingAt(chosen.shortName, formatShortDate(readiness.readyBy))}</p>}
               <p className="bg-warning text-warning-text rounded-md border border-current/20 px-3 py-2 text-xs leading-relaxed">
                 {PRICE_NOTICE} {en.drawer.notice}
               </p>

@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Button } from "@goldilocks/ui/button";
 
+import { EmptyCart } from "../components/empty-cart";
 import { ProductImage } from "../components/product-image";
 import { QuantityStepper } from "../components/quantity-stepper";
 import { StoreLayout } from "../components/store-layout";
@@ -27,12 +28,12 @@ export default function Cart() {
         <h1 className="text-4xl">{en.cart.title}</h1>
 
         {cart.lines.length === 0 ? (
-          <div className="mt-8 rounded-md border border-dashed px-6 py-16 text-center">
-            <p className="font-heading text-xl">{en.cart.empty}</p>
-            <p className="text-muted-foreground mt-2 text-sm">{en.cart.emptyHint}</p>
-            <Button asChild className="mt-6">
-              <Link to="/buy">{en.cart.backToStore}</Link>
-            </Button>
+          <div className="mt-8 rounded-md border border-dashed px-6 py-12">
+            <EmptyCart products={catalog.products}>
+              <Button asChild className="mt-4">
+                <Link to="/buy">{en.cart.backToStore}</Link>
+              </Button>
+            </EmptyCart>
           </div>
         ) : (
           <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">

@@ -2,7 +2,7 @@ import { Button } from "@goldilocks/ui/button";
 
 import { COMPANY } from "../config/company";
 import { en } from "../i18n/en";
-import { useCart, useCartDrawer } from "../lib/cart";
+import { markAdded, useCart, useCartDrawer } from "../lib/cart";
 import type { StoreProduct } from "../lib/store-types";
 import { QuantityStepper } from "./quantity-stepper";
 
@@ -27,12 +27,21 @@ export function BuyControl({ product, layout = "card", onAdded }: BuyControlProp
   const row = layout === "row";
 
   if (product.availability === "unavailable") {
+    // No restock list yet: the button opens an email to the desk with the product filled in.
+    const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent(en.product.notifySubject(product.name))}&body=${encodeURIComponent(en.product.notifyBody(product.name))}`;
     return (
-      <Button asChild variant="outline" size={row ? "sm" : "default"} className={row ? "" : "w-full"}>
-        <a href={COMPANY.whatsapp.href} target="_blank" rel="noopener" aria-label={en.product.askUsFor(product.name)}>
-          {en.product.askUs}
-        </a>
-      </Button>
+      <div className={`flex flex-col gap-1.5 ${row ? "items-end" : ""}`}>
+        <Button asChild variant="outline" size={row ? "sm" : "default"} className={row ? "" : "w-full"}>
+          <a href={mail} aria-label={en.product.notifyFor(product.name)}>
+            {row ? en.product.askUs : en.product.notifyMe}
+          </a>
+        </Button>
+        {!row && (
+          <a href={COMPANY.whatsapp.href} target="_blank" rel="noopener" className="text-gold-text w-fit text-xs underline underline-offset-4" aria-label={en.product.askUsFor(product.name)}>
+            {en.product.orWhatsApp}
+          </a>
+        )}
+      </div>
     );
   }
 
@@ -60,6 +69,7 @@ export function BuyControl({ product, layout = "card", onAdded }: BuyControlProp
       disabled={!canBuy(product)}
       onClick={() => {
         cart.add(product, 1);
+        markAdded(product.id);
         drawer.show();
         onAdded?.(product);
       }}

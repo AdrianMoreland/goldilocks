@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from "react";
 import { Button } from "@goldilocks/ui/button";
 
 import { en } from "../i18n/en";
-import { suggestBasket, type BasketKind } from "../lib/basket";
+import { BASKET_STRATEGIES, suggestBasket, type Basket, type BasketKind, type BasketStrategy } from "../lib/basket";
 import { useCart, useCartDrawer } from "../lib/cart";
 import { formatEuro, formatEuroCents, formatSignedPercent, formatWeight } from "../lib/format";
 import { METALS, type Metal, type StoreProduct, type TickerPrice } from "../lib/store-types";
@@ -31,10 +31,13 @@ export function BudgetStrip({ products, spot, onAdded }: BudgetStripProps) {
   const drawer = useCartDrawer();
 
   const budget = Number(amount.replace(/\D/g, ""));
-  const basket = useMemo(() => (open ? suggestBasket(products, { metal, budget, kind }) : null), [open, products, metal, budget, kind]);
+  const baskets = useMemo(
+    () => (open ? BASKET_STRATEGIES.map((strategy) => ({ strategy, basket: suggestBasket(products, { metal, budget, kind, strategy }) })) : []),
+    [open, products, metal, budget, kind],
+  );
+  const any = baskets.some((b) => b.basket !== null);
 
-  const addAll = () => {
-    if (!basket) return;
+  const addAll = (basket: Basket) => {
     for (const line of basket.lines) cart.add(line.product, line.quantity);
     drawer.show();
     onAdded?.(en.budget.added);
@@ -111,34 +114,50 @@ export function BudgetStrip({ products, spot, onAdded }: BudgetStripProps) {
         </div>
 
         <div className="mt-5" aria-live="polite">
-          {basket ? (
-            <div className="bg-inverse text-inverse-foreground flex flex-col gap-4 rounded-lg p-4 sm:p-5 lg:flex-row lg:items-center">
-              <div className="flex shrink-0 -space-x-3">
-                {basket.lines.map((l) => (
-                  <ProductImage key={l.product.id} src={l.product.imageUrl} alt="" className="bg-inverse ring-inverse size-14 rounded-full ring-2" />
-                ))}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-inverse-muted text-xs font-semibold tracking-widest uppercase">{en.budget.basketTitle(formatEuro(budget))}</p>
-                <p className="mt-1 font-medium">{basket.lines.map((l) => `${l.quantity} × ${l.product.name}`).join(" + ")}</p>
-                <p className="text-inverse-muted mt-1 text-sm tabular-nums">
-                  {en.budget.summary(formatWeight(basket.grams), en.filters.metals[metal].toLowerCase(), formatEuroCents(basket.perGram))}
-                  {" · "}
-                  {basket.over > 0 ? en.budget.over(formatEuro(basket.over)) : en.budget.under(formatEuro(budget - basket.total))}
-                </p>
-              </div>
-              <div className="flex items-center gap-4">
-                <p className="text-2xl font-bold tabular-nums">{formatEuro(basket.total)}</p>
-                <Button type="button" onClick={addAll}>
-                  {en.budget.addAll}
-                </Button>
-              </div>
-            </div>
+          {any ? (
+            <ul className="grid gap-3 lg:grid-cols-3" aria-label={en.budget.basketTitle(formatEuro(budget))}>
+              {baskets.map(({ strategy, basket }, index) => (
+                <BasketCard key={strategy} strategy={strategy} basket={basket} metal={metal} budget={budget} lead={index === 0} onAdd={addAll} />
+              ))}
+            </ul>
           ) : (
             <p className="text-muted-foreground rounded-md border border-dashed px-4 py-3 text-sm">{en.budget.nothing}</p>
           )}
         </div>
       </div>
     </section>
+  );
+}
+
+/** One suggested basket: what it favours, what is in it, its total and one button to add it all. */
+function BasketCard({ strategy, basket, metal, budget, lead, onAdd }: { strategy: BasketStrategy; basket: Basket | null; metal: Metal; budget: number; lead: boolean; onAdd: (basket: Basket) => void }) {
+  const copy = en.budget.strategies[strategy];
+  return (
+    <li className={`flex flex-col gap-3 rounded-lg border p-4 ${lead ? "border-gold bg-secondary" : "bg-background"}`}>
+      <span className={`w-fit rounded-sm px-2 py-0.5 text-xs font-semibold ${lead ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{copy.title}</span>
+      {basket ? (
+        <>
+          <div className="flex -space-x-2.5">
+            {basket.lines.map((l) => (
+              <ProductImage key={l.product.id} src={l.product.imageUrl} alt="" className="bg-card ring-card size-11 rounded-full ring-2" />
+            ))}
+          </div>
+          <p className="text-sm leading-snug font-semibold">{basket.lines.map((l) => `${l.quantity} × ${l.product.name}`).join(" + ")}</p>
+          <p className="text-muted-foreground -mt-1.5 text-xs tabular-nums">
+            {formatWeight(basket.grams)} {en.filters.metals[metal].toLowerCase()} · {copy.note(formatEuroCents(basket.perGram))}
+            {" · "}
+            {basket.over > 0 ? en.budget.over(formatEuro(basket.over)) : en.budget.under(formatEuro(Math.max(0, budget - basket.total)))}
+          </p>
+          <div className="mt-auto flex items-center justify-between gap-3 pt-1">
+            <p className="text-price-text text-2xl font-bold tabular-nums">{formatEuro(basket.total)}</p>
+            <Button type="button" size="sm" variant={lead ? "default" : "outline"} onClick={() => onAdd(basket)} aria-label={en.budget.addBasket(copy.title)}>
+              {en.budget.addShort}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p className="text-muted-foreground text-sm">{en.budget.nothingFor}</p>
+      )}
+    </li>
   );
 }

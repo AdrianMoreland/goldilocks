@@ -5,6 +5,10 @@ import { en } from "../i18n/en";
 
 const branchSchema = z.enum(BRANCH_CODES, en.checkout.errors.branch);
 
+/** How the customer means to pay, once the quote is confirmed. Bank transfer is the recommended default. */
+export const PAYMENT_METHODS = ["bank", "card", "cash"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
 export const detailsSchema = z.object({
   name: z.string().trim().min(2, en.checkout.errors.name),
   email: z.string().trim().pipe(z.email(en.checkout.errors.email)),
@@ -14,6 +18,7 @@ export const detailsSchema = z.object({
     .regex(/^\+?[\d\s()-]{7,20}$/, en.checkout.errors.phone),
   branch: branchSchema,
   notes: z.string().trim().max(1000, en.checkout.errors.notes).default(""),
+  paymentMethod: z.enum(PAYMENT_METHODS).default("bank"),
   /** Step 3: prices are not locked until funds are received. */
   paymentAck: z.literal(true, en.checkout.errors.paymentAck),
   terms: z.literal(true, en.checkout.errors.terms),
@@ -23,7 +28,7 @@ export const detailsSchema = z.object({
 export const STEP_FIELDS = {
   details: ["name", "email", "phone"],
   collection: ["branch", "notes"],
-  payment: ["paymentAck"],
+  payment: ["paymentMethod", "paymentAck"],
   review: ["terms"],
 } as const satisfies Record<string, readonly (keyof z.input<typeof detailsSchema>)[]>;
 export type CheckoutStep = keyof typeof STEP_FIELDS;
@@ -58,6 +63,7 @@ const requestSchema = z.object({
   spotAsOf: z.string(),
   customer: z.object({ name: z.string(), email: z.string(), phone: z.string(), notes: z.string() }),
   branch: z.enum(BRANCH_CODES),
+  paymentMethod: z.enum(PAYMENT_METHODS).default("bank"),
   /** Estimated date everything can be collected, or null when it depends on the supplier. */
   readyBy: z.string().nullable(),
   lines: z.array(z.object({ name: z.string(), quantity: z.number(), unitPrice: z.number(), lineTotal: z.number() })),

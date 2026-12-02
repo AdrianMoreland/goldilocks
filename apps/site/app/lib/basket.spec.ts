@@ -60,3 +60,24 @@ describe("suggestBasket", () => {
     expect(suggestBasket(products, { metal: "gold", budget: Number.NaN, kind: "either" })).toBeNull();
   });
 });
+
+describe("basket strategies", () => {
+  const coins = [
+    ...products,
+    make({ id: "maple", type: "coin", mint: "Royal Canadian Mint", sellPrice: 3409, weightGrams: 31.1 }),
+    make({ id: "half-britannia", type: "coin", mint: "The Royal Mint", sellPrice: 1760, weightGrams: 15.55 }),
+    make({ id: "odd-coin", type: "coin", mint: "Germania Mint", sellPrice: 3300, weightGrams: 31.1 }),
+  ];
+  it("resale uses only coins from well-known mints, largest first", () => {
+    const b = suggestBasket(coins, { metal: "gold", budget: 5000, kind: "either", strategy: "resale" });
+    expect(shape(b)).toEqual(["1xmaple", "1xhalf-britannia"]);
+  });
+  it("gift uses small pieces, at most five of each", () => {
+    const b = suggestBasket(coins, { metal: "gold", budget: 5000, kind: "either", strategy: "gift" });
+    expect(b?.lines.every((l) => l.product.weightGrams <= 10 && l.quantity <= 5)).toBe(true);
+    expect(b?.lines.length).toBeGreaterThan(1);
+  });
+  it("defaults to the most metal per euro", () => {
+    expect(shape(suggestBasket(coins, { metal: "gold", budget: 5000, kind: "either" }))).toEqual(shape(suggestBasket(coins, { metal: "gold", budget: 5000, kind: "either", strategy: "metal" })));
+  });
+});

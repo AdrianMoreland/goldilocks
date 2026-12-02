@@ -29,6 +29,8 @@ export interface StoreProduct {
   availability: Availability;
   /** Branches holding the product in stock, never a count. Empty for supplier orders and unavailable products. */
   branches: BranchCode[];
+  /** The branches holding it are down to their last few (a flag, never a count). */
+  lowStock?: boolean;
   imageUrl?: string;
 }
 
@@ -41,4 +43,6 @@ export interface TickerPrice {
   price: number;
   /** Day change in percent, signed. */
   changePercent: number;
+  /** Euro per troy ounce over the last 24 hours, oldest first, for the ticker sparkline. Empty when not sent. */
+  history?: number[];
 }

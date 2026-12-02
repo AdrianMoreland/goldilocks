@@ -40,6 +40,7 @@ describe("order request storage", () => {
     spotAsOf: "2026-12-02T09:59:00.000Z",
     customer: { name: "Jane", email: "jane@example.ie", phone: "0871234567", notes: "" },
     branch: "CO",
+    paymentMethod: "cash",
     readyBy: "2026-12-07T12:00:00.000Z",
     lines: [{ name: "1 oz Gold Bar", quantity: 1, unitPrice: 3465, lineTotal: 3465 }],
     indicativeTotal: 3465,
@@ -72,5 +73,13 @@ describe("order request storage", () => {
     expect(loadOrderRequest(storage)).toBeNull();
     storage.setItem("mg-order-request-v2", "{oops");
     expect(loadOrderRequest(storage)).toBeNull();
+  });
+});
+
+describe("payment method", () => {
+  it("defaults to bank transfer, also for requests stored before it existed", () => {
+    const stored = { reference: "MG-1", createdAt: "x", spotAsOf: "x", customer: { name: "J", email: "j@x.ie", phone: "087", notes: "" }, branch: "DU", readyBy: null, lines: [], indicativeTotal: 1, placedWhileClosed: false };
+    const storage = { getItem: () => JSON.stringify(stored) };
+    expect(loadOrderRequest(storage)?.paymentMethod).toBe("bank");
   });
 });

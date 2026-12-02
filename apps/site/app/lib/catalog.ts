@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { BRANCH_CODES, isBranchCode, type BranchCode } from "../config/company";
 import branchStockSample from "../data/branch-stock.sample.json";
 import sample from "../data/catalog.sample.json";
+import lowStockSample from "../data/low-stock.sample.json";
+import spotHistorySample from "../data/spot-history.sample.json";
 import { getProductImageUrl } from "./product-images";
 import type { Availability, Metal, PriceState, ProductType, StoreProduct, TickerPrice } from "./store-types";
 
@@ -10,7 +12,7 @@ import type { Availability, Metal, PriceState, ProductType, StoreProduct, Ticker
 export interface PublicCatalog {
   asOf: string;
   stale: boolean;
-  spot: { metal: "GOLD" | "SILVER" | "PLATINUM" | "PALLADIUM"; eurPerOz: number; changePct: number }[];
+  spot: { metal: "GOLD" | "SILVER" | "PLATINUM" | "PALLADIUM"; eurPerOz: number; changePct: number; /** Planned: last 24 h, oldest first. */ history24h?: number[] }[];
   products: {
     id: number;
     slug: string;
@@ -27,6 +29,8 @@ export interface PublicCatalog {
     branches?: BranchCode[];
     /** Fineness as printed on the product. Not in the contract yet; until then derived by sampleFineness. */
     purity?: string;
+    /** Planned: the holding branches are down to their last few. Until then read from the sample. */
+    lowStock?: boolean;
   }[];
 }
 
@@ -45,6 +49,9 @@ const METAL_LABELS: Record<Metal, string> = { gold: "Gold", silver: "Silver", pl
 
 // SAMPLE: per-branch stock until GET /public/catalog sends `branches` (no counts, branch codes only).
 const BRANCH_STOCK: Record<string, string[]> = branchStockSample;
+// SAMPLE: low-stock flags and 24 h spot history until GET /public/catalog sends them.
+const LOW_STOCK = new Set<string>(lowStockSample);
+const SPOT_HISTORY: Record<string, number[]> = spotHistorySample;
 
 /** Branches holding a product, in the fixed branch order. Only in-stock products are held anywhere. */
 function branchesOf(product: PublicCatalog["products"][number]): BranchCode[] {
@@ -67,7 +74,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
     state: stale ? "stale" : "live",
     spot: raw.spot.map((s) => {
       const metal = s.metal.toLowerCase() as Metal;
-      return { metal, label: METAL_LABELS[metal], price: s.eurPerOz, changePercent: s.changePct * CHANGE_TO_PERCENT };
+      return { metal, label: METAL_LABELS[metal], price: s.eurPerOz, changePercent: s.changePct * CHANGE_TO_PERCENT, history: stale ? [] : (s.history24h ?? SPOT_HISTORY[s.metal] ?? []) };
     }),
     products: raw.products.map((p) => ({
       id: String(p.id),
@@ -80,6 +87,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
       mint: p.mint,
       availability: p.availability,
       branches: branchesOf(p),
+      lowStock: p.availability === "in-stock" && (p.lowStock ?? LOW_STOCK.has(p.slug)),
       purity: p.purity ?? sampleFineness(p.slug, p.metal.toLowerCase() as Metal),
       // Stale prices are never shown: the contract sends null, and this guards a catalogue that does not.
       sellPrice: stale ? null : p.sellPrice,

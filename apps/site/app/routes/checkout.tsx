@@ -8,14 +8,14 @@ import { Label } from "@goldilocks/ui/label";
 import { ProductImage } from "../components/product-image";
 import { StoreLayout } from "../components/store-layout";
 import { BRANCHES, getBranch } from "../config/company";
-import { PAYMENT_OPTIONS, PRICE_NOTICE } from "../config/order-notices";
+import { PAYMENT_OPTIONS, PRICE_NOTICE, withCashFee } from "../config/order-notices";
 import { en } from "../i18n/en";
 import { priceCart, useCart, useCartBranch } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
 import { readinessForAll, soonestBranch, type BranchReadiness, type ReadyLine } from "../lib/collection";
 import { formatShortDate, isOpen, nextOpening } from "../lib/dates";
 import { formatDublinDateTime, formatEuro } from "../lib/format";
-import { saveOrderRequest, STEP_FIELDS, stepErrors, validateDetails, type CheckoutDetails, type CheckoutStep, type FieldErrors } from "../lib/order-request";
+import { PAYMENT_METHODS, saveOrderRequest, STEP_FIELDS, stepErrors, validateDetails, type CheckoutDetails, type CheckoutStep, type FieldErrors } from "../lib/order-request";
 import { generateReference } from "../lib/reference";
 import type { StoreProduct } from "../lib/store-types";
 
@@ -24,7 +24,28 @@ export function meta() {
 }
 
 const STEPS = Object.keys(STEP_FIELDS) as CheckoutStep[];
-const INITIAL: Partial<CheckoutDetails> = { name: "", email: "", phone: "", branch: undefined, notes: "", paymentAck: undefined, terms: undefined };
+const INITIAL: Partial<CheckoutDetails> = { name: "", email: "", phone: "", branch: undefined, notes: "", paymentMethod: "bank", paymentAck: undefined, terms: undefined };
+
+/** The four steps as a compact rail above the form: done, current, still to come. */
+function StepRail({ open, done }: { open: CheckoutStep; done: CheckoutStep[] }) {
+  return (
+    <ol aria-label={en.checkout.progress} className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
+      {STEPS.map((step, i) => {
+        const state = open === step ? "current" : done.includes(step) ? "done" : "next";
+        return (
+          <li key={step} className="flex items-center gap-2" aria-current={state === "current" ? "step" : undefined}>
+            {i > 0 && <span aria-hidden="true" className="bg-border h-px w-4" />}
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold ${state === "done" ? "bg-primary text-primary-foreground" : state === "current" ? "ring-gold bg-card ring-1" : "bg-muted text-muted-foreground"}`}>
+              <span aria-hidden="true">{state === "done" ? "✓" : i + 1}</span>
+              {en.checkout.steps[step]}
+              <span className="sr-only"> ({en.confirmation.trackState[state]})</span>
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
   return (
@@ -214,6 +235,7 @@ export default function Checkout() {
       spotAsOf: catalog.asOf,
       customer: { name: result.data.name, email: result.data.email, phone: result.data.phone, notes: result.data.notes },
       branch: result.data.branch,
+      paymentMethod: result.data.paymentMethod,
       readyBy: readyBy ? readyBy.toISOString() : null,
       lines: priced.lines.map((l) => ({ name: l.line.name, quantity: l.line.quantity, unitPrice: l.unitPrice ?? 0, lineTotal: l.lineTotal ?? 0 })),
       indicativeTotal: priced.total,
@@ -248,6 +270,7 @@ export default function Checkout() {
       headings.current[step] = el;
     },
   });
+  const paymentLine = en.checkout.paymentSummaryFor(en.checkout.methods[form.paymentMethod ?? "bank"].title);
   const collectLine = branch ? (chosen?.readyBy ? en.checkout.collectSummary(branch.name, formatShortDate(chosen.readyBy)) : branch.name) : "";
 
   return (
@@ -268,8 +291,9 @@ export default function Checkout() {
         <h1 className="text-3xl sm:text-4xl">{en.checkout.title}</h1>
         <p className="text-muted-foreground mt-2 max-w-2xl">{en.checkout.intro}</p>
 
-        <form noValidate onSubmit={send} className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_340px] lg:gap-8">
-          <div className="flex flex-col gap-3">
+        <form noValidate onSubmit={send} className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+          <div className="flex min-w-0 flex-col gap-3">
+            <StepRail open={open} done={done} />
             <Step {...stepProps("details")} summary={[form.name, form.email, form.phone].filter(Boolean).join(" · ")}>
               <div className="flex flex-col gap-4">
                 <Field id="name" label={en.checkout.name} error={errors.name}>
@@ -308,13 +332,36 @@ export default function Checkout() {
               </div>
             </Step>
 
-            <Step {...stepProps("payment")} summary={en.checkout.paymentSummary}>
-              <div className="flex flex-col gap-3 text-sm leading-relaxed">
-                <p className="font-semibold">{PAYMENT_OPTIONS.afterQuote}</p>
-                <p>{PAYMENT_OPTIONS.bankTransfer}</p>
-                <p>{PAYMENT_OPTIONS.inPerson}</p>
-                <p className="bg-muted/60 w-fit rounded-md px-3 py-1.5 font-medium">{PAYMENT_OPTIONS.cashFee}</p>
-                <div className="mt-1 flex flex-col gap-1.5">
+            <Step {...stepProps("payment")} summary={paymentLine}>
+              <div className="flex flex-col gap-4 text-sm leading-relaxed">
+                <p className="text-muted-foreground">{en.checkout.payIntro}</p>
+                <fieldset>
+                  <legend className="mb-2 font-semibold">{en.checkout.payMethods}</legend>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {PAYMENT_METHODS.map((method) => {
+                      const copy = en.checkout.methods[method];
+                      const checked = (form.paymentMethod ?? "bank") === method;
+                      const total = priced.total;
+                      return (
+                        <label key={method} className={`has-[:focus-visible]:ring-ring/50 flex cursor-pointer flex-col gap-2 rounded-md border p-4 transition-colors has-[:focus-visible]:ring-[3px] ${checked ? "border-gold bg-secondary/60 ring-gold ring-1" : "hover:border-gold/60"}`}>
+                          <span className="flex items-center gap-2">
+                            <input type="radio" name="paymentMethod" value={method} checked={checked} onChange={() => set("paymentMethod", method)} className="size-4 shrink-0 accent-[var(--gold)]" />
+                            <span className="font-semibold">{copy.title}</span>
+                            {"tag" in copy && <span className="bg-primary text-primary-foreground ml-auto rounded-sm px-1.5 text-[0.6875rem] font-semibold">{copy.tag}</span>}
+                          </span>
+                          <span className="text-muted-foreground text-[0.8125rem]">{copy.note}</span>
+                          {total !== null && (
+                            <span className="mt-auto flex items-baseline gap-2 tabular-nums">
+                              <span className={`font-bold ${checked ? "text-price-text" : ""}`}>{method === "bank" ? formatEuro(total) : en.checkout.approx(formatEuro(method === "cash" ? withCashFee(total) : total))}</span>
+                              <span className="text-muted-foreground text-xs">{method === "cash" ? en.checkout.methods.cash.fee(formatEuro(withCashFee(total) - total)) : en.checkout.methods[method].fee}</span>
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+                <div className="flex flex-col gap-1.5">
                   <div className="flex items-start gap-2">
                     <Checkbox id="paymentAck" className="mt-0.5" checked={form.paymentAck === true} onCheckedChange={(on) => set("paymentAck", on === true ? true : undefined)} aria-invalid={errors.paymentAck ? true : undefined} aria-describedby={errors.paymentAck ? "paymentAck-error" : undefined} />
                     <Label htmlFor="paymentAck" className="leading-snug font-medium">
@@ -327,7 +374,7 @@ export default function Checkout() {
                     </p>
                   )}
                 </div>
-                <Button type="button" className="mt-1 w-fit" onClick={() => finish("payment")}>
+                <Button type="button" className="w-fit" onClick={() => finish("payment")}>
                   {en.checkout.continue}
                 </Button>
               </div>
@@ -341,7 +388,7 @@ export default function Checkout() {
                     [
                       [en.checkout.steps.details, [form.name, form.email, form.phone].filter(Boolean).join(" · "), "details"],
                       [en.checkout.collection, collectLine, "collection"],
-                      [en.checkout.steps.payment, en.checkout.paymentSummary, "payment"],
+                      [en.checkout.steps.payment, paymentLine, "payment"],
                       ...(form.notes?.trim() ? [[en.checkout.notes, form.notes.trim(), "collection"]] : []),
                     ] as [string, string, CheckoutStep][]
                   ).map(([label, value, step]) => (

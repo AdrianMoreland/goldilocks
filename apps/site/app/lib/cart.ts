@@ -181,6 +181,15 @@ export function useCartBranch(): [BranchCode | null, (code: BranchCode | null) =
   return [value, cartBranchStore.set];
 }
 
+const lastAddedStore = createValueStore<string | null>(null);
+
+/** The product most recently added from the store, so the drawer can mark it "Just added". Cleared when the drawer closes. */
+export function useLastAdded(): [string | null, (id: string | null) => void] {
+  const value = useSyncExternalStore(lastAddedStore.subscribe, lastAddedStore.get, () => null);
+  return [value, lastAddedStore.set];
+}
+export const markAdded = (productId: string) => lastAddedStore.set(productId);
+
 const drawerStore = createValueStore(false);
 
 /** The cart drawer is opened from the header, the phone cart bar and every first Add to cart. */
