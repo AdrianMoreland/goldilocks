@@ -1,4 +1,3 @@
-import { useState, type ReactNode } from "react"
 import {
     Bar,
     BarChart,
@@ -18,6 +17,7 @@ import type { DayValue, FlowLink, HeatCell } from "@goldilocks/shared-types"
 import { type ChartConfig, ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { dayLabel } from "../format"
 import { SINGLE } from "./colors"
+import { fitGrid, useTip, useWidth } from "./use-fit"
 
 /**
  * The Analytics chart kit. Rules for every chart: one y-axis, a hover tooltip, thin marks, a legend whenever there
@@ -312,26 +312,6 @@ function TreeCell(props: { x?: number; y?: number; width?: number; height?: numb
     )
 }
 
-/** Hover tooltip for the hand-drawn charts below: follows the pointer inside the chart box. */
-function useTip() {
-    const [tip, setTip] = useState<{ x: number; y: number; text: ReactNode } | null>(null)
-    const show = (e: React.MouseEvent, text: ReactNode) => {
-        const box = (e.currentTarget as SVGElement).ownerSVGElement?.getBoundingClientRect()
-        if (!box) return
-        setTip({ x: e.clientX - box.left, y: e.clientY - box.top, text })
-    }
-    const node = tip && (
-        <div
-            role="tooltip"
-            className="bg-background pointer-events-none absolute z-10 rounded-md border px-2.5 py-1.5 text-xs whitespace-nowrap shadow-sm"
-            style={{ left: tip.x + 12, top: tip.y + 12 }}
-        >
-            {tip.text}
-        </div>
-    )
-    return { show, hide: () => setTip(null), node }
-}
-
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const shadeFor = (value: number, max: number) =>
     value === 0 ? "var(--muted)" : `color-mix(in oklab, var(--sequential) ${Math.round(20 + (value / max) * 80)}%, var(--card))`
@@ -339,25 +319,28 @@ const shadeFor = (value: number, max: number) =>
 /** When things happen: Monday to Sunday down, hours across, darker = more. */
 export function WeekHourHeatmap({ cells, unit }: { cells: HeatCell[]; unit: string }) {
     const tip = useTip()
+    const [ref, width] = useWidth<HTMLDivElement>()
     const max = Math.max(1, ...cells.map((c) => c.value))
-    const W = 24 * 22 + 44
-    const H = 7 * 22 + 24
+    // Squares scale with the card (11 to 26px) so the 24 hours always fit.
+    const S = width > 0 ? Math.max(11, Math.min(26, Math.floor((width - 44) / 24))) : 22
+    const W = 24 * S + 44
+    const H = 7 * S + 24
     return (
-        <div className="relative overflow-x-auto">
-            <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="h-auto max-w-none" role="img" aria-label={`${unit} by weekday and hour`} onMouseLeave={tip.hide}>
+        <div ref={ref} className="relative w-full overflow-x-auto">
+            <svg width={W} height={H} className="block max-w-none" role="img" aria-label={`${unit} by weekday and hour`} onMouseLeave={tip.hide}>
                 {WEEKDAYS.map((d, i) => (
-                    <text key={d} x={0} y={i * 22 + 15} className="fill-muted-foreground text-xs">{d}</text>
+                    <text key={d} x={0} y={i * S + S * 0.7} className="fill-muted-foreground text-xs">{d}</text>
                 ))}
                 {[0, 3, 6, 9, 12, 15, 18, 21].map((h) => (
-                    <text key={h} x={44 + h * 22} y={H - 4} className="fill-muted-foreground text-xs">{String(h).padStart(2, "0")}</text>
+                    <text key={h} x={44 + h * S} y={H - 4} className="fill-muted-foreground text-xs">{String(h).padStart(2, "0")}</text>
                 ))}
                 {cells.map((c) => (
                     <rect
                         key={`${c.weekday}:${c.hour}`}
-                        x={44 + c.hour * 22}
-                        y={c.weekday * 22}
-                        width={20}
-                        height={20}
+                        x={44 + c.hour * S}
+                        y={c.weekday * S}
+                        width={S - 2}
+                        height={S - 2}
                         rx={3}
                         fill={shadeFor(c.value, max)}
                         onMouseMove={(e) => tip.show(e, <><b>{WEEKDAYS[c.weekday]} {String(c.hour).padStart(2, "0")}:00</b> · {c.value} {unit}</>)}
@@ -372,6 +355,7 @@ export function WeekHourHeatmap({ cells, unit }: { cells: HeatCell[]; unit: stri
 /** One square per day, weeks across, Monday at the top; darker = more. */
 export function CalendarHeatmap({ days, from, to, format }: { days: DayValue[]; from: string; to: string; format: (n: number) => string }) {
     const tip = useTip()
+    const [ref, width] = useWidth<HTMLDivElement>()
     const byDay = new Map(days.map((d) => [d.day, d.value]))
     const max = Math.max(1, ...days.map((d) => d.value))
     const start = new Date(`${from}T00:00:00Z`)
@@ -382,28 +366,33 @@ export function CalendarHeatmap({ days, from, to, format }: { days: DayValue[]; 
         const iso = d.toISOString().slice(0, 10)
         cells.push({ day: iso, col: Math.floor((i + offset) / 7), row: (i + offset) % 7, value: byDay.get(iso) ?? 0 })
     }
-    const cols = (cells.at(-1)?.col ?? 0) + 1
-    const S = 14
+    const allCols = (cells.at(-1)?.col ?? 0) + 1
+    // Fill the card: the squares grow to the width (up to 32px); on a narrow card only the latest weeks are drawn.
+    const { size: S, cols, dropped } = fitGrid(width, allCols, { gutter: 34, min: 9, max: 32, fallback: 14 })
+    const gap = S >= 14 ? 2 : 1
     return (
-        <div className="relative overflow-x-auto">
-            <svg viewBox={`0 0 ${cols * S + 34} ${7 * S}`} width={cols * S + 34} height={7 * S} className="max-w-none" role="img" aria-label="Daily values" onMouseLeave={tip.hide}>
-                {[0, 2, 4].map((r) => (
-                    <text key={r} x={0} y={r * S + 10} className="fill-muted-foreground text-xs">{WEEKDAYS[r]}</text>
-                ))}
-                {cells.map((c) => (
-                    <rect
-                        key={c.day}
-                        x={34 + c.col * S}
-                        y={c.row * S}
-                        width={S - 2}
-                        height={S - 2}
-                        rx={2}
-                        fill={shadeFor(c.value, max)}
-                        onMouseMove={(e) => tip.show(e, <><b>{dayLabel(c.day)}</b> · {format(c.value)}</>)}
-                    />
-                ))}
-            </svg>
-            {tip.node}
+        <div className="space-y-2">
+            <div ref={ref} className="relative w-full">
+                <svg width={cols * S + 34} height={7 * S} className="block max-w-full" role="img" aria-label="Daily values" onMouseLeave={tip.hide}>
+                    {[0, 2, 4].map((r) => (
+                        <text key={r} x={0} y={r * S + Math.min(S - 3, 11)} className="fill-muted-foreground text-xs">{WEEKDAYS[r]}</text>
+                    ))}
+                    {cells.filter((c) => c.col >= dropped).map((c) => (
+                        <rect
+                            key={c.day}
+                            x={34 + (c.col - dropped) * S}
+                            y={c.row * S}
+                            width={S - gap}
+                            height={S - gap}
+                            rx={2}
+                            fill={shadeFor(c.value, max)}
+                            onMouseMove={(e) => tip.show(e, <><b>{dayLabel(c.day)}</b> · {format(c.value)}</>)}
+                        />
+                    ))}
+                </svg>
+                {tip.node}
+            </div>
+            {dropped > 0 && <p className="text-muted-foreground text-xs">Showing the latest {cols} weeks; widen the screen or pick a shorter range to see more.</p>}
         </div>
     )
 }
