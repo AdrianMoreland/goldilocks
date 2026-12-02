@@ -76,4 +76,4 @@ export default function ProjectPage() {
     )
 }
 
-/** The rebuilt roadmap (formerly /project2): sync status above the roadmap itself. Shown instead of the old one when the redesign is on. */
+/** The rebuilt roadmap (formerly /project2). Shown instead of the old one when the redesign is on. */
