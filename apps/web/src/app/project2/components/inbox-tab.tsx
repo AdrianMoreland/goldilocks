@@ -121,7 +121,6 @@ export function InboxTab({ sections, version, busy }: { sections: RoadmapSection
     })
     const changed = () => {
         void inbox.refetch()
-        void queryClient.invalidateQueries({ queryKey: queryKeys.roadmapSync })
     }
 
     if (inbox.isLoading) return <Skeleton className="h-40 w-full rounded-xl" />

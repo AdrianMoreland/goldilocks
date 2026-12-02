@@ -58,7 +58,6 @@ export const queryKeys = {
         pricingProducts: ['review', 'pricing-products'] as const,
     },
     roadmap: ['roadmap'] as const,
-    roadmapSync: ['roadmap', 'sync'] as const,
     roadmapInbox: ['roadmap', 'inbox'] as const,
     roadmapScope: ['roadmap', 'scope'] as const,
     roadmapQueue: ['roadmap', 'queue'] as const,
