@@ -2,11 +2,12 @@ import { en } from "../i18n/en";
 import { formatEuro } from "../lib/format";
 import type { RangeTile } from "../lib/insights";
 
-const SHAPE: Record<RangeTile["key"], string> = {
-  "gold-coins": "rounded-full bg-[radial-gradient(circle_at_35%_30%,#f6dc95,#c9973f_55%,#8a6424)]",
-  "gold-bars": "h-11 w-7 rounded-[3px] bg-[linear-gradient(160deg,#f6dc95,#c9973f_55%,#8a6424)]",
-  silver: "rounded-full bg-[radial-gradient(circle_at_35%_30%,#f4f4f5,#b5b5bb_55%,#6f6f76)]",
-  pgm: "rounded-full bg-[radial-gradient(circle_at_35%_30%,#eef0f3,#a9b0ba_55%,#5f6670)]",
+/** Each range is shown by one of its own products, photographed on a transparent background. */
+const PHOTO: Record<RangeTile["key"], string> = {
+  "gold-coins": "/products/gold-1oz-mapleleaf-coin.webp",
+  "gold-bars": "/products/gold-1oz-pamp-bar.webp",
+  silver: "/products/silver-1oz-britannia-coin.webp",
+  pgm: "/products/platinum-1oz-maple-coin.webp",
 };
 
 export interface RangeTilesProps {
@@ -30,7 +31,7 @@ export function RangeTiles({ tiles, active, onPick }: RangeTilesProps) {
               className={`bg-background text-foreground focus-visible:ring-ring/60 flex h-full w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left sm:gap-3 sm:px-3.5 sm:py-3 transition-colors focus-visible:ring-[3px] focus-visible:outline-hidden ${active === tile.key ? "border-gold ring-gold ring-1" : "border-transparent hover:border-gold/60"}`}
             >
               <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center sm:size-11">
-                <span className={`block ${tile.key === "gold-bars" ? "scale-75 sm:scale-100" : "size-8 sm:size-11"} ${SHAPE[tile.key]}`} />
+                <img src={PHOTO[tile.key]} alt="" width={44} height={44} loading="eager" decoding="async" className="size-8 object-contain sm:size-11" />
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-sm leading-tight font-semibold sm:text-base">{en.store.ranges[tile.key]}</span>
