@@ -5,6 +5,7 @@ import {
     Product,
     RawSpotPrice,
     MarketDataResponse,
+    SpotPrice,
     SpotStatusResponse,
 } from '@goldilocks/shared-types';
 import { MetalsProvider } from '../metals/metals.provider';
@@ -37,6 +38,17 @@ export interface PricedCatalogue {
     spots: QuotedSpot[];
     /** Metals with no usable price at all (their products read €0). */
     degradedMetals: MetalType[];
+}
+
+/** The priced catalogue plus the spot facts behind it, for the public shop. */
+export interface PublicQuote {
+    products: Product[];
+    spots: SpotPrice[];
+    snapshotAt: string | null;
+    lastFetchAt: string | null;
+    degradedMetals: MetalType[];
+    /** True when any metal is showing its last stored price because the live fetch failed. */
+    hasFallback: boolean;
 }
 
 const ALL_METALS: MetalType[] = ['GOLD', 'SILVER', 'PLATINUM', 'PALLADIUM'];
@@ -161,6 +173,44 @@ export class MarketDataService {
                 };
             }),
             degradedMetals,
+        };
+    }
+
+    /**
+     * Everything the public catalogue needs, priced exactly as the dashboard table is
+     * (same launch cascade, same calculateProductPrice): the priced products, each
+     * metal's spot with its change since the last close, and when the prices were
+     * struck and fetched. Nothing is persisted.
+     */
+    async getPublicQuote(): Promise<PublicQuote> {
+        const [{ prices, degradedMetals }, historicSpot, rawProducts] =
+            await Promise.all([
+                this.metalsProvider.getAllLatestForLaunch(),
+                this.historicSpots.getHistoricSpots(),
+                this.productsService.getRawProducts(),
+            ]);
+
+        const latestHistoric = new Map<MetalType, HistoricSpot>();
+        for (const h of historicSpot) {
+            const current = latestHistoric.get(h.metalType);
+            if (
+                !current ||
+                new Date(h.timestamp) > new Date(current.timestamp)
+            ) {
+                latestHistoric.set(h.metalType, h);
+            }
+        }
+
+        const spots = enrichSpotPrices(prices, latestHistoric);
+        const spotMap = this.toSpotMap(spots);
+
+        return {
+            products: rawProducts.map((p) => calculateProductPrice(p, spotMap)),
+            spots,
+            snapshotAt: oldestIso(spots.map((s) => s.timestamp)),
+            lastFetchAt: oldestIso(spots.map((s) => s.createdAt)),
+            degradedMetals,
+            hasFallback: spots.some((s) => s.isFallback === true),
         };
     }
 

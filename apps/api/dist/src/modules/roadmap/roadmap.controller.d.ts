@@ -95,7 +95,7 @@ export declare class RoadmapController {
         updatedAt: string | null;
     }>;
     syncStatus(): Promise<{
-        state: "unconfigured" | "in-sync" | "differs" | "unavailable";
+        state: "unavailable" | "unconfigured" | "in-sync" | "differs";
         repo: string;
         branch: string;
         masterCommit: string | null;

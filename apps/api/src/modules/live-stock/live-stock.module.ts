@@ -11,5 +11,6 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
     imports: [AuthModule, PrismaModule, AuditLogModule],
     controllers: [LiveStockController, SheetApplyController],
     providers: [LiveStockService, SheetApplyService],
+    exports: [LiveStockService],
 })
 export class LiveStockModule {}

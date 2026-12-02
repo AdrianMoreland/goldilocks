@@ -1,0 +1,1 @@
+import{bg as t,bh as r,bi as s,bj as o,E as p}from"./index-DKQRWrNX.js";function n(){const a=p();return{getMarketData:()=>a.get("/market-data",t),getIntraday:()=>a.get("/market-data/intraday",o),getSpotStatus:()=>a.get("/market-data/spot-status",s),recalculate:e=>a.post("/market-data/recalculate",e,r),refreshMarketData:()=>a.post("/market-data/refresh",void 0,t)}}export{n as u};

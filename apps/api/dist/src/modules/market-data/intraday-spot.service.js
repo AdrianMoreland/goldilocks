@@ -42,6 +42,25 @@ let IntradaySpotService = class IntradaySpotService {
     constructor(prisma) {
         this.prisma = prisma;
     }
+    async lastDay(now = new Date()) {
+        const rows = await this.prisma.metalSpotPrice.findMany({
+            where: {
+                timestamp: {
+                    gte: new Date(now.getTime() - 86_400_000),
+                    lte: now,
+                },
+            },
+            orderBy: { timestamp: 'asc' },
+            select: { metalType: true, priceEur: true },
+        });
+        const byMetal = new Map();
+        for (const r of rows) {
+            const list = byMetal.get(r.metalType) ?? [];
+            list.push(Number(r.priceEur));
+            byMetal.set(r.metalType, list);
+        }
+        return byMetal;
+    }
     async today(now = new Date()) {
         const since = dublinMidnight(now);
         const rows = await this.prisma.metalSpotPrice.findMany({

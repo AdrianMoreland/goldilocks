@@ -13,6 +13,7 @@ import { MetalsModule } from './modules/metals/metals.module';
 import { APP_PIPE, APP_FILTER, APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { ZodValidationPipe, ZodSerializerInterceptor } from 'nestjs-zod';
 import { MarketDataModule } from './modules/market-data/market-data.module';
+import { PublicCatalogModule } from './modules/public-catalog/public-catalog.module';
 import { MetalPriceApiModule } from './infrastructure/metal-price-api/metal-price-api.module';
 import { TradeModule } from './modules/trade/trade.module';
 import { PortfolioModule } from './modules/portfolio/portfolio.module';
@@ -105,6 +106,7 @@ function prettyStream() {
         MetalsModule,
         ProductsModule,
         MarketDataModule,
+        PublicCatalogModule,
         TradeModule,
         PortfolioModule,
         BranchesModule,

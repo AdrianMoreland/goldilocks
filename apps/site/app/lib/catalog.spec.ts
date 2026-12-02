@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+
+import sample from "../data/catalog.sample.json";
+import { asStale, fetchCatalog, loadingCatalog, toCatalog, type PublicCatalog } from "./catalog";
+
+const raw = sample as PublicCatalog;
+
+describe("toCatalog", () => {
+  it("maps the contract to store shapes", () => {
+    const catalog = toCatalog(raw);
+    expect(catalog.state).toBe("live");
+    expect(catalog.products).toHaveLength(raw.products.length);
+    const first = catalog.products[0]!;
+    expect(first.id).toBe(String(raw.products[0]!.id));
+    expect(first.metal).toBe("gold");
+    expect(first.type).toBe("bar");
+    expect(catalog.spot.map((s) => s.metal)).toEqual(["gold", "silver", "platinum", "palladium"]);
+  });
+
+  it("hides every price when the catalogue is stale", () => {
+    const catalog = toCatalog({ ...raw, stale: true });
+    expect(catalog.state).toBe("stale");
+    expect(catalog.products.every((p) => p.sellPrice === null && p.pricePerGram === null)).toBe(true);
+  });
+
+  it("falls back to no image for a slug without one", () => {
+    expect(toCatalog(raw).products.every((p) => p.imageUrl === undefined || p.imageUrl.endsWith(".webp"))).toBe(true);
+  });
+});
+
+describe("branch stock", () => {
+  it("holds only in-stock products at branches, by code, never counts", () => {
+    const { products } = toCatalog(raw);
+    expect(products.filter((p) => p.availability !== "in-stock").every((p) => p.branches.length === 0)).toBe(true);
+    expect(products.filter((p) => p.availability === "in-stock").every((p) => p.branches.length >= 1 && p.branches.length <= 3)).toBe(true);
+    expect(products.flatMap((p) => p.branches).every((c) => ["DU", "BL", "CO"].includes(c))).toBe(true);
+  });
+
+  it("prefers branches sent by the API over the sample", () => {
+    const first = { ...raw.products.find((p) => p.availability === "in-stock")!, branches: ["CO" as const] };
+    expect(toCatalog({ ...raw, products: [first] }).products[0]!.branches).toEqual(["CO"]);
+  });
+});
+
+describe("live catalogue", () => {
+  const live = {
+    ...raw,
+    spot: raw.spot.map((s) => ({ ...s, history24h: [s.eurPerOz - 5, s.eurPerOz] })),
+    products: raw.products.map((p, i) => ({ ...p, branches: i === 0 ? ["DU"] : [], lowStock: i === 0, availability: i === 0 ? ("in-stock" as const) : p.availability })),
+  };
+  const respond = (body: unknown, ok = true) => (async () => ({ ok, status: ok ? 200 : 503, json: async () => body })) as unknown as typeof fetch;
+
+  it("reads GET /public/catalog and uses its branches, low-stock flags and history", async () => {
+    const catalog = await fetchCatalog(respond(live), "https://api.example.ie");
+    expect(catalog.products[0]).toMatchObject({ branches: ["DU"], lowStock: true });
+    expect(catalog.spot[0]!.history).toEqual(live.spot[0]!.history24h);
+  });
+
+  it("rejects a response that breaks the contract or fails", async () => {
+    await expect(fetchCatalog(respond({ ...live, products: [{ id: "x" }] }), "https://api.example.ie")).rejects.toThrow();
+    await expect(fetchCatalog(respond(live, false), "https://api.example.ie")).rejects.toThrow("503");
+  });
+
+  it("uses the recorded sample without an API URL", async () => {
+    const catalog = await fetchCatalog(respond({}), "");
+    expect(catalog.products).toHaveLength(raw.products.length);
+  });
+
+  it("shows no prices while loading or once stale", () => {
+    expect(loadingCatalog().products.every((p) => p.sellPrice === null)).toBe(true);
+    expect(loadingCatalog().loading).toBe(true);
+    const stale = asStale(toCatalog(raw));
+    expect(stale.state).toBe("stale");
+    expect(stale.products.every((p) => p.sellPrice === null && p.pricePerGram === null)).toBe(true);
+  });
+});

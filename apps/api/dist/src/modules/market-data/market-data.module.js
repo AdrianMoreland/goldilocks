@@ -28,7 +28,7 @@ exports.MarketDataModule = MarketDataModule = __decorate([
         ],
         controllers: [market_data_controller_1.MarketDataController],
         providers: [market_data_service_1.MarketDataService, intraday_spot_service_1.IntradaySpotService],
-        exports: [market_data_service_1.MarketDataService],
+        exports: [market_data_service_1.MarketDataService, intraday_spot_service_1.IntradaySpotService],
     })
 ], MarketDataModule);
 //# sourceMappingURL=market-data.module.js.map

@@ -1,14 +1,20 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "@fontsource/playfair-display/600.css";
+@import "@fontsource/playfair-display/700.css";
 @source "../../../packages/ui/src";
 
+/* Night is the `.dark` class on <html>, set before first paint by the script in root.tsx. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
- * Heritage Vault: the public site theme (design/proposals/site-theme-directions.md, direction A).
+ * The public site theme: day (ivory) and night (the store design), both with vault gold as the accent.
  * Role names follow the shadcn convention so packages/ui works unchanged; the staff app keeps its own theme.
+ * Every text pairing below meets WCAG AA (4.5:1) on the surfaces it is used on.
  */
 :root {
-  --radius: 0.125rem;
+  color-scheme: light;
+  --radius: 0.5rem;
 
   --background: #faf7f2;
   --foreground: #141210;
@@ -16,34 +22,72 @@
   --card-foreground: #141210;
   --popover: #ffffff;
   --popover-foreground: #141210;
-  --primary: #141210;
-  --primary-foreground: #ffffff;
+  --primary: #b8893f;
+  --primary-foreground: #141210;
   --secondary: #f1ebdd;
   --secondary-foreground: #141210;
   --muted: #f1ebdd;
   --muted-foreground: #6b6358;
-  --accent: #e4dccd;
+  --accent: #ece4d4;
   --accent-foreground: #141210;
   --destructive: #a63d2f;
   --border: #e4dccd;
   --input: #e4dccd;
   --ring: #b8893f;
 
+  /* Bands drawn in the inverse colours: the price ticker and the page hero. */
+  --inverse: #141210;
+  --inverse-foreground: #faf7f2;
+  --inverse-muted: #c9c0b0;
+
   --gold: #b8893f;
   --gold-text: #8f6a2e;
-  --price-text: #141210;
+  --price-text: #8f6a2e;
   --warning: #fff4e0;
   --warning-text: #6b3f06;
 }
 
+.dark {
+  color-scheme: dark;
+
+  --background: #0c0c0e;
+  --foreground: #f4f2ee;
+  --card: #18171c;
+  --card-foreground: #f4f2ee;
+  --popover: #18171c;
+  --popover-foreground: #f4f2ee;
+  --primary: #b8893f;
+  --primary-foreground: #141210;
+  --secondary: #222126;
+  --secondary-foreground: #f4f2ee;
+  --muted: #222126;
+  --muted-foreground: #a8a29e;
+  --accent: #2a292f;
+  --accent-foreground: #f4f2ee;
+  --destructive: #ef8a7a;
+  --border: #2c2b31;
+  --input: #34333a;
+  --ring: #d4a851;
+
+  --inverse: #e4e2dd;
+  --inverse-foreground: #0c0c0e;
+  --inverse-muted: #52504a;
+
+  --gold: #b8893f;
+  --gold-text: #d4a851;
+  --price-text: #d4a851;
+  --warning: #2a2111;
+  --warning-text: #f0c987;
+}
+
 @theme inline {
   --font-sans: "Inter Variable", system-ui, sans-serif;
-  --font-heading: "Playfair Display", Georgia, serif;
+  --font-heading: "Playfair Display", Georgia, "Times New Roman", serif;
 
-  --radius-sm: calc(var(--radius) - 1px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -63,6 +107,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-inverse-muted: var(--inverse-muted);
   --color-gold: var(--gold);
   --color-gold-text: var(--gold-text);
   --color-price-text: var(--price-text);
@@ -76,5 +123,77 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
+  }
+  /* Playfair Display for h1 to h3 and the wordmark; Inter for body text and every figure. */
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    font-variant-numeric: lining-nums;
+  }
+  /* Prices and quantities line up in columns. */
+  .tabular-nums,
+  [data-figure] {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* Ticker: the digits that changed roll in from below; calm (under 300 ms) and off for reduced motion. */
+@keyframes digit-roll {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.digit-roll {
+  display: inline-block;
+  animation: digit-roll 280ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+/* Cart drawer: the line just added is marked for a moment. */
+@keyframes just-added {
+  from {
+    background-color: color-mix(in oklab, var(--gold) 30%, transparent);
+  }
+  to {
+    background-color: color-mix(in oklab, var(--gold) 8%, transparent);
+  }
+}
+.just-added {
+  animation: just-added 1.6s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .digit-roll,
+  .just-added {
+    animation: none;
+  }
+}
+
+/* Header cart count: a small pop when an item is added (the drawer stays closed). */
+@keyframes cart-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.cart-pop {
+  animation: cart-pop 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cart-pop {
+    animation: none;
   }
 }

@@ -18,6 +18,6 @@ import { IntradaySpotService } from './intraday-spot.service';
     ],
     controllers: [MarketDataController],
     providers: [MarketDataService, IntradaySpotService],
-    exports: [MarketDataService],
+    exports: [MarketDataService, IntradaySpotService],
 })
 export class MarketDataModule {}

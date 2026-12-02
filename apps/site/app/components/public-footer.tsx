@@ -37,8 +37,8 @@ const COLUMNS = [
 /** The site footer: sections, legal links, company details, and one mention of Merrion Vaults. */
 export function PublicFooter() {
   return (
-    <footer className="bg-card border-t px-6 py-12">
-      <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+    <footer className="bg-card border-t px-6 py-12 lg:px-8 xl:px-20 print:hidden">
+      <div className="mx-auto grid max-w-[1312px] gap-10 md:grid-cols-[1.6fr_repeat(3,1fr)]">
         <div className="flex flex-col gap-3">
           <Logo />
           <p className="text-muted-foreground text-sm">
@@ -57,14 +57,14 @@ export function PublicFooter() {
           <nav key={column.title} aria-label={column.title} className="flex flex-col gap-2">
             <p className="text-muted-foreground mb-1 text-xs font-semibold tracking-widest uppercase">{column.title}</p>
             {column.links.map((link) => (
-              <Link key={link.to} to={link.to} className="text-sm hover:underline">
+              <Link key={link.to} to={link.to} className="hover:text-gold-text w-fit text-sm">
                 {link.label}
               </Link>
             ))}
           </nav>
         ))}
       </div>
-      <p className="text-muted-foreground mx-auto mt-10 max-w-6xl text-xs">
+      <p className="text-muted-foreground mx-auto mt-10 max-w-[1312px] text-xs">
         {COMPANY.legalName} · Company number {COMPANY.companyNumber} · LEI {COMPANY.lei}
       </p>
     </footer>

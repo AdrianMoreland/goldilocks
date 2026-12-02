@@ -12,3 +12,6 @@ export const PAYMENT_OPTIONS = {
     "Or pay by card or cash in person at the office. The price is then the spot price at that time, subject to the item being available.",
   cashFee: `Cash payments carry a ${CASH_HANDLING_FEE_PERCENT}% handling fee.`,
 } as const;
+
+/** The indicative amount for a payment method: cash adds the handling fee, cents kept. */
+export const withCashFee = (total: number) => Math.round(total * (1 + CASH_HANDLING_FEE_PERCENT / 100) * 100) / 100;
