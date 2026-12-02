@@ -54,7 +54,7 @@ export const en = {
       "gold-bars": "Gold bars",
       silver: "Silver",
       pgm: "Platinum & palladium",
-      meta: (count: number, from: string | null) => (from ? `${count} products · from ${from}` : `${count} products`),
+      meta: (count: number, from: string | null) => (from ? `from ${from}` : `${count} products`),
     },
     compare: {
       pick: (name: string) => `Compare ${name}`,
