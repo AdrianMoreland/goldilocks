@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicAvailability, publicCategory, publicMint, publicSlug } from './public-catalog';
+import { downsampleSeries, publicAvailability, publicBranches, publicCategory, publicMint, publicSlug } from './public-catalog';
 
 describe('publicSlug', () => {
   it('lowercases and joins runs of other characters with one dash', () => {
@@ -47,5 +47,27 @@ describe('publicAvailability', () => {
     expect(publicAvailability(3)).toBe('in-stock');
     expect(publicAvailability(0)).toBe('supplier-order');
     expect(publicAvailability(-1)).toBe('supplier-order');
+  });
+});
+
+describe('publicBranches', () => {
+  it('keeps public branches holding stock, in the fixed order, with no counts', () => {
+    expect(publicBranches([{ code: 'CO', qty: 2 }, { code: 'DU', qty: 7 }, { code: 'BL', qty: 0 }, { code: 'BC', qty: 4 }])).toEqual(['DU', 'CO']);
+  });
+  it('is empty for an unmatched product', () => {
+    expect(publicBranches(undefined)).toEqual([]);
+  });
+});
+
+describe('downsampleSeries', () => {
+  it('keeps short series, rounded to the cent', () => {
+    expect(downsampleSeries([1.004, 2.006])).toEqual([1, 2.01]);
+  });
+  it('thins long series evenly and keeps both ends', () => {
+    const out = downsampleSeries(Array.from({ length: 100 }, (_, i) => i), 5);
+    expect(out).toEqual([0, 25, 50, 74, 99]);
+  });
+  it('draws nothing from one point', () => {
+    expect(downsampleSeries([3])).toEqual([]);
   });
 });

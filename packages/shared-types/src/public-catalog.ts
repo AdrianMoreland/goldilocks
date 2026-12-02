@@ -40,3 +40,28 @@ export function publicMint(name: string): string | null {
 export function publicAvailability(stock: number): PublicAvailability {
   return stock > 0 ? 'in-stock' : 'supplier-order';
 }
+
+export const PUBLIC_BRANCH_CODES = ['DU', 'BL', 'CO'] as const;
+export type PublicBranchCode = (typeof PUBLIC_BRANCH_CODES)[number];
+
+/**
+ * The public branch codes holding stock, in the fixed public order, from a product's per-branch stock levels. Counts
+ * never leave this function; branches that are not public (Barcelona, the safe) are dropped.
+ */
+export function publicBranches(levels: readonly { code: string; qty: number }[] | undefined): PublicBranchCode[] {
+  if (!levels) return [];
+  return PUBLIC_BRANCH_CODES.filter((code) => levels.some((l) => l.code === code && l.qty > 0));
+}
+
+/**
+ * At most `max` points from a series, evenly spaced, always keeping the first and the last. Prices are rounded to the
+ * cent. Fewer than two points give an empty series (a single point draws no line).
+ */
+export function downsampleSeries(values: readonly number[], max = 25): number[] {
+  if (values.length < 2) return [];
+  const round = (n: number) => Math.round(n * 100) / 100;
+  if (values.length <= max) return values.map(round);
+  const out: number[] = [];
+  for (let i = 0; i < max; i++) out.push(round(values[Math.round((i * (values.length - 1)) / (max - 1))]!));
+  return out;
+}
