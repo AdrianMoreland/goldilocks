@@ -1023,10 +1023,10 @@ export declare class RoadmapEditRequestDto extends RoadmapEditRequestDto_base {
 }
 declare const RoadmapSyncStatusDto_base: import("nestjs-zod").ZodDto<import("zod").ZodObject<{
     state: import("zod").ZodEnum<{
+        unavailable: "unavailable";
         unconfigured: "unconfigured";
         "in-sync": "in-sync";
         differs: "differs";
-        unavailable: "unavailable";
     }>;
     repo: import("zod").ZodString;
     branch: import("zod").ZodString;

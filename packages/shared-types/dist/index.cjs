@@ -306,6 +306,7 @@ __export(index_exports, {
   PORTFOLIO_MAX_QTY: () => PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT: () => PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_NORM_EXAMPLES: () => PRODUCT_NORM_EXAMPLES,
+  PUBLIC_BRANCH_CODES: () => PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS: () => PURCHASE_FIELDS,
   PaginationSchema: () => PaginationSchema,
   PaymentRowSchema: () => PaymentRowSchema,
@@ -338,6 +339,7 @@ __export(index_exports, {
   ProfitAnalysisRequestSchema: () => ProfitAnalysisRequestSchema,
   ProfitAnalysisResponseSchema: () => ProfitAnalysisResponseSchema,
   PublicAvailabilityEnum: () => PublicAvailabilityEnum,
+  PublicBranchEnum: () => PublicBranchEnum,
   PublicProductSchema: () => PublicProductSchema,
   PublicSpotSchema: () => PublicSpotSchema,
   QUOTE_LINK_DAYS: () => QUOTE_LINK_DAYS,
@@ -551,6 +553,7 @@ __export(index_exports, {
   diffOverrides: () => diffOverrides,
   diffPermissionMatrix: () => diffPermissionMatrix,
   diffUserChanges: () => diffUserChanges,
+  downsampleSeries: () => downsampleSeries,
   effectivePermissions: () => effectivePermissions,
   effectiveVatRate: () => effectiveVatRate,
   expectedCustomerStock: () => expectedCustomerStock,
@@ -664,6 +667,7 @@ __export(index_exports, {
   productStockKey: () => productStockKey,
   productStockLevels: () => productStockLevels,
   publicAvailability: () => publicAvailability,
+  publicBranches: () => publicBranches,
   publicCatalogSchema: () => publicCatalogSchema,
   publicCategory: () => publicCategory,
   publicMint: () => publicMint,
@@ -1348,14 +1352,30 @@ function publicMint(name) {
 function publicAvailability(stock) {
   return stock > 0 ? "in-stock" : "supplier-order";
 }
+var PUBLIC_BRANCH_CODES = ["DU", "BL", "CO"];
+function publicBranches(levels) {
+  if (!levels) return [];
+  return PUBLIC_BRANCH_CODES.filter((code) => levels.some((l) => l.code === code && l.qty > 0));
+}
+function downsampleSeries(values, max = 25) {
+  if (values.length < 2) return [];
+  const round = (n) => Math.round(n * 100) / 100;
+  if (values.length <= max) return values.map(round);
+  const out = [];
+  for (let i = 0; i < max; i++) out.push(round(values[Math.round(i * (values.length - 1) / (max - 1))]));
+  return out;
+}
 
 // src/public-catalog.schema.ts
 var import_zod8 = require("zod");
 var PublicAvailabilityEnum = import_zod8.z.enum(["in-stock", "supplier-order", "unavailable"]);
+var PublicBranchEnum = import_zod8.z.enum(["DU", "BL", "CO"]);
 var PublicSpotSchema = import_zod8.z.object({
   metal: MetalTypeEnum,
   eurPerOz: import_zod8.z.number(),
-  changePct: import_zod8.z.number()
+  changePct: import_zod8.z.number(),
+  /** Euro per ounce over the last 24 hours, oldest first, at most 25 points; empty when there is too little data. */
+  history24h: import_zod8.z.array(import_zod8.z.number())
 });
 var PublicProductSchema = import_zod8.z.object({
   id: import_zod8.z.number().int(),
@@ -1367,6 +1387,10 @@ var PublicProductSchema = import_zod8.z.object({
   weightGrams: import_zod8.z.number(),
   mint: import_zod8.z.string().nullable(),
   availability: PublicAvailabilityEnum,
+  /** Branches holding it, by code only: never a count. Empty when not in stock or not matched to a stock line. */
+  branches: import_zod8.z.array(PublicBranchEnum),
+  /** The branches holding it are at or under their low-stock threshold. */
+  lowStock: import_zod8.z.boolean(),
   sellPrice: import_zod8.z.number().nullable(),
   pricePerGram: import_zod8.z.number().nullable()
 });
@@ -10328,6 +10352,7 @@ function parseViewAs(raw) {
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_NORM_EXAMPLES,
+  PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS,
   PaginationSchema,
   PaymentRowSchema,
@@ -10360,6 +10385,7 @@ function parseViewAs(raw) {
   ProfitAnalysisRequestSchema,
   ProfitAnalysisResponseSchema,
   PublicAvailabilityEnum,
+  PublicBranchEnum,
   PublicProductSchema,
   PublicSpotSchema,
   QUOTE_LINK_DAYS,
@@ -10573,6 +10599,7 @@ function parseViewAs(raw) {
   diffOverrides,
   diffPermissionMatrix,
   diffUserChanges,
+  downsampleSeries,
   effectivePermissions,
   effectiveVatRate,
   expectedCustomerStock,
@@ -10686,6 +10713,7 @@ function parseViewAs(raw) {
   productStockKey,
   productStockLevels,
   publicAvailability,
+  publicBranches,
   publicCatalogSchema,
   publicCategory,
   publicMint,

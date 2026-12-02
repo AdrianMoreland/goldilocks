@@ -632,14 +632,30 @@ function publicMint(name) {
 function publicAvailability(stock) {
   return stock > 0 ? "in-stock" : "supplier-order";
 }
+var PUBLIC_BRANCH_CODES = ["DU", "BL", "CO"];
+function publicBranches(levels) {
+  if (!levels) return [];
+  return PUBLIC_BRANCH_CODES.filter((code) => levels.some((l) => l.code === code && l.qty > 0));
+}
+function downsampleSeries(values, max = 25) {
+  if (values.length < 2) return [];
+  const round = (n) => Math.round(n * 100) / 100;
+  if (values.length <= max) return values.map(round);
+  const out = [];
+  for (let i = 0; i < max; i++) out.push(round(values[Math.round(i * (values.length - 1) / (max - 1))]));
+  return out;
+}
 
 // src/public-catalog.schema.ts
 import { z as z8 } from "zod";
 var PublicAvailabilityEnum = z8.enum(["in-stock", "supplier-order", "unavailable"]);
+var PublicBranchEnum = z8.enum(["DU", "BL", "CO"]);
 var PublicSpotSchema = z8.object({
   metal: MetalTypeEnum,
   eurPerOz: z8.number(),
-  changePct: z8.number()
+  changePct: z8.number(),
+  /** Euro per ounce over the last 24 hours, oldest first, at most 25 points; empty when there is too little data. */
+  history24h: z8.array(z8.number())
 });
 var PublicProductSchema = z8.object({
   id: z8.number().int(),
@@ -651,6 +667,10 @@ var PublicProductSchema = z8.object({
   weightGrams: z8.number(),
   mint: z8.string().nullable(),
   availability: PublicAvailabilityEnum,
+  /** Branches holding it, by code only: never a count. Empty when not in stock or not matched to a stock line. */
+  branches: z8.array(PublicBranchEnum),
+  /** The branches holding it are at or under their low-stock threshold. */
+  lowStock: z8.boolean(),
   sellPrice: z8.number().nullable(),
   pricePerGram: z8.number().nullable()
 });
@@ -9611,6 +9631,7 @@ export {
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_NORM_EXAMPLES,
+  PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS,
   PaginationSchema,
   PaymentRowSchema,
@@ -9643,6 +9664,7 @@ export {
   ProfitAnalysisRequestSchema,
   ProfitAnalysisResponseSchema,
   PublicAvailabilityEnum,
+  PublicBranchEnum,
   PublicProductSchema,
   PublicSpotSchema,
   QUOTE_LINK_DAYS,
@@ -9856,6 +9878,7 @@ export {
   diffOverrides,
   diffPermissionMatrix,
   diffUserChanges,
+  downsampleSeries,
   effectivePermissions,
   effectiveVatRate,
   expectedCustomerStock,
@@ -9969,6 +9992,7 @@ export {
   productStockKey,
   productStockLevels,
   publicAvailability,
+  publicBranches,
   publicCatalogSchema,
   publicCategory,
   publicMint,

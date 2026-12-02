@@ -16,6 +16,7 @@ const nestjs_pino_1 = require("nestjs-pino");
 const nestjs_zod_2 = require("nestjs-zod");
 const api_catalogue_service_1 = require("./modules/admin/api-catalogue.service");
 const request_metrics_service_1 = require("./modules/request-metrics/request-metrics.service");
+const cors_1 = require("./common/http/cors");
 const logger = new common_1.Logger('Bootstrap');
 const REQUIRED_ENV_VARS = [
     'DATABASE_URL',
@@ -74,9 +75,11 @@ async function bootstrap() {
     app.useBodyParser('json', { limit: '10mb' });
     app.useGlobalPipes(new nestjs_zod_1.ZodValidationPipe());
     const frontendUrl = config.get('FRONTEND_URL', 'http://localhost:5173');
-    app.enableCors({
-        origin: frontendUrl.split(',').map((origin) => origin.trim()),
-        credentials: true,
+    const staffOrigins = (0, cors_1.originList)(frontendUrl);
+    const siteOrigins = (0, cors_1.originList)(config.get('SITE_ORIGIN', ''));
+    app.enableCors((req, callback) => {
+        const path = (req.url ?? '').split('?')[0] ?? '';
+        callback(null, (0, cors_1.corsDecision)(req.headers.origin, path, staffOrigins, siteOrigins));
     });
     const swaggerEnabled = config.get('SWAGGER_ENABLED', config.get('NODE_ENV') === 'production' ? 'false' : 'true') === 'true';
     app.use((0, helmet_1.default)({ contentSecurityPolicy: swaggerEnabled ? false : undefined }));

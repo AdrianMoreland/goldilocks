@@ -25,6 +25,7 @@ const metals_module_1 = require("./modules/metals/metals.module");
 const core_1 = require("@nestjs/core");
 const nestjs_zod_1 = require("nestjs-zod");
 const market_data_module_1 = require("./modules/market-data/market-data.module");
+const public_catalog_module_1 = require("./modules/public-catalog/public-catalog.module");
 const metal_price_api_module_1 = require("./infrastructure/metal-price-api/metal-price-api.module");
 const trade_module_1 = require("./modules/trade/trade.module");
 const portfolio_module_1 = require("./modules/portfolio/portfolio.module");
@@ -111,6 +112,7 @@ exports.AppModule = AppModule = __decorate([
             metals_module_1.MetalsModule,
             products_module_1.ProductsModule,
             market_data_module_1.MarketDataModule,
+            public_catalog_module_1.PublicCatalogModule,
             trade_module_1.TradeModule,
             portfolio_module_1.PortfolioModule,
             branches_module_1.BranchesModule,

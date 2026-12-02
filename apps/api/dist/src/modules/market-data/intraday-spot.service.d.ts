@@ -13,6 +13,7 @@ export declare function dublinMidnight(now: Date): Date;
 export declare class IntradaySpotService {
     private readonly prisma;
     constructor(prisma: PrismaService);
+    lastDay(now?: Date): Promise<Map<string, number[]>>;
     today(now?: Date): Promise<IntradaySpotResponse>;
 }
 //# sourceMappingURL=intraday-spot.service.d.ts.map

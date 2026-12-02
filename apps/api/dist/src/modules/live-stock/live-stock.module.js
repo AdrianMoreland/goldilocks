@@ -23,6 +23,7 @@ exports.LiveStockModule = LiveStockModule = __decorate([
         imports: [auth_module_1.AuthModule, prisma_module_1.PrismaModule, audit_log_module_1.AuditLogModule],
         controllers: [live_stock_controller_1.LiveStockController, sheet_apply_controller_1.SheetApplyController],
         providers: [live_stock_service_1.LiveStockService, sheet_apply_service_1.SheetApplyService],
+        exports: [live_stock_service_1.LiveStockService],
     })
 ], LiveStockModule);
 //# sourceMappingURL=live-stock.module.js.map
