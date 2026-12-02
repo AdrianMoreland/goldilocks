@@ -8,7 +8,8 @@ import { ProductCard } from "../components/product-card";
 import { ProductRow } from "../components/product-row";
 import { PublicFooter } from "../components/public-footer";
 import { PublicHeader } from "../components/public-header";
-import { emptyFilters, StoreFilters, StoreFiltersSheet, type StoreFilterState } from "../components/store-filters";
+import { StoreFilters, StoreFiltersSheet } from "../components/store-filters";
+import { emptyFilters, type StoreFilterState } from "../lib/filters";
 import type { StoreProduct, TickerPrice } from "../lib/store-types";
 
 export function meta() {
@@ -23,22 +24,18 @@ const PRICES: TickerPrice[] = [
 ];
 
 const PRODUCTS: StoreProduct[] = [
-  { id: "1", slug: "britannia-1oz", name: "Britannia 1 oz Gold Coin", metal: "gold", type: "coin", weightGrams: 31.1035, purity: "999.9", mint: "The Royal Mint", sellPrice: 3849, pricePerGram: 123.7557, availability: "in-stock", availabilityNote: "Dublin" },
-  { id: "2", slug: "maple-leaf-1oz", name: "Maple Leaf 1 oz Gold Coin", metal: "gold", type: "coin", weightGrams: 31.1035, purity: "999.9", mint: "Royal Canadian Mint", sellPrice: 3861, pricePerGram: 124.1415, availability: "supplier-order", availabilityNote: "7 to 10 days" },
-  { id: "3", slug: "pamp-10g", name: "PAMP Suisse 10 g Gold Bar", metal: "gold", type: "bar", weightGrams: 10, purity: "999.9", mint: "PAMP Suisse", sellPrice: 1296, pricePerGram: 129.6, availability: "in-stock", availabilityNote: "Cork" },
-  { id: "4", slug: "valcambi-100g", name: "Valcambi 100 g Gold Bar", metal: "gold", type: "bar", weightGrams: 100, purity: "999.9", mint: "Valcambi", sellPrice: null, pricePerGram: null, availability: "unavailable" },
+  { id: "1", slug: "britannia-1oz", name: "Britannia 1 oz Gold Coin", metal: "gold", type: "coin", weightGrams: 31.1035, purity: "999.9", sku: "SKU", mint: "The Royal Mint", sellPrice: 3849, pricePerGram: 123.7557, availability: "in-stock" },
+  { id: "2", slug: "maple-leaf-1oz", name: "Maple Leaf 1 oz Gold Coin", metal: "gold", type: "coin", weightGrams: 31.1035, purity: "999.9", sku: "SKU", mint: "Royal Canadian Mint", sellPrice: 3861, pricePerGram: 124.1415, availability: "supplier-order" },
+  { id: "3", slug: "pamp-10g", name: "PAMP Suisse 10 g Gold Bar", metal: "gold", type: "bar", weightGrams: 10, purity: "999.9", sku: "SKU", mint: "PAMP Suisse", sellPrice: 1296, pricePerGram: 129.6, availability: "in-stock" },
+  { id: "4", slug: "valcambi-100g", name: "Valcambi 100 g Gold Bar", metal: "gold", type: "bar", weightGrams: 100, purity: "999.9", sku: "SKU", mint: "Valcambi", sellPrice: null, pricePerGram: null, availability: "unavailable" },
 ];
 
-const BRANCHES = [
-  { value: "dublin-burlington-road", label: "Dublin, Burlington Road" },
-  { value: "dublin-blanchardstown", label: "Dublin, Blanchardstown" },
-  { value: "cork", label: "Cork" },
-];
-const BOUNDS: [number, number] = [100, 15000];
+const BOUNDS = { weight: [1, 1000] as [number, number], price: [100, 15000] as [number, number] };
+const MINTS = ["PAMP Suisse", "The Royal Mint", "Valcambi"];
 
 // A living preview of the site components, only registered while developing (see routes.ts).
 export default function Components() {
-  const [filters, setFilters] = useState<StoreFilterState>(() => emptyFilters(BOUNDS));
+  const [filters, setFilters] = useState<StoreFilterState>(emptyFilters);
   const [closedOpen, setClosedOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
 
@@ -57,9 +54,9 @@ export default function Components() {
           <h2 className="font-heading text-2xl">Product card and filters</h2>
           <div className="grid gap-6 md:grid-cols-[260px_1fr]">
             <div className="flex flex-col gap-3">
-              <StoreFilters value={filters} onChange={setFilters} priceBounds={BOUNDS} branches={BRANCHES} />
+              <StoreFilters value={filters} onChange={setFilters} bounds={BOUNDS} mints={MINTS} />
               <div className="md:hidden">
-                <StoreFiltersSheet value={filters} onChange={setFilters} priceBounds={BOUNDS} branches={BRANCHES} />
+                <StoreFiltersSheet value={filters} onChange={setFilters} bounds={BOUNDS} mints={MINTS} />
               </div>
             </div>
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
