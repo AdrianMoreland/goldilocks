@@ -44,12 +44,12 @@ export default function Cart() {
                       {line.name}
                     </Link>
                     <p className="text-muted-foreground text-sm tabular-nums">{unitPrice !== null ? en.cart.each(formatEuro(unitPrice)) : en.cart.unavailableLine}</p>
+                    <Button type="button" variant="link" size="sm" className="text-muted-foreground hover:text-foreground h-auto px-0 py-0.5 text-xs" aria-label={en.cart.remove(line.name)} onClick={() => cart.remove(line.productId)}>
+                      {en.cart.removeButton}
+                    </Button>
                   </div>
                   <QuantityStepper value={line.quantity} onChange={(q) => cart.setQuantity(line.productId, q)} label={en.product.quantityOf(line.name)} />
                   <p className="w-24 text-right font-semibold tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</p>
-                  <Button type="button" variant="ghost" size="sm" aria-label={en.cart.remove(line.name)} onClick={() => cart.remove(line.productId)}>
-                    {en.cart.removeButton}
-                  </Button>
                 </li>
               ))}
             </ul>

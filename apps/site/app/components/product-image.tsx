@@ -6,8 +6,14 @@ import { en } from "../i18n/en";
  */
 export function ProductImage({ src, alt, className = "" }: { src?: string; alt: string; className?: string }) {
   return (
-    <div className={`text-muted-foreground flex items-center justify-center overflow-hidden text-sm ${src ? "" : "bg-muted"} ${className}`}>
-      {src ? <img src={src} alt={alt} width={400} height={400} className="aspect-square h-full w-auto max-w-full object-contain" loading="lazy" decoding="async" /> : <span aria-hidden="true">{en.product.image}</span>}
+    <div className={`text-muted-foreground flex items-center justify-center overflow-hidden text-sm ${className}`}>
+      {src ? (
+        <img src={src} alt={alt} width={400} height={400} className="aspect-square h-full w-auto max-w-full object-contain" loading="lazy" decoding="async" />
+      ) : (
+        <span aria-hidden="true" className="bg-muted flex aspect-square h-full max-w-full items-center justify-center rounded-full p-2 text-center text-xs">
+          {en.product.image}
+        </span>
+      )}
     </div>
   );
 }

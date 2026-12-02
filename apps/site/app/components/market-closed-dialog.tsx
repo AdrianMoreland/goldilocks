@@ -25,7 +25,7 @@ export function MarketClosedDialog({ open, onOpenChange, nextOpening, onConfirm 
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button type="button" variant="outline" className="border-warning-text bg-transparent text-warning-text hover:bg-warning-text/10" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" className="border-warning-text dark:border-warning-text bg-transparent dark:bg-transparent text-warning-text dark:hover:bg-warning-text/10 hover:bg-warning-text/10" onClick={() => onOpenChange(false)}>
             {en.dialogs.cancel}
           </Button>
           <Button type="button" className="bg-warning-text text-warning hover:bg-warning-text/90" onClick={onConfirm}>
