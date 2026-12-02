@@ -172,7 +172,7 @@ export function LiveStockTab() {
                 {isAdmin && (
                     <div className="flex w-full flex-wrap gap-[8px] @min-[640px]/live:ml-auto @min-[640px]/live:w-auto">
                         <Button asChild variant="outline" className="h-[44px] gap-2">
-                            <Link to="/import">
+                            <Link to="/crm/import">
                                 <FileSpreadsheet className="size-4" />
                                 Tradesheet
                             </Link>

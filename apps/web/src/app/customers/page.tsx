@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { useCustomerRecordsApi } from "@/api/customer-records.api"
-import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -15,7 +14,7 @@ const eur = (n: number) => new Intl.NumberFormat("en-IE", { style: "currency", c
  * Customers from the imported Zoho history and the tradesheets. Read only. The search text lives in this page's state
  * and travels in a POST body: a name is never put in the address bar, local storage or a request log.
  */
-export default function CustomersPage() {
+export function CustomersContent() {
     const api = useCustomerRecordsApi()
     const [text, setText] = useState("")
     const [q, setQ] = useState("")
@@ -33,7 +32,6 @@ export default function CustomersPage() {
     const total = list.data?.total ?? 0
 
     return (
-        <BaseLayout title="Customers" description="History from Zoho and the tradesheets. Customer data stays inside Goldilocks.">
             <div className="mx-auto w-full max-w-6xl space-y-4 p-4 md:p-6">
                 <Input type="search" aria-label="Search customers" placeholder="Search customers" className="max-w-sm" value={text} onChange={(e) => setText(e.target.value)} />
                 <Card>
@@ -55,7 +53,7 @@ export default function CustomersPage() {
                                     {list.data.rows.map((c) => (
                                         <TableRow key={c.id}>
                                             <TableCell className="font-medium">
-                                                <Link className="hover:underline" to={`/customers/${c.id}`}>
+                                                <Link className="hover:underline" to={`/crm/customers/${c.id}`}>
                                                     {c.name}
                                                 </Link>
                                                 {c.status && c.status !== "Active" && <span className="text-muted-foreground ml-2 text-xs">{c.status}</span>}
@@ -85,6 +83,5 @@ export default function CustomersPage() {
                     </div>
                 )}
             </div>
-        </BaseLayout>
     )
 }

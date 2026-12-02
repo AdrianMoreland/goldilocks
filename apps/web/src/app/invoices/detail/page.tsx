@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, PackageCheck } from "lucide-react"
+import { useMyPermissions } from "@/api/permissions.api"
 import { useCustomerRecordsApi } from "@/api/customer-records.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Badge } from "@/components/ui/badge"
@@ -21,9 +22,11 @@ export default function InvoiceDetailPage() {
     const api = useCustomerRecordsApi()
     const { data, isLoading, isError } = useQuery({ queryKey: ["invoice", id], queryFn: () => api.invoice(id), enabled: Number.isInteger(id) })
 
+    const { can } = useMyPermissions()
+
     const back = (
         <Button variant="ghost" size="sm" asChild>
-            <Link to="/invoices">
+            <Link to="/crm/invoices">
                 <ArrowLeft className="size-4" /> Invoices
             </Link>
         </Button>
@@ -45,11 +48,26 @@ export default function InvoiceDetailPage() {
     }
 
     return (
-        <BaseLayout title={data.number} headerActions={() => back}>
+        <BaseLayout
+            title={data.number}
+            headerActions={() => (
+                <>
+                    {data.customerName && can("page.customer-orders") && (
+                        // The name travels in router state, not the address bar, and pre-fills the tab's search.
+                        <Button variant="outline" size="sm" asChild>
+                            <Link to="/crm/customer-orders" state={{ q: data.customerName }}>
+                                <PackageCheck className="size-4" /> Customer orders
+                            </Link>
+                        </Button>
+                    )}
+                    {back}
+                </>
+            )}
+        >
             <div className="mx-auto w-full max-w-6xl space-y-4 p-4 md:p-6">
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                     {data.customerId && data.customerName && (
-                        <Link className="font-medium hover:underline" to={`/customers/${data.customerId}`}>
+                        <Link className="font-medium hover:underline" to={`/crm/customers/${data.customerId}`}>
                             {data.customerName}
                         </Link>
                     )}
