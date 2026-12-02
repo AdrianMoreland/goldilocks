@@ -580,7 +580,7 @@ Follow any bar by serial from the vendor it was bought from to the customer who 
 Behind the preview flag until the redesign ships. Access is a role preset plus per-person overrides, checked on the server.
 
 - [x] Analytics page: three tabs (Market, Trade, Stock), each behind its own permission (admin-only for now), 90 days against the previous 90 by default, a visible note wherever data is missing; Ops moved to Admin, assistant usage to the Assistant page - L
-- [ ] Analytics charts fit their cards from 390 to 1440 px (spot and profit calendars fill the width, money-flow labels never cut, stock movements keep the minus sign and draw a straight line); market metrics replace the premium-over-time chart: gold/silver ratio, 30-day volatility, list premium by metal and category, premium charged vs list - M
+- [x] Analytics charts fit their cards from 390 to 1440 px (spot and profit calendars fill the width, money-flow labels never cut, stock movements keep the minus sign and draw a straight line); market metrics replace the premium-over-time chart: gold/silver ratio, 30-day volatility, list premium by metal and category, premium charged vs list - M
 - [ ] Analytics extras: daily product price snapshot; thumbs up or down on assistant answers - M
 - [ ] People and Roles & permissions in Admin: staff directory, invite by email or temporary password, disable with sign-out everywhere, per-person overrides with an optional end date, roles × permissions matrix; every change needs a reason and is audit-logged - L
 - [ ] Settings page: profile and preferences, company quote template with a personal sign-off, keyboard shortcut list, branch and board preferences, in-app notifications for admins, sessions with sign-out per device, theme - L
