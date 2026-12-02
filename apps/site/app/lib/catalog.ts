@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { publicCatalogSchema } from "@goldilocks/shared-types";
 
 import { BRANCH_CODES, isBranchCode, type BranchCode } from "../config/company";
 import branchStockSample from "../data/branch-stock.sample.json";
@@ -38,6 +39,8 @@ export interface PublicCatalog {
 export interface Catalog {
   asOf: string;
   state: PriceState;
+  /** True until the first live response arrives; prices are hidden meanwhile. */
+  loading?: boolean;
   spot: TickerPrice[];
   products: StoreProduct[];
 }
@@ -97,22 +100,81 @@ export function toCatalog(raw: PublicCatalog): Catalog {
   };
 }
 
+/** The API the store reads live prices from. Unset (local preview, the approval replica), the recorded sample is used. */
+export const API_URL: string = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+/** How often the store asks for fresh prices; the API caches for 30 s. */
+export const POLL_MS = 60_000;
+/** Live data older than this is treated as stale: prices hidden, adding paused. */
+export const MAX_AGE_MS = 3 * 60_000;
+
+const sampleCatalog = () => toCatalog(sample as PublicCatalog);
+
+/** Until the first live response: the products (so the page has its shape) with every price hidden. */
+export const loadingCatalog = (): Catalog => {
+  const base = sampleCatalog();
+  return { ...base, state: "stale", loading: true, spot: [], products: base.products.map((p) => ({ ...p, sellPrice: null, pricePerGram: null, branches: [], lowStock: false, availability: "supplier-order" })) };
+};
+
 /**
- * The one place the store reads catalogue data. Today it returns the recorded sample; a later slice replaces the
- * body with a request to GET /public/catalog (TanStack Query) without changing the callers.
+ * The one place the store reads catalogue data: GET /public/catalog, checked against the published contract. Without
+ * an API URL it returns the recorded sample.
  */
-export async function fetchCatalog(): Promise<Catalog> {
-  return toCatalog(sample as PublicCatalog);
+export async function fetchCatalog(fetcher: typeof fetch = fetch, apiUrl: string = API_URL): Promise<Catalog> {
+  if (!apiUrl) return sampleCatalog();
+  const res = await fetcher(`${apiUrl}/public/catalog`, { headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`catalogue ${res.status}`);
+  return toCatalog(publicCatalogSchema.parse(await res.json()) as PublicCatalog);
 }
 
-/** The catalogue is available immediately (so the page prerenders with products) and refreshed on mount. */
+/** A live catalogue turned stale: kept for its products, prices hidden. */
+export const asStale = (catalog: Catalog): Catalog => ({
+  ...catalog,
+  state: "stale",
+  loading: false,
+  spot: catalog.spot.map((s) => ({ ...s, history: [] })),
+  products: catalog.products.map((p) => ({ ...p, sellPrice: null, pricePerGram: null })),
+});
+
+/**
+ * The catalogue for every component: one shared copy, refreshed every minute while the page is visible. The first
+ * render (and the prerendered HTML) shows no prices when live prices are configured; a failed refresh keeps the last
+ * good data until it is three minutes old, then hides prices.
+ */
+const listeners = new Set<(c: Catalog) => void>();
+let shared: Catalog | null = null;
+let lastGood = 0;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+async function refresh() {
+  try {
+    shared = await fetchCatalog();
+    lastGood = Date.now();
+  } catch {
+    if (shared && !shared.loading && Date.now() - lastGood > MAX_AGE_MS) shared = asStale(shared);
+    else if (!shared || shared.loading) shared = { ...loadingCatalog(), loading: false };
+  }
+  listeners.forEach((l) => l(shared!));
+}
+
+function start() {
+  if (timer || typeof window === "undefined") return;
+  void refresh();
+  timer = setInterval(() => {
+    if (document.visibilityState === "visible") void refresh();
+  }, POLL_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && Date.now() - lastGood > POLL_MS) void refresh();
+  });
+}
+
 export function useCatalog(): Catalog {
-  const [catalog, setCatalog] = useState<Catalog>(() => toCatalog(sample as PublicCatalog));
+  const [catalog, setCatalog] = useState<Catalog>(() => shared ?? (API_URL ? loadingCatalog() : sampleCatalog()));
   useEffect(() => {
-    let active = true;
-    void fetchCatalog().then((next) => active && setCatalog(next));
+    listeners.add(setCatalog);
+    if (shared) setCatalog(shared);
+    start();
     return () => {
-      active = false;
+      listeners.delete(setCatalog);
     };
   }, []);
   return catalog;

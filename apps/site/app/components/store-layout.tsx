@@ -11,7 +11,7 @@ export function StoreLayout({ children, cartBar = true }: { children: React.Reac
   const { count } = useCart();
   return (
     <div className={`flex min-h-screen flex-col ${cartBar && count > 0 ? "pb-[4.5rem] md:pb-0" : ""}`}>
-      <PriceTicker prices={catalog.spot} state={catalog.state} />
+      <PriceTicker prices={catalog.loading ? null : catalog.spot} state={catalog.loading ? "live" : catalog.state} />
       <PublicHeader cartCount={count} />
       <main className="flex-1">{children}</main>
       <PublicFooter />

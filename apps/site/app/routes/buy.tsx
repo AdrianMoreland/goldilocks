@@ -88,7 +88,7 @@ export default function Buy() {
         </aside>
 
         <div id="results" className="flex min-w-0 scroll-mt-4 flex-col gap-4">
-          {catalog.state === "stale" && (
+          {catalog.state === "stale" && !catalog.loading && (
             <p role="status" className="bg-warning text-warning-text rounded-md border px-4 py-3 text-sm">
               {en.store.stalePrices}
             </p>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import sample from "../data/catalog.sample.json";
-import { toCatalog, type PublicCatalog } from "./catalog";
+import { asStale, fetchCatalog, loadingCatalog, toCatalog, type PublicCatalog } from "./catalog";
 
 const raw = sample as PublicCatalog;
 
@@ -39,5 +39,38 @@ describe("branch stock", () => {
   it("prefers branches sent by the API over the sample", () => {
     const first = { ...raw.products.find((p) => p.availability === "in-stock")!, branches: ["CO" as const] };
     expect(toCatalog({ ...raw, products: [first] }).products[0]!.branches).toEqual(["CO"]);
+  });
+});
+
+describe("live catalogue", () => {
+  const live = {
+    ...raw,
+    spot: raw.spot.map((s) => ({ ...s, history24h: [s.eurPerOz - 5, s.eurPerOz] })),
+    products: raw.products.map((p, i) => ({ ...p, branches: i === 0 ? ["DU"] : [], lowStock: i === 0, availability: i === 0 ? ("in-stock" as const) : p.availability })),
+  };
+  const respond = (body: unknown, ok = true) => (async () => ({ ok, status: ok ? 200 : 503, json: async () => body })) as unknown as typeof fetch;
+
+  it("reads GET /public/catalog and uses its branches, low-stock flags and history", async () => {
+    const catalog = await fetchCatalog(respond(live), "https://api.example.ie");
+    expect(catalog.products[0]).toMatchObject({ branches: ["DU"], lowStock: true });
+    expect(catalog.spot[0]!.history).toEqual(live.spot[0]!.history24h);
+  });
+
+  it("rejects a response that breaks the contract or fails", async () => {
+    await expect(fetchCatalog(respond({ ...live, products: [{ id: "x" }] }), "https://api.example.ie")).rejects.toThrow();
+    await expect(fetchCatalog(respond(live, false), "https://api.example.ie")).rejects.toThrow("503");
+  });
+
+  it("uses the recorded sample without an API URL", async () => {
+    const catalog = await fetchCatalog(respond({}), "");
+    expect(catalog.products).toHaveLength(raw.products.length);
+  });
+
+  it("shows no prices while loading or once stale", () => {
+    expect(loadingCatalog().products.every((p) => p.sellPrice === null)).toBe(true);
+    expect(loadingCatalog().loading).toBe(true);
+    const stale = asStale(toCatalog(raw));
+    expect(stale.state).toBe("stale");
+    expect(stale.products.every((p) => p.sellPrice === null && p.pricePerGram === null)).toBe(true);
   });
 });
