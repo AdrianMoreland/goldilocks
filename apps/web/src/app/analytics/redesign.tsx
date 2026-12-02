@@ -282,7 +282,7 @@ function MoneyByMonth({ d }: { d: MoneyAnalytics }) {
                 <div className="flex flex-wrap justify-end gap-2">
                     <ToggleGroup type="single" variant="outline" size="sm" value={measure} onValueChange={(v) => v && setMeasure(v as Measure)} aria-label="Measure">
                         {MEASURES.map((m) => (
-                            <ToggleGroupItem key={m.id} value={m.id} className="px-2.5 text-xs">{m.label}</ToggleGroupItem>
+                            <ToggleGroupItem key={m.id} value={m.id} className="flex-none px-2.5 text-xs">{m.label}</ToggleGroupItem>
                         ))}
                     </ToggleGroup>
                     {measure !== "margin" && (
@@ -376,9 +376,9 @@ function MoneyFlow({ d }: { d: MoneyAnalytics }) {
             action={
                 <div className="flex flex-wrap justify-end gap-2">
                     <ToggleGroup type="single" variant="outline" size="sm" value={split} onValueChange={(v) => v && setSplit(v as Split)} aria-label="Split cost and profit by">
-                        <ToggleGroupItem value="metal" className="px-2.5 text-xs">By metal</ToggleGroupItem>
-                        <ToggleGroupItem value="branch" className="px-2.5 text-xs">By branch</ToggleGroupItem>
-                        <ToggleGroupItem value="both" className="px-2.5 text-xs">Metal → branch</ToggleGroupItem>
+                        <ToggleGroupItem value="metal" className="flex-none px-2.5 text-xs">By metal</ToggleGroupItem>
+                        <ToggleGroupItem value="branch" className="flex-none px-2.5 text-xs">By branch</ToggleGroupItem>
+                        <ToggleGroupItem value="both" className="flex-none px-2.5 text-xs">Metal → branch</ToggleGroupItem>
                     </ToggleGroup>
                     <Button size="sm" variant={hedgeAlways ? "default" : "outline"} aria-pressed={hedgeAlways} className="h-8 cursor-pointer text-xs" onClick={() => setHedgeAlways(!hedgeAlways)}>
                         Always show hedging

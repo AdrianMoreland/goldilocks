@@ -48,6 +48,7 @@ export function TimeLine({
     xFormat = dayLabel,
     height = 240,
     reference,
+    curve = "monotone",
 }: {
     data: object[]
     xKey: string
@@ -56,6 +57,8 @@ export function TimeLine({
     xFormat?: (v: string) => string
     height?: number
     reference?: { value: number; label: string }
+    /** "linear" for sparse series (weekly points), where smoothing would invent dips between them. */
+    curve?: "monotone" | "linear"
 }) {
     return (
         <ChartContainer config={configOf(series)} className="w-full" style={{ height }}>
@@ -73,7 +76,7 @@ export function TimeLine({
                     <Line
                         key={s.key}
                         dataKey={s.key}
-                        type="monotone"
+                        type={curve}
                         stroke={`var(--color-${s.key})`}
                         strokeWidth={2}
                         strokeDasharray={s.dashed ? "6 4" : undefined}
@@ -369,20 +372,22 @@ export function CalendarHeatmap({ days, from, to, format }: { days: DayValue[]; 
     const allCols = (cells.at(-1)?.col ?? 0) + 1
     // Fill the card: the squares grow to the width (up to 32px); on a narrow card only the latest weeks are drawn.
     const { size: S, cols, dropped } = fitGrid(width, allCols, { gutter: 34, min: 9, max: 32, fallback: 14 })
+    // Columns stretch across the whole card; rows keep the capped square height so the grid never grows too tall.
+    const CW = width > 34 && dropped === 0 ? Math.max(S, (width - 34) / cols) : S
     const gap = S >= 14 ? 2 : 1
     return (
         <div className="space-y-2">
             <div ref={ref} className="relative w-full">
-                <svg width={cols * S + 34} height={7 * S} className="block max-w-full" role="img" aria-label="Daily values" onMouseLeave={tip.hide}>
+                <svg width={cols * CW + 34} height={7 * S} className="block max-w-full" role="img" aria-label="Daily values" onMouseLeave={tip.hide}>
                     {[0, 2, 4].map((r) => (
                         <text key={r} x={0} y={r * S + Math.min(S - 3, 11)} className="fill-muted-foreground text-xs">{WEEKDAYS[r]}</text>
                     ))}
                     {cells.filter((c) => c.col >= dropped).map((c) => (
                         <rect
                             key={c.day}
-                            x={34 + (c.col - dropped) * S}
+                            x={34 + (c.col - dropped) * CW}
                             y={c.row * S}
-                            width={S - gap}
+                            width={CW - gap}
                             height={S - gap}
                             rx={2}
                             fill={shadeFor(c.value, max)}

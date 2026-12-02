@@ -43,7 +43,7 @@ function RatioCard({ spot }: { spot: PricingAnalytics["spot"] }) {
             action={
                 <ToggleGroup type="single" variant="outline" size="sm" value={pairKey} onValueChange={(v) => v && setPairKey(v as PairKey)} aria-label="Metal pair">
                     {(Object.keys(PAIRS) as PairKey[]).map((k) => (
-                        <ToggleGroupItem key={k} value={k} className="px-2.5 text-xs" aria-label={PAIRS[k].title}>{PAIRS[k].short}</ToggleGroupItem>
+                        <ToggleGroupItem key={k} value={k} className="flex-none px-2.5 text-xs" aria-label={PAIRS[k].title}>{PAIRS[k].short}</ToggleGroupItem>
                     ))}
                 </ToggleGroup>
             }
@@ -54,7 +54,7 @@ function RatioCard({ spot }: { spot: PricingAnalytics["spot"] }) {
                         <span className="text-2xl font-semibold tabular-nums">{last.value!.toFixed(2)}</span>
                         <span className="text-muted-foreground text-xs">on {dayLabel(last.day)} · range average {avg.toFixed(2)}</span>
                     </div>
-                    <TimeLine
+                    <TimeLine curve="linear"
                         data={rows.map((r) => ({ day: r.day, ratio: r.value }))}
                         xKey="day"
                         series={[{ key: "ratio", label: pair.title, color: "var(--chart-1)" }]}
@@ -79,7 +79,7 @@ function VolatilityCard({ spot }: { spot: PricingAnalytics["spot"] }) {
     return (
         <ChartCard title="30-day volatility" description="How much each price has been swinging: the spread of daily moves over the last 30 days, scaled to a year. Higher means a choppier market.">
             {any ? (
-                <TimeLine data={rows} xKey="day" series={METALS.map((m) => ({ key: m, label: titleCase(m), color: METAL_COLOR[m] }))} format={(n) => `${n.toFixed(0)}%`} />
+                <TimeLine curve="linear" data={rows} xKey="day" series={METALS.map((m) => ({ key: m, label: titleCase(m), color: METAL_COLOR[m] }))} format={(n) => `${n.toFixed(0)}%`} />
             ) : (
                 <Empty>Not enough daily closes in this range yet: it needs about two weeks of them. Try a longer range.</Empty>
             )}
@@ -132,7 +132,7 @@ function ChargedVsListCard({ d, charged }: { d: PricingAnalytics; charged: { dat
                 <Empty>No invoiced gold sales in this range.</Empty>
             ) : (
                 <>
-                    <TimeLine
+                    <TimeLine curve="linear"
                         data={result.rows}
                         xKey="week"
                         series={[
