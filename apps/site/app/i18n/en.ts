@@ -13,6 +13,7 @@ export const en = {
   },
   header: {
     cart: (count: number) => `Cart (${count})`,
+    cartShort: "Cart",
     cartLabel: (count: number) => `Open your cart, ${count} ${count === 1 ? "item" : "items"}`,
     menu: "Menu",
     openMenu: "Open menu",

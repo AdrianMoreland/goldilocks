@@ -73,13 +73,18 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
           {en.header.whatsapp}
         </a>
         <ThemeToggle />
-        <Button type="button" size="sm" className="tabular-nums" aria-label={en.header.cartLabel(cartCount)} aria-haspopup="dialog" onClick={drawer.show}>
+        <Button type="button" size="sm" className="relative" aria-label={en.header.cartLabel(cartCount)} aria-haspopup="dialog" onClick={drawer.show}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M6 7h12l-1 13H7L6 7Z" />
             <path d="M9 7a3 3 0 0 1 6 0" />
           </svg>
-          <span className="hidden sm:inline">{en.header.cart(cartCount)}</span>
-          <span className="sm:hidden">{cartCount}</span>
+          <span className="hidden sm:inline">{en.header.cartShort}</span>
+          {/* The count bubble: hidden while the cart is empty; it pops each time the count changes. */}
+          {cartCount > 0 && (
+            <span key={cartCount} aria-hidden="true" className="cart-pop bg-foreground text-background ring-background absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[0.6875rem] leading-none font-bold tabular-nums ring-2">
+              {cartCount > 99 ? "99+" : cartCount}
+            </span>
+          )}
         </Button>
         <Sheet>
           <SheetTrigger asChild>

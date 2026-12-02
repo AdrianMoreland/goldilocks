@@ -176,3 +176,24 @@
     animation: none;
   }
 }
+
+/* Header cart count: a small pop when an item is added (the drawer stays closed). */
+@keyframes cart-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.cart-pop {
+  animation: cart-pop 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cart-pop {
+    animation: none;
+  }
+}

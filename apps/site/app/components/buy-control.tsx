@@ -2,7 +2,7 @@ import { Button } from "@goldilocks/ui/button";
 
 import { COMPANY } from "../config/company";
 import { en } from "../i18n/en";
-import { markAdded, useCart, useCartDrawer } from "../lib/cart";
+import { markAdded, useCart } from "../lib/cart";
 import type { StoreProduct } from "../lib/store-types";
 import { QuantityStepper } from "./quantity-stepper";
 
@@ -17,12 +17,11 @@ export interface BuyControlProps {
 }
 
 /**
- * One Add to cart button that becomes a − n + stepper with "In your cart" once the product is in the cart. The first
- * add opens the cart drawer. Unavailable products offer "Ask us about this" (WhatsApp) instead.
+ * One Add to cart button that becomes a − n + stepper with "In your cart" once the product is in the cart. Adding does
+ * not open the cart: the header's count bubble pops instead. Unavailable products offer "Ask us about this" (WhatsApp) instead.
  */
 export function BuyControl({ product, layout = "card", onAdded }: BuyControlProps) {
   const cart = useCart();
-  const drawer = useCartDrawer();
   const line = cart.lines.find((l) => l.productId === product.id);
   const row = layout === "row";
 
@@ -70,7 +69,6 @@ export function BuyControl({ product, layout = "card", onAdded }: BuyControlProp
       onClick={() => {
         cart.add(product, 1);
         markAdded(product.id);
-        drawer.show();
         onAdded?.(product);
       }}
     >

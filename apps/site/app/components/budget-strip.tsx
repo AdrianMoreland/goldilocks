@@ -3,7 +3,7 @@ import { Button } from "@goldilocks/ui/button";
 
 import { en } from "../i18n/en";
 import { BASKET_STRATEGIES, suggestBasket, type Basket, type BasketKind, type BasketStrategy } from "../lib/basket";
-import { useCart, useCartDrawer } from "../lib/cart";
+import { useCart } from "../lib/cart";
 import { formatEuro, formatEuroCents, formatSignedPercent, formatWeight } from "../lib/format";
 import { METALS, type Metal, type StoreProduct, type TickerPrice } from "../lib/store-types";
 import { ProductImage } from "./product-image";
@@ -28,7 +28,6 @@ export function BudgetStrip({ products, spot, onAdded }: BudgetStripProps) {
   const [amount, setAmount] = useState("5,000");
   const [kind, setKind] = useState<BasketKind>("either");
   const cart = useCart();
-  const drawer = useCartDrawer();
 
   const budget = Number(amount.replace(/\D/g, ""));
   const baskets = useMemo(
@@ -39,7 +38,6 @@ export function BudgetStrip({ products, spot, onAdded }: BudgetStripProps) {
 
   const addAll = (basket: Basket) => {
     for (const line of basket.lines) cart.add(line.product, line.quantity);
-    drawer.show();
     onAdded?.(en.budget.added);
   };
 

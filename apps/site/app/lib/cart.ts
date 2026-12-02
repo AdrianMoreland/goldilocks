@@ -192,7 +192,7 @@ export const markAdded = (productId: string) => lastAddedStore.set(productId);
 
 const drawerStore = createValueStore(false);
 
-/** The cart drawer is opened from the header, the phone cart bar and every first Add to cart. */
+/** The cart drawer is opened from the header cart button and the phone cart bar; adding to the cart does not open it. */
 export function useCartDrawer() {
   const open = useSyncExternalStore(drawerStore.subscribe, drawerStore.get, () => false);
   return { open, setOpen: drawerStore.set, show: () => drawerStore.set(true) };
