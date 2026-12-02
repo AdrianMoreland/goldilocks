@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { en } from "../i18n/en";
 
 import { emptyFilters } from "./filters";
 import { earliestReady, facetCounts, isInStockOnly, popularPicks, premiumOverSpot, rangeTiles, similarProducts, sizeSiblings, weightLabel } from "./insights";
@@ -85,5 +86,12 @@ describe("rangeTiles and popularPicks", () => {
   });
   it("picks in-stock, priced products in the given order", () => {
     expect(popularPicks([...products].reverse(), 2).map((p) => p.id)).toEqual(["ag", "coin"]);
+  });
+});
+
+describe("range tile caption", () => {
+  it("shows only the from-price, or the product count while prices are hidden", () => {
+    expect(en.store.ranges.meta(17, "€144")).toBe("from €144");
+    expect(en.store.ranges.meta(17, null)).toBe("17 products");
   });
 });
