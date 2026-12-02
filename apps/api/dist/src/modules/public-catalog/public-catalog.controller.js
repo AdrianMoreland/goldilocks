@@ -23,6 +23,9 @@ let PublicCatalogController = class PublicCatalogController {
     getCatalog() {
         return this.service.getCatalog();
     }
+    refreshCatalog() {
+        return this.service.refresh();
+    }
 };
 exports.PublicCatalogController = PublicCatalogController;
 __decorate([
@@ -38,6 +41,19 @@ __decorate([
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], PublicCatalogController.prototype, "getCatalog", null);
+__decorate([
+    (0, swagger_1.ApiOperation)({
+        summary: 'Refresh shop prices',
+        description: 'For the shop while the price refresh job is paused. Fetches live prices only when they are stale and no shop refresh ran in the last 10 minutes; otherwise returns the current catalogue.',
+    }),
+    (0, public_decorator_1.Public)(),
+    (0, throttler_1.Throttle)({ default: { limit: 3, ttl: 60_000 } }),
+    (0, common_1.HttpCode)(200),
+    (0, common_1.Post)('catalog/refresh'),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], PublicCatalogController.prototype, "refreshCatalog", null);
 exports.PublicCatalogController = PublicCatalogController = __decorate([
     (0, swagger_1.ApiTags)('public'),
     (0, common_1.Controller)('public'),

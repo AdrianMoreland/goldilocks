@@ -29,6 +29,10 @@ export function corsDecision(
         siteOrigins.includes(requestOrigin) &&
         /^\/public(\/|$)/.test(path)
     )
-        return { origin: true, credentials: false, methods: ['GET', 'HEAD'] };
+        return {
+            origin: true,
+            credentials: false,
+            methods: ['GET', 'HEAD', 'POST'],
+        };
     return { origin: false, credentials: false };
 }

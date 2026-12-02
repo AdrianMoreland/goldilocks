@@ -2,10 +2,15 @@
 export const en = {
   /** Shown in place of a figure that is not available. */
   none: "–",
+  refreshPrices: {
+    action: "Refresh prices",
+    busy: "Refreshing…",
+    stillDelayed: "Still delayed. Please try again in a few minutes or call us.",
+  },
   ticker: {
     label: "Live metal prices",
     loading: "Loading live prices",
-    stale: "Prices delayed. Please call us for a live price.",
+    stale: "Prices delayed.",
     trend: (metal: string, direction: string) => `${metal}, last 24 hours: ${direction}`,
     up: "up",
     down: "down",
@@ -42,7 +47,7 @@ export const en = {
     },
     view: { label: "View", grid: "Grid", table: "Table" },
     table: { product: "Product", fineness: "Fineness", availability: "Availability", perGram: "€ per g", price: "Price", add: "Add to cart" },
-    stalePrices: "Prices are delayed, so adding to the cart is paused. Please call us for a live price.",
+    stalePrices: "Prices are delayed, so adding to the cart is paused. Refresh them, or call us for a live price.",
     ranges: {
       label: "Shop by range",
       "gold-coins": "Gold coins",

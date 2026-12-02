@@ -10,7 +10,7 @@ describe('corsDecision', () => {
         ).toEqual({ origin: true, credentials: true });
     });
 
-    it('lets the shop read /public without credentials', () => {
+    it('lets the shop use /public without credentials', () => {
         expect(
             corsDecision(
                 'https://shop.example.ie',
@@ -21,7 +21,7 @@ describe('corsDecision', () => {
         ).toEqual({
             origin: true,
             credentials: false,
-            methods: ['GET', 'HEAD'],
+            methods: ['GET', 'HEAD', 'POST'],
         });
     });
 

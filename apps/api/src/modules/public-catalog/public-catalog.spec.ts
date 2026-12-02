@@ -62,7 +62,12 @@ function spots(extra: Partial<SpotPrice> = {}): SpotPrice[] {
 
 describe('GET /public/catalog', () => {
     let app: INestApplication;
-    const marketData = { getPublicQuote: jest.fn() };
+    const marketData = { getPublicQuote: jest.fn(), refresh: jest.fn() };
+    const redis = {
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn().mockResolvedValue(undefined),
+        increment: jest.fn(),
+    };
     const liveStock = { productLevels: jest.fn().mockResolvedValue([]) };
     const intraday = { lastDay: jest.fn().mockResolvedValue(new Map()) };
 
@@ -97,13 +102,7 @@ describe('GET /public/catalog', () => {
                 { provide: LiveStockService, useValue: liveStock },
                 { provide: IntradaySpotService, useValue: intraday },
                 // No cache hit: every request builds from the source.
-                {
-                    provide: RedisService,
-                    useValue: {
-                        get: jest.fn().mockResolvedValue(null),
-                        set: jest.fn().mockResolvedValue(undefined),
-                    },
-                },
+                { provide: RedisService, useValue: redis },
                 PublicCatalogBuilder,
                 PublicCatalogStore,
                 PublicCatalogService,
@@ -270,5 +269,60 @@ describe('GET /public/catalog', () => {
         release(undefined);
         await Promise.all([a, b]);
         expect(marketData.getPublicQuote).toHaveBeenCalledTimes(1);
+    });
+
+    describe('POST /public/catalog/refresh', () => {
+        const old = new Date(NOW.getTime() - 60 * 60 * 1000).toISOString();
+        const post = () =>
+            request(app.getHttpServer() as Server).post(
+                '/public/catalog/refresh',
+            );
+
+        beforeEach(() => {
+            marketData.refresh.mockReset().mockResolvedValue({});
+            redis.increment.mockReset();
+            marketData.getPublicQuote.mockReset();
+        });
+
+        it('spends nothing when prices are fresh', async () => {
+            marketData.getPublicQuote.mockResolvedValue(quote());
+            const body = publicCatalogSchema.parse(
+                (await post().expect(200)).body,
+            );
+            expect(body.stale).toBe(false);
+            expect(redis.increment).not.toHaveBeenCalled();
+            expect(marketData.refresh).not.toHaveBeenCalled();
+        });
+
+        it('fetches live prices once when stale and the cooldown is free', async () => {
+            marketData.getPublicQuote
+                .mockResolvedValueOnce(
+                    quote({ snapshotAt: old, lastFetchAt: old }),
+                )
+                .mockResolvedValue(quote());
+            redis.increment.mockResolvedValue(1);
+            const body = publicCatalogSchema.parse(
+                (await post().expect(200)).body,
+            );
+            expect(marketData.refresh).toHaveBeenCalledTimes(1);
+            expect(body.stale).toBe(false);
+            expect(body.products[0].sellPrice).not.toBeNull();
+        });
+
+        it('does not fetch inside the cooldown or without Redis', async () => {
+            marketData.getPublicQuote.mockResolvedValue(
+                quote({ snapshotAt: old, lastFetchAt: old }),
+            );
+            redis.increment
+                .mockResolvedValueOnce(2)
+                .mockResolvedValueOnce(null);
+            // Called on the service: the route's own limit (3 a minute) is already spent by the tests above.
+            const service = app.get(PublicCatalogService);
+            const first = await service.refresh();
+            const second = await service.refresh();
+            expect(first.stale && second.stale).toBe(true);
+            expect(redis.increment).toHaveBeenCalledTimes(2);
+            expect(marketData.refresh).not.toHaveBeenCalled();
+        });
     });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import sample from "../data/catalog.sample.json";
-import { asStale, fetchCatalog, loadingCatalog, toCatalog, type PublicCatalog } from "./catalog";
+import { asStale, fetchCatalog, loadingCatalog, requestFreshPrices, toCatalog, type PublicCatalog } from "./catalog";
 
 const raw = sample as PublicCatalog;
 
@@ -59,6 +59,20 @@ describe("live catalogue", () => {
   it("rejects a response that breaks the contract or fails", async () => {
     await expect(fetchCatalog(respond({ ...live, products: [{ id: "x" }] }), "https://api.example.ie")).rejects.toThrow();
     await expect(fetchCatalog(respond(live, false), "https://api.example.ie")).rejects.toThrow("503");
+  });
+
+  it("asks for fresh prices with a POST and says whether they came back live", async () => {
+    const calls: [string, RequestInit | undefined][] = [];
+    const fetcher = (async (url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      return { ok: true, status: 200, json: async () => live };
+    }) as unknown as typeof fetch;
+    expect(await requestFreshPrices(fetcher, "https://api.example.ie")).toBe(!live.stale);
+    expect(calls[0]![0]).toBe("https://api.example.ie/public/catalog/refresh");
+    expect(calls[0]![1]!.method).toBe("POST");
+    expect(await requestFreshPrices(respond({ ...live, stale: true }), "https://api.example.ie")).toBe(false);
+    expect(await requestFreshPrices(respond(live, false), "https://api.example.ie")).toBe(false);
+    expect(await requestFreshPrices(respond(live), "")).toBe(false);
   });
 
   it("uses the recorded sample without an API URL", async () => {

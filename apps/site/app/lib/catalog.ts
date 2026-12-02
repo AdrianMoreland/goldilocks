@@ -156,6 +156,25 @@ async function refresh() {
   listeners.forEach((l) => l(shared!));
 }
 
+/**
+ * Asks the API for live prices (POST /public/catalog/refresh) while its price job is paused. The API spends vendor
+ * quota at most once per 10 minutes and only when prices are stale, so this is safe to press. Resolves true when the
+ * prices it returns are live.
+ */
+export async function requestFreshPrices(fetcher: typeof fetch = fetch, apiUrl: string = API_URL): Promise<boolean> {
+  if (!apiUrl) return false;
+  try {
+    const res = await fetcher(`${apiUrl}/public/catalog/refresh`, { method: "POST", headers: { Accept: "application/json" } });
+    if (!res.ok) return false;
+    shared = toCatalog(publicCatalogSchema.parse(await res.json()) as PublicCatalog);
+    lastGood = Date.now();
+    listeners.forEach((l) => l(shared!));
+    return shared.state !== "stale";
+  } catch {
+    return false;
+  }
+}
+
 function start() {
   if (timer || typeof window === "undefined") return;
   void refresh();
