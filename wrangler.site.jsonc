@@ -1,0 +1,11 @@
+{
+  // Public shop (apps/site): prerendered static pages, no server (ADR 0002).
+  // Build: VITE_API_URL=<api origin> pnpm --filter site build, then wrangler deploy --config wrangler.site.jsonc
+  "name": "merriongold-shop",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "apps/site/build/client",
+    "not_found_handling": "404-page"
+  },
+  "preview_urls": false
+}
