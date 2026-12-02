@@ -21,7 +21,7 @@ describe("navGroupsFor", () => {
     const groups = navGroupsFor({ isAdmin: true, can: adminCan, grouped: true, capabilities: withWorkbook })
     expect(groups.map((group) => group.label)).toEqual(["Navigation", "Stock & orders", "Admin"])
     expect(groups[0].items.map((item) => item.url)).toEqual(["/dashboard", "/analytics", "/knowledge", "/assistant", "/rules"])
-    expect(groups[1].items.map((item) => item.url)).toEqual(["/inventory", "/orders", "/import", "/customers", "/invoices"])
+    expect(groups[1].items.map((item) => item.url)).toEqual(["/inventory", "/orders", "/crm"])
     expect(groups[2].items.map((item) => item.url)).toEqual(["/admin", "/project"])
   })
 
@@ -33,13 +33,13 @@ describe("navGroupsFor", () => {
     expect(urls({ isAdmin: false, can: holding("SALES"), capabilities: withoutWorkbook })).toEqual(["/knowledge"])
   })
 
-  it("adds stocktake and customer orders for a manager, and nothing else", () => {
+  it("adds stocktake and CRM for a manager, and nothing else", () => {
     const access = { isAdmin: false, can: holding("MANAGER"), capabilities: withWorkbook }
     expect(navGroupsFor(access).map((group) => group.label)).toEqual(["Navigation", "Manager"])
-    expect(urls(access)).toEqual(["/dashboard", "/knowledge", "/stocktake", "/customer-orders"])
+    expect(urls(access)).toEqual(["/dashboard", "/knowledge", "/stocktake", "/crm"])
   })
 
-  it("gives an admin the whole admin group, trade sheets and the console included", () => {
+  it("gives an admin the whole admin group, CRM and the console included", () => {
     expect(urls({ isAdmin: true, can: adminCan, capabilities: withWorkbook })).toEqual([
       "/dashboard",
       "/analytics",
@@ -47,8 +47,7 @@ describe("navGroupsFor", () => {
       "/assistant",
       "/rules",
       "/stocktake",
-      "/customer-orders",
-      "/tradesheets",
+      "/crm",
       "/admin",
       "/project",
     ])
@@ -81,6 +80,25 @@ describe("navGroupsFor", () => {
     const noWorkbook = urls({ isAdmin: true, can: adminCan, capabilities: withoutWorkbook })
     expect(noWorkbook).not.toContain("/analytics")
     expect(noWorkbook).toContain("/assistant")
+  })
+
+  it("collapses the old CRM pages into one entry that any of their permissions opens", () => {
+    const only = (key: PermissionKey) => (k: PermissionKey) => k === key
+    for (const key of ["page.customers", "page.customer-orders", "page.invoices", "page.import", "page.tradesheets"] as PermissionKey[]) {
+      expect(urls({ isAdmin: false, can: only(key), capabilities: withoutWorkbook })).toEqual(["/crm"])
+      expect(urls({ isAdmin: false, can: only(key), grouped: true, capabilities: withoutWorkbook })).toEqual(["/crm"])
+    }
+    expect(urls({ isAdmin: false, can: only("page.orders"), capabilities: withoutWorkbook })).not.toContain("/crm")
+    const all = urls({ isAdmin: true, can: adminCan, grouped: true, capabilities: withWorkbook })
+    for (const old of ["/customers", "/invoices", "/customer-orders", "/import", "/tradesheets"]) expect(all).not.toContain(old)
+  })
+
+  it("keeps the old entries' words so search still finds CRM", () => {
+    const crm = navGroupsFor({ isAdmin: true, can: adminCan, grouped: true, capabilities: withWorkbook })
+      .flatMap((g) => g.items)
+      .find((i) => i.url === "/crm")
+    expect(crm?.title).toBe("CRM")
+    expect(crm?.keywords).toEqual(expect.arrayContaining(["customers", "invoices", "customer orders", "import", "trade sheets", "zoho"]))
   })
 
   it("lists each page once", () => {

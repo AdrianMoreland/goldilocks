@@ -4,14 +4,10 @@ import {
   ClipboardCheck,
   Workflow,
   Boxes,
-  Download,
-  Receipt,
-  Users,
-  FileSpreadsheet,
+  Contact,
   ListChecks,
   KanbanSquare,
   LayoutDashboard,
-  PackageCheck,
   ShieldCheck,
   Sparkles,
   type LucideIcon,
@@ -27,6 +23,8 @@ export interface NavItem {
   requires?: "pricingWorkbook"
   /** Hidden from anyone whose role does not hold this page permission (Roles & permissions; the API enforces the same). */
   page?: PermissionKey
+  /** Like `page`, but offered when the person holds any one of these. */
+  anyPage?: PermissionKey[]
   /** Hidden from admins, who already have this page in their own Stock & orders group. */
   hideForAdmin?: boolean
   /** Its route only exists with the preview features on, so the link only shows then too. */
@@ -104,16 +102,23 @@ const navGroups: NavGroup[] = [
 ]
 
 const stocktakeItem: NavItem = { title: "Stocktake", url: "/stocktake", icon: ClipboardCheck, page: "page.stocktake", keywords: ["stock count", "month end"] }
-const customerOrdersItem: NavItem = { title: "Customer orders", url: "/customer-orders", icon: PackageCheck, page: "page.customer-orders", keywords: ["orders"] }
-const tradesheetsItem: NavItem = { title: "Trade sheets", url: "/tradesheets", icon: FileSpreadsheet, page: "page.tradesheets", keywords: ["tradesheet", "import", "monthly"] }
+/** One entry for Customers, Customer orders, Invoices, Import and Trade sheets; each tab inside keeps its own permission. */
+const crmItem: NavItem = {
+  title: "CRM",
+  url: "/crm",
+  icon: Contact,
+  anyPage: ["page.customers", "page.customer-orders", "page.invoices", "page.import", "page.tradesheets"],
+  keywords: [
+    "customers", "customer", "client", "history", "customer orders", "orders", "invoices", "invoice", "zoho", "serial", "payment",
+    "import", "upload", "bc report", "review", "trade sheets", "tradesheet", "monthly",
+  ],
+}
 
 /** The redesign's stock and order pages. Admin only for now; the old pages stay for managers. */
 const stockOrdersItems: NavItem[] = [
   { title: "Inventory", url: "/inventory", icon: Boxes, page: "page.inventory", keywords: ["stock", "bars", "coins", "stocktake", "month end"] },
   { title: "Orders", url: "/orders", icon: ListChecks, page: "page.orders", keywords: ["customer orders", "allocate", "collect", "sheet updates"] },
-  { title: "Import", url: "/import", icon: Download, page: "page.import", keywords: ["tradesheet", "import", "upload", "bc report", "review"] },
-  { title: "Customers", url: "/customers", icon: Users, page: "page.customers", keywords: ["customer", "client", "history"] },
-  { title: "Invoices", url: "/invoices", icon: Receipt, page: "page.invoices", keywords: ["invoice", "zoho", "serial", "payment"] },
+  crmItem,
 ]
 
 const adminItems: NavItem[] = [
@@ -129,16 +134,18 @@ export function navGroupsFor({ isAdmin, can, grouped, capabilities }: NavAccess)
   const offered = (item: NavItem) =>
     (!item.requires || capabilities[item.requires]) &&
     (!item.page || can(item.page)) &&
+    (!item.anyPage || item.anyPage.some(can)) &&
     !(item.hideForAdmin && isAdmin) &&
     (!item.preview || features.redesign)
   const visible = navGroups
     .map((group) => ({ ...group, items: group.items.filter(offered) }))
     .filter((group) => group.items.length > 0)
   const extra = (label: string, items: NavItem[]): NavGroup[] => {
-    const shown = items.filter((item) => !item.page || can(item.page))
+    const shown = items.filter((item) => (!item.page || can(item.page)) && (!item.anyPage || item.anyPage.some(can)))
     return shown.length > 0 ? [{ label, items: shown }] : []
   }
-  const stocktakeAndOrders = [stocktakeItem, customerOrdersItem, tradesheetsItem]
+  // With the grouped redesign CRM sits in Stock & orders; otherwise it joins Stocktake.
+  const stocktakeAndOrders = grouped ? [stocktakeItem] : [stocktakeItem, crmItem]
   if (isAdmin && grouped) {
     return [...visible, ...extra("Stock & orders", stockOrdersItems), { label: "Admin", items: adminItems }]
   }
