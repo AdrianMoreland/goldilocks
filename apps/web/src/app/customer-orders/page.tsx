@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom"
 import { Fragment, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -18,7 +19,6 @@ import {
 } from "@goldilocks/shared-types"
 import { useCustomerOrdersApi } from "@/api/customer-orders.api"
 import { queryKeys } from "@/lib/query-keys"
-import { BaseLayout } from "@/components/layouts/base-layout"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,7 +35,7 @@ const select = "border-input bg-background h-9 rounded-md border px-2 text-sm"
  * the sale; this tracks custody. Collection is a status plus a log of where each claim came from (tradesheet,
  * Zoho or signed invoice, BC). Nothing here decides the paid-but-not-collected policy.
  */
-export default function CustomerOrdersPage() {
+export function CustomerOrdersContent() {
     const api = useCustomerOrdersApi()
     const qc = useQueryClient()
     const { data, isLoading } = useQuery({ queryKey: queryKeys.customerOrders.list, queryFn: api.list })
@@ -48,7 +48,9 @@ export default function CustomerOrdersPage() {
     // "OPEN" = every status except COLLECTED, so TO_ORDER (paid, not yet ordered from the supplier) shows by default.
     const [status, setStatus] = useState<CustomerOrderStatus | "ALL" | "OPEN">("OPEN")
     const [branch, setBranch] = useState("all")
-    const [q, setQ] = useState("")
+    // A link from a customer or invoice can pre-fill the search through router state, so a name never reaches the address bar.
+    const handedOver = (useLocation().state as { q?: string } | null)?.q
+    const [q, setQ] = useState(typeof handedOver === "string" ? handedOver : "")
     const [openId, setOpenId] = useState<number | null>(null)
     // The redesign keeps adding, pasting and the tradesheet check out of the page body, in dialogs.
     const [dialog, setDialog] = useState<"add" | "paste" | "sheet" | null>(null)
@@ -71,7 +73,6 @@ export default function CustomerOrdersPage() {
     }, [data, status, branch, q])
 
     return (
-        <BaseLayout title="Customer orders" description="Goods held for customers, from ordered to collected">
             <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
                 <div className="flex flex-wrap items-center gap-3">
                     <Input className="max-w-xs" placeholder="Search client, product, reference" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -219,7 +220,6 @@ export default function CustomerOrdersPage() {
                     </>
                 )}
             </div>
-        </BaseLayout>
     )
 }
 
