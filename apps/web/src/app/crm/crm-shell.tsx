@@ -1,14 +1,13 @@
-import { Link, useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { ArrowLeft, Boxes, Download, ListChecks, type LucideIcon } from "lucide-react"
 import type { PermissionKey } from "@goldilocks/shared-types"
 import { useMyPermissions } from "@/api/permissions.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
-import { CountTabs } from "@/components/ui/count-tabs"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { features } from "@/config/features"
-import { importEntry, visibleCrmTabs, visibleImportTabs, type CrmTab } from "./crm-tabs"
+import { cn } from "@/lib/utils"
+import { importEntry, visibleCrmTabs, type CrmTab } from "./crm-tabs"
 
 export interface CrossLink {
     label: string
@@ -40,26 +39,41 @@ export function CrossLinks({ links }: { links: CrossLink[] }) {
     )
 }
 
-/** Underline tabs from md up; a full-width segmented control below it. Both are plain links to the tab's own address. */
+/** Underline tabs from md up; a full-width segmented control below it. Both are real links, so a tab opens in a new browser tab too. */
 function SectionTabs<Id extends string>({ tabs, active, label }: { tabs: CrmTab<Id>[]; active: Id; label: string }) {
-    const navigate = useNavigate()
-    const go = (id: string) => {
-        const tab = tabs.find((t) => t.id === id)
-        if (tab) navigate(tab.path)
-    }
     return (
-        <>
-            <CountTabs className="hidden md:block" aria-label={label} value={active} onValueChange={go} items={tabs.map((t) => ({ value: t.id, label: t.label }))} />
-            <Tabs className="md:hidden" value={active} onValueChange={go}>
-                <TabsList aria-label={label} className="w-full">
-                    {tabs.map((t) => (
-                        <TabsTrigger key={t.id} value={t.id} className="flex-1 px-1 text-xs">
-                            {t.label}
-                        </TabsTrigger>
-                    ))}
-                </TabsList>
-            </Tabs>
-        </>
+        <nav aria-label={label}>
+            <div className="border-border hidden gap-1 border-b md:flex">
+                {tabs.map((t) => (
+                    <Link
+                        key={t.id}
+                        to={t.path}
+                        aria-current={t.id === active ? "page" : undefined}
+                        className={cn(
+                            "-mb-px border-b-2 px-3.5 py-2.5 text-sm font-medium whitespace-nowrap transition-colors",
+                            t.id === active ? "border-primary text-foreground" : "text-muted-foreground hover:text-foreground border-transparent",
+                        )}
+                    >
+                        {t.label}
+                    </Link>
+                ))}
+            </div>
+            <div className="bg-muted flex w-full rounded-lg p-1 md:hidden">
+                {tabs.map((t) => (
+                    <Link
+                        key={t.id}
+                        to={t.path}
+                        aria-current={t.id === active ? "page" : undefined}
+                        className={cn(
+                            "flex-1 rounded-md px-1 py-1.5 text-center text-xs font-medium whitespace-nowrap transition-colors",
+                            t.id === active ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                        )}
+                    >
+                        {t.label}
+                    </Link>
+                ))}
+            </div>
+        </nav>
     )
 }
 
@@ -96,10 +110,11 @@ export function CrmShell({ active, children }: { active: string; children: React
     )
 }
 
-/** The import area behind the CRM header button: Import and Trade sheets, with a way back. */
-export function CrmImportShell({ active, children }: { active: string; children: React.ReactNode }) {
-    const { can } = useMyPermissions()
-    const tabs = visibleImportTabs(can)
+/**
+ * The import area behind the CRM header button, with a way back. No tab row of its own: the import hub already has its
+ * sub-tabs (the trade sheet upload is the first). Someone with only the trade sheet permission lands on that upload alone.
+ */
+export function CrmImportShell({ children }: { children: React.ReactNode }) {
     return (
         <BaseLayout
             title="Import"
@@ -112,9 +127,6 @@ export function CrmImportShell({ active, children }: { active: string; children:
                 </Button>
             )}
         >
-            <div className="space-y-4 px-4 lg:px-6">
-                <SectionTabs tabs={tabs} active={active} label="Import sections" />
-            </div>
             {children}
         </BaseLayout>
     )

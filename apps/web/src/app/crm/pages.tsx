@@ -35,7 +35,7 @@ export function CrmInvoicesTab() {
 
 export function CrmImportPage() {
     return (
-        <CrmImportShell active="import">
+        <CrmImportShell>
             <div className="px-4 lg:px-6">
                 <ImportHubContent />
             </div>
@@ -45,7 +45,7 @@ export function CrmImportPage() {
 
 export function CrmTradesheetsPage() {
     return (
-        <CrmImportShell active="tradesheets">
+        <CrmImportShell>
             <div className="px-4 lg:px-6">
                 <TradesheetsPage embedded />
             </div>
