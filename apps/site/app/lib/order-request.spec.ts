@@ -44,6 +44,18 @@ describe("order request storage", () => {
     saveOrderRequest(request, storage);
     expect(loadOrderRequest(storage)).toEqual(request);
   });
+  it("does not throw when storage is blocked", () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("SecurityError");
+      },
+    };
+    expect(saveOrderRequest(request, blocked)).toBe(false);
+    expect(loadOrderRequest(blocked)).toBeNull();
+  });
   it("returns null for nothing stored or damaged data", () => {
     const storage = memory();
     expect(loadOrderRequest(storage)).toBeNull();

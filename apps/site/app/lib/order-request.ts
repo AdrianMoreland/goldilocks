@@ -46,13 +46,22 @@ export type OrderRequest = z.infer<typeof requestSchema>;
 
 export const ORDER_REQUEST_KEY = "mg-order-request-v1";
 
-export function saveOrderRequest(request: OrderRequest, storage: Pick<Storage, "setItem"> = window.sessionStorage) {
-  storage.setItem(ORDER_REQUEST_KEY, JSON.stringify(request));
+// Reading window.sessionStorage itself throws when storage is blocked, so it is only touched inside the try blocks below.
+const session = () => window.sessionStorage;
+
+/** Returns false when the request could not be stored (storage blocked or full). Never throws. */
+export function saveOrderRequest(request: OrderRequest, storage?: Pick<Storage, "setItem">): boolean {
+  try {
+    (storage ?? session()).setItem(ORDER_REQUEST_KEY, JSON.stringify(request));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function loadOrderRequest(storage: Pick<Storage, "getItem"> = window.sessionStorage): OrderRequest | null {
+export function loadOrderRequest(storage?: Pick<Storage, "getItem">): OrderRequest | null {
   try {
-    const raw = storage.getItem(ORDER_REQUEST_KEY);
+    const raw = (storage ?? session()).getItem(ORDER_REQUEST_KEY);
     if (!raw) return null;
     const parsed = requestSchema.safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : null;

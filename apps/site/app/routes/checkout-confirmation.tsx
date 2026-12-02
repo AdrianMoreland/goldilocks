@@ -64,7 +64,7 @@ export default function CheckoutConfirmation() {
         <p className="text-muted-foreground mt-2">{en.confirmation.thanksHint}</p>
         {request.placedWhileClosed && <p className="bg-warning text-warning-text mt-4 rounded-md border px-4 py-3 text-sm">{en.confirmation.placedClosed}</p>}
 
-        <div className="bg-card mt-8 rounded-xl border p-6">
+        <div className="bg-card mt-8 rounded-lg border p-6">
           <p className="text-muted-foreground text-sm">{en.confirmation.reference}</p>
           <p className="mt-1 font-mono text-3xl font-semibold tracking-wider" data-testid="reference">
             {request.reference}
@@ -73,7 +73,7 @@ export default function CheckoutConfirmation() {
         </div>
 
         <div className="mt-6 grid gap-6 md:grid-cols-2">
-          <section className="bg-card rounded-xl border p-6" aria-labelledby="items-title">
+          <section className="bg-card rounded-lg border p-6" aria-labelledby="items-title">
             <h2 id="items-title" className="font-heading text-xl">
               {en.confirmation.items}
             </h2>
@@ -96,7 +96,7 @@ export default function CheckoutConfirmation() {
           </section>
 
           <div className="flex flex-col gap-6">
-            <section className="bg-card rounded-xl border p-6" aria-labelledby="collection-title">
+            <section className="bg-card rounded-lg border p-6" aria-labelledby="collection-title">
               <h2 id="collection-title" className="font-heading text-xl">
                 {en.confirmation.collectionTitle}
               </h2>
@@ -107,7 +107,7 @@ export default function CheckoutConfirmation() {
               <p className="text-muted-foreground mt-3 text-sm">{en.confirmation.estimatedNote}</p>
             </section>
 
-            <section className="bg-card rounded-xl border p-6" aria-labelledby="bank-title">
+            <section className="bg-card rounded-lg border p-6" aria-labelledby="bank-title">
               <h2 id="bank-title" className="font-heading text-xl">
                 {en.confirmation.bankTitle}
               </h2>
@@ -122,14 +122,14 @@ export default function CheckoutConfirmation() {
           </div>
         </div>
 
-        <section className="bg-card mt-6 rounded-xl border p-6" aria-labelledby="steps-title">
+        <section className="bg-card mt-6 rounded-lg border p-6" aria-labelledby="steps-title">
           <h2 id="steps-title" className="font-heading text-xl">
             {en.confirmation.stepsTitle}
           </h2>
           <ol className="mt-4 flex flex-col gap-3">
             {en.confirmation.steps.map((step, i) => (
               <li key={step} className="flex gap-3">
-                <span aria-hidden="true" className="bg-foreground text-background flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
+                <span aria-hidden="true" className="bg-primary text-primary-foreground flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
                   {i + 1}
                 </span>
                 <span className="pt-0.5">{step}</span>

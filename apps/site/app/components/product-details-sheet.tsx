@@ -37,14 +37,14 @@ export function ProductDetailsSheet({ product, catalog, onClose }: ProductDetail
               <SheetDescription>{en.product.detailsTitle}</SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-6 px-4 pb-6">
-              <ProductImage src={product.imageUrl} alt={product.name} className="h-56 rounded-md" />
+              <ProductImage src={product.imageUrl} alt={product.name} className="h-56 rounded-lg border p-4" />
               <section aria-labelledby="breakdown-title">
                 <h3 id="breakdown-title" className="mb-1 text-sm font-semibold">
                   {en.product.breakdown}
                 </h3>
                 <dl>
                   <Row label={en.product.sellPrice}>{product.sellPrice !== null ? formatEuro(product.sellPrice) : en.product.priceUnavailable}</Row>
-                  <Row label={en.product.pricePerGram}>{product.pricePerGram !== null ? formatEuroCents(product.pricePerGram) : "–"}</Row>
+                  <Row label={en.product.pricePerGram}>{product.pricePerGram !== null ? formatEuroCents(product.pricePerGram) : en.none}</Row>
                   {spot && product.sellPrice !== null && <Row label={en.product.spot(metalLabel)}>{formatEuroCents(spot.price)}</Row>}
                 </dl>
                 {product.sellPrice !== null && (
@@ -61,7 +61,7 @@ export function ProductDetailsSheet({ product, catalog, onClose }: ProductDetail
                   <Row label={en.product.metal}>{metalLabel}</Row>
                   <Row label={en.product.type}>{en.filters.types[product.type].replace(/s$/, "")}</Row>
                   <Row label={en.product.weight}>{formatWeight(product.weightGrams)}</Row>
-                  {product.purity && <Row label="Fineness">{product.purity}</Row>}
+                  {product.purity && <Row label={en.product.fineness}>{product.purity}</Row>}
                   {product.mint && <Row label={en.product.mint}>{product.mint}</Row>}
                   <Row label={en.product.sku}>{product.sku}</Row>
                 </dl>

@@ -13,7 +13,7 @@ export interface PriceTickerProps {
 /** A one-line strip of live metal prices above the header. Every move carries a sign as well as a position, never colour alone. */
 export function PriceTicker({ prices, state = "live" }: PriceTickerProps) {
   return (
-    <div role="region" aria-label={en.ticker.label} className="bg-foreground text-background flex flex-wrap items-center gap-x-6 gap-y-1 px-6 py-2 text-xs font-medium tabular-nums print:hidden">
+    <div role="region" aria-label={en.ticker.label} className="bg-inverse text-inverse-foreground flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1.5 text-xs font-medium tabular-nums sm:px-6 lg:px-8 print:hidden">
       {state === "stale" ? (
         <span>{en.ticker.stale}</span>
       ) : prices === null ? (
@@ -21,7 +21,7 @@ export function PriceTicker({ prices, state = "live" }: PriceTickerProps) {
       ) : (
         prices.map((p) => (
           <Link key={p.metal} to={`/prices/${p.metal}/`} className="hover:underline">
-            <span className="text-[#d9b46f]">{p.label}</span> {p.metal === "silver" ? formatEuroCents(p.price) : formatEuro(p.price)} {formatSignedPercent(p.changePercent)}
+            <span>{p.label}</span> {p.metal === "silver" ? formatEuroCents(p.price) : formatEuro(p.price)} {formatSignedPercent(p.changePercent)}
           </Link>
         ))
       )}

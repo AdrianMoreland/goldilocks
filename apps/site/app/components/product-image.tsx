@@ -1,10 +1,13 @@
 import { en } from "../i18n/en";
 
-/** A product picture, or the muted placeholder when there is no image for it yet. */
+/**
+ * A product picture straight on its surface (the photos are cut out), or a muted placeholder when there is none yet.
+ * The width and height reserve a square box so the layout does not shift while the picture loads.
+ */
 export function ProductImage({ src, alt, className = "" }: { src?: string; alt: string; className?: string }) {
   return (
-    <div className={`bg-muted text-muted-foreground flex items-center justify-center overflow-hidden text-sm ${className}`}>
-      {src ? <img src={src} alt={alt} className="h-full w-full object-contain p-4" loading="lazy" /> : <span aria-hidden="true">{en.product.image}</span>}
+    <div className={`text-muted-foreground flex items-center justify-center overflow-hidden text-sm ${src ? "" : "bg-muted"} ${className}`}>
+      {src ? <img src={src} alt={alt} width={400} height={400} className="aspect-square h-full w-auto max-w-full object-contain" loading="lazy" decoding="async" /> : <span aria-hidden="true">{en.product.image}</span>}
     </div>
   );
 }

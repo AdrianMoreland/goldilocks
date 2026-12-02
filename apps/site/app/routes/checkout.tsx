@@ -111,7 +111,7 @@ export default function Checkout() {
 
         <form noValidate onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
           <div className="flex flex-col gap-8">
-            <section className="bg-card flex flex-col gap-4 rounded-xl border p-5">
+            <section className="bg-card flex flex-col gap-4 rounded-lg border p-5">
               <h2 className="font-heading text-xl">{en.checkout.yourDetails}</h2>
               <Field id="name" label={en.checkout.name} error={errors.name}>
                 <Input id="name" autoComplete="name" value={form.name ?? ""} onChange={(e) => set("name", e.target.value)} {...invalid("name")} />
@@ -126,14 +126,14 @@ export default function Checkout() {
               </div>
             </section>
 
-            <fieldset className="bg-card flex flex-col gap-3 rounded-xl border p-5" aria-describedby="branch-hint">
+            <fieldset className="bg-card flex flex-col gap-3 rounded-lg border p-5" aria-describedby="branch-hint">
               <legend className="font-heading px-1 text-xl">{en.checkout.collection}</legend>
               <p id="branch-hint" className="text-muted-foreground text-sm">
                 {en.checkout.collectionHint}
               </p>
               <div role="radiogroup" aria-label={en.checkout.branch} className="grid gap-3 sm:grid-cols-2">
                 {BRANCHES.map((b) => (
-                  <label key={b.id} className={`flex cursor-pointer flex-col gap-1 rounded-md border p-4 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/50 ${form.branch === b.id ? "border-gold bg-secondary" : ""}`}>
+                  <label key={b.id} className={`flex cursor-pointer flex-col gap-1 rounded-md border p-4 has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/50 ${form.branch === b.id ? "border-gold bg-secondary ring-1 ring-gold" : "hover:bg-accent/50"}`}>
                     <span className="flex items-center gap-2 font-medium">
                       <input type="radio" name="branch" value={b.id} checked={form.branch === b.id} onChange={() => set("branch", b.id)} className="accent-[var(--gold)]" />
                       {b.name}
@@ -146,9 +146,9 @@ export default function Checkout() {
               {estimate && <p className="text-sm font-medium">{en.checkout.estimate(formatLongDate(estimate))}</p>}
             </fieldset>
 
-            <section className="bg-card flex flex-col gap-3 rounded-xl border p-5">
+            <section className="bg-card flex flex-col gap-3 rounded-lg border p-5">
               <Field id="notes" label={en.checkout.notes} error={errors.notes}>
-                <textarea id="notes" rows={3} value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} {...invalid("notes")} className="border-input bg-background focus-visible:ring-ring/50 min-h-20 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-4 focus-visible:outline-hidden" />
+                <textarea id="notes" rows={3} value={form.notes ?? ""} onChange={(e) => set("notes", e.target.value)} {...invalid("notes")} className="border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-20 w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-4 focus-visible:outline-hidden" />
               </Field>
               <p className="text-muted-foreground -mt-1 text-xs">{en.checkout.notesHint}</p>
               <div className="flex flex-col gap-1.5">
@@ -157,7 +157,7 @@ export default function Checkout() {
                   <Label htmlFor="terms" className="font-normal leading-snug">
                     <span>
                       {en.checkout.terms}{" "}
-                      <Link to="/terms-and-conditions/" className="underline">
+                      <Link to="/terms-and-conditions/" className="text-gold-text underline underline-offset-4">
                         {en.checkout.termsLink}
                       </Link>
                     </span>
@@ -172,7 +172,7 @@ export default function Checkout() {
             </section>
           </div>
 
-          <aside className="bg-card h-fit rounded-xl border p-5 lg:sticky lg:top-6" aria-label={en.checkout.summary}>
+          <aside className="bg-card h-fit rounded-lg border p-5 lg:sticky lg:top-6" aria-label={en.checkout.summary}>
             <h2 className="font-heading text-xl">{en.checkout.summary}</h2>
             <ul className="mt-4 flex flex-col gap-3">
               {priced.lines.map(({ line, lineTotal }) => (
@@ -180,13 +180,13 @@ export default function Checkout() {
                   <span>
                     {line.quantity} × {line.name}
                   </span>
-                  <span className="font-medium tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : "–"}</span>
+                  <span className="font-medium tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</span>
                 </li>
               ))}
             </ul>
             <div className="mt-4 flex items-baseline justify-between border-t pt-4">
               <span className="text-sm font-semibold">{en.cart.total}</span>
-              <span className="text-price-text text-xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : "–"}</span>
+              <span className="text-price-text text-xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</span>
             </div>
             <p className="text-muted-foreground mt-2 text-sm">{en.cart.notice}</p>
             {!canPlace && (
@@ -202,7 +202,7 @@ export default function Checkout() {
             <Button type="submit" className="mt-5 w-full" disabled={!canPlace}>
               {en.checkout.place}
             </Button>
-            <Button asChild variant="link" className="mt-1 w-full">
+            <Button asChild variant="link" className="text-gold-text mt-1 w-full underline decoration-1 underline-offset-4">
               <Link to="/cart">{en.checkout.editCart}</Link>
             </Button>
           </aside>

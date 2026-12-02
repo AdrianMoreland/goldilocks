@@ -45,9 +45,9 @@ export function ProductRow({ product, onAddToCart, onDetails }: ProductRowProps)
       <Button type="button" size="sm" disabled={!canBuy} onClick={() => onAddToCart?.(product, quantity)}>
         {en.product.addToCart}
       </Button>
-      <Button type="button" variant="link" size="sm" onClick={() => onDetails?.(product)}>
+      <Button type="button" variant="link" size="sm" className="text-gold-text underline decoration-1 underline-offset-4" onClick={() => onDetails?.(product)}>
         {en.product.details}
-        <span className="sr-only"> for {product.name}</span>
+        <span className="sr-only">{en.product.detailsFor(product.name)}</span>
       </Button>
     </div>
   );

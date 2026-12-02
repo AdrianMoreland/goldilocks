@@ -47,14 +47,17 @@ export interface PricedCart {
   total: number | null;
 }
 
+/** Money is held to the cent, so sums of many lines never drift by a floating-point fraction. */
+const toCents = (value: number) => Math.round(value * 100) / 100;
+
 export function priceCart(lines: CartLine[], products: StoreProduct[]): PricedCart {
   const byId = new Map(products.map((p) => [p.id, p]));
   const priced = lines.map((line): PricedLine => {
     const product = byId.get(line.productId);
     const unitPrice = product?.availability === "unavailable" ? null : (product?.sellPrice ?? null);
-    return { line, product, unitPrice, lineTotal: unitPrice === null ? null : unitPrice * line.quantity };
+    return { line, product, unitPrice, lineTotal: unitPrice === null ? null : toCents(unitPrice * line.quantity) };
   });
-  const total = priced.length > 0 && priced.every((p) => p.lineTotal !== null) ? priced.reduce((sum, p) => sum + (p.lineTotal ?? 0), 0) : null;
+  const total = priced.length > 0 && priced.every((p) => p.lineTotal !== null) ? toCents(priced.reduce((sum, p) => sum + (p.lineTotal ?? 0), 0)) : null;
   return { lines: priced, total };
 }
 

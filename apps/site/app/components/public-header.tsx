@@ -4,6 +4,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@gol
 
 import { COMPANY } from "../config/company";
 import { en } from "../i18n/en";
+import { ThemeToggle } from "./theme-toggle";
 
 export const NAV_ITEMS = [
   { to: "/buy/", label: "Buy" },
@@ -14,18 +15,36 @@ export const NAV_ITEMS = [
   { to: "/locations/", label: "Branches" },
 ] as const;
 
+/** The coin emblem: a milled gold edge around a plain field with an engraved ring. */
+function CoinEmblem({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+      <defs>
+        <radialGradient id="mg-coin" cx="35%" cy="30%" r="75%">
+          <stop offset="0" stopColor="#f3d58f" />
+          <stop offset="0.55" stopColor="#c99a48" />
+          <stop offset="1" stopColor="#8a6328" />
+        </radialGradient>
+      </defs>
+      <circle cx="16" cy="16" r="15.5" fill="url(#mg-coin)" />
+      <circle cx="16" cy="16" r="14" fill="none" stroke="#6e4f1f" strokeWidth="1.6" strokeDasharray="0.9 0.9" />
+      <circle cx="16" cy="16" r="11.2" fill="none" stroke="#7a5822" strokeWidth="0.8" />
+      <circle cx="16" cy="16" r="8.4" fill="none" stroke="#f6e2ad" strokeOpacity="0.7" strokeWidth="0.6" />
+      <circle cx="16" cy="16" r="5.6" fill="none" stroke="#7a5822" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
 export function Logo() {
   return (
-    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label={`${COMPANY.name}, home`}>
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-        <circle cx="13" cy="13" r="11" fill="none" stroke="var(--gold)" strokeWidth="3" />
-      </svg>
-      <span className="font-heading text-sm tracking-[0.15em] whitespace-nowrap sm:text-lg sm:tracking-[0.25em]">MERRION GOLD</span>
+    <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${COMPANY.name}, home`}>
+      <CoinEmblem />
+      <span className="text-sm font-semibold tracking-[0.18em] whitespace-nowrap sm:text-lg sm:tracking-[0.22em]">MERRION GOLD</span>
     </Link>
   );
 }
 
-const linkClass = ({ isActive }: { isActive: boolean }) => `text-[0.9375rem] font-medium hover:underline ${isActive ? "underline underline-offset-8" : ""}`;
+const linkClass = ({ isActive }: { isActive: boolean }) => `text-[0.9375rem] font-medium hover:text-gold-text ${isActive ? "text-gold-text" : ""}`;
 
 export interface PublicHeaderProps {
   /** Items in the cart. */
@@ -35,7 +54,7 @@ export interface PublicHeaderProps {
 /** The site header: logo, the six sections, the phone number and the cart. Collapses into a sheet on a phone. */
 export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
   return (
-    <header className="bg-background flex items-center gap-3 border-b px-4 py-4 sm:gap-6 sm:px-6 print:hidden">
+    <header className="bg-background flex items-center gap-3 border-b px-4 py-4 sm:gap-6 sm:px-6 lg:px-8 print:hidden">
       <Logo />
       <nav aria-label="Main" className="hidden items-center gap-7 md:flex">
         {NAV_ITEMS.map((item) => (
@@ -44,13 +63,14 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
           </NavLink>
         ))}
       </nav>
-      <div className="ml-auto flex items-center gap-4">
+      <div className="ml-auto flex items-center gap-2 sm:gap-4">
         <a href={`tel:${COMPANY.phone.tel}`} className="text-muted-foreground hidden text-sm hover:underline lg:inline">
           {COMPANY.phone.display}
         </a>
         <a href={COMPANY.whatsapp.href} className="text-muted-foreground hidden text-sm hover:underline xl:inline">
           {en.header.whatsapp}
         </a>
+        <ThemeToggle />
         <Button asChild size="sm">
           <Link to="/cart/" aria-label={en.header.cartLabel(cartCount)}>
             {en.header.cart(cartCount)}

@@ -35,18 +35,18 @@ export default function Cart() {
           </div>
         ) : (
           <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
-            <ul className="bg-card divide-y rounded-xl border" aria-label={en.cart.title}>
+            <ul className="bg-card divide-y rounded-lg border" aria-label={en.cart.title}>
               {priced.lines.map(({ line, product, unitPrice, lineTotal }) => (
                 <li key={line.productId} className="flex flex-wrap items-center gap-4 p-4">
-                  <ProductImage src={product?.imageUrl} alt="" className="size-20 shrink-0 rounded-md text-xs [&_img]:p-1" />
+                  <ProductImage src={product?.imageUrl} alt="" className="size-20 shrink-0 rounded-md text-xs" />
                   <div className="min-w-40 flex-1">
-                    <Link to={`/buy`} className="font-medium hover:underline">
+                    <Link to={`/buy?product=${encodeURIComponent(line.slug)}`} className="hover:text-gold-text font-semibold underline-offset-4 hover:underline">
                       {line.name}
                     </Link>
-                    <p className="text-muted-foreground text-sm tabular-nums">{unitPrice !== null ? `${formatEuro(unitPrice)} each` : en.cart.unavailableLine}</p>
+                    <p className="text-muted-foreground text-sm tabular-nums">{unitPrice !== null ? en.cart.each(formatEuro(unitPrice)) : en.cart.unavailableLine}</p>
                   </div>
                   <QuantityStepper value={line.quantity} onChange={(q) => cart.setQuantity(line.productId, q)} label={en.product.quantityOf(line.name)} />
-                  <p className="w-24 text-right font-semibold tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : "–"}</p>
+                  <p className="w-24 text-right font-semibold tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</p>
                   <Button type="button" variant="ghost" size="sm" aria-label={en.cart.remove(line.name)} onClick={() => cart.remove(line.productId)}>
                     {en.cart.removeButton}
                   </Button>
@@ -54,10 +54,10 @@ export default function Cart() {
               ))}
             </ul>
 
-            <aside className="bg-card h-fit rounded-xl border p-5" aria-label={en.cart.total}>
+            <aside className="bg-card h-fit rounded-lg border p-5" aria-label={en.cart.total}>
               <div className="flex items-baseline justify-between gap-4">
                 <p className="text-sm font-semibold">{en.cart.total}</p>
-                <p className="text-price-text text-2xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : "–"}</p>
+                <p className="text-price-text text-2xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</p>
               </div>
               <p className="text-muted-foreground mt-3 text-sm">{en.cart.notice}</p>
               {blocked && (
@@ -68,7 +68,7 @@ export default function Cart() {
               <Button asChild={!blocked} className="mt-5 w-full" disabled={blocked}>
                 {blocked ? <span>{en.cart.checkout}</span> : <Link to="/checkout">{en.cart.checkout}</Link>}
               </Button>
-              <Button asChild variant="link" className="mt-1 w-full">
+              <Button asChild variant="link" className="text-gold-text mt-1 w-full underline decoration-1 underline-offset-4">
                 <Link to="/buy">{en.cart.continueShopping}</Link>
               </Button>
             </aside>

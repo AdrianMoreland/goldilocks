@@ -109,3 +109,12 @@ describe("cart store", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("priceCart rounding", () => {
+  it("rounds line totals and the total to the cent", () => {
+    const lines = addLine(addLine([], product("1", 0.1), 3), product("2", 0.2), 1);
+    const priced = priceCart(lines, [product("1", 0.1), product("2", 0.2)]);
+    expect(priced.lines.map((l) => l.lineTotal)).toEqual([0.3, 0.2]);
+    expect(priced.total).toBe(0.5);
+  });
+});

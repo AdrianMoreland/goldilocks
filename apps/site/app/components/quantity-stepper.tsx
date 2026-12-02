@@ -38,7 +38,7 @@ export function QuantityStepper({ value, onChange, min = 1, max = 99, label = "Q
         onChange={(event) => setText(event.target.value.replace(/[^\d]/g, ""))}
         onBlur={commit}
         onKeyDown={(event) => event.key === "Enter" && commit()}
-        className="h-8 w-12 px-1 text-center tabular-nums"
+        className="bg-background dark:bg-background h-8 w-12 px-1 text-center tabular-nums"
       />
       <Button type="button" variant="outline" size="sm" aria-label="Increase quantity" disabled={disabled || value >= max} onClick={() => onChange(clamp(value + 1))}>
         +

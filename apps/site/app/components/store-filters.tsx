@@ -68,20 +68,20 @@ function RangeFilter({ title, bounds, value, onCommit, format, thumbLabels, step
 export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f" }: StoreFiltersProps) {
   const count = activeFilterCount(value);
   return (
-    <div className="bg-card flex w-full flex-col gap-4 rounded-xl border p-4">
+    <div className="bg-card flex w-full flex-col gap-4 rounded-lg border p-4">
       <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{en.filters.title}</p>
       <CheckGroup legend={en.filters.metal} items={METALS} selected={value.metals} label={(m) => en.filters.metals[m]} idPrefix={`${idPrefix}-metal`} onToggle={(m, on) => onChange({ ...value, metals: toggle(value.metals, m, on) })} />
       <Separator />
       <CheckGroup legend={en.filters.type} items={PRODUCT_TYPES} selected={value.types} label={(t) => en.filters.types[t]} idPrefix={`${idPrefix}-type`} onToggle={(t, on) => onChange({ ...value, types: toggle(value.types, t, on) })} />
       <Separator />
-      <RangeFilter title={en.filters.weight} bounds={bounds.weight} value={value.weight} format={formatWeight} step={1} thumbLabels={[en.filters.minWeight, en.filters.maxWeight]} onCommit={(weight) => onChange({ ...value, weight })} />
-      <Separator />
       <RangeFilter title={en.filters.price} bounds={bounds.price} value={value.price} format={formatEuro} step={10} thumbLabels={[en.filters.minPrice, en.filters.maxPrice]} onCommit={(price) => onChange({ ...value, price })} />
+      <Separator />
+      <RangeFilter title={en.filters.weight} bounds={bounds.weight} value={value.weight} format={formatWeight} step={1} thumbLabels={[en.filters.minWeight, en.filters.maxWeight]} onCommit={(weight) => onChange({ ...value, weight })} />
       <Separator />
       <CheckGroup legend={en.filters.mint} items={mints} selected={value.mints} label={(m) => m} idPrefix={`${idPrefix}-mint`} onToggle={(m, on) => onChange({ ...value, mints: toggle(value.mints, m, on) })} />
       <Separator />
       <CheckGroup legend={en.filters.availability} items={AVAILABILITIES} selected={value.availability} label={(a) => en.product.availability[a]} idPrefix={`${idPrefix}-avail`} onToggle={(a, on) => onChange({ ...value, availability: toggle(value.availability, a, on) })} />
-      <Button type="button" variant="ghost" size="sm" className="w-fit" disabled={count === 0} onClick={() => onChange(emptyFilters())}>
+      <Button type="button" variant="ghost" size="sm" className="-ml-2 w-fit" disabled={count === 0} onClick={() => onChange(emptyFilters())}>
         {en.filters.clearAll}
       </Button>
     </div>
@@ -128,8 +128,8 @@ export function ActiveFilterChips({ value, onChange }: ActiveFilterChipsProps) {
     ...value.types.map((t) => ({ key: `type-${t}`, label: en.filters.types[t], remove: () => onChange({ ...value, types: value.types.filter((x) => x !== t) }) })),
     ...value.mints.map((m) => ({ key: `mint-${m}`, label: m, remove: () => onChange({ ...value, mints: value.mints.filter((x) => x !== m) }) })),
     ...value.availability.map((a) => ({ key: `avail-${a}`, label: en.product.availability[a], remove: () => onChange({ ...value, availability: value.availability.filter((x) => x !== a) }) })),
-    ...(value.weight ? [{ key: "weight", label: `${formatWeight(value.weight[0])} to ${formatWeight(value.weight[1])}`, remove: () => onChange({ ...value, weight: null }) }] : []),
-    ...(value.price ? [{ key: "price", label: `${formatEuro(value.price[0])} to ${formatEuro(value.price[1])}`, remove: () => onChange({ ...value, price: null }) }] : []),
+    ...(value.weight ? [{ key: "weight", label: en.filters.range(formatWeight(value.weight[0]), formatWeight(value.weight[1])), remove: () => onChange({ ...value, weight: null }) }] : []),
+    ...(value.price ? [{ key: "price", label: en.filters.range(formatEuro(value.price[0]), formatEuro(value.price[1])), remove: () => onChange({ ...value, price: null }) }] : []),
   ];
   if (chips.length === 0) return null;
   return (
