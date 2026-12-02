@@ -579,7 +579,8 @@ Follow any bar by serial from the vendor it was bought from to the customer who 
 
 Behind the preview flag until the redesign ships. Access is a role preset plus per-person overrides, checked on the server.
 
-- [ ] Analytics page: seven tabs (Pricing, Sales & margin, Orders, Inventory, Customers & invoices, Chatbot, Ops), each behind its own permission, 90 days against the previous 90 by default, a visible note wherever data is missing; daily product price snapshot; thumbs up or down on assistant answers - L
+- [x] Analytics page: three tabs (Market, Trade, Stock), each behind its own permission (admin-only for now), 90 days against the previous 90 by default, a visible note wherever data is missing; Ops moved to Admin, assistant usage to the Assistant page - L
+- [ ] Analytics extras: daily product price snapshot; thumbs up or down on assistant answers - M
 - [ ] People and Roles & permissions in Admin: staff directory, invite by email or temporary password, disable with sign-out everywhere, per-person overrides with an optional end date, roles × permissions matrix; every change needs a reason and is audit-logged - L
 - [ ] Settings page: profile and preferences, company quote template with a personal sign-off, keyboard shortcut list, branch and board preferences, in-app notifications for admins, sessions with sign-out per device, theme - L
 - [ ] Data fixes the Analytics notes point to: product names typed several ways on the tradesheet, silver rows missing for February to June 2026, the nightly price-feed gap between 00:00 and 02:00 - M
