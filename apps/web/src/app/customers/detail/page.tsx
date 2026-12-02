@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, PackageCheck } from "lucide-react"
+import { useMyPermissions } from "@/api/permissions.api"
 import { useCustomerRecordsApi } from "@/api/customer-records.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Badge } from "@/components/ui/badge"
@@ -22,11 +23,12 @@ export default function CustomerDetailPage() {
     const id = Number(useParams().id)
     const api = useCustomerRecordsApi()
     const [tab, setTab] = useState<Tab>("orders")
+    const { can } = useMyPermissions()
     const { data, isLoading, isError } = useQuery({ queryKey: ["customer", id], queryFn: () => api.customer(id), enabled: Number.isInteger(id) })
 
     const back = (
         <Button variant="ghost" size="sm" asChild>
-            <Link to="/customers">
+            <Link to="/crm/customers">
                 <ArrowLeft className="size-4" /> Customers
             </Link>
         </Button>
@@ -48,7 +50,23 @@ export default function CustomerDetailPage() {
     }
 
     return (
-        <BaseLayout title={data.name} description={data.zohoNumber ? `Zoho ${data.zohoNumber}` : undefined} headerActions={() => back}>
+        <BaseLayout
+            title={data.name}
+            description={data.zohoNumber ? `Zoho ${data.zohoNumber}` : undefined}
+            headerActions={() => (
+                <>
+                    {can("page.customer-orders") && (
+                        // The name travels in router state, not the address bar, and pre-fills the tab's search.
+                        <Button variant="outline" size="sm" asChild>
+                            <Link to="/crm/customer-orders" state={{ q: data.name }}>
+                                <PackageCheck className="size-4" /> Customer orders
+                            </Link>
+                        </Button>
+                    )}
+                    {back}
+                </>
+            )}
+        >
             <div className="mx-auto w-full max-w-6xl space-y-4 p-4 md:p-6">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {(
@@ -128,7 +146,7 @@ export default function CustomerDetailPage() {
                                         {data.invoices.map((i) => (
                                             <TableRow key={i.id}>
                                                 <TableCell>
-                                                    <Link className="hover:underline" to={`/invoices/${i.id}`}>
+                                                    <Link className="hover:underline" to={`/crm/invoices/${i.id}`}>
                                                         {i.number}
                                                     </Link>
                                                 </TableCell>

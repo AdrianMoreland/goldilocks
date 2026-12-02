@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import type { InventoryPosition } from "@goldilocks/shared-types"
 import { useInventoryApi } from "@/api/inventory.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
+import { CrossLinks, ORDERS_LINK } from "@/app/crm/crm-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -41,6 +42,7 @@ export default function InventoryPage() {
     return (
         <BaseLayout title="Inventory" description={isManager ? "What each branch holds now, and the month-end stocktake" : "What each branch holds now"}>
             <div className="space-y-4 px-4 lg:px-6">
+                <CrossLinks links={[ORDERS_LINK]} />
                 {isManager && <CountTabs
                     aria-label="Inventory sections"
                     value={view}
