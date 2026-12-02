@@ -61,6 +61,27 @@ export function dublinMidnight(now: Date): Date {
 export class IntradaySpotService {
     constructor(private readonly prisma: PrismaService) {}
 
+    /** Euro prices per metal over the 24 hours before `now`, oldest first. For the public site's ticker sparklines. */
+    async lastDay(now = new Date()): Promise<Map<string, number[]>> {
+        const rows = await this.prisma.metalSpotPrice.findMany({
+            where: {
+                timestamp: {
+                    gte: new Date(now.getTime() - 86_400_000),
+                    lte: now,
+                },
+            },
+            orderBy: { timestamp: 'asc' },
+            select: { metalType: true, priceEur: true },
+        });
+        const byMetal = new Map<string, number[]>();
+        for (const r of rows) {
+            const list = byMetal.get(r.metalType) ?? [];
+            list.push(Number(r.priceEur));
+            byMetal.set(r.metalType, list);
+        }
+        return byMetal;
+    }
+
     async today(now = new Date()): Promise<IntradaySpotResponse> {
         const since = dublinMidnight(now);
         const rows = await this.prisma.metalSpotPrice.findMany({

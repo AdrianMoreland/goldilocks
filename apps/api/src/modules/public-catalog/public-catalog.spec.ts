@@ -13,6 +13,8 @@ import {
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { AuthService } from '../auth/auth.service';
+import { LiveStockService } from '../live-stock/live-stock.service';
+import { IntradaySpotService } from '../market-data/intraday-spot.service';
 import { MarketDataService } from '../market-data/market-data.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { PublicCatalogBuilder } from './public-catalog.builder';
@@ -61,6 +63,8 @@ function spots(extra: Partial<SpotPrice> = {}): SpotPrice[] {
 describe('GET /public/catalog', () => {
     let app: INestApplication;
     const marketData = { getPublicQuote: jest.fn() };
+    const liveStock = { productLevels: jest.fn().mockResolvedValue([]) };
+    const intraday = { lastDay: jest.fn().mockResolvedValue(new Map()) };
 
     function quote(overrides: Record<string, unknown> = {}) {
         return {
@@ -90,6 +94,8 @@ describe('GET /public/catalog', () => {
                     useValue: { validateToken: jest.fn() },
                 },
                 { provide: MarketDataService, useValue: marketData },
+                { provide: LiveStockService, useValue: liveStock },
+                { provide: IntradaySpotService, useValue: intraday },
                 // No cache hit: every request builds from the source.
                 {
                     provide: RedisService,
@@ -120,7 +126,9 @@ describe('GET /public/catalog', () => {
         expect(Object.keys(body.products[0]).sort()).toEqual(
             [
                 'availability',
+                'branches',
                 'category',
+                'lowStock',
                 'id',
                 'metal',
                 'mint',
@@ -142,6 +150,7 @@ describe('GET /public/catalog', () => {
             metal: 'GOLD',
             eurPerOz: 3000,
             changePct: 1.25,
+            history24h: [],
         });
         expect(res.headers['cache-control']).toBe('public, max-age=15');
         expect(JSON.stringify(res.body)).not.toMatch(
@@ -191,5 +200,75 @@ describe('GET /public/catalog', () => {
         );
         const body = publicCatalogSchema.parse((await get().expect(200)).body);
         expect(body.products.map((p) => p.id)).toEqual([7]);
+    });
+
+    it('names the public branches holding stock, never counts, and flags low stock', async () => {
+        marketData.getPublicQuote.mockResolvedValue(quote());
+        liveStock.productLevels.mockResolvedValueOnce([
+            {
+                productId: 7,
+                total: 3,
+                state: 'LOW',
+                branches: [
+                    { code: 'CO', name: 'Cork', qty: 2 },
+                    { code: 'DU', name: 'Dublin', qty: 1 },
+                    { code: 'BC', name: 'Barcelona', qty: 9 },
+                ],
+            },
+        ]);
+        const res = await get().expect(200);
+        expect(res.body.products[0]).toMatchObject({
+            availability: 'in-stock',
+            branches: ['DU', 'CO'],
+            lowStock: true,
+        });
+        expect(JSON.stringify(res.body)).not.toMatch(/"qty"|Barcelona|"total"/);
+    });
+
+    it('is a supplier order when the matched lines hold nothing in public branches', async () => {
+        marketData.getPublicQuote.mockResolvedValue(quote());
+        liveStock.productLevels.mockResolvedValueOnce([
+            { productId: 7, total: 0, state: 'OUT', branches: [] },
+        ]);
+        const res = await get().expect(200);
+        expect(res.body.products[0]).toMatchObject({
+            availability: 'supplier-order',
+            branches: [],
+            lowStock: false,
+        });
+    });
+
+    it('sends 24 hours of spot history, thinned to 25 points, and none while stale', async () => {
+        marketData.getPublicQuote.mockResolvedValue(quote());
+        intraday.lastDay.mockResolvedValueOnce(
+            new Map([['GOLD', Array.from({ length: 60 }, (_, i) => 3000 + i)]]),
+        );
+        const live = await get().expect(200);
+        expect(live.body.spot[0].history24h).toHaveLength(25);
+        expect(live.body.spot[0].history24h[0]).toBe(3000);
+        expect(live.body.spot[0].history24h[24]).toBe(3059);
+
+        marketData.getPublicQuote.mockResolvedValue(
+            quote({ degradedMetals: ['GOLD'] }),
+        );
+        intraday.lastDay.mockResolvedValueOnce(new Map([['GOLD', [1, 2, 3]]]));
+        const stale = await get().expect(200);
+        expect(stale.body.spot[0].history24h).toEqual([]);
+    });
+
+    it('shares one build between concurrent requests', async () => {
+        marketData.getPublicQuote.mockClear();
+        let release: (v: unknown) => void = () => undefined;
+        marketData.getPublicQuote.mockImplementationOnce(
+            () => new Promise((resolve) => (release = () => resolve(quote()))),
+        );
+        const service = app.get(PublicCatalogService);
+        const a = service.getCatalog();
+        const b = service.getCatalog();
+        expect(a).toBe(b);
+        await new Promise((r) => setImmediate(r));
+        release(undefined);
+        await Promise.all([a, b]);
+        expect(marketData.getPublicQuote).toHaveBeenCalledTimes(1);
     });
 });

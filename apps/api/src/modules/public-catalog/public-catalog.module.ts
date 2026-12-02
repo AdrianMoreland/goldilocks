@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { LiveStockModule } from '../live-stock/live-stock.module';
 import { MarketDataModule } from '../market-data/market-data.module';
 import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { PublicCatalogBuilder } from './public-catalog.builder';
@@ -7,7 +8,7 @@ import { PublicCatalogService } from './public-catalog.service';
 import { PublicCatalogStore } from './public-catalog.store';
 
 @Module({
-    imports: [MarketDataModule, RedisModule],
+    imports: [MarketDataModule, LiveStockModule, RedisModule],
     controllers: [PublicCatalogController],
     providers: [PublicCatalogBuilder, PublicCatalogStore, PublicCatalogService],
 })

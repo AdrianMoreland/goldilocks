@@ -10,8 +10,20 @@ export class PublicCatalogService {
         private readonly builder: PublicCatalogBuilder,
     ) {}
 
-    /** The cached catalogue; built directly if the cache has nothing to give. */
-    async getCatalog(): Promise<PublicCatalog> {
-        return (await this.store.get('all')) ?? this.builder.build();
+    private inFlight: Promise<PublicCatalog> | null = null;
+
+    /**
+     * The cached catalogue; built directly if the cache has nothing to give. Concurrent requests while the cache is
+     * being rebuilt share one build (single flight), so a burst of visitors cannot fan out to the feed and database.
+     */
+    getCatalog(): Promise<PublicCatalog> {
+        if (this.inFlight) return this.inFlight;
+        this.inFlight = (async () =>
+            (await this.store.get('all')) ?? this.builder.build())().finally(
+            () => {
+                this.inFlight = null;
+            },
+        );
+        return this.inFlight;
     }
 }
