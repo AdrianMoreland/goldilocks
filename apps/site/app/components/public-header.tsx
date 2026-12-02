@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@gol
 import { COMPANY } from "../config/company";
 import { en } from "../i18n/en";
 import { useCartDrawer } from "../lib/cart";
+import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
 
 export const NAV_ITEMS = [
@@ -16,30 +17,10 @@ export const NAV_ITEMS = [
   { to: "/locations/", label: "Branches" },
 ] as const;
 
-/** The coin emblem: a milled gold edge around a plain field with an engraved ring. */
-function CoinEmblem({ size = 30 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <radialGradient id="mg-coin" cx="35%" cy="30%" r="75%">
-          <stop offset="0" stopColor="#f3d58f" />
-          <stop offset="0.55" stopColor="#c99a48" />
-          <stop offset="1" stopColor="#8a6328" />
-        </radialGradient>
-      </defs>
-      <circle cx="16" cy="16" r="15.5" fill="url(#mg-coin)" />
-      <circle cx="16" cy="16" r="14" fill="none" stroke="#6e4f1f" strokeWidth="1.6" strokeDasharray="0.9 0.9" />
-      <circle cx="16" cy="16" r="11.2" fill="none" stroke="#7a5822" strokeWidth="0.8" />
-      <circle cx="16" cy="16" r="8.4" fill="none" stroke="#f6e2ad" strokeOpacity="0.7" strokeWidth="0.6" />
-      <circle cx="16" cy="16" r="5.6" fill="none" stroke="#7a5822" strokeWidth="0.8" />
-    </svg>
-  );
-}
-
 export function Logo() {
   return (
     <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${COMPANY.name}, home`}>
-      <CoinEmblem />
+      <BrandMark size={32} />
       <span className="font-heading text-[0.95rem] font-semibold tracking-[0.2em] whitespace-nowrap sm:text-[1.2rem] sm:tracking-[0.24em]">MERRION GOLD</span>
     </Link>
   );

@@ -13,6 +13,7 @@ import { ActiveFilterChips, StoreFilters, StoreFiltersSheet } from "../component
 import { StoreLayout } from "../components/store-layout";
 import { PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
+import { RefreshPricesButton } from "../components/refresh-prices-button";
 import { useCatalog } from "../lib/catalog";
 import { useNow } from "../lib/use-now";
 import { formatDublinTime } from "../lib/format";
@@ -89,9 +90,10 @@ export default function Buy() {
 
         <div id="results" className="flex min-w-0 scroll-mt-4 flex-col gap-4">
           {catalog.state === "stale" && !catalog.loading && (
-            <p role="status" className="bg-warning text-warning-text rounded-md border px-4 py-3 text-sm">
-              {en.store.stalePrices}
-            </p>
+            <div role="status" className="bg-warning text-warning-text flex flex-wrap items-center gap-3 rounded-md border px-4 py-3 text-sm">
+              <span>{en.store.stalePrices}</span>
+              <RefreshPricesButton />
+            </div>
           )}
 
           <BudgetStrip products={catalog.products} spot={catalog.spot} onAdded={setNotice} />
