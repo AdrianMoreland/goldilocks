@@ -5,22 +5,22 @@
   {
    "metal": "GOLD",
    "eurPerOz": 3223.13,
-   "changePct": 0.0011
+   "changePct": 0.11
   },
   {
    "metal": "SILVER",
    "eurPerOz": 37.55,
-   "changePct": -0.0006
+   "changePct": -0.06
   },
   {
    "metal": "PLATINUM",
    "eurPerOz": 1181.32,
-   "changePct": -0.0006
+   "changePct": -0.06
   },
   {
    "metal": "PALLADIUM",
    "eurPerOz": 811.8,
-   "changePct": -0.0006
+   "changePct": -0.06
   }
  ],
  "products": [
