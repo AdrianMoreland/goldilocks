@@ -17,6 +17,7 @@ import { SpotChart } from "./components/spot-chart"
 import { ChartCard, Empty, KpiRow, TabSkeleton } from "./components/kit"
 import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "./components/charts"
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
+import { MarketMetrics } from "./components/market-metrics-block"
 import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
 import { BLUE, METAL_COLOR, SINGLE } from "./components/colors"
@@ -136,10 +137,6 @@ function Market({ range }: { range: Range }) {
     if (q.isPending) return <TabSkeleton />
     if (q.isError) return <TabError onRetry={() => void q.refetch()} />
     const d = q.data
-    const premiumRows = [...new Set(d.premiumHistory.map((p) => p.day))].map((day) => ({
-        day,
-        ...Object.fromEntries(d.premiumHistory.filter((p) => p.day === day).map((p) => [p.metal, p.premium * 100])),
-    }))
     return (
         <div className="space-y-4">
             <KpiRow kpis={d.kpis} />
@@ -167,34 +164,8 @@ function Market({ range }: { range: Range }) {
                     <Empty>{market.error ? "The price history couldn't be loaded." : "No price history yet."}</Empty>
                 )}
             </div>
-            <ChartCard
-                title="Average price premium over time"
-                description={premiumRows.length > 0 ? "Average Price premium per metal, from the daily price snapshot" : "Premium charged on invoiced gold sales, weekly median · (receipt − VAT) ÷ (pieces × spot × fine oz) − 1"}
-            >
-                {premiumRows.length === 0 ? (
-                    charged.isError ? (
-                        <Empty>The premium charged couldn&apos;t be loaded.</Empty>
-                    ) : !charged.data ? (
-                        <TabSkeleton />
-                    ) : charged.data.premiumCharged.length === 0 ? (
-                        <Empty>No invoiced gold sales in this range.</Empty>
-                    ) : (
-                        <>
-                            <TimeLine
-                                data={charged.data.premiumCharged.map((w) => ({ day: w.week, GOLD: w.median * 100 }))}
-                                xKey="day"
-                                series={[{ key: "GOLD", label: "Gold", color: METAL_COLOR.GOLD }]}
-                                format={(n) => `${n.toFixed(1)}%`}
-                            />
-                            <p className="text-muted-foreground text-xs">
-                                The daily price snapshot that should feed this chart has not recorded any days, so this shows the premium actually charged on the tradesheet instead (weeks with 3+ sales). Silver is left out: its VAT sits on the sheet in a way that makes the figure unreliable.
-                            </p>
-                        </>
-                    )
-                ) : (
-                    <TimeLine data={premiumRows} xKey="day" series={METALS.map((m) => ({ key: m, label: titleCase(m), color: METAL_COLOR[m] }))} format={(n) => `${n.toFixed(1)}%`} />
-                )}
-            </ChartCard>
+            <SectionTitle>Market metrics</SectionTitle>
+            <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
             <ChartCard title="Market modes" description="Company-wide switches, set in Admin">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     {(["weekend", "volatile", "shortage"] as const).map((m) => (
@@ -419,7 +390,7 @@ function MoneyFlow({ d }: { d: MoneyAnalytics }) {
                 <Empty>No receipts in this range.</Empty>
             ) : (
                 <>
-                    <Sankey nodes={nodes} links={links} format={fmt.eurCompact} minWidth={split === "both" ? 1040 : 760} height={split === "metal" ? 320 : 380} />
+                    <Sankey nodes={nodes} links={links} format={fmt.eurCompact} height={split === "metal" ? 320 : 380} />
                     <p className="text-muted-foreground text-xs">
                         Hedging & rounding: {fmt.eurCompact(residual)} ({fmt.pct(Math.abs(residual) / total.receipts, 2)} of receipts){showHedge ? "" : ", hidden because it is under 1%"}. Profit is small next to cost, so its split is thin; hover a band for its amount.
                     </p>
