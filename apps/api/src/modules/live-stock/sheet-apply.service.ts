@@ -302,6 +302,8 @@ export class SheetApplyService {
             prior: (PriorApplication & { branchCode: string }) | null;
         }[] = [];
         const skipped: Record<string, number> = {};
+        // Tomorrow (UTC), so a row dated today in Ireland is never caught by the time zone.
+        const latestDate = day(new Date(Date.now() + 24 * 60 * 60 * 1000));
         for (const row of g.rows) {
             const prior =
                 g.priors.get(
@@ -314,6 +316,7 @@ export class SheetApplyService {
                 candidates: row.branchCode
                     ? this.candidatesFor(g, row.branchCode, row.metal)
                     : [],
+                latestDate,
             });
             if (plan.type === 'SKIP') {
                 if (plan.reason !== 'INELIGIBLE' && plan.reason !== 'UNCHANGED')

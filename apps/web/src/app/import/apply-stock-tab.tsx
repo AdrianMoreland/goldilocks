@@ -16,6 +16,7 @@ const SKIP_TEXT: Record<string, string> = {
     DISMISSED: "set aside by a person",
     PENDING: "waiting for a decision",
     UNCHANGED: "already applied, nothing new",
+    FUTURE_DATE: "dated in the future (check the year in the sheet)",
 }
 
 const change = (n: number) => (n > 0 ? `+${n}` : String(n))
@@ -60,6 +61,7 @@ export function ApplyStockTab() {
         .map(([b, d]) => `${b} ${d ?? "no baseline"}`)
         .join(" · ")
     const skipped = Object.entries(p.skipped).filter(([, n]) => n > 0)
+    const future = p.skipped.FUTURE_DATE ?? 0
     const toApply = p.willApply.length
     const toAsk = p.needsDecision.length
 
@@ -98,6 +100,12 @@ export function ApplyStockTab() {
                     <PendingRow key={i.key} item={i} busy={resolve.isPending} onResolve={(body) => i.applicationId !== null && resolve.mutate({ id: i.applicationId, body })} />
                 ))}
             </Section>
+
+            {future > 0 && (
+                <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+                    {future} row{future === 1 ? " is" : "s are"} dated in the future, so {future === 1 ? "it was" : "they were"} not applied. Fix the year in the tradesheet and import it again.
+                </p>
+            )}
 
             {skipped.length > 0 && (
                 <p className="text-muted-foreground text-xs">

@@ -48,7 +48,7 @@ export interface PriorApplication {
   reason: string | null;
 }
 
-export type SkipReason = 'CUTOVER' | 'NO_DATE' | 'NO_BRANCH' | 'NO_QTY' | 'INELIGIBLE' | 'DISMISSED' | 'UNCHANGED' | 'PENDING';
+export type SkipReason = 'CUTOVER' | 'NO_DATE' | 'NO_BRANCH' | 'NO_QTY' | 'INELIGIBLE' | 'DISMISSED' | 'UNCHANGED' | 'PENDING' | 'FUTURE_DATE';
 
 export type RowPlan =
   | { type: 'SKIP'; reason: SkipReason }
@@ -75,6 +75,8 @@ export interface PlanContext {
   /** Sheet rows dated on or before this day are already in the baseline. Null: that branch has no baseline yet. */
   cutoverDate: string | null;
   candidates: LineCandidate[];
+  /** YYYY-MM-DD. A row dated after this day is a typo in the sheet (a wrong year) and is never applied. Unset: no check. */
+  latestDate?: string;
 }
 
 /** What the product text is: a bar of some weight, or a coin family and variant. Null when it cannot be read. */
@@ -111,6 +113,7 @@ export function planRow(row: ApplyRow, prior: PriorApplication | null, ctx: Plan
   if (!row.branchCode || ctx.cutoverDate === null) return { type: 'SKIP', reason: 'NO_BRANCH' };
   if (prior?.status === 'DISMISSED') return { type: 'SKIP', reason: 'DISMISSED' };
   if (!row.date) return { type: 'SKIP', reason: 'NO_DATE' };
+  if (ctx.latestDate && row.date > ctx.latestDate) return { type: 'SKIP', reason: 'FUTURE_DATE' };
   if (row.date <= ctx.cutoverDate) return { type: 'SKIP', reason: 'CUTOVER' };
   if (!row.qty || row.qty <= 0) return { type: 'SKIP', reason: 'NO_QTY' };
 
