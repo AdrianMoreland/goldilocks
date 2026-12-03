@@ -7,7 +7,8 @@ name: Prune empty branches
 #   - every change on it is already in the default branch: `git cherry` finds no commit of its own,
 #     or a test merge into the default branch changes nothing (squash merges count as merged).
 # Branches that hold work are never deleted by the rule; they are listed in the run summary.
-# Manual runs default to a dry run. `extra` names branches to delete even though they hold work
+# Manual runs default to a dry run. `names` limits the run to the branches it lists and lets an empty one
+# go even when it is younger than 2 days (finished session branches). `extra` names branches to delete even though they hold work
 # (only for work that was saved elsewhere first); the keep list and open pull requests still win.
 
 on:
@@ -19,6 +20,10 @@ on:
         description: 'Only list what would be deleted'
         type: boolean
         default: true
+      names:
+        description: 'Only these branches (space separated); an empty one is deleted even if under 2 days old'
+        type: string
+        default: ''
       extra:
         description: 'Branches to delete even though they hold work (space separated, already saved elsewhere)'
         type: string
@@ -46,6 +51,7 @@ jobs:
           REPO: ${{ github.repository }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
           EXTRA: ${{ inputs.extra }}
+          NAMES: ${{ inputs.names }}
         run: |
           set -euo pipefail
           KEEP='^(roadmap-sync/auto|preview|gh-pages)$'
@@ -66,12 +72,15 @@ jobs:
             b="$ref"
             [ "$b" = HEAD ] && continue
             [ "$b" = "$DEFAULT" ] && continue
+            named=false; forced=false
+            for x in $NAMES; do [ "$x" = "$b" ] && named=true; done
+            for x in $EXTRA; do [ "$x" = "$b" ] && forced=true; done
+            # With names given, every other branch is left out of the run (extra still counts as named).
+            if [ -n "$NAMES" ] && [ "$named" = false ] && [ "$forced" = false ]; then continue; fi
             if [[ "$b" =~ $KEEP ]]; then kept+=("$b (keep list)"); continue; fi
             if grep -qxF -- "$b" <<<"$open_prs"; then kept+=("$b (open pull request)"); continue; fi
-            forced=false
-            for x in $EXTRA; do [ "$x" = "$b" ] && forced=true; done
             age=$(( (now - $(git log -1 --format=%ct "origin/$b")) / 86400 ))
-            if [ "$forced" = false ] && [ "$age" -lt "$MIN_AGE_DAYS" ]; then kept+=("$b (active ${age}d ago)"); continue; fi
+            if [ "$forced" = false ] && [ "$named" = false ] && [ "$age" -lt "$MIN_AGE_DAYS" ]; then kept+=("$b (active ${age}d ago)"); continue; fi
             # Any git failure here counts as "holds work": never as empty.
             if ! cherry=$(git cherry "origin/$DEFAULT" "origin/$b"); then work+=("$b (could not compare, kept)"); continue; fi
             own=$(grep -c '^+' <<<"$cherry" || true)
