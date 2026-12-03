@@ -4,18 +4,42 @@ import { toast } from "sonner"
 import { ADMIN_ONLY_PAGES, PERMISSION_KEYS, PERMISSION_LABELS, SessionUserRoleEnum, type PermissionKey, type PermissionMatrix, type PermissionRole, diffPermissionMatrix } from "@goldilocks/shared-types"
 import { usePeopleApi } from "@/api/people.api"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { queryKeys } from "@/lib/query-keys"
 
 const ROLES = SessionUserRoleEnum.options
-/** Pages first: they are what an admin switches most often. */
-const SWITCH_GROUPS = ["Pages", "Features"]
-const rank = (g: string) => (SWITCH_GROUPS.includes(g) ? SWITCH_GROUPS.indexOf(g) : SWITCH_GROUPS.length)
-const GROUPS = [...new Set(PERMISSION_KEYS.map((k) => PERMISSION_LABELS[k].group))].sort((a, b) => rank(a) - rank(b))
 const ROLE_LABEL: Record<PermissionRole, string> = { ADMIN: "Admin", MANAGER: "Manager", SALES: "Sales", ACCOUNTING: "Accounting", AUDITOR: "Auditor" }
+const PAGE_KEYS = PERMISSION_KEYS.filter((k) => k.startsWith("page."))
+const ANALYTICS_KEYS: PermissionKey[] = ["analytics.market", "analytics.trade", "analytics.stock", "assistant.usage", "admin.audit"]
+const FEATURE_KEYS = PERMISSION_KEYS.filter((k) => k.startsWith("feature."))
+
+type Section = { title: string; head: string; note: string; keys: readonly PermissionKey[]; showGroup: boolean }
+const SECTIONS: Section[] = [
+    {
+        title: "Pages each role can open",
+        head: "Page",
+        note: `Switch a page on for a role and its people see it in the menu and the server answers its requests. Off means hidden and refused, even if they know the address. New pages start admin-only. ${ADMIN_ONLY_PAGES.join(" and ")} are always admin-only and not listed.`,
+        keys: PAGE_KEYS,
+        showGroup: false,
+    },
+    {
+        title: "Analytics tabs and Assistant usage",
+        head: "Permission",
+        note: "Analytics has three tabs (Market data, Orders & finance, Stock), each behind its own permission. Assistant usage covers the Usage tab on the Assistant page. Ops is in Admin, for admins only.",
+        keys: ANALYTICS_KEYS,
+        showGroup: true,
+    },
+    {
+        title: "Features inside a page",
+        head: "Feature",
+        note: "Parts of a page that are still being finished. Off hides the feature and the server refuses its data. New features start admin-only.",
+        keys: FEATURE_KEYS,
+        showGroup: false,
+    },
+]
+
 const fromSets = (d: Record<PermissionRole, Set<PermissionKey>>) => Object.fromEntries(ROLES.map((r) => [r, [...d[r]]])) as unknown as PermissionMatrix
 const toSets = (m: PermissionMatrix) => Object.fromEntries(ROLES.map((r) => [r, new Set(m[r])])) as Record<PermissionRole, Set<PermissionKey>>
 
@@ -57,60 +81,43 @@ export function RolesTab() {
 
     return (
         <div className="space-y-4">
-            <p className="text-muted-foreground text-sm">
-                What each role starts with. A person can still be given or denied a single permission on their own sheet in People.
-            </p>
-            {GROUPS.map((group) => {
-                const keys = PERMISSION_KEYS.filter((k) => PERMISSION_LABELS[k].group === group)
-                const isPages = group === "Pages"
-                const isSwitch = SWITCH_GROUPS.includes(group)
-                return (
-                    <section key={group} className="space-y-2">
-                        <h3 className="text-sm font-semibold">{isPages ? "Pages each role can open" : group === "Features" ? "Features inside a page" : group}</h3>
-                        {isPages && (
-                            <p className="text-muted-foreground text-sm">
-                                Switch a page on for a role and its people see it in the menu and the server answers its requests. Off means hidden and refused, even if they know the address. New pages start admin-only.
-                                {" "}{ADMIN_ONLY_PAGES.join(" and ")} are always admin-only and not listed.
-                            </p>
-                        )}
-                        {group === "Features" && (
-                            <p className="text-muted-foreground text-sm">
-                                Parts of a page that are still being finished. Off hides the feature and the server refuses its data. New features start admin-only.
-                            </p>
-                        )}
-                        <div className="overflow-x-auto rounded-md border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>{isPages ? "Page" : isSwitch ? "Feature" : "Permission"}</TableHead>
-                                        {ROLES.map((r) => <TableHead key={r} className="text-center">{ROLE_LABEL[r]}</TableHead>)}
+            <p className="text-muted-foreground text-sm">What each role starts with. A person can still be given or denied a single permission on their own sheet in People.</p>
+            {SECTIONS.filter((sec) => sec.keys.length > 0).map((sec) => (
+                <section key={sec.title} className="space-y-2">
+                    <h3 className="text-sm font-semibold">{sec.title}</h3>
+                    <p className="text-muted-foreground text-sm">{sec.note}</p>
+                    <div className="overflow-x-auto rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>{sec.head}</TableHead>
+                                    {ROLES.map((r) => <TableHead key={r} className="text-center">{ROLE_LABEL[r]}</TableHead>)}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {sec.keys.map((k) => (
+                                    <TableRow key={k}>
+                                        <TableCell>
+                                            {sec.showGroup && <span className="text-muted-foreground">{PERMISSION_LABELS[k].group} · </span>}
+                                            {PERMISSION_LABELS[k].label}
+                                        </TableCell>
+                                        {ROLES.map((r) => (
+                                            <TableCell key={r} className="text-center">
+                                                <Switch
+                                                    checked={r === "ADMIN" || draft[r].has(k)}
+                                                    disabled={r === "ADMIN"}
+                                                    onCheckedChange={() => toggle(r, k)}
+                                                    aria-label={`${ROLE_LABEL[r]}: ${PERMISSION_LABELS[k].label}`}
+                                                />
+                                            </TableCell>
+                                        ))}
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {keys.map((k) => (
-                                        <TableRow key={k}>
-                                            <TableCell>{isSwitch ? PERMISSION_LABELS[k].label : <><span className="text-muted-foreground">{PERMISSION_LABELS[k].group} · </span>{PERMISSION_LABELS[k].label}</>}</TableCell>
-                                            {ROLES.map((r) => {
-                                                const props = {
-                                                    checked: r === "ADMIN" || draft[r].has(k),
-                                                    disabled: r === "ADMIN",
-                                                    onCheckedChange: () => toggle(r, k),
-                                                    "aria-label": `${ROLE_LABEL[r]}: ${PERMISSION_LABELS[k].label}`,
-                                                }
-                                                return (
-                                                    <TableCell key={r} className="text-center">
-                                                        {isSwitch ? <Switch {...props} /> : <Checkbox {...props} />}
-                                                    </TableCell>
-                                                )
-                                            })}
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </section>
-                )
-            })}
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </section>
+            ))}
             {changed > 0 && (
                 <div className="bg-background sticky bottom-0 z-20 -mx-4 border-t px-4 py-3 lg:-mx-6 lg:px-6">
                     <div className="flex flex-wrap items-center gap-3">

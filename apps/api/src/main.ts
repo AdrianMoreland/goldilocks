@@ -16,6 +16,11 @@ import { Logger as PinoLogger } from 'nestjs-pino';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { ApiCatalogueService } from './modules/admin/api-catalogue.service';
 import { RequestMetricsService } from './modules/request-metrics/request-metrics.service';
+import {
+    corsDecision,
+    originList,
+    type CorsDecision,
+} from './common/http/cors';
 
 const logger = new Logger('Bootstrap');
 
@@ -115,10 +120,26 @@ async function bootstrap() {
         'FRONTEND_URL',
         'http://localhost:5173',
     );
-    app.enableCors({
-        origin: frontendUrl.split(',').map((origin) => origin.trim()),
-        credentials: true,
-    });
+    // The public shop site reads GET /public/catalog from its own origin, without credentials (common/http/cors.ts).
+    const staffOrigins = originList(frontendUrl);
+    const siteOrigins = originList(config.get<string>('SITE_ORIGIN', ''));
+    app.enableCors(
+        (
+            req: { headers: { origin?: string }; url?: string },
+            callback: (err: Error | null, options: CorsDecision) => void,
+        ) => {
+            const path = (req.url ?? '').split('?')[0] ?? '';
+            callback(
+                null,
+                corsDecision(
+                    req.headers.origin,
+                    path,
+                    staffOrigins,
+                    siteOrigins,
+                ),
+            );
+        },
+    );
 
     // Swagger lists every route, admin ones included, without authentication -
     // on by default for local dev, off in production unless SWAGGER_ENABLED=true.

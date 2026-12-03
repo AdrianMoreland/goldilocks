@@ -1,11 +1,10 @@
 import type { ReactNode } from "react"
-import type { AnalyticsKpi, AnalyticsNote, AnalyticsPreset } from "@goldilocks/shared-types"
+import type { AnalyticsKpi, AnalyticsNote } from "@goldilocks/shared-types"
 import { AlertTriangle, ArrowDown, ArrowUp } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { formatKpi, kpiChange, PRESET_LABEL } from "../format"
+import { formatKpi, kpiChange } from "../format"
 
 export function KpiRow({ kpis }: { kpis: AnalyticsKpi[] }) {
     return (
@@ -57,11 +56,11 @@ export function ChartCard({
     return (
         <Card className={cn("min-w-0 gap-3 py-4", className)}>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 px-4">
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                     <CardTitle className="text-sm">{title}</CardTitle>
                     {description && <CardDescription className="text-xs">{description}</CardDescription>}
                 </div>
-                {action}
+                {action && <div className="max-w-full min-w-0">{action}</div>}
             </CardHeader>
             <CardContent className="space-y-2 px-4">
                 {children}
@@ -91,22 +90,3 @@ export function TabSkeleton() {
     )
 }
 
-
-export function PeriodPicker({ value, onChange }: { value: AnalyticsPreset; onChange: (p: AnalyticsPreset) => void }) {
-    return (
-        <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={value}
-            onValueChange={(v) => v && onChange(v as AnalyticsPreset)}
-            aria-label="Period"
-        >
-            {(Object.keys(PRESET_LABEL) as AnalyticsPreset[]).map((p) => (
-                <ToggleGroupItem key={p} value={p} className="flex-none px-3 text-xs">
-                    {PRESET_LABEL[p]}
-                </ToggleGroupItem>
-            ))}
-        </ToggleGroup>
-    )
-}

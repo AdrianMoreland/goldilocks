@@ -1,14 +1,23 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
 import { RedisModule } from '../../infrastructure/redis/redis.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
 import { MarketDataModule } from '../market-data/market-data.module';
 import { AnalyticsController } from './analytics.controller';
+import { PermissionsModule } from '../permissions/permissions.module';
 import { AnalyticsService } from './analytics.service';
+import { HeldCutoffService } from './held-cutoff.service';
 import { PriceSnapshotService } from './price-snapshot.service';
 
 @Module({
-    imports: [PrismaModule, RedisModule, MarketDataModule],
+    imports: [
+        PrismaModule,
+        RedisModule,
+        MarketDataModule,
+        AuditLogModule,
+        PermissionsModule,
+    ],
     controllers: [AnalyticsController],
-    providers: [AnalyticsService, PriceSnapshotService],
+    providers: [AnalyticsService, PriceSnapshotService, HeldCutoffService],
 })
 export class AnalyticsModule {}

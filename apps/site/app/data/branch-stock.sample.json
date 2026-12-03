@@ -1,0 +1,260 @@
+{
+ "gold-5g-pamp-diwali-bar": [],
+ "gold-1oz-pamp-bar": [],
+ "gold-50g-combibar-bar": [],
+ "gold-50g-pamp-bar": [],
+ "gold-20g-pamp-bar": [],
+ "gold-20g-combibar-bar": [],
+ "gold-10g-pamp-bar": [],
+ "gold-100g-combibar-bar": [],
+ "gold-100g-pamp-bar": [],
+ "10oz-silver-coin": [],
+ "2oz-silver-coin": [],
+ "1oz-silver-coin": [],
+ "1oz-silver-bar": [],
+ "gold-2g-bar": [],
+ "palladium-1oz-maple-coin": [
+  "DU"
+ ],
+ "platinum-1oz-maple-coin": [
+  "DU",
+  "CO"
+ ],
+ "silver-1kg-coins-coin": [
+  "DU"
+ ],
+ "silver-2oz-queensbeasts-coin": [
+  "CO"
+ ],
+ "silver-100oz-bar": [
+  "DU"
+ ],
+ "silver-1oz-bonded-coin": [
+  "DU",
+  "BL"
+ ],
+ "silver-15kg-bonded-bar": [
+  "DU"
+ ],
+ "silver-5kg-bonded-bar": [
+  "DU"
+ ],
+ "silver-100oz-bonded-bar": [
+  "DU"
+ ],
+ "silver-1kg-bonded-bar": [
+  "DU"
+ ],
+ "palladium-1oz-britannia-coin": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "palladium-100g-bar": [
+  "DU",
+  "BL"
+ ],
+ "palladium-50g-bar": [
+  "DU"
+ ],
+ "palladium-1oz-bar": [
+  "DU"
+ ],
+ "palladium-20g-bar": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "palladium-10g-bar": [
+  "CO"
+ ],
+ "palladium-5g-bar": [
+  "DU",
+  "CO"
+ ],
+ "palladium-1g-bar": [
+  "DU"
+ ],
+ "platinum-1oz-britannia-coin": [
+  "DU",
+  "BL"
+ ],
+ "platinum-100g-bar": [
+  "CO"
+ ],
+ "platinum-50g-bar": [
+  "BL"
+ ],
+ "platinum-1oz-bar": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "platinum-20g-bar": [
+  "BL"
+ ],
+ "platinum-10g-bar": [
+  "DU",
+  "BL"
+ ],
+ "platinum-5g-bar": [
+  "DU",
+  "BL"
+ ],
+ "platinum-1g-bar": [
+  "DU"
+ ],
+ "silver-1oz-useagle-coin": [
+  "DU",
+  "CO"
+ ],
+ "silver-1oz-treeoflife-coin": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "silver-1oz-kangaroo-coin": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "silver-1oz-philharmonic-coin": [
+  "DU",
+  "CO"
+ ],
+ "silver-1oz-krugerrand-coin": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "silver-1oz-britannia-coin": [
+  "DU",
+  "CO"
+ ],
+ "silver-1oz-mapleleaf-coin": [
+  "DU",
+  "BL"
+ ],
+ "gold-1-2oz-us-coin": [
+  "DU",
+  "BL"
+ ],
+ "gold-1-2oz-coin": [
+  "BL"
+ ],
+ "gold-1-4oz-us-coin": [
+  "DU",
+  "BL"
+ ],
+ "gold-1-4oz-coin": [
+  "DU",
+  "CO"
+ ],
+ "gold-1-10oz-us-coin": [
+  "DU",
+  "BL"
+ ],
+ "gold-1-10oz-coin": [
+  "DU",
+  "CO"
+ ],
+ "gold-1g-coin": [
+  "DU"
+ ],
+ "gold-double-sovereign-coin": [
+  "DU",
+  "BL"
+ ],
+ "gold-full-sovereign-coin": [
+  "CO"
+ ],
+ "gold-half-sovereign-coin": [
+  "CO"
+ ],
+ "gold-1oz-useagle-coin": [
+  "DU",
+  "CO"
+ ],
+ "gold-1oz-treeoflife-coin": [
+  "DU",
+  "CO"
+ ],
+ "gold-1oz-kangaroo-coin": [
+  "DU",
+  "BL"
+ ],
+ "gold-1oz-philharmonic-coin": [
+  "DU",
+  "BL"
+ ],
+ "gold-1oz-krugerrand-coin": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "gold-1oz-britannia-coin": [
+  "DU",
+  "CO"
+ ],
+ "gold-1oz-mapleleaf-coin": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "silver-500g-bar": [
+  "DU"
+ ],
+ "silver-250g-bar": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "silver-100g-bar": [
+  "DU",
+  "CO"
+ ],
+ "silver-1kg-bar": [
+  "DU"
+ ],
+ "gold-1oz-bar": [
+  "DU",
+  "CO"
+ ],
+ "gold-20g-bar": [
+  "DU"
+ ],
+ "gold-10g-bar": [
+  "DU",
+  "BL"
+ ],
+ "gold-5g-bar": [
+  "DU"
+ ],
+ "gold-1g-bar": [
+  "DU",
+  "CO"
+ ],
+ "gold-2-5g-bar": [
+  "DU"
+ ],
+ "gold-1kg-bar": [
+  "DU",
+  "CO"
+ ],
+ "gold-500g-bar": [
+  "DU",
+  "CO"
+ ],
+ "gold-250g-bar": [
+  "DU",
+  "BL"
+ ],
+ "gold-100g-bar": [
+  "DU",
+  "BL",
+  "CO"
+ ],
+ "gold-50g-bar": [
+  "CO"
+ ]
+}

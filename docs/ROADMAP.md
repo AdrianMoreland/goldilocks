@@ -579,10 +579,13 @@ Follow any bar by serial from the vendor it was bought from to the customer who 
 
 Behind the preview flag until the redesign ships. Access is a role preset plus per-person overrides, checked on the server.
 
-- [ ] Analytics page: seven tabs (Pricing, Sales & margin, Orders, Inventory, Customers & invoices, Chatbot, Ops), each behind its own permission, 90 days against the previous 90 by default, a visible note wherever data is missing; daily product price snapshot; thumbs up or down on assistant answers - L
+- [x] Analytics page: three tabs (Market, Trade, Stock), each behind its own permission (admin-only for now), 90 days against the previous 90 by default, a visible note wherever data is missing; Ops moved to Admin, assistant usage to the Assistant page - L
+- [x] Analytics charts fit their cards from 390 to 1440 px (spot and profit calendars fill the width, money-flow labels never cut, stock movements keep the minus sign and draw a straight line); market metrics replace the premium-over-time chart: gold/silver ratio, 30-day volatility, list premium by metal and category, premium charged vs list - M
+- [ ] Analytics extras: daily product price snapshot; thumbs up or down on assistant answers - M
 - [ ] People and Roles & permissions in Admin: staff directory, invite by email or temporary password, disable with sign-out everywhere, per-person overrides with an optional end date, roles × permissions matrix; every change needs a reason and is audit-logged - L
 - [ ] Settings page: profile and preferences, company quote template with a personal sign-off, keyboard shortcut list, branch and board preferences, in-app notifications for admins, sessions with sign-out per device, theme - L
 - [ ] Data fixes the Analytics notes point to: product names typed several ways on the tradesheet, silver rows missing for February to June 2026, the nightly price-feed gap between 00:00 and 02:00 - M
+- [x] CRM page: Customers, Customer orders and Invoices as tabs at /crm (segmented control on mobile), Import behind a header button, one nav entry, old addresses redirect, per-tab permissions unchanged; Orders, Inventory and the CRM tabs link to each other - M
 
 ---
 
@@ -604,15 +607,19 @@ Behind the preview flag until the redesign ships. Access is a role preset plus p
 
 ## 2.1 Public site: catalogue, live prices, tools (read-only launch) 🟠
 
-*Status 2026-10-25: `apps/site` and `packages/ui` are scaffolded (React Router v7 prerender, a home route and a components route, one `format` spec, built and tested in CI); no catalogue, price or tool page exists yet.*
+*Status 2026-12-02: the e-shop is live at merrion.gold (PRs #212-#216): `/buy` store, cart, order request and confirmation, live prices from `GET /public/catalog` with an on-demand refresh, branch stock and collection dates. Order requests are not saved yet; payment details are placeholders until launch.*
 
 Plan: [`docs/SITE-PLAN.md`](SITE-PLAN.md) · decision: `docs/adr/0002-public-site-is-a-prerendered-app-with-shared-ui-package.md`
 
-- [ ] **Store at `/buy`**: whole catalogue with live indicative prices, filters (metal, type, weight, price, mint, availability, branch), sort incl. price per gram, quantity input + add to cart, product side panel - L
+- [x] **Store at `/buy`**: whole catalogue with live indicative prices, filters (metal, type, weight, price, mint, availability, branch), sort incl. price per gram, quantity input + add to cart, product side panel - L
 - [ ] Product pages: images, description, weight, purity, €/g - L
 - [ ] Live price + refresh countdown; transparent breakdown (spot + premium + VAT + "buyback value today") - M
+  - [x] Live indicative prices, refreshed every minute, with a Refresh prices button while the feed is paused (#212, #214)
+  - [ ] Countdown and transparent price breakdown
 - [ ] Volume-tier display; availability states (in stock / supplier order / unavailable) - M
-- [ ] ETA per product and per branch ("Collect in Cork tomorrow or Dublin Friday") - M
+  - [x] Availability states: in stock (by branch) / supplier order / unavailable (#212)
+  - [ ] Volume tiers
+- [x] ETA per product and per branch ("Collect in Cork tomorrow or Dublin Friday") - M
 - [ ] Price charts on product pages and historic charts (from 1.3) - M
 - [ ] **Public metal price widget** (embeddable) and live-price SEO pages - M
 - [ ] **Customer calculators**: buy-by-budget, CGT/VAT, portfolio, converters (public subset of the internal tools) - M
@@ -620,7 +627,7 @@ Plan: [`docs/SITE-PLAN.md`](SITE-PLAN.md) · decision: `docs/adr/0002-public-sit
 - [ ] Multilingual: English + Spanish - M
 - [ ] Admin CMS for product content; AI-drafted descriptions with human review - L
 - [ ] "Request quote" button feeding the inquiry hub (1.6) - S
-- [ ] Separate cached public price API + rate limiting - M
+- [x] Separate cached public price API + rate limiting - M
 - [ ] Redirects + SEO migration plan; **retire the WordPress site** - M
 
 ## 2.2 Customer accounts and KYC 🟠 `[LEGAL]`

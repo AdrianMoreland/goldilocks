@@ -1,5 +1,6 @@
 import { Badge } from "@goldilocks/ui/badge";
 import { Button } from "@goldilocks/ui/button";
+import { Link } from "react-router";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@goldilocks/ui/card";
 
 export function meta() {
@@ -25,6 +26,9 @@ export default function Home() {
         </CardHeader>
         <CardContent className="flex gap-3">
           <Button asChild>
+            <Link to="/buy">Shop gold and silver</Link>
+          </Button>
+          <Button asChild variant="outline">
             <a href="tel:+35312547901">01 254 7901</a>
           </Button>
         </CardContent>

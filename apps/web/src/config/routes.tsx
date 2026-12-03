@@ -15,16 +15,19 @@ const Project = lazy(() => import('@/app/project/page'))
 const Project2 = lazy(() => import('@/app/project2/page'))
 const Stocktake = lazy(() => import('@/app/stocktake/page'))
 const StocktakeDetail = lazy(() => import('@/app/stocktake/detail/page'))
-const CustomerOrders = lazy(() => import('@/app/customer-orders/page'))
-const Tradesheets = lazy(() => import('@/app/tradesheets/page'))
 const Inventory = lazy(() => import('@/app/inventory/page'))
 const Analytics = lazy(() => import('@/app/analytics/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
+const Assistant = lazy(() => import('@/app/assistant/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
-const ImportHub = lazy(() => import('@/app/import/page'))
-const Customers = lazy(() => import('@/app/customers/page'))
+const CrmCustomers = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomersTab })))
+const CrmCustomerOrders = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomerOrdersTab })))
+const CrmInvoices = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmInvoicesTab })))
+const CrmImport = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmImportPage })))
+const CrmTradesheets = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmTradesheetsPage })))
+const CrmIndex = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmIndex })))
+const LegacyRedirect = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.LegacyRedirect })))
 const CustomerDetail = lazy(() => import('@/app/customers/detail/page'))
-const Invoices = lazy(() => import('@/app/invoices/page'))
 const InvoiceDetail = lazy(() => import('@/app/invoices/detail/page'))
 const KnowledgeCenter = lazy(() => import('@/app/knowledge/page'))
 const Rules = lazy(() => import('@/app/rules/page'))
@@ -119,23 +122,20 @@ export const routes: RouteConfig[] = [
       ? <RequireAdmin><Navigate to="/project" replace /></RequireAdmin>
       : <RequireAdmin><Project2 /></RequireAdmin>
   },
+  // Analytics: each tab inside checks its own permission; the API refuses the rest.
+  { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
+  // Assistant: Chat for anyone holding the page; its Usage tab needs assistant.usage as well.
+  { path: "/assistant", element: <RequirePage page="page.assistant"><Assistant /></RequirePage> },
   // The redesign's stock and order pages: admins only for now (the API enforces the same).
   ...(features.redesign
     ? [
         // Inventory for every signed-in user; editing and the month-end tab are for admins and managers (the API enforces the same)
         { path: "/inventory", element: <RequirePage page="page.inventory"><Inventory /></RequirePage> },
-        // Each tab inside checks its own permission; the API refuses the rest.
-        { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
         // Settings replaces the unused template pages; their old addresses land on it.
         { path: "/settings", element: <RequireAuth><Settings /></RequireAuth> },
         // The old read-only stock page, kept so saved links still land on Inventory
         { path: "/stock", element: <Navigate to="/inventory" replace /> },
         { path: "/orders", element: <RequirePage page="page.orders"><Orders /></RequirePage> },
-        { path: "/import", element: <RequirePage page="page.import"><ImportHub /></RequirePage> },
-        { path: "/customers", element: <RequirePage page="page.customers"><Customers /></RequirePage> },
-        { path: "/customers/:id", element: <RequirePage page="page.customers"><CustomerDetail /></RequirePage> },
-        { path: "/invoices", element: <RequirePage page="page.invoices"><Invoices /></RequirePage> },
-        { path: "/invoices/:id", element: <RequirePage page="page.invoices"><InvoiceDetail /></RequirePage> },
       ]
     : []),
   // Month-end stocktake: admins and managers; the API enforces the same on every call
@@ -147,15 +147,21 @@ export const routes: RouteConfig[] = [
     path: "/stocktake/:id",
     element: <RequirePage page="page.stocktake"><StocktakeDetail /></RequirePage>
   },
-  {
-    path: "/customer-orders",
-    element: <RequirePage page="page.customer-orders"><CustomerOrders /></RequirePage>
-  },
-  // Monthly trade-sheet import (roadmap 1.19): admins only; the API enforces the same
-  {
-    path: "/tradesheets",
-    element: <RequirePage page="page.tradesheets"><Tradesheets /></RequirePage>
-  },
+  // CRM: Customers, Customer orders and Invoices on one page; Import and Trade sheets (roadmap 1.19) sit behind its
+  // header button. Each tab keeps the permission its own page had, and the API enforces the same on every call.
+  { path: "/crm", element: <RequireAuth><CrmIndex /></RequireAuth> },
+  { path: "/crm/customers", element: <RequirePage page="page.customers"><CrmCustomers /></RequirePage> },
+  { path: "/crm/customers/:id", element: <RequirePage page="page.customers"><CustomerDetail /></RequirePage> },
+  { path: "/crm/customer-orders", element: <RequirePage page="page.customer-orders"><CrmCustomerOrders /></RequirePage> },
+  { path: "/crm/invoices", element: <RequirePage page="page.invoices"><CrmInvoices /></RequirePage> },
+  { path: "/crm/invoices/:id", element: <RequirePage page="page.invoices"><InvoiceDetail /></RequirePage> },
+  { path: "/crm/import", element: <RequirePage page="page.import"><CrmImport /></RequirePage> },
+  { path: "/crm/tradesheets", element: <RequirePage page="page.tradesheets"><CrmTradesheets /></RequirePage> },
+  // The old addresses, kept so saved links still land (id and query string carried over)
+  ...["/customers", "/customers/:id", "/invoices", "/invoices/:id", "/customer-orders", "/import", "/tradesheets"].map((path) => ({
+    path,
+    element: <LegacyRedirect />,
+  })),
   // Rules hub (assistant offers, premium limits, alerts, checks): admins only; any rules API will enforce the same
   {
     path: "/rules",

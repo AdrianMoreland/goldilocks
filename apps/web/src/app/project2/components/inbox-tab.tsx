@@ -104,11 +104,10 @@ function InboxCard({ item, sections, version, busy, onChanged }: { item: Roadmap
 /**
  * The roadmap inbox (roadmap 1.20 slice 4): ideas captured as GitHub issues labelled "roadmap" (the phone shortcut, the
  * Idea or task form). Refresh fetches the new ones; each is added to a section as a task or dismissed, and its issue is
- * closed. Adding a task changes only the app's copy; Send app edits to GitHub carries it into docs/ROADMAP.md.
+ * closed. Adding a task changes only the app's copy; the daily push to GitHub carries it into docs/ROADMAP.md.
  */
 export function InboxTab({ sections, version, busy }: { sections: RoadmapSection[]; version: number; busy: boolean }) {
     const api = useRoadmapSyncApi()
-    const queryClient = useQueryClient()
     const inbox = useQuery({ queryKey: queryKeys.roadmapInbox, queryFn: api.getInbox })
 
     const refresh = useMutation({
@@ -121,7 +120,6 @@ export function InboxTab({ sections, version, busy }: { sections: RoadmapSection
     })
     const changed = () => {
         void inbox.refetch()
-        void queryClient.invalidateQueries({ queryKey: queryKeys.roadmapSync })
     }
 
     if (inbox.isLoading) return <Skeleton className="h-40 w-full rounded-xl" />

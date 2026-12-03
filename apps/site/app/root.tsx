@@ -7,16 +7,19 @@ import {
   ScrollRestoration,
 } from "react-router";
 
+import { THEME_INIT_SCRIPT } from "./lib/theme";
 import "./app.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         {/* Remove once the site is ready to be indexed (launch step in docs/SITE-PLAN.md). */}
         <meta name="robots" content="noindex" />
+        {/* Sets the day or night theme before first paint, so the page never flashes the wrong one. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <Meta />
         <Links />
       </head>

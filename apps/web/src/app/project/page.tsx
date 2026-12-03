@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { ArrowLeft, BookOpenCheck, ListChecks, Palette, type LucideIcon } from "lucide-react"
+import { ArrowLeft, BookOpenCheck, GitBranch, ListChecks, Palette, type LucideIcon } from "lucide-react"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -13,15 +13,18 @@ import { RoadmapSource, useScopeRoadmap } from "../project2/components/roadmap-s
 // The two reference views bundle large Markdown files; load them only when opened.
 const EngineeringView = lazy(() => import("./views/engineering-view"))
 const DesignView = lazy(() => import("./views/design-view"))
+// The roadmap as a branch graph of finished tasks; its motion and date table load only when the tab is opened.
+const HistoryView = lazy(() => import("./views/history-view"))
 
 const VIEWS: { key: string; label: string; icon: LucideIcon }[] = [
     { key: "roadmap", label: "Roadmap", icon: ListChecks },
+    { key: "history", label: "History", icon: GitBranch },
     { key: "engineering", label: "Engineering", icon: BookOpenCheck },
     { key: "design", label: "Design system", icon: Palette },
 ]
 
 /**
- * Project Management: the roadmap you can edit, and two reference views (engineering knowledge hub,
+ * Project Management: the roadmap you can edit, its history as a branch graph, and two reference views (engineering knowledge hub,
  * design system) read from the repo's own documents. The view lives in the URL (?view=design) so a
  * refresh or a shared link lands in the same place. The route is wrapped in RequireAdmin and the roadmap
  * API checks admin again.
@@ -69,11 +72,13 @@ export default function ProjectPage() {
 
                 {view === "roadmap" && (features.redesign || scopeFiles ? <RoadmapSource /> : <RoadmapView />)}
                 {view !== "roadmap" && (
-                    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>{view === "engineering" ? <EngineeringView /> : <DesignView />}</Suspense>
+                    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+                        {view === "engineering" ? <EngineeringView /> : view === "history" ? <HistoryView /> : <DesignView />}
+                    </Suspense>
                 )}
             </div>
         </BaseLayout>
     )
 }
 
-/** The rebuilt roadmap (formerly /project2): sync status above the roadmap itself. Shown instead of the old one when the redesign is on. */
+/** The rebuilt roadmap (formerly /project2). Shown instead of the old one when the redesign is on. */

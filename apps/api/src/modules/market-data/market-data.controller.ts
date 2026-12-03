@@ -1,4 +1,7 @@
-import { RequiresPermission } from '../../common/decorators/permission.decorator';
+import {
+    RequiresAnyPermission,
+    RequiresPermission,
+} from '../../common/decorators/permission.decorator';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
 import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import {
@@ -10,6 +13,7 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { MarketDataService } from './market-data.service';
+import { IntradaySpotService } from './intraday-spot.service';
 import {
     BackfillHistoryQueryDto,
     HistoricCloseQueryDto,
@@ -28,7 +32,21 @@ import { getYesterday } from '../../common/utils/date.utils';
 @ApiTags('market-data')
 @Controller('market-data')
 export class MarketDataController {
-    constructor(private readonly marketDataService: MarketDataService) {}
+    constructor(
+        private readonly marketDataService: MarketDataService,
+        private readonly intraday: IntradaySpotService,
+    ) {}
+
+    @ApiOperation({
+        summary: "Today's intraday spot prices (the chart's 1D range)",
+        description:
+            'Every stored point since midnight Dublin time, for each metal, oldest first.',
+    })
+    @Get('intraday')
+    @RequiresAnyPermission('page.dashboard', 'analytics.market')
+    async getIntraday() {
+        return this.intraday.today();
+    }
 
     @ApiOperation({
         summary: 'Get application market data',

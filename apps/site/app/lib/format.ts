@@ -28,6 +28,11 @@ const dublinParts = new Intl.DateTimeFormat("en-IE", {
   hourCycle: "h23",
 });
 
+const dublinTime = new Intl.DateTimeFormat("en-IE", { timeZone: "Europe/Dublin", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+
+/** hh:mm:ss in Irish time, for when prices were last updated. */
+export const formatDublinTime = (date: Date) => dublinTime.format(date);
+
 /** dd/mm/yyyy hh:mm in Irish time, the format of the market-closed warning. */
 export function formatDublinDateTime(date: Date): string {
   const part = (type: Intl.DateTimeFormatPartTypes) => dublinParts.formatToParts(date).find((p) => p.type === type)?.value ?? "";

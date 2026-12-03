@@ -2,7 +2,6 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { useCustomerRecordsApi } from "@/api/customer-records.api"
-import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -17,7 +16,7 @@ const eur = (n: number | null) => (n === null ? "" : new Intl.NumberFormat("en-I
  * Zoho invoice history. Read only. Search by invoice number, customer or serial; the text travels in a POST body and
  * never reaches the address bar. Before 1 September 2026 invoices are Zoho's; later sales live in Business Central.
  */
-export default function InvoicesPage() {
+export function InvoicesContent() {
     const api = useCustomerRecordsApi()
     const [text, setText] = useState("")
     const [q, setQ] = useState("")
@@ -40,7 +39,6 @@ export default function InvoicesPage() {
     const total = list.data?.total ?? 0
 
     return (
-        <BaseLayout title="Invoices" description="Zoho invoice history. Before 1 September 2026 invoices come from Zoho; later sales are in Business Central.">
             <div className="mx-auto w-full max-w-6xl space-y-4 p-4 md:p-6">
                 <div className="flex flex-wrap gap-3">
                     <Input type="search" aria-label="Search invoices" placeholder="Search invoice, customer, serial" className="max-w-sm" value={text} onChange={(e) => setText(e.target.value)} />
@@ -81,13 +79,13 @@ export default function InvoicesPage() {
                                     {list.data.rows.map((i) => (
                                         <TableRow key={i.id}>
                                             <TableCell>
-                                                <Link className="hover:underline" to={`/invoices/${i.id}`}>
+                                                <Link className="hover:underline" to={`/crm/invoices/${i.id}`}>
                                                     {i.number}
                                                 </Link>
                                             </TableCell>
                                             <TableCell className="font-medium">
                                                 {i.customerId && i.customerName ? (
-                                                    <Link className="hover:underline" to={`/customers/${i.customerId}`}>
+                                                    <Link className="hover:underline" to={`/crm/customers/${i.customerId}`}>
                                                         {i.customerName}
                                                     </Link>
                                                 ) : (
@@ -119,6 +117,5 @@ export default function InvoicesPage() {
                     </div>
                 )}
             </div>
-        </BaseLayout>
     )
 }

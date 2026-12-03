@@ -32,3 +32,11 @@ describe('resolveAnalyticsPeriod', () => {
     expect(resolveAnalyticsPeriod('12m', '2028-02-29').current).toEqual({ from: '2027-03-01', to: '2028-02-29' });
   });
 });
+
+describe('resolveAnalyticsPeriod month', () => {
+  it('starts on the first of the current month and compares with the same number of days before it', () => {
+    const p = resolveAnalyticsPeriod('month', '2026-11-21');
+    expect(p.current).toEqual({ from: '2026-11-01', to: '2026-11-21' });
+    expect(p.previous).toEqual({ from: '2026-10-11', to: '2026-10-31' });
+  });
+});

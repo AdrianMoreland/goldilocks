@@ -21,8 +21,9 @@ const prisma_service_1 = require("../../infrastructure/prisma/prisma.service");
 const audit_log_service_1 = require("../audit-log/audit-log.service");
 const roadmap_file_1 = require("./roadmap-file");
 const roadmap_service_1 = require("./roadmap.service");
+const roadmap_branch_1 = require("./roadmap-branch");
 const FILE_PATH = 'docs/ROADMAP.md';
-const BRANCH = 'master';
+const BRANCH = roadmap_branch_1.APP_REPO_BRANCH;
 const STATE_ID = 1;
 const ROW_ID = 1;
 const LIST_CAP = 50;
@@ -109,7 +110,7 @@ let RoadmapPullService = RoadmapPullService_1 = class RoadmapPullService {
         if (options.dryRun)
             return preview;
         if (!options.confirmReplace) {
-            throw new common_1.BadRequestException("The first pull replaces the app's copy of the roadmap with master's. Confirm it (confirmReplace) after reading the preview.");
+            throw new common_1.BadRequestException("The first pull replaces the app's copy of the roadmap with main's. Confirm it (confirmReplace) after reading the preview.");
         }
         const short = file.commit.slice(0, 7);
         const { snapshotId, version } = await this.prisma.$transaction(async (tx) => {
@@ -121,7 +122,7 @@ let RoadmapPullService = RoadmapPullService_1 = class RoadmapPullService {
                         data: {
                             markdown: app.markdown,
                             version: app.version,
-                            reason: `before the first pull of master ${short}`,
+                            reason: `before the first pull of main ${short}`,
                             createdBy: actor,
                         },
                     });
@@ -151,8 +152,8 @@ let RoadmapPullService = RoadmapPullService_1 = class RoadmapPullService {
             }
             await this.saveState(tx, file.commit, file.content, actor);
             await this.audit.record(actor, 'roadmap', same
-                ? `pull (first run): the app already matched master ${short}`
-                : `pull (first run): replaced the app's copy with master ${short}; snapshot ${snapshotId ?? 'none'}`, tx);
+                ? `pull (first run): the app already matched main ${short}`
+                : `pull (first run): replaced the app's copy with main ${short}; snapshot ${snapshotId ?? 'none'}`, tx);
             return { snapshotId, version };
         });
         return {
@@ -208,7 +209,7 @@ let RoadmapPullService = RoadmapPullService_1 = class RoadmapPullService {
                     data: {
                         markdown: app.markdown,
                         version: app.version,
-                        reason: `before merging master ${short}`,
+                        reason: `before merging main ${short}`,
                         createdBy: actor,
                     },
                 });
@@ -227,8 +228,8 @@ let RoadmapPullService = RoadmapPullService_1 = class RoadmapPullService {
             }
             await this.saveState(tx, file.commit, newBase, actor);
             await this.audit.record(actor, 'roadmap', merged.appChanged
-                ? `pull: merged master ${short} into the app (${merged.log.length} change(s)); snapshot ${snapshotId}`
-                : `pull: master ${short} needed no change in the app`, tx);
+                ? `pull: merged main ${short} into the app (${merged.log.length} change(s)); snapshot ${snapshotId}`
+                : `pull: main ${short} needed no change in the app`, tx);
             return { snapshotId, version };
         });
         return { ...preview, applied: true, snapshotId, appVersion: version };

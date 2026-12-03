@@ -11,3 +11,13 @@ export const PERMISSION_KEY = 'requiredPermission';
  */
 export const RequiresPermission = (permission: PermissionKey) =>
     SetMetadata(PERMISSION_KEY, permission);
+
+export const ANY_PERMISSION_KEY = 'requiredAnyPermission';
+
+/**
+ * Marks a route as readable with any one of the given permissions. Unlike @RequiresPermission, the route's group
+ * replaces the permissions set on its class (otherwise a class-level key would still have to hold, and nothing could
+ * be "either of two"). Permissions set on the route itself with @RequiresPermission still all have to hold.
+ */
+export const RequiresAnyPermission = (...permissions: PermissionKey[]) =>
+    SetMetadata(ANY_PERMISSION_KEY, permissions);

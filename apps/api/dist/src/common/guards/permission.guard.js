@@ -22,14 +22,24 @@ let PermissionGuard = class PermissionGuard {
         this.permissions = permissions;
     }
     async canActivate(context) {
-        const required = this.reflector.getAllAndMerge(permission_decorator_1.PERMISSION_KEY, [context.getHandler(), context.getClass()]);
-        if (!required || required.length === 0)
+        const anyOf = this.reflector.get(permission_decorator_1.ANY_PERMISSION_KEY, context.getHandler());
+        const required = anyOf?.length
+            ? this.reflector.getAllAndMerge(permission_decorator_1.PERMISSION_KEY, [
+                context.getHandler(),
+            ])
+            : this.reflector.getAllAndMerge(permission_decorator_1.PERMISSION_KEY, [
+                context.getHandler(),
+                context.getClass(),
+            ]);
+        if (!anyOf?.length && (!required || required.length === 0))
             return true;
         const { user } = context.switchToHttp().getRequest();
         if (!user)
             throw new common_1.ForbiddenException('Insufficient permissions');
         const held = await this.permissions.forUser(user);
-        if (!required.every((key) => held.includes(key))) {
+        const allHeld = (required ?? []).every((key) => held.includes(key));
+        const anyHeld = !anyOf?.length || anyOf.some((key) => held.includes(key));
+        if (!allHeld || !anyHeld) {
             throw new common_1.ForbiddenException('Insufficient permissions');
         }
         return true;

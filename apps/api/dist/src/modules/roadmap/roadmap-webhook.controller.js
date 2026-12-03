@@ -21,6 +21,7 @@ const public_decorator_1 = require("../../common/decorators/public.decorator");
 const github_signature_1 = require("./github-signature");
 const roadmap_inbox_service_1 = require("./roadmap-inbox.service");
 const roadmap_pull_service_1 = require("./roadmap-pull.service");
+const roadmap_branch_1 = require("./roadmap-branch");
 let RoadmapWebhookController = RoadmapWebhookController_1 = class RoadmapWebhookController {
     pulls;
     inbox;
@@ -43,12 +44,12 @@ let RoadmapWebhookController = RoadmapWebhookController_1 = class RoadmapWebhook
             return { accepted: true };
         }
         const body = req.body;
-        if (event !== 'push' || body?.ref !== 'refs/heads/master') {
+        if (event !== 'push' || body?.ref !== `refs/heads/${roadmap_branch_1.APP_REPO_BRANCH}`) {
             return { ignored: true };
         }
         void this.pulls.autoPull('github-webhook').then((result) => {
             if (result?.applied) {
-                this.logger.log(`Pulled master ${result.commit.slice(0, 7)} after a push (${result.mode})`);
+                this.logger.log(`Pulled main ${result.commit.slice(0, 7)} after a push (${result.mode})`);
             }
         });
         return { accepted: true };

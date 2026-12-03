@@ -76,6 +76,31 @@ let MarketDataService = MarketDataService_1 = class MarketDataService {
             degradedMetals,
         };
     }
+    async getPublicQuote() {
+        const [{ prices, degradedMetals }, historicSpot, rawProducts] = await Promise.all([
+            this.metalsProvider.getAllLatestForLaunch(),
+            this.historicSpots.getHistoricSpots(),
+            this.productsService.getRawProducts(),
+        ]);
+        const latestHistoric = new Map();
+        for (const h of historicSpot) {
+            const current = latestHistoric.get(h.metalType);
+            if (!current ||
+                new Date(h.timestamp) > new Date(current.timestamp)) {
+                latestHistoric.set(h.metalType, h);
+            }
+        }
+        const spots = (0, pricing_util_1.enrichSpotPrices)(prices, latestHistoric);
+        const spotMap = this.toSpotMap(spots);
+        return {
+            products: rawProducts.map((p) => (0, pricing_util_1.calculateProductPrice)(p, spotMap)),
+            spots,
+            snapshotAt: oldestIso(spots.map((s) => s.timestamp)),
+            lastFetchAt: oldestIso(spots.map((s) => s.createdAt)),
+            degradedMetals,
+            hasFallback: spots.some((s) => s.isFallback === true),
+        };
+    }
     async refresh() {
         const { prices, degradedMetals } = await this.metalsProvider.refreshAll();
         return this.composeMarketData(prices, degradedMetals);

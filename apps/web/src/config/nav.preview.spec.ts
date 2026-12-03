@@ -32,6 +32,13 @@ describe("navGroupsFor with the preview features on", () => {
     expect(all.filter((u) => u === "/inventory")).toHaveLength(1)
   })
 
+  it("shows CRM once for a manager and once for an admin, in the grouped menu", () => {
+    const manager = urls({ isAdmin: false, can: held("MANAGER"), grouped: true, capabilities: { pricingWorkbook: true } })
+    expect(manager.filter((u) => u === "/crm")).toHaveLength(1)
+    const admin = urls({ isAdmin: true, can: held("ADMIN"), grouped: true, capabilities: { pricingWorkbook: true } })
+    expect(admin.filter((u) => u === "/crm")).toHaveLength(1)
+  })
+
   it("offers Analytics only to branches with the Pricing Workbook", () => {
     const can = held("SALES", ["page.analytics"])
     expect(urls({ isAdmin: false, can, capabilities: { pricingWorkbook: true } })).toContain("/analytics")

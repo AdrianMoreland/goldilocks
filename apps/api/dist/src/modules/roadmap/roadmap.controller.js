@@ -143,7 +143,7 @@ __decorate([
 __decorate([
     (0, common_1.Get)('sync'),
     (0, swagger_1.ApiOperation)({
-        summary: 'How the app roadmap compares with docs/ROADMAP.md on master (admin, read only)',
+        summary: 'How the app roadmap compares with docs/ROADMAP.md on main (admin, read only)',
     }),
     (0, swagger_1.ApiResponse)({ status: 200, type: dtos_1.RoadmapSyncStatusDto }),
     __metadata("design:type", Function),
@@ -154,7 +154,7 @@ __decorate([
     (0, common_1.Post)('sync/pull'),
     (0, throttler_1.Throttle)({ default: { limit: 6, ttl: 60_000 } }),
     (0, swagger_1.ApiOperation)({
-        summary: "Bring master's roadmap into the app (admin). dryRun previews; the first run needs confirmReplace",
+        summary: "Bring main's roadmap into the app (admin). dryRun previews; the first run needs confirmReplace",
     }),
     (0, swagger_1.ApiResponse)({ status: 201, type: dtos_1.RoadmapPullResultDto }),
     __param(0, (0, common_1.Body)()),

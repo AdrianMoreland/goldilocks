@@ -83,7 +83,7 @@ export function RoadmapView() {
     if (roadmap.data?.version === 0) {
         return (
             <p className="text-muted-foreground rounded-2xl border border-dashed px-4 py-8 text-center text-sm">
-                The roadmap has not been imported yet. Press Sync from GitHub above to bring in main&apos;s copy.
+                The roadmap has not been imported yet. It is pulled from main automatically when main changes and every morning at 06:15.
             </p>
         )
     }

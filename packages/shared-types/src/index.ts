@@ -35,6 +35,7 @@ export {
     SpotStatusResponseSchema,
     RecalculateOverridesSchema,
     HistoricCloseQuerySchema,
+    IntradaySpotResponseSchema,
 } from './market-data.schema';
 
 export type {
@@ -43,6 +44,7 @@ export type {
     SpotStatusResponse,
     RecalculateOverrides,
     HistoricCloseQuery,
+    IntradaySpotResponse,
 } from './market-data.schema';
 // All DTOs
 
@@ -51,6 +53,8 @@ export * from './portfolio.schema';
 export * from './pricing-math';
 export * from './spot-freshness';
 export * from './product-pricing';
+export * from './public-catalog';
+export * from './public-catalog.schema';
 export * from './portfolio-builder-math';
 export * from './session.schema';
 export * from './query.schema';
