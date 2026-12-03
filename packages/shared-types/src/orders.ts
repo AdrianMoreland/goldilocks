@@ -48,6 +48,8 @@ export interface OrderFacts {
   /** CPTY names a purchase line that exists. */
   hasLot: boolean;
   supplierInvoice: string | null;
+  /** The CPTY cell as typed, e.g. "HEDGED order Valcambi". Optional: only read to spot an order request on a hedge. */
+  cptyRaw?: string | null;
   /** Steps recorded in Goldilocks for this order. */
   steps: readonly OrderStep[];
   /** In the latest BC "Orders Awaiting Collection": true open, false absent (posted), null no report or no link. */
@@ -65,10 +67,19 @@ export interface DerivedOrder {
 
 const rank = (l: OrderLifecycle) => ORDER_LIFECYCLE.indexOf(l);
 
+/**
+ * "HEDGED order Valcambi": the manager added "order" (and maybe a refinery) after HEDGED because the product is not
+ * in stock. It stays a hedge (no stock taken) until the supplier invoice replaces it, and until then it must be ordered.
+ */
+export function hedgeAsksToOrder(cptyRaw: string | null | undefined): boolean {
+  return /^\s*hedged\b.*\border\b/i.test(cptyRaw ?? '');
+}
+
 export function orderSource(f: OrderFacts): OrderSource {
   if (f.cptyKind === 'DEFERRED') return 'NEEDS_ORDER';
   if (f.hasLot || f.cptyKind === 'LOT_REF') return 'STOCK';
   if (f.supplierInvoice || f.cptyKind === 'SUPPLIER_INVOICE' || f.steps.includes('ORDERED')) return 'SUPPLIER';
+  if (f.cptyKind === 'HEDGED' && hedgeAsksToOrder(f.cptyRaw)) return 'NEEDS_ORDER';
   if (f.steps.includes('ALLOCATED')) return 'STOCK';
   return 'UNDECIDED';
 }
