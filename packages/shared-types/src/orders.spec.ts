@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedSteps, customerSafeRow, deriveOrder, isOpenOrder, isCashOverThreshold, nextAction, sheetTasksForStep, taskShowsDone, type OrderFacts } from './orders';
+import { allowedSteps, customerSafeRow, deriveOrder, hedgeAsksToOrder, isOpenOrder, isCashOverThreshold, nextAction, sheetTasksForStep, taskShowsDone, type OrderFacts } from './orders';
 
 const base: OrderFacts = { cptyKind: 'HEDGED', collected: false, hasLot: false, supplierInvoice: null, steps: [], bcOpen: null };
 const d = (o: Partial<OrderFacts>) => deriveOrder({ ...base, ...o });
@@ -52,6 +52,31 @@ describe('deriveOrder', () => {
 
   it('carries BC and P-line anomalies into the queues', () => {
     expect(d({ cptyKind: 'LOT_REF', hasLot: true, bcAnomaly: true, lotOverAllocated: true }).queues).toEqual(['bcanom', 'over']);
+  });
+});
+
+describe('a hedge that asks to order', () => {
+  it('"HEDGED order Valcambi" needs ordering and sits in the order queue', () => {
+    const r = d({ cptyRaw: 'HEDGED order Valcambi' });
+    expect(r.source).toBe('NEEDS_ORDER');
+    expect(r.queues).toContain('order');
+    expect(nextAction(r.lifecycle, r.source, r.queues).code).toBe('ORDER');
+  });
+
+  it('plain HEDGED stays undecided; case and spacing do not matter', () => {
+    expect(d({ cptyRaw: 'HEDGED' }).source).toBe('UNDECIDED');
+    expect(d({ cptyRaw: '  hedged  ORDER ' }).source).toBe('NEEDS_ORDER');
+    expect(d({ cptyRaw: 'Hedged - order' }).source).toBe('NEEDS_ORDER');
+  });
+
+  it('once ordered (a step or the supplier invoice) it is no longer flagged', () => {
+    expect(d({ cptyRaw: 'HEDGED order Valcambi', steps: ['ORDERED'] }).source).toBe('SUPPLIER');
+    expect(d({ cptyRaw: 'HEDGED order Valcambi', supplierInvoice: '511411' }).source).toBe('SUPPLIER');
+  });
+
+  it('does not match words that only contain "order"', () => {
+    expect(hedgeAsksToOrder('HEDGED reorder later')).toBe(false);
+    expect(hedgeAsksToOrder('order Valcambi')).toBe(false);
   });
 });
 

@@ -194,6 +194,15 @@ describe('SheetApplyService.apply', () => {
         expect(state.lines[0].qty).toBe(5);
     });
 
+    it('never applies a row dated in the future (a wrong year in the sheet)', async () => {
+        const { service, state, trade } = setup();
+        state.trades.push(trade({ date: new Date('2099-11-20T00:00:00Z') }));
+        const r = await service.apply(admin);
+        expect(r.applied).toBe(0);
+        expect(state.lines[0].qty).toBe(5);
+        expect(state.moves).toHaveLength(0);
+    });
+
     it('ignores quotes, deferred, repeat and flagged rows', async () => {
         const { service, state, trade } = setup();
         state.trades.push(

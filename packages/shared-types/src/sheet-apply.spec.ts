@@ -56,6 +56,17 @@ describe('planRow: the first time a row is seen', () => {
     expect(planRow(row({ qty: null }), null, ctx())).toEqual({ type: 'SKIP', reason: 'NO_QTY' });
   });
 
+  it('never applies a row dated after the latest allowed day (a wrong year in the sheet)', () => {
+    const c = ctx({ latestDate: '2026-11-28' });
+    expect(planRow(row({ date: '2027-11-02' }), null, c)).toEqual({ type: 'SKIP', reason: 'FUTURE_DATE' });
+    expect(planRow(row({ date: '2026-11-28' }), null, c)).toEqual({ type: 'APPLY', delta: -2, lineId: 1 });
+    expect(planRow(row({ date: '2027-11-02' }), null, ctx())).toEqual({ type: 'APPLY', delta: -2, lineId: 1 });
+  });
+
+  it('does not change or reverse an earlier application whose row is now future-dated', () => {
+    expect(planRow(row({ date: '2027-11-02', qty: 5 }), prior(), ctx({ latestDate: '2026-11-28' }))).toEqual({ type: 'SKIP', reason: 'FUTURE_DATE' });
+  });
+
   it('ignores an ineligible row (quote, deferred, repeat)', () => {
     expect(planRow(row({ eligible: false }), null, ctx())).toEqual({ type: 'SKIP', reason: 'INELIGIBLE' });
   });
