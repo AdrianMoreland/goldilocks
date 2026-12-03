@@ -575,6 +575,7 @@ __export(index_exports, {
   guessSheetMonthFromTabs: () => guessSheetMonthFromTabs,
   guideLibraryTargets: () => guideLibraryTargets,
   headingAnchor: () => headingAnchor,
+  hedgeAsksToOrder: () => hedgeAsksToOrder,
   homePathFor: () => homePathFor,
   indexKbDocument: () => indexKbDocument,
   isBondedProduct: () => isBondedProduct,
@@ -5346,10 +5347,14 @@ var ORDER_LIFECYCLE_LABELS = {
 };
 var ORDER_STEPS = ["ORDERED", "ARRIVED", "ALLOCATED", "MATCHED", "COLLECTED", "POSTED"];
 var rank = (l) => ORDER_LIFECYCLE.indexOf(l);
+function hedgeAsksToOrder(cptyRaw) {
+  return /^\s*hedged\b.*\border\b/i.test(cptyRaw ?? "");
+}
 function orderSource(f) {
   if (f.cptyKind === "DEFERRED") return "NEEDS_ORDER";
   if (f.hasLot || f.cptyKind === "LOT_REF") return "STOCK";
   if (f.supplierInvoice || f.cptyKind === "SUPPLIER_INVOICE" || f.steps.includes("ORDERED")) return "SUPPLIER";
+  if (f.cptyKind === "HEDGED" && hedgeAsksToOrder(f.cptyRaw)) return "NEEDS_ORDER";
   if (f.steps.includes("ALLOCATED")) return "STOCK";
   return "UNDECIDED";
 }
@@ -9357,6 +9362,7 @@ function planRow(row, prior, ctx) {
   if (!row.branchCode || ctx.cutoverDate === null) return { type: "SKIP", reason: "NO_BRANCH" };
   if (prior?.status === "DISMISSED") return { type: "SKIP", reason: "DISMISSED" };
   if (!row.date) return { type: "SKIP", reason: "NO_DATE" };
+  if (ctx.latestDate && row.date > ctx.latestDate) return { type: "SKIP", reason: "FUTURE_DATE" };
   if (row.date <= ctx.cutoverDate) return { type: "SKIP", reason: "CUTOVER" };
   if (!row.qty || row.qty <= 0) return { type: "SKIP", reason: "NO_QTY" };
   const sign = row.kind === "SALE" ? -1 : 1;
@@ -10622,6 +10628,7 @@ function parseViewAs(raw) {
   guessSheetMonthFromTabs,
   guideLibraryTargets,
   headingAnchor,
+  hedgeAsksToOrder,
   homePathFor,
   indexKbDocument,
   isBondedProduct,
