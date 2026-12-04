@@ -5,22 +5,26 @@
   {
    "metal": "GOLD",
    "eurPerOz": 3223.13,
-   "changePct": 0.11
+   "changePct": 0.11,
+   "buybackPerGram": 100.52
   },
   {
    "metal": "SILVER",
    "eurPerOz": 37.55,
-   "changePct": -0.06
+   "changePct": -0.06,
+   "buybackPerGram": 1.17
   },
   {
    "metal": "PLATINUM",
    "eurPerOz": 1181.32,
-   "changePct": -0.06
+   "changePct": -0.06,
+   "buybackPerGram": 36.84
   },
   {
    "metal": "PALLADIUM",
    "eurPerOz": 811.8,
-   "changePct": -0.06
+   "changePct": -0.06,
+   "buybackPerGram": 25.31
   }
  ],
  "products": [
@@ -35,7 +39,8 @@
    "mint": "PAMP",
    "availability": "supplier-order",
    "sellPrice": 609,
-   "pricePerGram": 121.8
+   "pricePerGram": 121.8,
+   "buybackPrice": 502
   },
   {
    "id": 291,
@@ -48,7 +53,8 @@
    "mint": "PAMP",
    "availability": "supplier-order",
    "sellPrice": 3465,
-   "pricePerGram": 111.41
+   "pricePerGram": 111.41,
+   "buybackPrice": 3126
   },
   {
    "id": 292,
@@ -61,7 +67,8 @@
    "mint": "Valcambi",
    "availability": "supplier-order",
    "sellPrice": 5544,
-   "pricePerGram": 110.88
+   "pricePerGram": 110.88,
+   "buybackPrice": 5025
   },
   {
    "id": 293,
@@ -74,7 +81,8 @@
    "mint": "PAMP",
    "availability": "supplier-order",
    "sellPrice": 5532,
-   "pricePerGram": 110.64
+   "pricePerGram": 110.64,
+   "buybackPrice": 5025
   },
   {
    "id": 290,
@@ -87,7 +95,8 @@
    "mint": "PAMP",
    "availability": "supplier-order",
    "sellPrice": 2249,
-   "pricePerGram": 112.45
+   "pricePerGram": 112.45,
+   "buybackPrice": 2010
   },
   {
    "id": 289,
@@ -100,7 +109,8 @@
    "mint": "Valcambi",
    "availability": "supplier-order",
    "sellPrice": 2260,
-   "pricePerGram": 113.0
+   "pricePerGram": 113.0,
+   "buybackPrice": 2010
   },
   {
    "id": 288,
@@ -113,7 +123,8 @@
    "mint": "PAMP",
    "availability": "supplier-order",
    "sellPrice": 1174,
-   "pricePerGram": 117.4
+   "pricePerGram": 117.4,
+   "buybackPrice": 1005
   },
   {
    "id": 294,
@@ -126,7 +137,8 @@
    "mint": "Valcambi",
    "availability": "supplier-order",
    "sellPrice": 11037,
-   "pricePerGram": 110.37
+   "pricePerGram": 110.37,
+   "buybackPrice": 10051
   },
   {
    "id": 295,
@@ -139,7 +151,8 @@
    "mint": "PAMP",
    "availability": "supplier-order",
    "sellPrice": 11063,
-   "pricePerGram": 110.63
+   "pricePerGram": 110.63,
+   "buybackPrice": 10051
   },
   {
    "id": 247,
@@ -152,7 +165,8 @@
    "mint": null,
    "availability": "supplier-order",
    "sellPrice": 568,
-   "pricePerGram": 1.83
+   "pricePerGram": 1.83,
+   "buybackPrice": 364
   },
   {
    "id": 246,
@@ -165,7 +179,8 @@
    "mint": null,
    "availability": "supplier-order",
    "sellPrice": 116,
-   "pricePerGram": 1.86
+   "pricePerGram": 1.86,
+   "buybackPrice": 72
   },
   {
    "id": 245,
@@ -178,7 +193,8 @@
    "mint": null,
    "availability": "supplier-order",
    "sellPrice": 61,
-   "pricePerGram": 1.96
+   "pricePerGram": 1.96,
+   "buybackPrice": 36
   },
   {
    "id": 244,
@@ -191,7 +207,8 @@
    "mint": null,
    "availability": "supplier-order",
    "sellPrice": 61,
-   "pricePerGram": 1.96
+   "pricePerGram": 1.96,
+   "buybackPrice": 36
   },
   {
    "id": 243,
@@ -204,7 +221,8 @@
    "mint": null,
    "availability": "unavailable",
    "sellPrice": 278,
-   "pricePerGram": 139.0
+   "pricePerGram": 139.0,
+   "buybackPrice": 201
   },
   {
    "id": 241,
@@ -217,7 +235,8 @@
    "mint": "Royal Canadian Mint",
    "availability": "in-stock",
    "sellPrice": 1149,
-   "pricePerGram": 36.95
+   "pricePerGram": 36.95,
+   "buybackPrice": 787
   },
   {
    "id": 232,
@@ -230,7 +249,8 @@
    "mint": "Royal Canadian Mint",
    "availability": "in-stock",
    "sellPrice": 1628,
-   "pricePerGram": 52.35
+   "pricePerGram": 52.35,
+   "buybackPrice": 1145
   },
   {
    "id": 223,
@@ -243,7 +263,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 2079,
-   "pricePerGram": 2.08
+   "pricePerGram": 2.08,
+   "buybackPrice": 1171
   },
   {
    "id": 222,
@@ -256,7 +277,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 132,
-   "pricePerGram": 2.12
+   "pricePerGram": 2.12,
+   "buybackPrice": 72
   },
   {
    "id": 214,
@@ -269,7 +291,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 5658,
-   "pricePerGram": 1.82
+   "pricePerGram": 1.82,
+   "buybackPrice": 3642
   },
   {
    "id": 209,
@@ -282,7 +305,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 41,
-   "pricePerGram": 1.32
+   "pricePerGram": 1.32,
+   "buybackPrice": 36
   },
   {
    "id": 208,
@@ -295,7 +319,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 19284,
-   "pricePerGram": 1.29
+   "pricePerGram": 1.29,
+   "buybackPrice": 17565
   },
   {
    "id": 207,
@@ -308,7 +333,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 6519,
-   "pricePerGram": 1.3
+   "pricePerGram": 1.3,
+   "buybackPrice": 5855
   },
   {
    "id": 206,
@@ -321,7 +347,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 4037,
-   "pricePerGram": 1.3
+   "pricePerGram": 1.3,
+   "buybackPrice": 3642
   },
   {
    "id": 205,
@@ -334,7 +361,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1304,
-   "pricePerGram": 1.3
+   "pricePerGram": 1.3,
+   "buybackPrice": 1171
   },
   {
    "id": 161,
@@ -347,7 +375,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 1149,
-   "pricePerGram": 36.95
+   "pricePerGram": 36.95,
+   "buybackPrice": 787
   },
   {
    "id": 155,
@@ -360,7 +389,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 3468,
-   "pricePerGram": 34.68
+   "pricePerGram": 34.68,
+   "buybackPrice": 2531
   },
   {
    "id": 154,
@@ -373,7 +403,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1766,
-   "pricePerGram": 35.32
+   "pricePerGram": 35.32,
+   "buybackPrice": 1265
   },
   {
    "id": 153,
@@ -386,7 +417,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1119,
-   "pricePerGram": 35.98
+   "pricePerGram": 35.98,
+   "buybackPrice": 787
   },
   {
    "id": 152,
@@ -399,7 +431,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 732,
-   "pricePerGram": 36.6
+   "pricePerGram": 36.6,
+   "buybackPrice": 506
   },
   {
    "id": 151,
@@ -412,7 +445,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 379,
-   "pricePerGram": 37.9
+   "pricePerGram": 37.9,
+   "buybackPrice": 253
   },
   {
    "id": 150,
@@ -425,7 +459,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 201,
-   "pricePerGram": 40.2
+   "pricePerGram": 40.2,
+   "buybackPrice": 126
   },
   {
    "id": 148,
@@ -438,7 +473,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 50,
-   "pricePerGram": 50.0
+   "pricePerGram": 50.0,
+   "buybackPrice": 25
   },
   {
    "id": 132,
@@ -451,7 +487,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 1628,
-   "pricePerGram": 52.35
+   "pricePerGram": 52.35,
+   "buybackPrice": 1145
   },
   {
    "id": 126,
@@ -464,7 +501,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 5022,
-   "pricePerGram": 50.22
+   "pricePerGram": 50.22,
+   "buybackPrice": 3684
   },
   {
    "id": 125,
@@ -477,7 +515,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 2547,
-   "pricePerGram": 50.94
+   "pricePerGram": 50.94,
+   "buybackPrice": 1842
   },
   {
    "id": 124,
@@ -490,7 +529,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1599,
-   "pricePerGram": 51.41
+   "pricePerGram": 51.41,
+   "buybackPrice": 1145
   },
   {
    "id": 123,
@@ -503,7 +543,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1047,
-   "pricePerGram": 52.35
+   "pricePerGram": 52.35,
+   "buybackPrice": 736
   },
   {
    "id": 122,
@@ -516,7 +557,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 538,
-   "pricePerGram": 53.8
+   "pricePerGram": 53.8,
+   "buybackPrice": 368
   },
   {
    "id": 121,
@@ -529,7 +571,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 281,
-   "pricePerGram": 56.2
+   "pricePerGram": 56.2,
+   "buybackPrice": 184
   },
   {
    "id": 119,
@@ -542,7 +585,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 71,
-   "pricePerGram": 71.0
+   "pricePerGram": 71.0,
+   "buybackPrice": 36
   },
   {
    "id": 108,
@@ -555,7 +599,8 @@
    "mint": "US Mint",
    "availability": "in-stock",
    "sellPrice": 65,
-   "pricePerGram": 2.09
+   "pricePerGram": 2.09,
+   "buybackPrice": 36
   },
   {
    "id": 107,
@@ -568,7 +613,8 @@
    "mint": "Germania Mint",
    "availability": "in-stock",
    "sellPrice": 65,
-   "pricePerGram": 2.09
+   "pricePerGram": 2.09,
+   "buybackPrice": 36
   },
   {
    "id": 106,
@@ -581,7 +627,8 @@
    "mint": "Perth Mint",
    "availability": "in-stock",
    "sellPrice": 62,
-   "pricePerGram": 1.99
+   "pricePerGram": 1.99,
+   "buybackPrice": 36
   },
   {
    "id": 105,
@@ -594,7 +641,8 @@
    "mint": "Austrian Mint",
    "availability": "in-stock",
    "sellPrice": 62,
-   "pricePerGram": 1.99
+   "pricePerGram": 1.99,
+   "buybackPrice": 36
   },
   {
    "id": 104,
@@ -607,7 +655,8 @@
    "mint": "Rand Refinery",
    "availability": "in-stock",
    "sellPrice": 62,
-   "pricePerGram": 1.99
+   "pricePerGram": 1.99,
+   "buybackPrice": 36
   },
   {
    "id": 103,
@@ -620,7 +669,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 61,
-   "pricePerGram": 1.96
+   "pricePerGram": 1.96,
+   "buybackPrice": 36
   },
   {
    "id": 102,
@@ -633,7 +683,8 @@
    "mint": "Royal Canadian Mint",
    "availability": "in-stock",
    "sellPrice": 59,
-   "pricePerGram": 1.9
+   "pricePerGram": 1.9,
+   "buybackPrice": 36
   },
   {
    "id": 89,
@@ -646,7 +697,8 @@
    "mint": "US Mint",
    "availability": "in-stock",
    "sellPrice": 1814,
-   "pricePerGram": 116.66
+   "pricePerGram": 116.66,
+   "buybackPrice": 1563
   },
   {
    "id": 88,
@@ -659,7 +711,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1797,
-   "pricePerGram": 115.56
+   "pricePerGram": 115.56,
+   "buybackPrice": 1563
   },
   {
    "id": 87,
@@ -672,7 +725,8 @@
    "mint": "US Mint",
    "availability": "in-stock",
    "sellPrice": 941,
-   "pricePerGram": 120.95
+   "pricePerGram": 120.95,
+   "buybackPrice": 782
   },
   {
    "id": 86,
@@ -685,7 +739,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 927,
-   "pricePerGram": 119.15
+   "pricePerGram": 119.15,
+   "buybackPrice": 782
   },
   {
    "id": 85,
@@ -698,7 +753,8 @@
    "mint": "US Mint",
    "availability": "in-stock",
    "sellPrice": 403,
-   "pricePerGram": 129.58
+   "pricePerGram": 129.58,
+   "buybackPrice": 312
   },
   {
    "id": 84,
@@ -711,7 +767,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 395,
-   "pricePerGram": 127.01
+   "pricePerGram": 127.01,
+   "buybackPrice": 312
   },
   {
    "id": 83,
@@ -724,7 +781,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 138,
-   "pricePerGram": 138.0
+   "pricePerGram": 138.0,
+   "buybackPrice": 100
   },
   {
    "id": 82,
@@ -737,7 +795,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 1662,
-   "pricePerGram": 113.52
+   "pricePerGram": 113.52,
+   "buybackPrice": 1471
   },
   {
    "id": 81,
@@ -750,7 +809,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 811,
-   "pricePerGram": 110.79
+   "pricePerGram": 110.79,
+   "buybackPrice": 735
   },
   {
    "id": 80,
@@ -763,7 +823,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 410,
-   "pricePerGram": 112.02
+   "pricePerGram": 112.02,
+   "buybackPrice": 367
   },
   {
    "id": 79,
@@ -776,7 +837,8 @@
    "mint": "US Mint",
    "availability": "in-stock",
    "sellPrice": 3494,
-   "pricePerGram": 112.35
+   "pricePerGram": 112.35,
+   "buybackPrice": 3126
   },
   {
    "id": 78,
@@ -789,7 +851,8 @@
    "mint": "Germania Mint",
    "availability": "in-stock",
    "sellPrice": 3522,
-   "pricePerGram": 113.25
+   "pricePerGram": 113.25,
+   "buybackPrice": 3126
   },
   {
    "id": 77,
@@ -802,7 +865,8 @@
    "mint": "Perth Mint",
    "availability": "in-stock",
    "sellPrice": 3433,
-   "pricePerGram": 110.39
+   "pricePerGram": 110.39,
+   "buybackPrice": 3126
   },
   {
    "id": 76,
@@ -815,7 +879,8 @@
    "mint": "Austrian Mint",
    "availability": "in-stock",
    "sellPrice": 3441,
-   "pricePerGram": 110.64
+   "pricePerGram": 110.64,
+   "buybackPrice": 3126
   },
   {
    "id": 75,
@@ -828,7 +893,8 @@
    "mint": "Rand Refinery",
    "availability": "in-stock",
    "sellPrice": 3412,
-   "pricePerGram": 109.71
+   "pricePerGram": 109.71,
+   "buybackPrice": 3126
   },
   {
    "id": 74,
@@ -841,7 +907,8 @@
    "mint": "The Royal Mint",
    "availability": "in-stock",
    "sellPrice": 3433,
-   "pricePerGram": 110.39
+   "pricePerGram": 110.39,
+   "buybackPrice": 3126
   },
   {
    "id": 73,
@@ -854,7 +921,8 @@
    "mint": "Royal Canadian Mint",
    "availability": "in-stock",
    "sellPrice": 3409,
-   "pricePerGram": 109.61
+   "pricePerGram": 109.61,
+   "buybackPrice": 3126
   },
   {
    "id": 57,
@@ -867,7 +935,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 947,
-   "pricePerGram": 1.89
+   "pricePerGram": 1.89,
+   "buybackPrice": 585
   },
   {
    "id": 56,
@@ -880,7 +949,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 502,
-   "pricePerGram": 2.01
+   "pricePerGram": 2.01,
+   "buybackPrice": 292
   },
   {
    "id": 55,
@@ -893,7 +963,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 205,
-   "pricePerGram": 2.05
+   "pricePerGram": 2.05,
+   "buybackPrice": 117
   },
   {
    "id": 59,
@@ -906,7 +977,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1745,
-   "pricePerGram": 1.75
+   "pricePerGram": 1.75,
+   "buybackPrice": 1171
   },
   {
    "id": 42,
@@ -919,7 +991,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 3414,
-   "pricePerGram": 109.77
+   "pricePerGram": 109.77,
+   "buybackPrice": 3126
   },
   {
    "id": 41,
@@ -932,7 +1005,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 2214,
-   "pricePerGram": 110.7
+   "pricePerGram": 110.7,
+   "buybackPrice": 2010
   },
   {
    "id": 40,
@@ -945,7 +1019,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 1159,
-   "pricePerGram": 115.9
+   "pricePerGram": 115.9,
+   "buybackPrice": 1005
   },
   {
    "id": 39,
@@ -958,7 +1033,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 591,
-   "pricePerGram": 118.2
+   "pricePerGram": 118.2,
+   "buybackPrice": 502
   },
   {
    "id": 36,
@@ -971,7 +1047,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 139,
-   "pricePerGram": 139.0
+   "pricePerGram": 139.0,
+   "buybackPrice": 100
   },
   {
    "id": 38,
@@ -984,7 +1061,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 327,
-   "pricePerGram": 130.8
+   "pricePerGram": 130.8,
+   "buybackPrice": 251
   },
   {
    "id": 47,
@@ -997,7 +1075,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 106839,
-   "pricePerGram": 106.84
+   "pricePerGram": 106.84,
+   "buybackPrice": 100517
   },
   {
    "id": 46,
@@ -1010,7 +1089,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 54171,
-   "pricePerGram": 108.34
+   "pricePerGram": 108.34,
+   "buybackPrice": 50258
   },
   {
    "id": 45,
@@ -1023,7 +1103,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 27099,
-   "pricePerGram": 108.4
+   "pricePerGram": 108.4,
+   "buybackPrice": 25129
   },
   {
    "id": 44,
@@ -1036,7 +1117,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 10892,
-   "pricePerGram": 108.92
+   "pricePerGram": 108.92,
+   "buybackPrice": 10051
   },
   {
    "id": 43,
@@ -1049,7 +1131,8 @@
    "mint": null,
    "availability": "in-stock",
    "sellPrice": 5498,
-   "pricePerGram": 109.96
+   "pricePerGram": 109.96,
+   "buybackPrice": 5025
   }
  ]
 }

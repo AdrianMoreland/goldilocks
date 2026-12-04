@@ -26,6 +26,8 @@ export interface StoreProduct {
   sellPrice: number | null;
   /** Euro per gram, cent precision, or null with the price. */
   pricePerGram: number | null;
+  /** What we pay to buy it back, whole euro; null when the catalogue has none. */
+  buybackPrice?: number | null;
   availability: Availability;
   /** Branches holding the product in stock, never a count. Empty for supplier orders and unavailable products. */
   branches: BranchCode[];
@@ -43,6 +45,8 @@ export interface TickerPrice {
   price: number;
   /** Day change in percent, signed. */
   changePercent: number;
+  /** What we pay per gram of this metal, euro; null when the catalogue has none. */
+  buybackPerGram?: number | null;
   /** Euro per troy ounce over the last 24 hours, oldest first, for the ticker sparkline. Empty when not sent. */
   history?: number[];
 }

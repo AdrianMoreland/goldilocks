@@ -13,7 +13,7 @@ import type { Availability, Metal, PriceState, ProductType, StoreProduct, Ticker
 export interface PublicCatalog {
   asOf: string;
   stale: boolean;
-  spot: { metal: "GOLD" | "SILVER" | "PLATINUM" | "PALLADIUM"; eurPerOz: number; changePct: number; /** Planned: last 24 h, oldest first. */ history24h?: number[] }[];
+  spot: { metal: "GOLD" | "SILVER" | "PLATINUM" | "PALLADIUM"; eurPerOz: number; changePct: number; /** What the company pays per gram of this metal; absent in older responses. */ buybackPerGram?: number | null; /** Planned: last 24 h, oldest first. */ history24h?: number[] }[];
   products: {
     id: number;
     slug: string;
@@ -26,6 +26,8 @@ export interface PublicCatalog {
     availability: Availability;
     sellPrice: number | null;
     pricePerGram: number | null;
+    /** What the company pays to buy this product back, whole euro; absent in older responses. */
+    buybackPrice?: number | null;
     /** Branches with the product in stock. Planned for GET /public/catalog; until then read from the sample. */
     branches?: BranchCode[];
     /** Fineness as printed on the product. Not in the contract yet; until then derived by sampleFineness. */
@@ -77,7 +79,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
     state: stale ? "stale" : "live",
     spot: raw.spot.map((s) => {
       const metal = s.metal.toLowerCase() as Metal;
-      return { metal, label: METAL_LABELS[metal], price: s.eurPerOz, changePercent: s.changePct * CHANGE_TO_PERCENT, history: stale ? [] : (s.history24h ?? SPOT_HISTORY[s.metal] ?? []) };
+      return { metal, label: METAL_LABELS[metal], price: s.eurPerOz, changePercent: s.changePct * CHANGE_TO_PERCENT, buybackPerGram: s.buybackPerGram ?? null, history: stale ? [] : (s.history24h ?? SPOT_HISTORY[s.metal] ?? []) };
     }),
     products: raw.products.map((p) => ({
       id: String(p.id),
@@ -95,6 +97,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
       // While stale these are the last known prices (the API keeps sending them); the pages say they are delayed.
       sellPrice: p.sellPrice,
       pricePerGram: p.pricePerGram,
+      buybackPrice: p.buybackPrice ?? null,
       imageUrl: getProductImageUrl(p.slug),
     })),
   };
@@ -112,7 +115,7 @@ const sampleCatalog = () => toCatalog(sample as PublicCatalog);
 /** Until the first live response: the products (so the page has its shape) with every price hidden. */
 export const loadingCatalog = (): Catalog => {
   const base = sampleCatalog();
-  return { ...base, state: "stale", loading: true, spot: [], products: base.products.map((p) => ({ ...p, sellPrice: null, pricePerGram: null, branches: [], lowStock: false, availability: "supplier-order" })) };
+  return { ...base, state: "stale", loading: true, spot: [], products: base.products.map((p) => ({ ...p, sellPrice: null, pricePerGram: null, buybackPrice: null, branches: [], lowStock: false, availability: "supplier-order" })) };
 };
 
 /**
