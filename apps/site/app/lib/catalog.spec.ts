@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import sample from "../data/catalog.sample.json";
-import { asStale, fetchCatalog, loadingCatalog, requestFreshPrices, toCatalog, type PublicCatalog } from "./catalog";
+import { asStale, fetchCatalog, loadingCatalog, requestFreshPrices, savedCatalog, toCatalog, type PublicCatalog } from "./catalog";
 
 const raw = sample as PublicCatalog;
 
@@ -17,10 +17,10 @@ describe("toCatalog", () => {
     expect(catalog.spot.map((s) => s.metal)).toEqual(["gold", "silver", "platinum", "palladium"]);
   });
 
-  it("hides every price when the catalogue is stale", () => {
+  it("keeps the last prices when the catalogue is stale", () => {
     const catalog = toCatalog({ ...raw, stale: true });
     expect(catalog.state).toBe("stale");
-    expect(catalog.products.every((p) => p.sellPrice === null && p.pricePerGram === null)).toBe(true);
+    expect(catalog.products.map((p) => p.sellPrice)).toEqual(raw.products.map((p) => p.sellPrice));
   });
 
   it("falls back to no image for a slug without one", () => {
@@ -80,11 +80,25 @@ describe("live catalogue", () => {
     expect(catalog.products).toHaveLength(raw.products.length);
   });
 
-  it("shows no prices while loading or once stale", () => {
+  it("shows no prices while loading, and the last prices once stale", () => {
     expect(loadingCatalog().products.every((p) => p.sellPrice === null)).toBe(true);
     expect(loadingCatalog().loading).toBe(true);
-    const stale = asStale(toCatalog(raw));
+    const live = toCatalog(raw);
+    const stale = asStale(live);
     expect(stale.state).toBe("stale");
-    expect(stale.products.every((p) => p.sellPrice === null && p.pricePerGram === null)).toBe(true);
+    expect(stale.products.map((p) => p.sellPrice)).toEqual(live.products.map((p) => p.sellPrice));
+  });
+
+  it("reads back the last catalogue this browser saved, marked stale", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
+    expect(savedCatalog()).toBeNull();
+    store.set("merrion.catalog.v1", JSON.stringify(toCatalog(raw)));
+    const saved = savedCatalog();
+    expect(saved?.state).toBe("stale");
+    expect(saved?.products[0]?.sellPrice).toBe(raw.products[0]!.sellPrice);
+    store.set("merrion.catalog.v1", "not json");
+    expect(savedCatalog()).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
