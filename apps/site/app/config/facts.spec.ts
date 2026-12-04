@@ -21,6 +21,10 @@ describe("FACTS", () => {
   it("states the owner decisions", () => {
     expect(FACTS.paymentWhenBuying.value).toEqual(["Bank transfer", "Card", "Cash"]);
     expect(FACTS.sellerPayment.value).toContain("10 working days");
+    expect(FACTS.sellerPayment.value).toContain("same day");
+    expect(FACTS.sellerPayment.value).not.toContain("15");
+    expect(FACTS.guaranteedBuyback.value).toMatch(/guarantee to buy back/);
+    expect(FACTS.vatFree.silver.value).toMatch(/1% a year/);
     expect(FACTS.hours.goldOffice.value.label).toBe("Gold office");
     expect(FACTS.hours.vaults.value.label).toBe("Merrion Vaults");
     expect(FACTS.hours.vaults.value.rows.map((r) => r.days)).toEqual(["Monday to Friday", "Saturday and Sunday"]);

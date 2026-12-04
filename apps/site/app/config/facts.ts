@@ -72,11 +72,11 @@ export const FACTS = {
     ),
   },
   paymentWhenBuying: fact(["Bank transfer", "Card", "Cash"] as readonly string[], "Owner decision: bank transfer, card and cash only"),
-  sellerPayment: fact("You are paid within up to 10 working days at most, depending on the amount.", "Owner decision"),
-  guaranteedBuyback: fact("We guarantee to buy back any items we have sold.", "merriongold.ie /faq/ (question 10)"),
+  sellerPayment: fact("You are paid by bank transfer, from the same day up to 10 working days at most, depending on the amount.", "Owner decision 2026-12-04 (longer times for larger sums are advised in person, not published)"),
+  guaranteedBuyback: fact("We guarantee to buy back anything we have sold. We test every item, and its condition can affect the payment.", "Owner decision 2026-12-04; merriongold.ie /faq/ (question 10)"),
   vatFree: {
     gold: fact("Investment gold is VAT-free in Ireland.", "merriongold.ie /vat-free-silver/ and llms.txt"),
-    silver: fact("Silver coins and bars carry VAT in Ireland. VAT-free silver is held in a bonded warehouse in Zurich, with a quarterly storage fee of 0.25% of its value.", "merriongold.ie /vat-free-silver/"),
+    silver: fact("Silver held in bonded storage is VAT-free, with a storage charge of 1% a year of the stored value, billed quarterly. Silver you collect carries VAT.", "Owner decision 2026-12-04; merriongold.ie /vat-free-silver/"),
   },
   priceNotice: fact(PRICE_NOTICE, "docs/adr/0003 order notices"),
   branches: fact<readonly BranchFact[]>(
