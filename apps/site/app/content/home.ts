@@ -44,9 +44,9 @@ export const HOME: HomeContent = {
     { title: "Pay your way", text: `${FACTS.paymentWhenBuying.value.join(", ")}.` },
   ],
   reviews: {
-    text: "Read what customers say about us.",
+    text: "Rated by 428 customers on Trustpilot (December 2026).",
     links: [
-      { label: "Trustpilot reviews", href: "https://www.trustpilot.com/review/merriongold.ie" },
+      { label: "Read the reviews", href: "https://www.trustpilot.com/review/merriongold.ie" },
     ],
   },
   contactHeading: "Talk to the trading team",

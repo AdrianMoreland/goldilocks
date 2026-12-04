@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 
+import { NewsletterSignup } from "../components/newsletter-signup";
 import { PageBody, PageFrame, PageHero } from "../components/page-parts";
 import { FACTS } from "../config/facts";
 import { HOME } from "../content/home";
@@ -105,6 +106,7 @@ export default function Home() {
             ))}
           </p>
         </section>
+        <NewsletterSignup />
         <section aria-labelledby="contact" className="bg-card rounded-lg border p-6">
           <h2 id="contact" className="text-2xl">
             {HOME.contactHeading}

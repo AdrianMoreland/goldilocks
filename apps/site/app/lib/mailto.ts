@@ -42,3 +42,27 @@ export function buildMailto(v: EnquiryValues, to: string = FACTS.email.value): s
   const params = [`subject=${encodeURIComponent(v.subject.trim())}`, `body=${encodeURIComponent(enquiryBody(v))}`];
   return `mailto:${to}?${params.join("&")}`;
 }
+
+export interface NewsletterValues {
+  name: string;
+  email: string;
+  consent: boolean;
+}
+
+export type NewsletterErrors = Partial<Record<keyof NewsletterValues, string>>;
+
+/** What is missing or wrong in a newsletter sign-up, by field. */
+export function validateNewsletter(v: NewsletterValues): NewsletterErrors {
+  const errors: NewsletterErrors = {};
+  if (!v.name.trim()) errors.name = "Enter your name.";
+  if (!v.email.trim()) errors.email = "Enter your email address.";
+  else if (!EMAIL_SHAPE.test(v.email.trim())) errors.email = "Enter a valid email address.";
+  if (!v.consent) errors.consent = "Please tick the box to sign up.";
+  return errors;
+}
+
+/** The newsletter has no mailing service yet: signing up opens an email to the company asking to be added. */
+export function newsletterMailto(v: NewsletterValues, to: string = FACTS.email.value): string {
+  const body = ["Please add me to the Merrion Gold newsletter.", "", `Name: ${v.name.trim()}`, `Email: ${v.email.trim()}`].join("\r\n");
+  return `mailto:${to}?subject=${encodeURIComponent("Newsletter sign-up")}&body=${encodeURIComponent(body)}`;
+}
