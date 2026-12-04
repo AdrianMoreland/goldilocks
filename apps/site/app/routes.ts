@@ -3,6 +3,7 @@ import { index, route, type RouteConfig } from "@react-router/dev/routes";
 import { BUY_PRESETS, presetRoutePath } from "./lib/presets";
 import { TRADE_ROUTES } from "./routes/trade/routes";
 import { COMPANY_ROUTES } from "./routes/company/routes";
+import { NEWS_ROUTES } from "./routes/news/routes";
 
 export default [
   index("routes/home.tsx"),
@@ -10,6 +11,7 @@ export default [
   ...BUY_PRESETS.map((p) => route(presetRoutePath(p), "routes/buy-preset.tsx", { id: p.id })),
   ...TRADE_ROUTES,
   ...COMPANY_ROUTES,
+  ...NEWS_ROUTES,
   route("cart", "routes/cart.tsx"),
   route("checkout", "routes/checkout.tsx"),
   route("checkout/confirmation", "routes/checkout-confirmation.tsx"),
