@@ -42,7 +42,7 @@ export default function NewsPost() {
             <time dateTime={post.date.slice(0, 10)}>{formatPostDate(post.date)}</time>
           </p>
           {post.hero ? (
-            <img src={post.hero.src} alt={post.hero.alt} width={post.hero.width} height={post.hero.height} loading="lazy" decoding="async" className="bg-muted mb-8 aspect-[16/9] w-full max-w-[68ch] rounded-lg object-cover" />
+            <img src={post.hero.src} alt={post.hero.alt} width={post.hero.width} height={post.hero.height} loading="eager" fetchPriority="high" decoding="async" className="bg-muted mb-8 aspect-[16/9] w-full max-w-[68ch] rounded-lg object-cover" />
           ) : null}
           <div className={ARTICLE} dangerouslySetInnerHTML={{ __html: post.body }} />
           {post.marketUpdate ? (
