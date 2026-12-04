@@ -5,8 +5,8 @@ category: sales
 jurisdiction: IE
 owner: Merrion Gold
 status: approved
-version: 2
-updatedAt: 2026-10-07
+version: 3
+updatedAt: 2026-12-04
 ---
 
 ## Purpose
@@ -47,7 +47,7 @@ The rules in the customer-facing General Terms and Conditions (v1.02, 2023) that
 - Personal data is handled under GDPR. A complaint goes to the Data Protection Commission. Data may be used for anti-fraud checks.
 
 ## Contact
-- Customer services: 01 254 7901, Monday to Friday, 9.30am to 6pm, info@merriongold.ie. Reply within 24 hours, Monday to Friday.
+- Customer services: 01 254 7901, Monday to Friday, 8.45am to 6pm, info@merriongold.ie. Reply within 24 hours, Monday to Friday.
 
 ## Related
 - [[customer-email-wording]]
