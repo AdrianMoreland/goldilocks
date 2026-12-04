@@ -1208,7 +1208,10 @@ declare const PublicProductSchema: z.ZodObject<{
     sellPrice: z.ZodNullable<z.ZodNumber>;
     pricePerGram: z.ZodNullable<z.ZodNumber>;
 }, z.core.$strip>;
-/** GET /public/catalog - what the public shop is allowed to know. Prices are null while the spot feed is stale. */
+/**
+ * GET /public/catalog - what the public shop is allowed to know. While the spot feed is stale (`stale: true`) the
+ * prices are the last known ones; a price is null only when the product has none.
+ */
 declare const publicCatalogSchema: z.ZodObject<{
     asOf: z.ZodISODateTime;
     stale: z.ZodBoolean;
