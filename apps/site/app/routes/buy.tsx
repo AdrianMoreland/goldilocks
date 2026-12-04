@@ -15,6 +15,7 @@ import { PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
 import { RefreshPricesButton } from "../components/refresh-prices-button";
 import { useCatalog } from "../lib/catalog";
+import { presetFilters, useBuyPreset } from "../lib/presets";
 import { useNow } from "../lib/use-now";
 import { formatDublinTime } from "../lib/format";
 import { applyFilters, boundsOf, mintsOf, parseQuery, SORTS, sortProducts, toSearchParams, VIEWS, type SortKey, type StoreFilterState, type ViewMode } from "../lib/filters";
@@ -31,7 +32,21 @@ export default function Buy() {
   // The page is prerendered without filters, so the URL's filters apply after hydration to keep both renders identical.
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
-  const query = useMemo(() => parseQuery(hydrated ? params : new URLSearchParams()), [hydrated, params]);
+  // A category page (/buy/gold/) starts with its filters. They are written into the URL once, so they can be cleared.
+  const preset = useBuyPreset();
+  const [presetSeeded, setPresetSeeded] = useState(false);
+  const query = useMemo(() => {
+    const parsed = parseQuery(hydrated ? params : new URLSearchParams());
+    const starting = preset && !presetSeeded && !params.has("metal") && !params.has("type") && !params.has("q");
+    return starting || (preset && !hydrated) ? { ...parsed, filters: { ...parsed.filters, ...presetFilters(preset) } } : parsed;
+  }, [hydrated, params, preset, presetSeeded]);
+  useEffect(() => {
+    if (!preset) return;
+    if (!params.has("metal") && !params.has("type") && !params.has("q")) setParams(toSearchParams({ ...query, filters: presetFilters(preset) }), { replace: true, preventScrollReset: true });
+    setPresetSeeded(true);
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [details, setDetails] = useState<StoreProduct | null>(null);
   const now = useNow();
   const [compareIds, setCompareIds] = useState<string[]>([]);

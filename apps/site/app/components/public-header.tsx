@@ -4,19 +4,55 @@ import { Button } from "@goldilocks/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@goldilocks/ui/sheet";
 
 import { COMPANY } from "../config/company";
+import { FACTS } from "../config/facts";
 import { en } from "../i18n/en";
 import { useCartDrawer } from "../lib/cart";
 import { BrandMark } from "./brand-mark";
 import { ThemeToggle } from "./theme-toggle";
 
-export const NAV_ITEMS = [
-  { to: "/buy/", label: "Buy" },
+export interface NavChild {
+  to: string;
+  label: string;
+}
+export interface NavItem {
+  to: string;
+  label: string;
+  /** A second level, at most. */
+  children?: readonly NavChild[];
+}
+
+// Six top items, two levels. Branch links come from the facts file so a branch is named once.
+export const NAV_ITEMS: readonly NavItem[] = [
+  {
+    to: "/buy/",
+    label: "Buy",
+    children: [
+      { to: "/buy/", label: "All products" },
+      { to: "/buy/gold/", label: "Gold" },
+      { to: "/buy/silver/", label: "Silver" },
+      { to: "/buy/platinum-palladium/", label: "Platinum and palladium" },
+      { to: "/buy/copper/", label: "Copper" },
+    ],
+  },
   { to: "/sell-gold/", label: "Sell" },
   { to: "/prices/", label: "Prices" },
   { to: "/safe-deposit-box/", label: "Storage" },
-  { to: "/learn/", label: "Learn" },
-  { to: "/locations/", label: "Branches" },
-] as const;
+  {
+    to: "/faq/",
+    label: "Learn",
+    children: [
+      { to: "/faq/", label: "FAQ" },
+      { to: "/how-to-buy/", label: "How to buy" },
+      { to: "/vat-free-silver/", label: "VAT-free silver" },
+      { to: "/news/", label: "News" },
+    ],
+  },
+  {
+    to: "/locations/",
+    label: "Branches",
+    children: FACTS.branches.value.map((b) => ({ to: b.path, label: b.name })),
+  },
+];
 
 export function Logo() {
   return (
@@ -28,6 +64,46 @@ export function Logo() {
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }) => `text-[0.9375rem] font-medium hover:text-gold-text ${isActive ? "text-gold-text" : ""}`;
+
+/** A top item with a second level: the label is a link; the chevron button opens the list (Escape or a click outside closes it). */
+function NavGroup({ item }: { item: NavItem }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative flex items-center gap-0.5" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+      <NavLink to={item.to} className={linkClass}>
+        {item.label}
+      </NavLink>
+      <button type="button" aria-expanded={open} aria-label={`${item.label}: more`} onClick={() => setOpen((o) => !o)} className="hover:text-gold-text focus-visible:ring-ring/50 flex size-6 items-center justify-center rounded-sm focus-visible:ring-[3px] focus-visible:outline-hidden">
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={open ? "rotate-180" : ""}>
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {open && (
+        <ul className="bg-popover text-popover-foreground absolute top-full left-0 z-50 mt-2 min-w-52 rounded-md border py-1 shadow-lg">
+          {item.children!.map((child) => (
+            <li key={child.to}>
+              <NavLink to={child.to} onClick={() => setOpen(false)} className={(a) => `${linkClass(a)} hover:bg-accent block px-4 py-2`}>
+                {child.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 /** A shopping cart (trolley with two wheels). */
 function CartIcon({ size = 16 }: { size?: number }) {
@@ -85,18 +161,14 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
     <>
     <header ref={headerRef} className="bg-background flex items-center gap-3 border-b px-4 py-4 sm:gap-6 sm:px-6 lg:px-8 print:hidden">
       <Logo />
-      <nav aria-label="Main" className="hidden items-center gap-7 md:flex">
-        {NAV_ITEMS.map((item) => (
-          <NavLink key={item.to} to={item.to} className={linkClass}>
-            {item.label}
-          </NavLink>
-        ))}
+      <nav aria-label="Main" className="hidden items-center gap-6 md:flex">
+        {NAV_ITEMS.map((item) => (item.children ? <NavGroup key={item.to} item={item} /> : <NavLink key={item.to} to={item.to} className={linkClass}>{item.label}</NavLink>))}
       </nav>
       <div className="ml-auto flex items-center gap-2 sm:gap-4">
-        <a href={`tel:${COMPANY.phone.tel}`} className="text-muted-foreground hidden text-sm hover:underline lg:inline">
+        <a href={`tel:${COMPANY.phone.tel}`} className="text-foreground hidden text-sm font-medium tabular-nums hover:underline lg:inline">
           {COMPANY.phone.display}
         </a>
-        <a href={COMPANY.whatsapp.href} className="text-muted-foreground hidden text-sm hover:underline xl:inline">
+        <a href={COMPANY.whatsapp.href} className="text-foreground hidden text-sm hover:underline xl:inline">
           {en.header.whatsapp}
         </a>
         <ThemeToggle />
@@ -116,16 +188,29 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
             <SheetHeader>
               <SheetTitle>{en.header.menu}</SheetTitle>
             </SheetHeader>
-            <nav aria-label="Mobile" className="flex flex-col gap-4 px-4">
+            <nav aria-label="Mobile" className="flex flex-col gap-4 overflow-y-auto px-4 pb-6">
               {NAV_ITEMS.map((item) => (
-                <NavLink key={item.to} to={item.to} className={linkClass}>
-                  {item.label}
-                </NavLink>
+                <div key={item.to} className="flex flex-col gap-2">
+                  <NavLink to={item.to} className={({ isActive }) => `${linkClass({ isActive })} text-base`}>
+                    {item.label}
+                  </NavLink>
+                  {item.children && (
+                    <ul className="border-border ml-1 flex flex-col gap-2 border-l pl-4">
+                      {item.children.map((child) => (
+                        <li key={child.to}>
+                          <NavLink to={child.to} className={linkClass}>
+                            {child.label}
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               ))}
-              <a href={`tel:${COMPANY.phone.tel}`} className="text-muted-foreground text-sm">
+              <a href={`tel:${COMPANY.phone.tel}`} className="text-sm font-medium tabular-nums">
                 {COMPANY.phone.display}
               </a>
-              <a href={COMPANY.whatsapp.href} className="text-muted-foreground text-sm">
+              <a href={COMPANY.whatsapp.href} className="text-sm">
                 {en.header.whatsapp} {COMPANY.whatsapp.display}
               </a>
             </nav>

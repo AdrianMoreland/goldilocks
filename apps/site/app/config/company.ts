@@ -5,8 +5,8 @@ export const COMPANY = {
   legalName: "Merrion Gold Ltd",
   companyNumber: "537361",
   lei: "635400GUYAUTIUK88B49",
-  phone: { display: "01 254 7901", tel: "+35312547901" },
-  whatsapp: { display: "085 275 1841", href: "https://wa.me/353852751841" },
+  phone: { display: "+353 1 254 7901", tel: "+35312547901" },
+  whatsapp: { display: "+353 85 275 1841", href: "https://wa.me/353852751841" },
   email: "info@merriongold.ie",
   vaultsUrl: "https://www.merrionvaults.ie",
 } as const;
@@ -44,30 +44,30 @@ export interface Branch {
 
 const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 
-// PLACEHOLDER: real addresses, hours and lead days before launch
+// Addresses and gold office hours: merriongold.ie (/locations/, home page footer). Lead days are still a placeholder.
 export const BRANCHES: readonly Branch[] = [
   {
     code: "DU",
     name: "Dublin, Burlington Road",
     shortName: "Dublin",
-    address: "1 Placeholder House, Burlington Road, Dublin 4",
-    hours: { days: WEEKDAYS, open: "09:30", close: "17:00" },
+    address: "Connaught House, Basement Level -2, 1 Burlington Road, Dublin 4, D04 C5Y6",
+    hours: { days: WEEKDAYS, open: "08:45", close: "18:00" },
     collectionLeadDays: 1,
   },
   {
     code: "BL",
     name: "Dublin, Blanchardstown",
     shortName: "Blanchardstown",
-    address: "Unit 1, Placeholder Centre, Blanchardstown, Dublin 15",
-    hours: { days: WEEKDAYS, open: "09:30", close: "17:00" },
+    address: "Blanchardstown Corporate Park 2, Ballycoolen, Dublin 15, D15 WVK1",
+    hours: { days: WEEKDAYS, open: "08:45", close: "18:00" },
     collectionLeadDays: 1,
   },
   {
     code: "CO",
     name: "Cork",
     shortName: "Cork",
-    address: "1 Placeholder Quay, Cork",
-    hours: { days: WEEKDAYS, open: "09:30", close: "17:00" },
+    address: "Fota Retail Park, Killacloyne, Co. Cork, T45 N208",
+    hours: { days: WEEKDAYS, open: "08:45", close: "18:00" },
     collectionLeadDays: 1,
   },
 ] as const;
