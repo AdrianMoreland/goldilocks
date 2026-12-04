@@ -12,6 +12,6 @@ export const TERMS: LegalPageContent = {
   intro: "The terms for using this website and placing orders with Merrion Gold.",
   primaryAction: { label: "Contact", to: "/contact/" },
   lastReviewed: "2026-12-04",
-  updated: { iso: "2024-03-05", label: "5 March 2024" },
+  updated: { iso: "2026-12-04", label: "4 December 2026" },
   sections: TERMS_SECTIONS,
 };

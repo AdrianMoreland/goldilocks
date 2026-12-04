@@ -1,4 +1,5 @@
-// Generated from the live merriongold.ie page text, 2026-12-04. Wording is the live wording.
+// The live merriongold.ie page text of 2026-12-04, with the contact email corrected to the company address.
+import { FACTS } from "../config/facts";
 import type { LegalSection } from "./legal-types";
 
 export const PRIVACY_SECTIONS: readonly LegalSection[] = [
@@ -26,7 +27,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       },
       {
         "kind": "p",
-        "text": "You can email us at info@merriongold.com"
+        "text": `You can email us at ${FACTS.email.value}`
       },
       {
         "kind": "p",
@@ -188,7 +189,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       },
       {
         "kind": "p",
-        "text": "You may withdraw your consent at any time by instructing us at info@merriongold.com."
+        "text": `You may withdraw your consent at any time by instructing us at ${FACTS.email.value}.`
       }
     ],
     "id": "information-we-process-because-we-have-y"
@@ -198,7 +199,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     "blocks": [
       {
         "kind": "p",
-        "text": "Merrion Gold Ltd will process (collect, store and use) the information you provide in a manner compatible with the EU’s General Data Protection Regulation (GDPR). We will endeavour to keep your information accurate and up to date, and not keep it for longer than necessary. For information on the time periods, your data is held for please contact us at info@merriongold.com."
+        "text": `Merrion Gold Ltd will process (collect, store and use) the information you provide in a manner compatible with the EU’s General Data Protection Regulation (GDPR). We will endeavour to keep your information accurate and up to date, and not keep it for longer than necessary. For information on the time periods, your data is held for please contact us at ${FACTS.email.value}.`
       }
     ],
     "id": "how-will-merrion-gold-ltd-use-the-person"
@@ -218,7 +219,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     "blocks": [
       {
         "kind": "p",
-        "text": "In some circumstances, it may be necessary for us to transfer your data outside the European Economic Area (EEA). We will only transfer data to receivers that are in countries approved by the EU Commission, or where there are the appropriate safeguards in place to protect your personal data. For further information on these appropriate safeguards, please email info@merriongold.com"
+        "text": `In some circumstances, it may be necessary for us to transfer your data outside the European Economic Area (EEA). We will only transfer data to receivers that are in countries approved by the EU Commission, or where there are the appropriate safeguards in place to protect your personal data. For further information on these appropriate safeguards, please email ${FACTS.email.value}`
       }
     ],
     "id": "data-transfers"
@@ -337,7 +338,7 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     "blocks": [
       {
         "kind": "p",
-        "text": "If you have any questions about this policy or our use of cookies, please contact us via email at info@merriongold.com."
+        "text": `If you have any questions about this policy or our use of cookies, please contact us via email at ${FACTS.email.value}.`
       }
     ],
     "id": "contacting-us"

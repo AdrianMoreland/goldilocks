@@ -1,5 +1,11 @@
-// Generated from the live merriongold.ie page text, 2026-12-04. Wording is the live wording.
+// The live merriongold.ie page text of 2026-12-04, with the owner corrections of 2026-12-04: company number, payment
+// methods, order and collection wording, no delivery fee, and the customer services details and email.
+import { COMPANY } from "../config/company";
+import { FACTS } from "../config/facts";
+import { CASH_HANDLING_FEE_PERCENT } from "../config/order-notices";
 import type { LegalSection } from "./legal-types";
+
+const hours = FACTS.hours.goldOffice.value.rows[0]!;
 
 export const TERMS_SECTIONS: readonly LegalSection[] = [
   {
@@ -11,7 +17,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
       },
       {
         "kind": "p",
-        "text": "This website is owned and operated by Merrion Gold, registered number 517131 whose registered office is at Connaught House, 1 Burlington Road, Dublin 4, Ireland."
+        "text": `This website is owned and operated by Merrion Gold, registered number ${COMPANY.companyNumber} whose registered office is at Connaught House, 1 Burlington Road, Dublin 4, Ireland.`
       },
       {
         "kind": "p",
@@ -82,7 +88,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
       },
       {
         "kind": "p",
-        "text": "4.3. Payment will only be accepted in cash, EFT or Bank Transfer, cleared Bank Draft or cleared personal/company cheque."
+        "text": `4.3. Payment will only be accepted by bank transfer, card or cash. A ${CASH_HANDLING_FEE_PERCENT}% handling fee applies to cash payments only.`
       },
       {
         "kind": "p",
@@ -97,7 +103,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
     "blocks": [
       {
         "kind": "p",
-        "text": "5.1. You may place Orders by calling our Customer Services by telephone on 01-254 7901."
+        "text": `5.1. Orders placed through the Website are requests. We confirm each Order with a quote, and the price is locked when we receive your funds.`
       },
       {
         "kind": "p",
@@ -132,11 +138,11 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
       },
       {
         "kind": "p",
-        "text": "6.2. We will do our best to have your order ready for collection in 3-5 working days for Orders where cleared funds are received before 3pm. However, we cannot be held responsible for ensuring stock of each specific Product is available at all times or for delays or failures due to adverse weather, traffic delays, mechanical breakdowns or other circumstances beyond our control."
+        "text": `6.2. ${FACTS.orderWait.value} However, we cannot be held responsible for ensuring stock of each specific Product is available at all times or for delays or failures due to adverse weather, traffic delays, mechanical breakdowns or other circumstances beyond our control.`
       },
       {
         "kind": "p",
-        "text": "6.3. The Delivery & Collection fee applicable to your specific order will be included in your initial pricing doc/email."
+        "text": `6.3. Collection is in branch only, with photo ID. We do not deliver.`
       },
       {
         "kind": "p",
@@ -262,11 +268,11 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
     "blocks": [
       {
         "kind": "p",
-        "text": "12.1. If you have any queries please contact Customer Services by telephone on 01 254 7901 from Monday to Friday – 9.30am to 6pm or by email at: info@merriongold.ie"
+        "text": `12.1. If you have any queries please contact Customer Services by telephone on ${FACTS.phone.value.display} from ${hours.days} – ${hours.time} or by email at: ${FACTS.email.value}`
       },
       {
         "kind": "p",
-        "text": "We will make every effort to reply to you within 24 hours (Monday –"
+        "text": `We will make every effort to reply to you within 24 hours (Monday to Friday).`
       }
     ],
     "id": "customer-services",

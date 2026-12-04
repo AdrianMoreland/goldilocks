@@ -12,6 +12,6 @@ export const PRIVACY: LegalPageContent = {
   intro: "How Merrion Gold collects, uses and protects your personal data.",
   primaryAction: { label: "Contact", to: "/contact/" },
   lastReviewed: "2026-12-04",
-  updated: { iso: "2021-09-28", label: "28 September 2021" },
+  updated: { iso: "2026-12-04", label: "4 December 2026" },
   sections: PRIVACY_SECTIONS,
 };

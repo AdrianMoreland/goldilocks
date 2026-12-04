@@ -112,10 +112,17 @@ describe("legal pages", () => {
     }
     expect(TERMS.sections.filter((s) => s.number).map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
-  it("carry the live wording (including the points the owner has flagged for review)", () => {
-    expect(text(TERMS)).toContain("registered number 517131");
-    expect(text(TERMS)).toContain("cleared personal/company cheque");
-    expect(text(TERMS)).toContain("3-5 working days");
+  it("carry the owner corrections and none of the old slips", () => {
+    const body = text(legal.map((p) => p.sections));
+    for (const banned of ["517131", "cheque", "bank draft", "3-5 working days", "merriongold.com"]) expect(body.toLowerCase(), banned).not.toContain(banned.toLowerCase());
+    expect(text(TERMS)).toContain(`registered number ${FACTS.company.value.companyNumber}`);
+    expect(text(TERMS)).toContain(FACTS.orderWait.value);
+    expect(text(TERMS)).toContain("bank transfer, card or cash");
+    expect(text(PRIVACY)).toContain(FACTS.email.value);
+  });
+  it("are dated 4 December 2026 where they changed", () => {
+    expect(TERMS.updated.iso).toBe("2026-12-04");
+    expect(PRIVACY.updated.iso).toBe("2026-12-04");
   });
 });
 
