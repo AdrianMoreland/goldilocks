@@ -449,7 +449,7 @@ function buildBalanced(
   const oneOz = findPreferredOneOzProduct(normalProducts);
 
   if (oneOz) {
-    const maxOz = Math.floor(budget / oneOz.sellPrice);
+    const maxOz = Math.min(Math.floor(budget / oneOz.sellPrice), PORTFOLIO_MAX_QTY);
     for (let q = Math.max(0, maxOz - 8); q <= maxOz; q++) {
       candidates.push(createBalancedCandidate([oneOz], [q], allAffordable, budget, priorityId));
     }
@@ -549,6 +549,8 @@ export function buildPortfolioStrategies(
   }
 
   const products = allProducts.filter((p) => {
+    // A price of 0 (a tiny custom spot rounds down to it) would make every quantity infinite.
+    if (!(Number.isFinite(p.sellPrice) && p.sellPrice > 0)) return false;
     if (productType === 'bar') return p.type === 'bar';
     if (productType === 'coin') return p.type === 'coin';
     return true;
