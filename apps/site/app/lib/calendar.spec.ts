@@ -13,7 +13,16 @@ describe("collectionIcs", () => {
 });
 
 describe("bankText", () => {
-  it("lists the details and the reference, one per line", () => {
-    expect(bankText({ accountName: "A", iban: "IE00", bic: "B" }, "MG-1")).toBe("Account name: A\nIBAN: IE00\nBIC: B\nReference: MG-1");
+  const aib = { bank: "AIB", accountName: "A", iban: "IE00", bic: "B" };
+  const boi = { bank: "Bank of Ireland", accountName: "A", iban: "IE11", bic: "C" };
+  it("lists one account and the reference", () => {
+    expect(bankText([aib], "MG-1")).toBe("Bank: AIB\nAccount name: A\nIBAN: IE00\nBIC: B\n\nReference: MG-1");
+  });
+  it("lists both accounts and the reference once", () => {
+    const text = bankText([aib, boi], "MG-1");
+    expect(text).toContain("Bank: AIB");
+    expect(text).toContain("Bank: Bank of Ireland");
+    expect(text).toContain("IBAN: IE11");
+    expect(text.match(/Reference: MG-1/g)).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { Button } from "@goldilocks/ui/button";
 
 import { StoreLayout } from "../components/store-layout";
-import { BANK, COMPANY, getBranch } from "../config/company";
+import { BANK_ACCOUNTS, COMPANY, getBranch } from "../config/company";
 import { en } from "../i18n/en";
 import { bankText, collectionIcs } from "../lib/calendar";
 import { formatLongDate, formatShortDate } from "../lib/dates";
@@ -107,7 +107,7 @@ function ActionTiles({ request }: { request: OrderRequest }) {
     : null;
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(bankText(BANK, request.reference));
+      await navigator.clipboard.writeText(bankText(BANK_ACCOUNTS, request.reference));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -221,10 +221,15 @@ export default function CheckoutConfirmation() {
                 {en.confirmation.bankTitle}
               </h2>
               <p className="text-muted-foreground mt-1 text-sm">{en.confirmation.bankHint}</p>
-              <dl className="mt-4 flex flex-col gap-3">
-                <Detail label={en.confirmation.accountName}>{BANK.accountName}</Detail>
-                <Detail label={en.confirmation.iban}>{BANK.iban}</Detail>
-                <Detail label={en.confirmation.bic}>{BANK.bic}</Detail>
+              {BANK_ACCOUNTS.map((account) => (
+                <dl key={account.bank} className="mt-4 flex flex-col gap-3">
+                  <Detail label={en.confirmation.bank}>{account.bank}</Detail>
+                  <Detail label={en.confirmation.accountName}>{account.accountName}</Detail>
+                  <Detail label={en.confirmation.iban}>{account.iban}</Detail>
+                  <Detail label={en.confirmation.bic}>{account.bic}</Detail>
+                </dl>
+              ))}
+              <dl className="mt-4 flex flex-col gap-3 border-t pt-4">
                 <Detail label={en.confirmation.paymentReference}>{request.reference}</Detail>
               </dl>
             </section>

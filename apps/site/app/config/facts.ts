@@ -82,11 +82,12 @@ export const FACTS = {
   branches: fact<readonly BranchFact[]>(
     [
       { slug: "dublin-burlington-road", path: "/locations/dublin-burlington-road/", name: "Dublin, Burlington Road", address: ["Connaught House", "Basement Level -2", "1 Burlington Road", "Dublin 4", "D04 C5Y6"], holdsGold: true },
-      { slug: "dublin-blanchardstown", path: "/locations/dublin-blanchardstown/", name: "Dublin, Blanchardstown", address: ["Blanchardstown Corporate Park 2", "Ballycoolen", "Dublin", "D15 WVK1"], holdsGold: true },
+      { slug: "dublin-blanchardstown", path: "/locations/dublin-blanchardstown/", name: "Dublin, Blanchardstown", address: ["Blanchardstown Corporate Park 2", "Ballycoolen", "Dublin 15", "D15 WVK1"], holdsGold: true },
       { slug: "cork", path: "/locations/cork/", name: "Cork", address: ["Fota Retail Park", "Killacloyne", "Co. Cork", "T45 N208"], holdsGold: true },
     ],
     "Owner decision: every branch holds gold; branches are Burlington Road, Blanchardstown and Cork. Addresses from merriongold.ie /locations/. The UK and Spain branches are undecided and are not listed",
   ),
+  delivery: fact("Collection only, in branch. We do not deliver.", "Owner decision 2026-12-04"),
   vaultsUrl: fact(COMPANY.vaultsUrl, "merriongold.ie footer"),
 } as const;
 

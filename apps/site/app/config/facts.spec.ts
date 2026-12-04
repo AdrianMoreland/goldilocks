@@ -41,6 +41,9 @@ describe("FACTS", () => {
     const text = JSON.stringify(FACTS).toLowerCase();
     for (const banned of ["largest", "15 facilities", "cheque", "leading", "only purpose"]) expect(text).not.toContain(banned);
   });
+  it("says collection only", () => {
+    expect(FACTS.delivery.value).toMatch(/Collection only/);
+  });
   it("builds an encoded map link", () => {
     expect(mapUrl(["Fota Retail Park", "Co. Cork"])).toContain("query=Merrion%20Gold%2C%20Fota%20Retail%20Park%2C%20Co.%20Cork");
   });

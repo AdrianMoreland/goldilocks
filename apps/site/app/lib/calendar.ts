@@ -21,6 +21,9 @@ export function collectionIcs({ reference, date, title, location, now = new Date
   ].join("\r\n");
 }
 
-/** Bank details as plain text, for the Copy button. */
-export const bankText = (bank: { accountName: string; iban: string; bic: string }, reference: string) =>
-  [`Account name: ${bank.accountName}`, `IBAN: ${bank.iban}`, `BIC: ${bank.bic}`, `Reference: ${reference}`].join("\n");
+/** Bank details as plain text, for the Copy button: each account, then the payment reference once. */
+export const bankText = (accounts: readonly { bank: string; accountName: string; iban: string; bic: string }[], reference: string) =>
+  [
+    ...accounts.map((a) => [`Bank: ${a.bank}`, `Account name: ${a.accountName}`, `IBAN: ${a.iban}`, `BIC: ${a.bic}`].join("\n")),
+    `Reference: ${reference}`,
+  ].join("\n\n");

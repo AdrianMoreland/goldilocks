@@ -11,12 +11,18 @@ export const COMPANY = {
   vaultsUrl: "https://www.merrionvaults.ie",
 } as const;
 
-// PLACEHOLDER: real values before launch
-export const BANK = {
-  accountName: "Merrion Gold Ltd Client Account",
-  iban: "IE00 AAAA 0000 0000 0000 00",
-  bic: "AAAAIE2D",
-} as const;
+export interface BankAccount {
+  bank: string;
+  accountName: string;
+  iban: string;
+  bic: string;
+}
+
+// PLACEHOLDER: the real IBANs and the account name before launch. The banks and BICs are the two accounts we hold.
+export const BANK_ACCOUNTS: readonly BankAccount[] = [
+  { bank: "AIB", accountName: "Merrion Gold Ltd", iban: "IE00 AAAA 0000 0000 0000 00", bic: "AIBKIE2D" },
+  { bank: "Bank of Ireland", accountName: "Merrion Gold Ltd", iban: "IE00 BBBB 0000 0000 0000 00", bic: "BOFIIE2D" },
+];
 
 /** The collection branches. Barcelona (BC) stays hidden until the Spanish site. */
 export const BRANCH_CODES = ["DU", "BL", "CO"] as const;

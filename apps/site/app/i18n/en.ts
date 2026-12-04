@@ -328,6 +328,7 @@ export const en = {
     placedClosed: "You sent this while the market was closed, so we process it at the next opening.",
     bankTitle: "Bank details",
     bankHint: "Pay only after you receive your confirmed quote.",
+    bank: "Bank",
     accountName: "Account name",
     iban: "IBAN",
     bic: "BIC",

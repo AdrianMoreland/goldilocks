@@ -27,7 +27,7 @@ export const HOME: HomeContent = {
   routes: [
     { title: "Sell gold or silver", text: "Bring your items to us for testing and verification. We agree a live price on the spot and pay you by bank transfer.", to: "/sell-gold/" },
     { title: "Safe deposit boxes", text: "Store what you buy in your own safe deposit box at the Dublin vault, from less than €5 per week.", to: "/safe-deposit-box/" },
-    { title: "How to buy", text: "Pick your products, send an order request, and collect from a branch or have smaller orders delivered.", to: "/how-to-buy/" },
+    { title: "How to buy", text: "Pick your products, send an order request, and collect from a branch. Collection only.", to: "/how-to-buy/" },
   ],
   metalRoutes: [
     { title: "Gold", text: "Bars from 1 g to 1 kg, and coins.", to: "/buy/gold/" },
