@@ -1,4 +1,5 @@
 import {
+    ActivityBatchSchema,
     AnalyticsQuerySchema,
     CompanyQuoteTemplateSchema,
     HeldCutoffSchema,
@@ -808,4 +809,9 @@ export class MarkNotificationsReadDto extends createDto(
 export class HeldCutoffDto extends createDto(
     HeldCutoffSchema,
     'HeldCutoffDto',
+) {}
+
+export class ActivityBatchDto extends createDto(
+    ActivityBatchSchema,
+    'ActivityBatchDto',
 ) {}

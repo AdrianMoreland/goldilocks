@@ -8,6 +8,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import pino from 'pino';
 import { AdminModule } from './modules/admin/admin.module';
+import { ActivityModule } from './modules/activity/activity.module';
 import { logBuffer } from './modules/admin/log-buffer';
 import { MetalsModule } from './modules/metals/metals.module';
 import { APP_PIPE, APP_FILTER, APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
@@ -131,6 +132,7 @@ function prettyStream() {
         KnowledgeModule,
         AiModule,
         AdminModule,
+        ActivityModule,
     ],
     controllers: [AppController],
     providers: [

@@ -35,6 +35,8 @@ model User {
   permissionOverrides UserPermissionOverride[]
   preference          UserPreference?
   notifications       Notification[]
+  activity            UserActivity[]
+  activeHours         UserActiveHour[]
 
   @@index([branchId])
   @@map("users")
@@ -1887,4 +1889,36 @@ model Notification {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("notifications")
+}
+
+/// One page view or action by a signed-in person (Admin Console, Activity tab). Pages and actions only: never what
+/// someone typed or customer details; `detail` is a short label the app builds. Kept 13 months (ActivityRetentionService).
+model UserActivity {
+  id     BigInt   @id @default(autoincrement())
+  at     DateTime @default(now()) @db.Timestamptz(6)
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// view | action
+  kind   String
+  /// The app area (ACTIVITY_AREAS in shared-types), e.g. "orders".
+  area   String
+  /// Action key (ACTIVITY_ACTION_LABELS in shared-types), e.g. "order.update"; null for views.
+  action String?
+  detail String?
+
+  @@index([at])
+  @@index([userId, at])
+  @@map("user_activity")
+}
+
+/// Seconds of active use per person per clock hour (UTC), summed from the app's heartbeats. Kept 13 months.
+model UserActiveHour {
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hour    DateTime @db.Timestamptz(6)
+  seconds Int      @default(0)
+
+  @@id([userId, hour])
+  @@index([hour])
+  @@map("user_active_hours")
 }
