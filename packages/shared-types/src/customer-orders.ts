@@ -313,7 +313,14 @@ export function planCustomerOrderImport(
   const key = (r: { locationCode: string; client: string; reference: string | null; product: string; quantity: number }) =>
     [r.locationCode.toUpperCase(), normalizeClient(r.client), normalizeReference(r.reference), r.product.trim().toLowerCase(), r.quantity].join('|');
   const have = new Map<string, ExistingCustomerOrder[]>();
-  for (const e of existing) have.set(key(e), [...(have.get(key(e)) ?? []), e]);
+  const push = (map: Map<string, ExistingCustomerOrder[]>, k: string, e: ExistingCustomerOrder) => {
+    const bucket = map.get(k);
+    if (bucket) bucket.push(e);
+    else map.set(k, [e]);
+  };
+  for (const e of existing) push(have, key(e), e);
+  // How far into each bucket we have matched: shift() would re-index a large bucket on every row.
+  const next = new Map<string, number>();
   const toAdd: CustomerOrderImportRow[] = [];
   const toUpdate: { id: number; changes: CustomerOrderChanges }[] = [];
   const used = new Set<number>();
@@ -326,18 +333,29 @@ export function planCustomerOrderImport(
   };
   const leftover: CustomerOrderImportRow[] = [];
   for (const row of incoming) {
-    const stored = have.get(key(row))?.shift();
+    const k = key(row);
+    const at = next.get(k) ?? 0;
+    const stored = have.get(k)?.[at];
+    if (stored) next.set(k, at + 1);
     if (stored) apply(stored, row);
     else leftover.push(row);
   }
   // Second pass for the workbook route: same branch, reference, product and quantity under another spelling of the client.
   const loose = (r: { locationCode: string; reference: string | null; product: string; quantity: number }) =>
     [r.locationCode.toUpperCase(), normalizeReference(r.reference), r.product.trim().toLowerCase(), r.quantity].join('|');
+  const byLoose = new Map<string, ExistingCustomerOrder[]>();
+  if (options.fields === 'statusOnly') for (const e of existing) push(byLoose, loose(e), e);
+  const looseNext = new Map<string, number>();
   for (const row of leftover) {
-    const stored =
-      options.fields === 'statusOnly' && normalizeReference(row.reference)
-        ? existing.find((e) => !used.has(e.id) && loose(e) === loose(row))
-        : undefined;
+    let stored: ExistingCustomerOrder | undefined;
+    if (options.fields === 'statusOnly' && normalizeReference(row.reference)) {
+      const k = loose(row);
+      const bucket = byLoose.get(k) ?? [];
+      let at = looseNext.get(k) ?? 0;
+      while (at < bucket.length && used.has(bucket[at]!.id)) at++;
+      stored = bucket[at];
+      looseNext.set(k, at);
+    }
     if (stored) apply(stored, row);
     else toAdd.push(row);
   }

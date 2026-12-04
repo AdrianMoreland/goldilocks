@@ -79,6 +79,12 @@ describe('normaliseQuestion', () => {
         );
     });
 
+    it('keeps comparison operators so opposite questions get different keys', () => {
+        const key = (op: string) =>
+            normaliseQuestion(`ID for cash payments ${op} €10,000?`);
+        expect(new Set(['<', '>', '≤', '≥', '='].map(key)).size).toBe(5);
+    });
+
     it('keeps the digits and currency signs that change the answer', () => {
         expect(normaliseQuestion('Payout over €50,000?')).not.toBe(
             normaliseQuestion('Payout over €5,000?'),

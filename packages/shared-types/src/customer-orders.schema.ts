@@ -93,11 +93,20 @@ export const AddEvidenceRequestSchema = z.object({
 });
 export type AddEvidenceRequest = z.infer<typeof AddEvidenceRequestSchema>;
 
+/** One paste is bounded so a single import cannot make every later one for the branch expensive. */
+export const CUSTOMER_ORDERS_MAX_ROWS = 20_000;
+
 export const ImportCustomerOrdersRequestSchema = z.object({
   metal: StockMetalEnum,
   /** Used for rows that carry no status of their own (for example the Not bagged sheet). */
   fallbackStatus: CustomerOrderStatusEnum.nullable().optional(),
-  text: z.string().min(1).max(2_000_000),
+  text: z
+    .string()
+    .min(1)
+    .max(2_000_000)
+    .refine((t) => t.trimEnd().split('\n').length <= CUSTOMER_ORDERS_MAX_ROWS, {
+      message: 'This paste has more than 20,000 rows. Split it into smaller pastes.',
+    }),
 });
 export type ImportCustomerOrdersRequest = z.infer<typeof ImportCustomerOrdersRequestSchema>;
 

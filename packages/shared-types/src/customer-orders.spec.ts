@@ -11,6 +11,7 @@ import {
   parseSheetDate,
   planCustomerOrderImport,
 } from './customer-orders';
+import { CUSTOMER_ORDERS_MAX_ROWS, ImportCustomerOrdersRequestSchema } from './customer-orders.schema';
 
 describe('keys', () => {
   it('folds spacing and case in references and names, but not spelling', () => {
@@ -176,5 +177,13 @@ describe('planCustomerOrderImport', () => {
       expect(planCustomerOrderImport([stored({ client: 'B', reference: null })], [row({ reference: null })], { fields: 'statusOnly' }).toAdd).toHaveLength(1);
       expect(planCustomerOrderImport([stored({ client: 'B' })], [row()]).toAdd).toHaveLength(1);
     });
+  });
+});
+
+describe('ImportCustomerOrdersRequestSchema', () => {
+  it('rejects a paste over the row cap and accepts one at the cap', () => {
+    const paste = (rows: number) => ({ metal: 'GOLD', text: Array(rows).fill('x').join('\n') });
+    expect(ImportCustomerOrdersRequestSchema.safeParse(paste(CUSTOMER_ORDERS_MAX_ROWS)).success).toBe(true);
+    expect(ImportCustomerOrdersRequestSchema.safeParse(paste(CUSTOMER_ORDERS_MAX_ROWS + 1)).success).toBe(false);
   });
 });

@@ -679,7 +679,7 @@ describe('AskService answer cache', () => {
         await service.ask(input(QUESTION), ACTOR);
 
         expect(cachePut).toHaveBeenCalledWith(
-            'do we charge vat on silver',
+            'v2:do we charge vat on silver',
             expect.stringMatching(/^[0-9a-f]{16}$/),
             expect.objectContaining({ status: 'answered' }),
             7,
