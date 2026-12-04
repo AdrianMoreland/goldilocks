@@ -19,6 +19,9 @@ const METAL_ORDER = ['GOLD', 'SILVER', 'PLATINUM', 'PALLADIUM'];
 function round2(value) {
     return Math.round((value + Number.EPSILON) * 100) / 100;
 }
+function round4(value) {
+    return Math.round((value + Number.EPSILON) * 10000) / 10000;
+}
 let PublicCatalogBuilder = class PublicCatalogBuilder {
     marketData;
     liveStock;
@@ -51,7 +54,7 @@ let PublicCatalogBuilder = class PublicCatalogBuilder {
                 continue;
             if (p.weight > (heaviest.get(p.metalType) ?? 0)) {
                 heaviest.set(p.metalType, p.weight);
-                buybackPerGram.set(p.metalType, round2(p.priceBuy / p.weight));
+                buybackPerGram.set(p.metalType, round4(p.priceBuy / p.weight));
             }
         }
         const spot = METAL_ORDER.flatMap((metal) => {
