@@ -5,7 +5,7 @@ category: storage
 jurisdiction: IE
 owner: Merrion Gold
 status: approved
-version: 4
+version: 5
 updatedAt: 2026-12-04
 ---
 
@@ -14,10 +14,10 @@ Offer customers VAT-free silver held in a bonded warehouse.
 
 ## What we offer
 - Silver held in bond is VAT-free while it stays in the bonded warehouse.
-- Storage costs 1% per year plus VAT (23%) of the value of the customer's holdings ([[bonded-silver-zurich-terms#storage-fee]]).
+- Storage costs 1% per year of the value of the customer's holdings ([[bonded-silver-zurich-terms#storage-fee]]).
 
 ## Storage fee
-- The fee is calculated and billed quarterly in arrears: 0.25% plus VAT of the holdings' value at the time of billing, not the value at purchase.
+- The fee is calculated and billed quarterly in arrears: 0.25% of the holdings' value at the time of billing, not the value at purchase.
 - Tell the customer that the fee rises and falls with the silver price.
 
 ## Serial numbers

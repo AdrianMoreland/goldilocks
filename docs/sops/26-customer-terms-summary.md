@@ -5,7 +5,7 @@ category: sales
 jurisdiction: IE
 owner: Merrion Gold
 status: approved
-version: 3
+version: 4
 updatedAt: 2026-12-04
 ---
 
@@ -28,7 +28,7 @@ The rules in the customer-facing General Terms and Conditions (v1.02, 2023) that
 
 ## Collection and delivery
 1. Collect from the vault location on the quote. We do not deliver to private or company addresses.
-2. Orders are ready in 7 to 10 working days where cleared funds arrive before 3pm. We are not liable for delays outside our control.
+2. Items in stock can be collected immediately once cleared funds arrive. Items we order in are ready within 4 weeks, often sooner. We are not liable for delays outside our control.
 3. Ownership passes on collection once the full value is received.
 4. Orders ready for collection are held for 30 days ([[desk-security-and-dual-control#storage-in-the-gold-safety-deposit-box]]).
 
