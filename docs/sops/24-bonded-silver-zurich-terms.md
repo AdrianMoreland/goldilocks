@@ -10,7 +10,7 @@ updatedAt: 2026-10-07
 ---
 
 ## Purpose
-The fee formula and terms for silver stored in the bonded warehouse of Loomis International in Zurich. Adds detail to [[bonded-silver-storage]]. Several figures differ from that SOP and are marked.
+The fee formula and terms for silver stored in the bonded warehouse of Loomis International in Zurich. Adds detail to [[bonded-silver-storage]].
 Sources: Agreement for Bonded Storage at Loomis Zurich, Bonded Storage Info, Loomis release order form, sample bonded invoice.
 
 ## Storage fee
