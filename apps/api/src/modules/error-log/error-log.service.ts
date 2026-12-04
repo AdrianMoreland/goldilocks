@@ -10,7 +10,9 @@ import {
 import { RedisService } from '../../infrastructure/redis/redis.service';
 
 const REDIS_KEY = 'error-log:entries';
+const CLIENT_REDIS_KEY = 'error-log:client';
 const MAX_ENTRIES = 500;
+const MAX_CLIENT_ENTRIES = 200;
 const MAX_STACK = 4000;
 
 export interface RecordErrorInput {
@@ -37,6 +39,7 @@ export interface RecordErrorInput {
 export class ErrorLogService {
     private readonly logger = new Logger(ErrorLogService.name);
     private readonly memory: ErrorLogEntry[] = [];
+    private readonly clientMemory: ErrorLogEntry[] = [];
 
     constructor(private readonly redis: RedisService) {}
 
@@ -81,7 +84,8 @@ export class ErrorLogService {
         for (const report of reports) {
             await this.store({
                 id: randomUUID(),
-                reference: report.reference,
+                // Marked so a browser-chosen reference cannot pass for a server one.
+                reference: `C-${report.reference}`,
                 at: report.occurredAt,
                 source: 'client',
                 severity: report.severity,
@@ -99,25 +103,38 @@ export class ErrorLogService {
         }
     }
 
+    /** Server and client entries live in separate lists, so browser reports never evict server evidence. */
     async getRecent(
         limit: number,
     ): Promise<{ entries: ErrorLogEntry[]; persisted: boolean }> {
-        const fromRedis = await this.redis.listRange<ErrorLogEntry>(
-            REDIS_KEY,
-            limit,
-        );
-        if (fromRedis) return { entries: fromRedis, persisted: true };
-        return { entries: this.memory.slice(0, limit), persisted: false };
+        const [server, client] = await Promise.all([
+            this.redis.listRange<ErrorLogEntry>(REDIS_KEY, limit),
+            this.redis.listRange<ErrorLogEntry>(CLIENT_REDIS_KEY, limit),
+        ]);
+        const persisted = server !== null && client !== null;
+        const entries = persisted
+            ? [...server, ...client]
+            : [...this.memory, ...this.clientMemory];
+        entries.sort((a, b) => b.at.localeCompare(a.at));
+        return { entries: entries.slice(0, limit), persisted };
     }
 
     async clear(): Promise<void> {
         this.memory.length = 0;
-        await this.redis.del(REDIS_KEY);
+        this.clientMemory.length = 0;
+        await Promise.all([
+            this.redis.del(REDIS_KEY),
+            this.redis.del(CLIENT_REDIS_KEY),
+        ]);
     }
 
     private async store(entry: ErrorLogEntry): Promise<void> {
-        this.memory.unshift(entry);
-        if (this.memory.length > MAX_ENTRIES) this.memory.length = MAX_ENTRIES;
-        await this.redis.pushCapped(REDIS_KEY, entry, MAX_ENTRIES);
+        const [memory, key, max] =
+            entry.source === 'client'
+                ? [this.clientMemory, CLIENT_REDIS_KEY, MAX_CLIENT_ENTRIES]
+                : [this.memory, REDIS_KEY, MAX_ENTRIES];
+        memory.unshift(entry);
+        if (memory.length > max) memory.length = max;
+        await this.redis.pushCapped(key, entry, max);
     }
 }

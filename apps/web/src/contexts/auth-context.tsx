@@ -1,7 +1,8 @@
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { useAuthApi } from "@/api/auth.api"
 import { capabilitiesFor, type Capabilities, type SessionUser } from "@goldilocks/shared-types"
-import { SESSION_EXPIRED_EVENT, tokenStore, viewAsStore } from "@/lib/session"
+import { endSession, SESSION_EXPIRED_EVENT, tokenStore, viewAsStore } from "@/lib/session"
 
 interface AuthContextValue {
     user: SessionUser | null
@@ -34,6 +35,7 @@ const AuthContext = React.createContext<AuthContextValue | null>(null)
  */
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const api = useAuthApi()
+    const queryClient = useQueryClient()
     const [user, setUser] = React.useState<SessionUser | null>(null)
     const [isLoading, setIsLoading] = React.useState(true)
 
@@ -58,18 +60,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // The request layer fires this when the server rejects the refresh token (revoked or expired): sign out
     // so RequireAuth sends the user to the sign-in page instead of leaving them on failing screens.
     React.useEffect(() => {
-        const onExpired = () => setUser(null)
+        const onExpired = () => {
+            endSession(queryClient)
+            setUser(null)
+        }
         window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
         return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
-    }, [])
+    }, [queryClient])
 
     const login = React.useCallback(
         async (email: string, password: string) => {
             const result = await api.login({ email, password })
+            // Nothing cached for a previous account may reach this one.
+            queryClient.clear()
             tokenStore.set(result.accessToken, result.refreshToken)
             setUser(result.user)
         },
-        [api],
+        [api, queryClient],
     )
 
     const setViewAs = React.useCallback((value: string | null) => {
@@ -78,10 +85,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [])
 
     const logout = React.useCallback(() => {
-        tokenStore.clear()
+        endSession(queryClient)
         viewAsStore.set(null)
         setUser(null)
-    }, [])
+    }, [queryClient])
 
     const value = React.useMemo<AuthContextValue>(
         () => ({

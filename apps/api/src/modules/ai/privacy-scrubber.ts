@@ -80,10 +80,12 @@ export function scrubPersonalData(
 
 /** The cache key for a question: lower-case, punctuation and spacing collapsed, so trivial variants match. */
 export function normaliseQuestion(text: string): string {
-    return text
+    const key = text
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}€$£%.,\s-]/gu, ' ')
+        .replace(/[^\p{L}\p{N}€$£%.,\s<>≤≥=+/-]/gu, ' ')
         .replace(/[.,](?=\s|$)/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
+    // Versioned: answers cached under the old key, which dropped < > =, are never read again.
+    return key && `v2:${key}`;
 }

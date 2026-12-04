@@ -145,3 +145,9 @@ export async function authorizedFetch(url: string, init: RequestInit = {}): Prom
     if (!(await refreshSession())) return res
     return send(tokenStore.getAccess())
 }
+
+/** The session boundary: drop the tokens and every cached server response, so the next user sees none of it. */
+export function endSession(queryClient: { clear: () => void }): void {
+    tokenStore.clear()
+    queryClient.clear()
+}
