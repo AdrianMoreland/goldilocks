@@ -118,7 +118,7 @@ export default function Home() {
             <a href={whatsapp.href} className="text-gold-text font-medium underline underline-offset-4">
               WhatsApp
             </a>
-            . Gold office: {hours.rows[0]!.days.toLowerCase()}, <span className="tabular-nums">{hours.rows[0]!.time}</span>.
+            . Gold office: {hours.rows[0]!.days}, <span className="tabular-nums">{hours.rows[0]!.time}</span>.
           </p>
         </section>
       </PageBody>
