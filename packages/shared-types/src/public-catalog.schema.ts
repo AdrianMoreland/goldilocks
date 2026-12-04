@@ -11,6 +11,8 @@ export const PublicSpotSchema = z.object({
   eurPerOz: z.number(),
   /** Day change as a percent: 1.5 is +1.5%. */
   changePct: z.number(),
+  /** What the company pays per gram of this metal (the pricing engine's Buyback); null when there is none. */
+  buybackPerGram: z.number().nullable(),
   /** Euro per ounce over the last 24 hours, oldest first, at most 25 points; empty when there is too little data. */
   history24h: z.array(z.number()),
 });
@@ -31,6 +33,8 @@ export const PublicProductSchema = z.object({
   lowStock: z.boolean(),
   sellPrice: z.number().nullable(),
   pricePerGram: z.number().nullable(),
+  /** What the company pays to buy this product back, whole euros; null when there is none. */
+  buybackPrice: z.number().nullable(),
 });
 
 /**

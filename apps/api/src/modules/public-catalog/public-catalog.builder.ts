@@ -52,6 +52,18 @@ export class PublicCatalogBuilder {
             freshness.state === 'stale' ||
             freshness.state === 'unknown';
 
+        // What we pay per gram of each metal comes from the pricing engine's own Buyback (priceBuy), taken from the
+        // heaviest active product of that metal so whole-euro rounding is smallest per gram. No margin is read here.
+        const buybackPerGram = new Map<MetalType, number>();
+        const heaviest = new Map<MetalType, number>();
+        for (const p of quote.products) {
+            if (!p.isActive || p.weight <= 0 || p.priceBuy <= 0) continue;
+            if (p.weight > (heaviest.get(p.metalType) ?? 0)) {
+                heaviest.set(p.metalType, p.weight);
+                buybackPerGram.set(p.metalType, round2(p.priceBuy / p.weight));
+            }
+        }
+
         const spot = METAL_ORDER.flatMap((metal) => {
             const s = quote.spots.find((x) => x.metalType === metal);
             return s
@@ -60,6 +72,7 @@ export class PublicCatalogBuilder {
                           metal,
                           eurPerOz: round2(s.priceEur),
                           changePct: s.changePercent,
+                          buybackPerGram: buybackPerGram.get(metal) ?? null,
                           history24h: stale
                               ? []
                               : downsampleSeries(history.get(metal) ?? []),
@@ -96,6 +109,7 @@ export class PublicCatalogBuilder {
                     branches,
                     lowStock: branches.length > 0 && level?.state === 'LOW',
                     sellPrice,
+                    buybackPrice: p.priceBuy > 0 ? p.priceBuy : null,
                     pricePerGram:
                         sellPrice !== null && p.weight > 0
                             ? round2(sellPrice / p.weight)

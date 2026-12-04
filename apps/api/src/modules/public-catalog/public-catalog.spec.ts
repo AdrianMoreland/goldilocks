@@ -126,6 +126,7 @@ describe('GET /public/catalog', () => {
             [
                 'availability',
                 'branches',
+                'buybackPrice',
                 'category',
                 'lowStock',
                 'id',
@@ -149,12 +150,40 @@ describe('GET /public/catalog', () => {
             metal: 'GOLD',
             eurPerOz: 3000,
             changePct: 1.25,
+            buybackPerGram: expect.any(Number),
             history24h: [],
         });
+        expect(Object.keys(body.spot[0]).sort()).toEqual(
+            [
+                'buybackPerGram',
+                'changePct',
+                'eurPerOz',
+                'history24h',
+                'metal',
+            ].sort(),
+        );
         expect(res.headers['cache-control']).toBe('public, max-age=15');
         expect(JSON.stringify(res.body)).not.toMatch(
             /spread|priceBuy|"stock"|secret/,
         );
+    });
+
+    it('carries the engine buyback and no staff margin, spread, cost or tier internals', async () => {
+        marketData.getPublicQuote.mockResolvedValue(quote());
+        const res = await get().expect(200);
+        const body = publicCatalogSchema.parse(res.body);
+        const engine = calculateProductPrice(raw, spotMap).priceBuy;
+        expect(body.products[0].buybackPrice).toBe(engine);
+        expect(body.spot[0].buybackPerGram).toBe(
+            Math.round((engine / 31.1 + Number.EPSILON) * 100) / 100,
+        );
+        // Metals with no priced product have no per-gram buyback.
+        expect(body.spot[1].buybackPerGram).toBeNull();
+        const keys = [
+            ...Object.keys(body.products[0]),
+            ...Object.keys(body.spot[0]),
+        ].join(' ');
+        expect(keys).not.toMatch(/spread|margin|cost|premium|tier|priceBuy/i);
     });
 
     it('sellPrice equals calculateProductPrice().priceSell', async () => {
