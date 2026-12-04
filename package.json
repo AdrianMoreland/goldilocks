@@ -21,6 +21,7 @@
 		"test": "turbo run test",
 		"figma:call": "figma-bridge call --config design/figma/figma-bridge.config.mjs",
 		"figma:serve": "figma-bridge serve --config design/figma/figma-bridge.config.mjs --folder .",
+		"figma:check": "figma-bridge check --config design/figma/figma-bridge.config.mjs",
 		"figma:build": "figma-bridge build --config design/figma/figma-bridge.config.mjs && node design/figma/coverage.mjs && node design/figma/patch-ui.mjs && node design/figma/gaps.mjs"
 	},
 	"devDependencies": {
