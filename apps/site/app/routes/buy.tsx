@@ -90,7 +90,7 @@ export default function Buy() {
       <section className="bg-inverse text-inverse-foreground px-4 py-7 sm:px-6 sm:py-9 lg:px-8 xl:px-20">
         <div className="mx-auto max-w-[1312px]">
           <p className="text-inverse-muted text-xs font-semibold tracking-[0.2em] uppercase">{en.store.eyebrow}</p>
-          <h1 className="mt-2 text-3xl leading-tight md:text-[2.5rem]">{en.store.heroTitle}</h1>
+          <h1 className="mt-2 text-3xl leading-tight md:text-[2.5rem]">{preset?.title ?? en.store.heroTitle}</h1>
           <p className="text-inverse-muted mt-2 max-w-2xl text-base">{en.store.heroText}</p>
           <RangeTiles tiles={tiles} active={activeTile} onPick={pickTile} />
         </div>

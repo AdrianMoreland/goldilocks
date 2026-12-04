@@ -64,7 +64,7 @@ export const FACTS = {
         label: "Merrion Vaults",
         rows: [
           { days: "Monday to Friday", time: "8:45 am to 6:00 pm" },
-          { days: "Saturday and Sunday", time: "Open" },
+          { days: "Saturday and Sunday", time: "Open by prearranged visit" },
         ],
         note: "Visits are by prearranged time.",
       },

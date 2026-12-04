@@ -1,10 +1,21 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 
 import { COMPANY } from "../config/company";
 import { FACTS } from "../config/facts";
 import { Logo } from "./public-header";
 
 const COLUMNS = [
+  {
+    title: "Buy and sell",
+    links: [
+      { to: "/buy/", label: "Buy" },
+      { to: "/sell-gold/", label: "Sell gold" },
+      { to: "/prices/", label: "Prices" },
+      { to: "/how-to-buy/", label: "How to buy" },
+      { to: "/vat-free-silver/", label: "VAT-free silver" },
+      { to: "/locations/", label: "Branches" },
+    ],
+  },
   {
     title: "Company",
     links: [
@@ -25,15 +36,17 @@ const COLUMNS = [
   },
 ] as const;
 
-/** The site footer: company links, legal links, gold office hours, company details and one link to Merrion Vaults. */
+/** The site footer: shop, company and legal links, gold office hours and company details. The Merrion Vaults link shows on the home page only, so no page mentions Merrion Vaults more than once. */
 export function PublicFooter() {
+  const { pathname } = useLocation();
+  const showVaults = pathname === "/";
   const phone = FACTS.phone.value;
   const whatsapp = FACTS.whatsapp.value;
   const hours = FACTS.hours.goldOffice.value;
   const company = FACTS.company.value;
   return (
     <footer className="bg-card border-t px-4 py-12 sm:px-6 lg:px-8 xl:px-20 print:hidden">
-      <div className="mx-auto grid max-w-[1312px] gap-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1.2fr]">
+      <div className="mx-auto grid max-w-[1312px] gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
         <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-1">
           <Logo />
           <p className="text-muted-foreground text-sm">
@@ -61,7 +74,7 @@ export function PublicFooter() {
                 {link.label}
               </Link>
             ))}
-            {column.title === "Company" && (
+            {column.title === "Company" && showVaults && (
               <a href={COMPANY.vaultsUrl} className="hover:text-gold-text w-fit py-0.5 text-sm" rel="noopener">
                 Merrion Vaults
               </a>

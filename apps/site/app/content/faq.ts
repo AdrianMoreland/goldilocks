@@ -126,7 +126,7 @@ export const FAQ: FaqContent = {
           question: "How do I know my items are safe in a vault?",
           answer: [
             "The vault is purpose-built and was designed by security consultants. Our branches are protected by 24-hour CCTV and biometric security systems.",
-            `The vault opens ${vaults.rows[0]!.days.toLowerCase()}, ${vaults.rows[0]!.time}, and is also open at weekends. ${vaults.note ?? ""}`.trim(),
+            `The vault opens ${vaults.rows[0]!.days}, ${vaults.rows[0]!.time}, and is also open at weekends. ${vaults.note ?? ""}`.trim(),
           ],
         },
       ],

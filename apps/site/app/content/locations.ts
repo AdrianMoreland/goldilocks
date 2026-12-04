@@ -52,7 +52,7 @@ export const LOCATIONS: HubPageContent = {
     description: "Merrion Gold branches at Burlington Road, Blanchardstown and Cork. Every branch holds gold. Addresses, phone and opening hours.",
   },
   h1: "Our branches",
-  intro: `Three branches in Dublin and Cork, all holding gold. Gold office hours: ${hours.days.toLowerCase()}, ${hours.time}. The same phone number reaches every branch.`,
+  intro: `Three branches in Dublin and Cork, all holding gold. Gold office hours: ${hours.days}, ${hours.time}. The same phone number reaches every branch.`,
   primaryAction: callAction,
   lastReviewed: "2026-12-04",
   cards: FACTS.branches.value.map((b) => ({

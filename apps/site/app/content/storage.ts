@@ -38,7 +38,7 @@ export const STORAGE: ContentPageContent = {
       heading: "Who runs the boxes",
       paragraphs: [
         "Safe deposit boxes are run by Merrion Vaults, a separate company at the same premises as Merrion Gold, with the same owners. To rent a box or arrange a visit, use the button above to go to their website.",
-        `Visits are by prearranged time. The vault opens ${vaults.rows[0]!.days.toLowerCase()}, ${vaults.rows[0]!.time}, and is also open at weekends.`,
+        `Visits are by prearranged time. The vault opens ${vaults.rows[0]!.days}, ${vaults.rows[0]!.time}, and is also open at weekends.`,
       ],
     },
   ],
