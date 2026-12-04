@@ -1,4 +1,5 @@
 import { toast } from "sonner"
+import { trackAction } from "@/lib/activity"
 import { applyPriceScope, buildClipboardPayload, toExportableColumnIds, type PriceScope } from "./clipboard-table"
 import type { DisplayProduct } from "./product-grouping"
 
@@ -22,6 +23,7 @@ export async function copyRowsToClipboard(selectedProducts: DisplayProduct[], vi
             await navigator.clipboard.writeText(text)
         }
         toast.success(`Copied ${count} row${count === 1 ? "" : "s"} to clipboard`)
+        trackAction("price.copy", `${count} row${count === 1 ? "" : "s"} as a table`)
     } catch {
         toast.error("Couldn't copy to clipboard")
     }

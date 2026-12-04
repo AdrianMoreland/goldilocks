@@ -1953,5 +1953,39 @@ declare const HeldCutoffDto_base: import("nestjs-zod").ZodDto<import("zod").ZodO
 }, import("zod/v4/core").$strip>, false>;
 export declare class HeldCutoffDto extends HeldCutoffDto_base {
 }
+declare const ActivityBatchDto_base: import("nestjs-zod").ZodDto<import("zod").ZodObject<{
+    events: import("zod").ZodDefault<import("zod").ZodArray<import("zod").ZodObject<{
+        kind: import("zod").ZodEnum<{
+            action: "action";
+            view: "view";
+        }>;
+        area: import("zod").ZodEnum<{
+            admin: "admin";
+            pricing: "pricing";
+            rules: "rules";
+            other: "other";
+            invoices: "invoices";
+            customers: "customers";
+            orders: "orders";
+            stocktake: "stocktake";
+            dashboard: "dashboard";
+            "customer-orders": "customer-orders";
+            inventory: "inventory";
+            tradesheets: "tradesheets";
+            import: "import";
+            knowledge: "knowledge";
+            assistant: "assistant";
+            analytics: "analytics";
+            project: "project";
+            settings: "settings";
+        }>;
+        action: import("zod").ZodOptional<import("zod").ZodString>;
+        detail: import("zod").ZodOptional<import("zod").ZodString>;
+        at: import("zod").ZodOptional<import("zod").ZodString>;
+    }, import("zod/v4/core").$strip>>>;
+    activeSeconds: import("zod").ZodDefault<import("zod").ZodNumber>;
+}, import("zod/v4/core").$strip>, false>;
+export declare class ActivityBatchDto extends ActivityBatchDto_base {
+}
 export {};
 //# sourceMappingURL=dtos.d.ts.map

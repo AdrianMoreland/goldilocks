@@ -63,5 +63,7 @@ export type * from './models/AiFeedback';
 export type * from './models/UserPreference';
 export type * from './models/CompanySetting';
 export type * from './models/Notification';
+export type * from './models/UserActivity';
+export type * from './models/UserActiveHour';
 export type * from './commonInputTypes';
 //# sourceMappingURL=models.d.ts.map

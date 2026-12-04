@@ -181,6 +181,8 @@ export type UserWhereInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideListRelationFilter;
     preference?: Prisma.XOR<Prisma.UserPreferenceNullableScalarRelationFilter, Prisma.UserPreferenceWhereInput> | null;
     notifications?: Prisma.NotificationListRelationFilter;
+    activity?: Prisma.UserActivityListRelationFilter;
+    activeHours?: Prisma.UserActiveHourListRelationFilter;
 };
 export type UserOrderByWithRelationInput = {
     id?: Prisma.SortOrder;
@@ -200,6 +202,8 @@ export type UserOrderByWithRelationInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideOrderByRelationAggregateInput;
     preference?: Prisma.UserPreferenceOrderByWithRelationInput;
     notifications?: Prisma.NotificationOrderByRelationAggregateInput;
+    activity?: Prisma.UserActivityOrderByRelationAggregateInput;
+    activeHours?: Prisma.UserActiveHourOrderByRelationAggregateInput;
 };
 export type UserWhereUniqueInput = Prisma.AtLeast<{
     id?: string;
@@ -222,6 +226,8 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
     permissionOverrides?: Prisma.UserPermissionOverrideListRelationFilter;
     preference?: Prisma.XOR<Prisma.UserPreferenceNullableScalarRelationFilter, Prisma.UserPreferenceWhereInput> | null;
     notifications?: Prisma.NotificationListRelationFilter;
+    activity?: Prisma.UserActivityListRelationFilter;
+    activeHours?: Prisma.UserActiveHourListRelationFilter;
 }, "id" | "email">;
 export type UserOrderByWithAggregationInput = {
     id?: Prisma.SortOrder;
@@ -278,6 +284,8 @@ export type UserCreateInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideCreateNestedManyWithoutUserInput;
     preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput;
     notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourCreateNestedManyWithoutUserInput;
 };
 export type UserUncheckedCreateInput = {
     id?: string;
@@ -296,6 +304,8 @@ export type UserUncheckedCreateInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedCreateNestedManyWithoutUserInput;
     preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput;
     notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityUncheckedCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourUncheckedCreateNestedManyWithoutUserInput;
 };
 export type UserUpdateInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
@@ -314,6 +324,8 @@ export type UserUpdateInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideUpdateManyWithoutUserNestedInput;
     preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput;
     notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUpdateManyWithoutUserNestedInput;
 };
 export type UserUncheckedUpdateInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
@@ -332,6 +344,8 @@ export type UserUncheckedUpdateInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedUpdateManyWithoutUserNestedInput;
     preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput;
     notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUncheckedUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUncheckedUpdateManyWithoutUserNestedInput;
 };
 export type UserCreateManyInput = {
     id?: string;
@@ -534,6 +548,30 @@ export type UserUpdateOneRequiredWithoutNotificationsNestedInput = {
     connect?: Prisma.UserWhereUniqueInput;
     update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutNotificationsInput, Prisma.UserUpdateWithoutNotificationsInput>, Prisma.UserUncheckedUpdateWithoutNotificationsInput>;
 };
+export type UserCreateNestedOneWithoutActivityInput = {
+    create?: Prisma.XOR<Prisma.UserCreateWithoutActivityInput, Prisma.UserUncheckedCreateWithoutActivityInput>;
+    connectOrCreate?: Prisma.UserCreateOrConnectWithoutActivityInput;
+    connect?: Prisma.UserWhereUniqueInput;
+};
+export type UserUpdateOneRequiredWithoutActivityNestedInput = {
+    create?: Prisma.XOR<Prisma.UserCreateWithoutActivityInput, Prisma.UserUncheckedCreateWithoutActivityInput>;
+    connectOrCreate?: Prisma.UserCreateOrConnectWithoutActivityInput;
+    upsert?: Prisma.UserUpsertWithoutActivityInput;
+    connect?: Prisma.UserWhereUniqueInput;
+    update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutActivityInput, Prisma.UserUpdateWithoutActivityInput>, Prisma.UserUncheckedUpdateWithoutActivityInput>;
+};
+export type UserCreateNestedOneWithoutActiveHoursInput = {
+    create?: Prisma.XOR<Prisma.UserCreateWithoutActiveHoursInput, Prisma.UserUncheckedCreateWithoutActiveHoursInput>;
+    connectOrCreate?: Prisma.UserCreateOrConnectWithoutActiveHoursInput;
+    connect?: Prisma.UserWhereUniqueInput;
+};
+export type UserUpdateOneRequiredWithoutActiveHoursNestedInput = {
+    create?: Prisma.XOR<Prisma.UserCreateWithoutActiveHoursInput, Prisma.UserUncheckedCreateWithoutActiveHoursInput>;
+    connectOrCreate?: Prisma.UserCreateOrConnectWithoutActiveHoursInput;
+    upsert?: Prisma.UserUpsertWithoutActiveHoursInput;
+    connect?: Prisma.UserWhereUniqueInput;
+    update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutActiveHoursInput, Prisma.UserUpdateWithoutActiveHoursInput>, Prisma.UserUncheckedUpdateWithoutActiveHoursInput>;
+};
 export type UserCreateWithoutBranchInput = {
     id?: string;
     email: string;
@@ -550,6 +588,8 @@ export type UserCreateWithoutBranchInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideCreateNestedManyWithoutUserInput;
     preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput;
     notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourCreateNestedManyWithoutUserInput;
 };
 export type UserUncheckedCreateWithoutBranchInput = {
     id?: string;
@@ -567,6 +607,8 @@ export type UserUncheckedCreateWithoutBranchInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedCreateNestedManyWithoutUserInput;
     preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput;
     notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityUncheckedCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourUncheckedCreateNestedManyWithoutUserInput;
 };
 export type UserCreateOrConnectWithoutBranchInput = {
     where: Prisma.UserWhereUniqueInput;
@@ -623,6 +665,8 @@ export type UserCreateWithoutPermissionOverridesInput = {
     branch?: Prisma.BranchCreateNestedOneWithoutUsersInput;
     preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput;
     notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourCreateNestedManyWithoutUserInput;
 };
 export type UserUncheckedCreateWithoutPermissionOverridesInput = {
     id?: string;
@@ -640,6 +684,8 @@ export type UserUncheckedCreateWithoutPermissionOverridesInput = {
     branchId?: number | null;
     preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput;
     notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityUncheckedCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourUncheckedCreateNestedManyWithoutUserInput;
 };
 export type UserCreateOrConnectWithoutPermissionOverridesInput = {
     where: Prisma.UserWhereUniqueInput;
@@ -670,6 +716,8 @@ export type UserUpdateWithoutPermissionOverridesInput = {
     branch?: Prisma.BranchUpdateOneWithoutUsersNestedInput;
     preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput;
     notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUpdateManyWithoutUserNestedInput;
 };
 export type UserUncheckedUpdateWithoutPermissionOverridesInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
@@ -687,6 +735,8 @@ export type UserUncheckedUpdateWithoutPermissionOverridesInput = {
     branchId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null;
     preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput;
     notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUncheckedUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUncheckedUpdateManyWithoutUserNestedInput;
 };
 export type UserCreateWithoutPreferenceInput = {
     id?: string;
@@ -704,6 +754,8 @@ export type UserCreateWithoutPreferenceInput = {
     branch?: Prisma.BranchCreateNestedOneWithoutUsersInput;
     permissionOverrides?: Prisma.UserPermissionOverrideCreateNestedManyWithoutUserInput;
     notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourCreateNestedManyWithoutUserInput;
 };
 export type UserUncheckedCreateWithoutPreferenceInput = {
     id?: string;
@@ -721,6 +773,8 @@ export type UserUncheckedCreateWithoutPreferenceInput = {
     branchId?: number | null;
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedCreateNestedManyWithoutUserInput;
     notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityUncheckedCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourUncheckedCreateNestedManyWithoutUserInput;
 };
 export type UserCreateOrConnectWithoutPreferenceInput = {
     where: Prisma.UserWhereUniqueInput;
@@ -751,6 +805,8 @@ export type UserUpdateWithoutPreferenceInput = {
     branch?: Prisma.BranchUpdateOneWithoutUsersNestedInput;
     permissionOverrides?: Prisma.UserPermissionOverrideUpdateManyWithoutUserNestedInput;
     notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUpdateManyWithoutUserNestedInput;
 };
 export type UserUncheckedUpdateWithoutPreferenceInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
@@ -768,6 +824,8 @@ export type UserUncheckedUpdateWithoutPreferenceInput = {
     branchId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null;
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedUpdateManyWithoutUserNestedInput;
     notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUncheckedUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUncheckedUpdateManyWithoutUserNestedInput;
 };
 export type UserCreateWithoutNotificationsInput = {
     id?: string;
@@ -785,6 +843,8 @@ export type UserCreateWithoutNotificationsInput = {
     branch?: Prisma.BranchCreateNestedOneWithoutUsersInput;
     permissionOverrides?: Prisma.UserPermissionOverrideCreateNestedManyWithoutUserInput;
     preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput;
+    activity?: Prisma.UserActivityCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourCreateNestedManyWithoutUserInput;
 };
 export type UserUncheckedCreateWithoutNotificationsInput = {
     id?: string;
@@ -802,6 +862,8 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
     branchId?: number | null;
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedCreateNestedManyWithoutUserInput;
     preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput;
+    activity?: Prisma.UserActivityUncheckedCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourUncheckedCreateNestedManyWithoutUserInput;
 };
 export type UserCreateOrConnectWithoutNotificationsInput = {
     where: Prisma.UserWhereUniqueInput;
@@ -832,6 +894,8 @@ export type UserUpdateWithoutNotificationsInput = {
     branch?: Prisma.BranchUpdateOneWithoutUsersNestedInput;
     permissionOverrides?: Prisma.UserPermissionOverrideUpdateManyWithoutUserNestedInput;
     preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUpdateManyWithoutUserNestedInput;
 };
 export type UserUncheckedUpdateWithoutNotificationsInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
@@ -849,6 +913,186 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
     branchId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null;
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedUpdateManyWithoutUserNestedInput;
     preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUncheckedUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUncheckedUpdateManyWithoutUserNestedInput;
+};
+export type UserCreateWithoutActivityInput = {
+    id?: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+    role: $Enums.UserRole;
+    isActive?: boolean;
+    admin?: boolean;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+    lastLoginAt?: Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branch?: Prisma.BranchCreateNestedOneWithoutUsersInput;
+    permissionOverrides?: Prisma.UserPermissionOverrideCreateNestedManyWithoutUserInput;
+    preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput;
+    notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourCreateNestedManyWithoutUserInput;
+};
+export type UserUncheckedCreateWithoutActivityInput = {
+    id?: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+    role: $Enums.UserRole;
+    isActive?: boolean;
+    admin?: boolean;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+    lastLoginAt?: Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branchId?: number | null;
+    permissionOverrides?: Prisma.UserPermissionOverrideUncheckedCreateNestedManyWithoutUserInput;
+    preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput;
+    notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput;
+    activeHours?: Prisma.UserActiveHourUncheckedCreateNestedManyWithoutUserInput;
+};
+export type UserCreateOrConnectWithoutActivityInput = {
+    where: Prisma.UserWhereUniqueInput;
+    create: Prisma.XOR<Prisma.UserCreateWithoutActivityInput, Prisma.UserUncheckedCreateWithoutActivityInput>;
+};
+export type UserUpsertWithoutActivityInput = {
+    update: Prisma.XOR<Prisma.UserUpdateWithoutActivityInput, Prisma.UserUncheckedUpdateWithoutActivityInput>;
+    create: Prisma.XOR<Prisma.UserCreateWithoutActivityInput, Prisma.UserUncheckedCreateWithoutActivityInput>;
+    where?: Prisma.UserWhereInput;
+};
+export type UserUpdateToOneWithWhereWithoutActivityInput = {
+    where?: Prisma.UserWhereInput;
+    data: Prisma.XOR<Prisma.UserUpdateWithoutActivityInput, Prisma.UserUncheckedUpdateWithoutActivityInput>;
+};
+export type UserUpdateWithoutActivityInput = {
+    id?: Prisma.StringFieldUpdateOperationsInput | string;
+    email?: Prisma.StringFieldUpdateOperationsInput | string;
+    firstName?: Prisma.StringFieldUpdateOperationsInput | string;
+    lastName?: Prisma.StringFieldUpdateOperationsInput | string;
+    password?: Prisma.StringFieldUpdateOperationsInput | string;
+    role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole;
+    isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    admin?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branch?: Prisma.BranchUpdateOneWithoutUsersNestedInput;
+    permissionOverrides?: Prisma.UserPermissionOverrideUpdateManyWithoutUserNestedInput;
+    preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput;
+    notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUpdateManyWithoutUserNestedInput;
+};
+export type UserUncheckedUpdateWithoutActivityInput = {
+    id?: Prisma.StringFieldUpdateOperationsInput | string;
+    email?: Prisma.StringFieldUpdateOperationsInput | string;
+    firstName?: Prisma.StringFieldUpdateOperationsInput | string;
+    lastName?: Prisma.StringFieldUpdateOperationsInput | string;
+    password?: Prisma.StringFieldUpdateOperationsInput | string;
+    role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole;
+    isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    admin?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branchId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null;
+    permissionOverrides?: Prisma.UserPermissionOverrideUncheckedUpdateManyWithoutUserNestedInput;
+    preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput;
+    notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUncheckedUpdateManyWithoutUserNestedInput;
+};
+export type UserCreateWithoutActiveHoursInput = {
+    id?: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+    role: $Enums.UserRole;
+    isActive?: boolean;
+    admin?: boolean;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+    lastLoginAt?: Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branch?: Prisma.BranchCreateNestedOneWithoutUsersInput;
+    permissionOverrides?: Prisma.UserPermissionOverrideCreateNestedManyWithoutUserInput;
+    preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput;
+    notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityCreateNestedManyWithoutUserInput;
+};
+export type UserUncheckedCreateWithoutActiveHoursInput = {
+    id?: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    password: string;
+    role: $Enums.UserRole;
+    isActive?: boolean;
+    admin?: boolean;
+    createdAt?: Date | string;
+    updatedAt?: Date | string;
+    lastLoginAt?: Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branchId?: number | null;
+    permissionOverrides?: Prisma.UserPermissionOverrideUncheckedCreateNestedManyWithoutUserInput;
+    preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput;
+    notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput;
+    activity?: Prisma.UserActivityUncheckedCreateNestedManyWithoutUserInput;
+};
+export type UserCreateOrConnectWithoutActiveHoursInput = {
+    where: Prisma.UserWhereUniqueInput;
+    create: Prisma.XOR<Prisma.UserCreateWithoutActiveHoursInput, Prisma.UserUncheckedCreateWithoutActiveHoursInput>;
+};
+export type UserUpsertWithoutActiveHoursInput = {
+    update: Prisma.XOR<Prisma.UserUpdateWithoutActiveHoursInput, Prisma.UserUncheckedUpdateWithoutActiveHoursInput>;
+    create: Prisma.XOR<Prisma.UserCreateWithoutActiveHoursInput, Prisma.UserUncheckedCreateWithoutActiveHoursInput>;
+    where?: Prisma.UserWhereInput;
+};
+export type UserUpdateToOneWithWhereWithoutActiveHoursInput = {
+    where?: Prisma.UserWhereInput;
+    data: Prisma.XOR<Prisma.UserUpdateWithoutActiveHoursInput, Prisma.UserUncheckedUpdateWithoutActiveHoursInput>;
+};
+export type UserUpdateWithoutActiveHoursInput = {
+    id?: Prisma.StringFieldUpdateOperationsInput | string;
+    email?: Prisma.StringFieldUpdateOperationsInput | string;
+    firstName?: Prisma.StringFieldUpdateOperationsInput | string;
+    lastName?: Prisma.StringFieldUpdateOperationsInput | string;
+    password?: Prisma.StringFieldUpdateOperationsInput | string;
+    role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole;
+    isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    admin?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branch?: Prisma.BranchUpdateOneWithoutUsersNestedInput;
+    permissionOverrides?: Prisma.UserPermissionOverrideUpdateManyWithoutUserNestedInput;
+    preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput;
+    notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUpdateManyWithoutUserNestedInput;
+};
+export type UserUncheckedUpdateWithoutActiveHoursInput = {
+    id?: Prisma.StringFieldUpdateOperationsInput | string;
+    email?: Prisma.StringFieldUpdateOperationsInput | string;
+    firstName?: Prisma.StringFieldUpdateOperationsInput | string;
+    lastName?: Prisma.StringFieldUpdateOperationsInput | string;
+    password?: Prisma.StringFieldUpdateOperationsInput | string;
+    role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole;
+    isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    admin?: Prisma.BoolFieldUpdateOperationsInput | boolean;
+    createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string;
+    lastLoginAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null;
+    uiSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue;
+    branchId?: Prisma.NullableIntFieldUpdateOperationsInput | number | null;
+    permissionOverrides?: Prisma.UserPermissionOverrideUncheckedUpdateManyWithoutUserNestedInput;
+    preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput;
+    notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUncheckedUpdateManyWithoutUserNestedInput;
 };
 export type UserCreateManyBranchInput = {
     id?: string;
@@ -880,6 +1124,8 @@ export type UserUpdateWithoutBranchInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideUpdateManyWithoutUserNestedInput;
     preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput;
     notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUpdateManyWithoutUserNestedInput;
 };
 export type UserUncheckedUpdateWithoutBranchInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
@@ -897,6 +1143,8 @@ export type UserUncheckedUpdateWithoutBranchInput = {
     permissionOverrides?: Prisma.UserPermissionOverrideUncheckedUpdateManyWithoutUserNestedInput;
     preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput;
     notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput;
+    activity?: Prisma.UserActivityUncheckedUpdateManyWithoutUserNestedInput;
+    activeHours?: Prisma.UserActiveHourUncheckedUpdateManyWithoutUserNestedInput;
 };
 export type UserUncheckedUpdateManyWithoutBranchInput = {
     id?: Prisma.StringFieldUpdateOperationsInput | string;
@@ -915,10 +1163,14 @@ export type UserUncheckedUpdateManyWithoutBranchInput = {
 export type UserCountOutputType = {
     permissionOverrides: number;
     notifications: number;
+    activity: number;
+    activeHours: number;
 };
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
     permissionOverrides?: boolean | UserCountOutputTypeCountPermissionOverridesArgs;
     notifications?: boolean | UserCountOutputTypeCountNotificationsArgs;
+    activity?: boolean | UserCountOutputTypeCountActivityArgs;
+    activeHours?: boolean | UserCountOutputTypeCountActiveHoursArgs;
 };
 export type UserCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
     select?: Prisma.UserCountOutputTypeSelect<ExtArgs> | null;
@@ -928,6 +1180,12 @@ export type UserCountOutputTypeCountPermissionOverridesArgs<ExtArgs extends runt
 };
 export type UserCountOutputTypeCountNotificationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
     where?: Prisma.NotificationWhereInput;
+};
+export type UserCountOutputTypeCountActivityArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+    where?: Prisma.UserActivityWhereInput;
+};
+export type UserCountOutputTypeCountActiveHoursArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+    where?: Prisma.UserActiveHourWhereInput;
 };
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
     id?: boolean;
@@ -947,6 +1205,8 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
     permissionOverrides?: boolean | Prisma.User$permissionOverridesArgs<ExtArgs>;
     preference?: boolean | Prisma.User$preferenceArgs<ExtArgs>;
     notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>;
+    activity?: boolean | Prisma.User$activityArgs<ExtArgs>;
+    activeHours?: boolean | Prisma.User$activeHoursArgs<ExtArgs>;
     _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>;
 }, ExtArgs["result"]["user"]>;
 export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1002,6 +1262,8 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
     permissionOverrides?: boolean | Prisma.User$permissionOverridesArgs<ExtArgs>;
     preference?: boolean | Prisma.User$preferenceArgs<ExtArgs>;
     notifications?: boolean | Prisma.User$notificationsArgs<ExtArgs>;
+    activity?: boolean | Prisma.User$activityArgs<ExtArgs>;
+    activeHours?: boolean | Prisma.User$activeHoursArgs<ExtArgs>;
     _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>;
 };
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1017,6 +1279,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
         permissionOverrides: Prisma.$UserPermissionOverridePayload<ExtArgs>[];
         preference: Prisma.$UserPreferencePayload<ExtArgs> | null;
         notifications: Prisma.$NotificationPayload<ExtArgs>[];
+        activity: Prisma.$UserActivityPayload<ExtArgs>[];
+        activeHours: Prisma.$UserActiveHourPayload<ExtArgs>[];
     };
     scalars: runtime.Types.Extensions.GetPayloadResult<{
         id: string;
@@ -1088,6 +1352,8 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
     permissionOverrides<T extends Prisma.User$permissionOverridesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$permissionOverridesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserPermissionOverridePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>;
     preference<T extends Prisma.User$preferenceArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$preferenceArgs<ExtArgs>>): Prisma.Prisma__UserPreferenceClient<runtime.Types.Result.GetResult<Prisma.$UserPreferencePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>;
     notifications<T extends Prisma.User$notificationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$notificationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$NotificationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>;
+    activity<T extends Prisma.User$activityArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$activityArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserActivityPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>;
+    activeHours<T extends Prisma.User$activeHoursArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$activeHoursArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$UserActiveHourPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>;
     then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): runtime.Types.Utils.JsPromise<TResult1 | TResult2>;
     catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): runtime.Types.Utils.JsPromise<T | TResult>;
     finally(onfinally?: (() => void) | undefined | null): runtime.Types.Utils.JsPromise<T>;
@@ -1240,6 +1506,28 @@ export type User$notificationsArgs<ExtArgs extends runtime.Types.Extensions.Inte
     take?: number;
     skip?: number;
     distinct?: Prisma.NotificationScalarFieldEnum | Prisma.NotificationScalarFieldEnum[];
+};
+export type User$activityArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+    select?: Prisma.UserActivitySelect<ExtArgs> | null;
+    omit?: Prisma.UserActivityOmit<ExtArgs> | null;
+    include?: Prisma.UserActivityInclude<ExtArgs> | null;
+    where?: Prisma.UserActivityWhereInput;
+    orderBy?: Prisma.UserActivityOrderByWithRelationInput | Prisma.UserActivityOrderByWithRelationInput[];
+    cursor?: Prisma.UserActivityWhereUniqueInput;
+    take?: number;
+    skip?: number;
+    distinct?: Prisma.UserActivityScalarFieldEnum | Prisma.UserActivityScalarFieldEnum[];
+};
+export type User$activeHoursArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+    select?: Prisma.UserActiveHourSelect<ExtArgs> | null;
+    omit?: Prisma.UserActiveHourOmit<ExtArgs> | null;
+    include?: Prisma.UserActiveHourInclude<ExtArgs> | null;
+    where?: Prisma.UserActiveHourWhereInput;
+    orderBy?: Prisma.UserActiveHourOrderByWithRelationInput | Prisma.UserActiveHourOrderByWithRelationInput[];
+    cursor?: Prisma.UserActiveHourWhereUniqueInput;
+    take?: number;
+    skip?: number;
+    distinct?: Prisma.UserActiveHourScalarFieldEnum | Prisma.UserActiveHourScalarFieldEnum[];
 };
 export type UserDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
     select?: Prisma.UserSelect<ExtArgs> | null;

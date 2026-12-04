@@ -34,7 +34,7 @@ var __importStar = (this && this.__importStar) || (function () {
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OrderEventScalarFieldEnum = exports.ZohoProductScalarFieldEnum = exports.ProductRuleScalarFieldEnum = exports.ProductAliasScalarFieldEnum = exports.StockUnitScalarFieldEnum = exports.PurchaseLotScalarFieldEnum = exports.TradeScalarFieldEnum = exports.ImportBatchScalarFieldEnum = exports.CustomerOrderEvidenceScalarFieldEnum = exports.CustomerOrderItemScalarFieldEnum = exports.StocktakeCoinScalarFieldEnum = exports.StocktakeBarScalarFieldEnum = exports.StocktakeDiscrepancyScalarFieldEnum = exports.StocktakeLineScalarFieldEnum = exports.StocktakeScalarFieldEnum = exports.BcItemScalarFieldEnum = exports.AuditLogScalarFieldEnum = exports.RoadmapInboxScalarFieldEnum = exports.RoadmapSnapshotScalarFieldEnum = exports.RoadmapSyncStateScalarFieldEnum = exports.RoadmapDocumentScalarFieldEnum = exports.MarketModeStateScalarFieldEnum = exports.AiAnswerCacheScalarFieldEnum = exports.AiQuestionLogScalarFieldEnum = exports.KbDocumentScalarFieldEnum = exports.FetchAttemptScalarFieldEnum = exports.BranchScalarFieldEnum = exports.HistoricSpotPriceScalarFieldEnum = exports.MetalSpotPriceScalarFieldEnum = exports.ProductScalarFieldEnum = exports.UserScalarFieldEnum = exports.TransactionIsolationLevel = exports.ModelName = exports.AnyNull = exports.JsonNull = exports.DbNull = exports.NullTypes = exports.prismaVersion = exports.getExtensionContext = exports.Decimal = exports.Sql = exports.raw = exports.join = exports.empty = exports.sql = exports.PrismaClientValidationError = exports.PrismaClientInitializationError = exports.PrismaClientRustPanicError = exports.PrismaClientUnknownRequestError = exports.PrismaClientKnownRequestError = void 0;
-exports.defineExtension = exports.NullsOrder = exports.JsonNullValueFilter = exports.QueryMode = exports.JsonNullValueInput = exports.NullableJsonNullValueInput = exports.SortOrder = exports.NotificationScalarFieldEnum = exports.CompanySettingScalarFieldEnum = exports.UserPreferenceScalarFieldEnum = exports.AiFeedbackScalarFieldEnum = exports.ProductPriceSnapshotScalarFieldEnum = exports.UserPermissionOverrideScalarFieldEnum = exports.RolePermissionScalarFieldEnum = exports.SheetApplicationScalarFieldEnum = exports.LiveStockMovementScalarFieldEnum = exports.LiveStockBarScalarFieldEnum = exports.LiveStockLineScalarFieldEnum = exports.LiveStockBranchScalarFieldEnum = exports.ItemEventScalarFieldEnum = exports.ItemScalarFieldEnum = exports.BcLedgerEntryScalarFieldEnum = exports.BcReceiptScalarFieldEnum = exports.BcShipmentLineScalarFieldEnum = exports.BcShipmentScalarFieldEnum = exports.EntityLinkScalarFieldEnum = exports.BcTrackingEntryScalarFieldEnum = exports.BcSalesOrderScalarFieldEnum = exports.ZohoPurchaseOrderLineScalarFieldEnum = exports.ZohoPaymentScalarFieldEnum = exports.LineSerialScalarFieldEnum = exports.ZohoInvoiceLineScalarFieldEnum = exports.ZohoInvoiceScalarFieldEnum = exports.QuoteScalarFieldEnum = exports.RefineryAliasScalarFieldEnum = exports.SalesProductScalarFieldEnum = exports.SupplierInvoiceScalarFieldEnum = exports.VendorScalarFieldEnum = exports.CustomerScalarFieldEnum = exports.HandoverScalarFieldEnum = exports.SheetTaskScalarFieldEnum = void 0;
+exports.defineExtension = exports.NullsOrder = exports.JsonNullValueFilter = exports.QueryMode = exports.JsonNullValueInput = exports.NullableJsonNullValueInput = exports.SortOrder = exports.UserActiveHourScalarFieldEnum = exports.UserActivityScalarFieldEnum = exports.NotificationScalarFieldEnum = exports.CompanySettingScalarFieldEnum = exports.UserPreferenceScalarFieldEnum = exports.AiFeedbackScalarFieldEnum = exports.ProductPriceSnapshotScalarFieldEnum = exports.UserPermissionOverrideScalarFieldEnum = exports.RolePermissionScalarFieldEnum = exports.SheetApplicationScalarFieldEnum = exports.LiveStockMovementScalarFieldEnum = exports.LiveStockBarScalarFieldEnum = exports.LiveStockLineScalarFieldEnum = exports.LiveStockBranchScalarFieldEnum = exports.ItemEventScalarFieldEnum = exports.ItemScalarFieldEnum = exports.BcLedgerEntryScalarFieldEnum = exports.BcReceiptScalarFieldEnum = exports.BcShipmentLineScalarFieldEnum = exports.BcShipmentScalarFieldEnum = exports.EntityLinkScalarFieldEnum = exports.BcTrackingEntryScalarFieldEnum = exports.BcSalesOrderScalarFieldEnum = exports.ZohoPurchaseOrderLineScalarFieldEnum = exports.ZohoPaymentScalarFieldEnum = exports.LineSerialScalarFieldEnum = exports.ZohoInvoiceLineScalarFieldEnum = exports.ZohoInvoiceScalarFieldEnum = exports.QuoteScalarFieldEnum = exports.RefineryAliasScalarFieldEnum = exports.SalesProductScalarFieldEnum = exports.SupplierInvoiceScalarFieldEnum = exports.VendorScalarFieldEnum = exports.CustomerScalarFieldEnum = exports.HandoverScalarFieldEnum = exports.SheetTaskScalarFieldEnum = void 0;
 const runtime = __importStar(require("@prisma/client/runtime/client"));
 exports.PrismaClientKnownRequestError = runtime.PrismaClientKnownRequestError;
 exports.PrismaClientUnknownRequestError = runtime.PrismaClientUnknownRequestError;
@@ -125,7 +125,9 @@ exports.ModelName = {
     AiFeedback: 'AiFeedback',
     UserPreference: 'UserPreference',
     CompanySetting: 'CompanySetting',
-    Notification: 'Notification'
+    Notification: 'Notification',
+    UserActivity: 'UserActivity',
+    UserActiveHour: 'UserActiveHour'
 };
 exports.TransactionIsolationLevel = runtime.makeStrictEnum({
     ReadUncommitted: 'ReadUncommitted',
@@ -1057,6 +1059,20 @@ exports.NotificationScalarFieldEnum = {
     link: 'link',
     createdAt: 'createdAt',
     readAt: 'readAt'
+};
+exports.UserActivityScalarFieldEnum = {
+    id: 'id',
+    at: 'at',
+    userId: 'userId',
+    kind: 'kind',
+    area: 'area',
+    action: 'action',
+    detail: 'detail'
+};
+exports.UserActiveHourScalarFieldEnum = {
+    userId: 'userId',
+    hour: 'hour',
+    seconds: 'seconds'
 };
 exports.SortOrder = {
     asc: 'asc',

@@ -20,6 +20,7 @@ const config_1 = require("@nestjs/config");
 const nestjs_pino_1 = require("nestjs-pino");
 const pino_1 = __importDefault(require("pino"));
 const admin_module_1 = require("./modules/admin/admin.module");
+const activity_module_1 = require("./modules/activity/activity.module");
 const log_buffer_1 = require("./modules/admin/log-buffer");
 const metals_module_1 = require("./modules/metals/metals.module");
 const core_1 = require("@nestjs/core");
@@ -137,6 +138,7 @@ exports.AppModule = AppModule = __decorate([
             knowledge_module_1.KnowledgeModule,
             ai_module_1.AiModule,
             admin_module_1.AdminModule,
+            activity_module_1.ActivityModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [

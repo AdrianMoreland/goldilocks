@@ -222,6 +222,8 @@ export declare const ModelName: {
     readonly UserPreference: "UserPreference";
     readonly CompanySetting: "CompanySetting";
     readonly Notification: "Notification";
+    readonly UserActivity: "UserActivity";
+    readonly UserActiveHour: "UserActiveHour";
 };
 export type ModelName = (typeof ModelName)[keyof typeof ModelName];
 export interface TypeMapCb<GlobalOmitOptions = {}> extends runtime.Types.Utils.Fn<{
@@ -234,7 +236,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         omit: GlobalOmitOptions;
     };
     meta: {
-        modelProps: "user" | "product" | "metalSpotPrice" | "historicSpotPrice" | "branch" | "fetchAttempt" | "kbDocument" | "aiQuestionLog" | "aiAnswerCache" | "marketModeState" | "roadmapDocument" | "roadmapSyncState" | "roadmapSnapshot" | "roadmapInbox" | "auditLog" | "bcItem" | "stocktake" | "stocktakeLine" | "stocktakeDiscrepancy" | "stocktakeBar" | "stocktakeCoin" | "customerOrderItem" | "customerOrderEvidence" | "importBatch" | "trade" | "purchaseLot" | "stockUnit" | "productAlias" | "productRule" | "zohoProduct" | "orderEvent" | "sheetTask" | "handover" | "customer" | "vendor" | "supplierInvoice" | "salesProduct" | "refineryAlias" | "quote" | "zohoInvoice" | "zohoInvoiceLine" | "lineSerial" | "zohoPayment" | "zohoPurchaseOrderLine" | "bcSalesOrder" | "bcTrackingEntry" | "entityLink" | "bcShipment" | "bcShipmentLine" | "bcReceipt" | "bcLedgerEntry" | "item" | "itemEvent" | "liveStockBranch" | "liveStockLine" | "liveStockBar" | "liveStockMovement" | "sheetApplication" | "rolePermission" | "userPermissionOverride" | "productPriceSnapshot" | "aiFeedback" | "userPreference" | "companySetting" | "notification";
+        modelProps: "user" | "product" | "metalSpotPrice" | "historicSpotPrice" | "branch" | "fetchAttempt" | "kbDocument" | "aiQuestionLog" | "aiAnswerCache" | "marketModeState" | "roadmapDocument" | "roadmapSyncState" | "roadmapSnapshot" | "roadmapInbox" | "auditLog" | "bcItem" | "stocktake" | "stocktakeLine" | "stocktakeDiscrepancy" | "stocktakeBar" | "stocktakeCoin" | "customerOrderItem" | "customerOrderEvidence" | "importBatch" | "trade" | "purchaseLot" | "stockUnit" | "productAlias" | "productRule" | "zohoProduct" | "orderEvent" | "sheetTask" | "handover" | "customer" | "vendor" | "supplierInvoice" | "salesProduct" | "refineryAlias" | "quote" | "zohoInvoice" | "zohoInvoiceLine" | "lineSerial" | "zohoPayment" | "zohoPurchaseOrderLine" | "bcSalesOrder" | "bcTrackingEntry" | "entityLink" | "bcShipment" | "bcShipmentLine" | "bcReceipt" | "bcLedgerEntry" | "item" | "itemEvent" | "liveStockBranch" | "liveStockLine" | "liveStockBar" | "liveStockMovement" | "sheetApplication" | "rolePermission" | "userPermissionOverride" | "productPriceSnapshot" | "aiFeedback" | "userPreference" | "companySetting" | "notification" | "userActivity" | "userActiveHour";
         txIsolationLevel: TransactionIsolationLevel;
     };
     model: {
@@ -5048,6 +5050,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
                 };
             };
         };
+        UserActivity: {
+            payload: Prisma.$UserActivityPayload<ExtArgs>;
+            fields: Prisma.UserActivityFieldRefs;
+            operations: {
+                findUnique: {
+                    args: Prisma.UserActivityFindUniqueArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload> | null;
+                };
+                findUniqueOrThrow: {
+                    args: Prisma.UserActivityFindUniqueOrThrowArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>;
+                };
+                findFirst: {
+                    args: Prisma.UserActivityFindFirstArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload> | null;
+                };
+                findFirstOrThrow: {
+                    args: Prisma.UserActivityFindFirstOrThrowArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>;
+                };
+                findMany: {
+                    args: Prisma.UserActivityFindManyArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>[];
+                };
+                create: {
+                    args: Prisma.UserActivityCreateArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>;
+                };
+                createMany: {
+                    args: Prisma.UserActivityCreateManyArgs<ExtArgs>;
+                    result: BatchPayload;
+                };
+                createManyAndReturn: {
+                    args: Prisma.UserActivityCreateManyAndReturnArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>[];
+                };
+                delete: {
+                    args: Prisma.UserActivityDeleteArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>;
+                };
+                update: {
+                    args: Prisma.UserActivityUpdateArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>;
+                };
+                deleteMany: {
+                    args: Prisma.UserActivityDeleteManyArgs<ExtArgs>;
+                    result: BatchPayload;
+                };
+                updateMany: {
+                    args: Prisma.UserActivityUpdateManyArgs<ExtArgs>;
+                    result: BatchPayload;
+                };
+                updateManyAndReturn: {
+                    args: Prisma.UserActivityUpdateManyAndReturnArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>[];
+                };
+                upsert: {
+                    args: Prisma.UserActivityUpsertArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActivityPayload>;
+                };
+                aggregate: {
+                    args: Prisma.UserActivityAggregateArgs<ExtArgs>;
+                    result: runtime.Types.Utils.Optional<Prisma.AggregateUserActivity>;
+                };
+                groupBy: {
+                    args: Prisma.UserActivityGroupByArgs<ExtArgs>;
+                    result: runtime.Types.Utils.Optional<Prisma.UserActivityGroupByOutputType>[];
+                };
+                count: {
+                    args: Prisma.UserActivityCountArgs<ExtArgs>;
+                    result: runtime.Types.Utils.Optional<Prisma.UserActivityCountAggregateOutputType> | number;
+                };
+            };
+        };
+        UserActiveHour: {
+            payload: Prisma.$UserActiveHourPayload<ExtArgs>;
+            fields: Prisma.UserActiveHourFieldRefs;
+            operations: {
+                findUnique: {
+                    args: Prisma.UserActiveHourFindUniqueArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload> | null;
+                };
+                findUniqueOrThrow: {
+                    args: Prisma.UserActiveHourFindUniqueOrThrowArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>;
+                };
+                findFirst: {
+                    args: Prisma.UserActiveHourFindFirstArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload> | null;
+                };
+                findFirstOrThrow: {
+                    args: Prisma.UserActiveHourFindFirstOrThrowArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>;
+                };
+                findMany: {
+                    args: Prisma.UserActiveHourFindManyArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>[];
+                };
+                create: {
+                    args: Prisma.UserActiveHourCreateArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>;
+                };
+                createMany: {
+                    args: Prisma.UserActiveHourCreateManyArgs<ExtArgs>;
+                    result: BatchPayload;
+                };
+                createManyAndReturn: {
+                    args: Prisma.UserActiveHourCreateManyAndReturnArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>[];
+                };
+                delete: {
+                    args: Prisma.UserActiveHourDeleteArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>;
+                };
+                update: {
+                    args: Prisma.UserActiveHourUpdateArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>;
+                };
+                deleteMany: {
+                    args: Prisma.UserActiveHourDeleteManyArgs<ExtArgs>;
+                    result: BatchPayload;
+                };
+                updateMany: {
+                    args: Prisma.UserActiveHourUpdateManyArgs<ExtArgs>;
+                    result: BatchPayload;
+                };
+                updateManyAndReturn: {
+                    args: Prisma.UserActiveHourUpdateManyAndReturnArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>[];
+                };
+                upsert: {
+                    args: Prisma.UserActiveHourUpsertArgs<ExtArgs>;
+                    result: runtime.Types.Utils.PayloadToResult<Prisma.$UserActiveHourPayload>;
+                };
+                aggregate: {
+                    args: Prisma.UserActiveHourAggregateArgs<ExtArgs>;
+                    result: runtime.Types.Utils.Optional<Prisma.AggregateUserActiveHour>;
+                };
+                groupBy: {
+                    args: Prisma.UserActiveHourGroupByArgs<ExtArgs>;
+                    result: runtime.Types.Utils.Optional<Prisma.UserActiveHourGroupByOutputType>[];
+                };
+                count: {
+                    args: Prisma.UserActiveHourCountArgs<ExtArgs>;
+                    result: runtime.Types.Utils.Optional<Prisma.UserActiveHourCountAggregateOutputType> | number;
+                };
+            };
+        };
     };
 } & {
     other: {
@@ -6069,6 +6219,22 @@ export declare const NotificationScalarFieldEnum: {
     readonly readAt: "readAt";
 };
 export type NotificationScalarFieldEnum = (typeof NotificationScalarFieldEnum)[keyof typeof NotificationScalarFieldEnum];
+export declare const UserActivityScalarFieldEnum: {
+    readonly id: "id";
+    readonly at: "at";
+    readonly userId: "userId";
+    readonly kind: "kind";
+    readonly area: "area";
+    readonly action: "action";
+    readonly detail: "detail";
+};
+export type UserActivityScalarFieldEnum = (typeof UserActivityScalarFieldEnum)[keyof typeof UserActivityScalarFieldEnum];
+export declare const UserActiveHourScalarFieldEnum: {
+    readonly userId: "userId";
+    readonly hour: "hour";
+    readonly seconds: "seconds";
+};
+export type UserActiveHourScalarFieldEnum = (typeof UserActiveHourScalarFieldEnum)[keyof typeof UserActiveHourScalarFieldEnum];
 export declare const SortOrder: {
     readonly asc: "asc";
     readonly desc: "desc";
@@ -6284,6 +6450,8 @@ export type GlobalOmitConfig = {
     userPreference?: Prisma.UserPreferenceOmit;
     companySetting?: Prisma.CompanySettingOmit;
     notification?: Prisma.NotificationOmit;
+    userActivity?: Prisma.UserActivityOmit;
+    userActiveHour?: Prisma.UserActiveHourOmit;
 };
 export type LogLevel = 'info' | 'query' | 'warn' | 'error';
 export type LogDefinition = {

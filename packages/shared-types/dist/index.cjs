@@ -20,12 +20,17 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // src/index.ts
 var index_exports = {};
 __export(index_exports, {
+  ACTIVITY_ACTION_LABELS: () => ACTIVITY_ACTION_LABELS,
+  ACTIVITY_AREAS: () => ACTIVITY_AREAS,
+  ACTIVITY_AREA_LABELS: () => ACTIVITY_AREA_LABELS,
   ADMIN_ONLY_PAGES: () => ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH: () => AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH: () => AI_QUESTION_MAX_LENGTH,
   ALIAS_USAGE_SOURCES: () => ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS: () => ALIAS_VIEWS,
   ANALYTICS_PRESETS: () => ANALYTICS_PRESETS,
+  ActivityBatchSchema: () => ActivityBatchSchema,
+  ActivityEventSchema: () => ActivityEventSchema,
   AddBarRequestSchema: () => AddBarRequestSchema,
   AddCoinRequestSchema: () => AddCoinRequestSchema,
   AddEvidenceRequestSchema: () => AddEvidenceRequestSchema,
@@ -502,6 +507,8 @@ __export(index_exports, {
   WorkbookChunkRequestSchema: () => WorkbookChunkRequestSchema,
   WorkbookChunkResultSchema: () => WorkbookChunkResultSchema,
   absorbFile: () => absorbFile,
+  activityActionLabel: () => activityActionLabel,
+  activityAreaOf: () => activityAreaOf,
   aiInputLimit: () => aiInputLimit,
   aliasKey: () => aliasKey,
   aliasOk: () => aliasOk,
@@ -7009,7 +7016,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z39) => t.has(z39)),
+    match: (t) => t.has("year") && ZODIAC.some((z40) => t.has(z40)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9990,10 +9997,87 @@ function diffOverrides(before, after) {
   return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id(a.get(k)) !== id(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
 }
 
-// src/settings.schema.ts
+// src/activity.schema.ts
 var import_zod38 = require("zod");
+var ACTIVITY_AREAS = [
+  "dashboard",
+  "pricing",
+  "orders",
+  "customer-orders",
+  "customers",
+  "inventory",
+  "stocktake",
+  "invoices",
+  "tradesheets",
+  "import",
+  "knowledge",
+  "assistant",
+  "analytics",
+  "rules",
+  "project",
+  "admin",
+  "settings",
+  "other"
+];
+var ACTIVITY_AREA_LABELS = {
+  dashboard: "Pricing workbook",
+  pricing: "Pricing",
+  orders: "Orders",
+  "customer-orders": "Customer orders",
+  customers: "Customers",
+  inventory: "Inventory",
+  stocktake: "Stocktake",
+  invoices: "Invoices",
+  tradesheets: "Tradesheets",
+  import: "Import",
+  knowledge: "Knowledge",
+  assistant: "Assistant",
+  analytics: "Analytics",
+  rules: "Rules",
+  project: "Project",
+  admin: "Admin",
+  settings: "Settings",
+  other: "Other"
+};
+function activityAreaOf(path) {
+  const first = (path.replace(/^[#/]+/, "").split(/[/?#]/)[0] ?? "").toLowerCase();
+  return ACTIVITY_AREAS.includes(first) ? first : "other";
+}
+var ACTIVITY_ACTION_LABELS = {
+  "price.copy": "Copied a price",
+  "assistant.ask": "Asked the assistant",
+  "order.update": "Updated an order",
+  "handover.create": "Wrote a handover",
+  "customer-order.create": "Logged a customer order",
+  "customer-order.update": "Updated a customer order",
+  "product.update": "Edited a product",
+  "market-mode.set": "Changed market mode",
+  "import.run": "Ran an import",
+  "stocktake.update": "Worked on a stocktake",
+  "live-stock.paste": "Pasted live stock",
+  "live-stock.update": "Updated live stock",
+  "kb.edit": "Edited an SOP",
+  "export.csv": "Exported a file"
+};
+var activityActionLabel = (key) => ACTIVITY_ACTION_LABELS[key] ?? key;
+var ActivityEventSchema = import_zod38.z.object({
+  kind: import_zod38.z.enum(["view", "action"]),
+  area: import_zod38.z.enum(ACTIVITY_AREAS),
+  action: import_zod38.z.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
+  detail: import_zod38.z.string().trim().max(120).optional(),
+  /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
+  at: import_zod38.z.string().datetime().optional()
+});
+var ActivityBatchSchema = import_zod38.z.object({
+  events: import_zod38.z.array(ActivityEventSchema).max(50).default([]),
+  /** Seconds of active use since the last batch (tab visible and touched); capped server-side. */
+  activeSeconds: import_zod38.z.number().int().min(0).max(600).default(0)
+});
+
+// src/settings.schema.ts
+var import_zod39 = require("zod");
 var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
-var NotificationKindSchema = import_zod38.z.enum(NOTIFICATION_KINDS);
+var NotificationKindSchema = import_zod39.z.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
@@ -10001,24 +10085,24 @@ var NOTIFICATION_LABELS = {
   permission_changed: "Someone\u2019s role or permissions changed"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
-var UserPreferencesSchema = import_zod38.z.object({
+var UserPreferencesSchema = import_zod39.z.object({
   /** The page-wide Simple / Detailed switch. */
-  detail: import_zod38.z.enum(["simple", "detailed"]).default("detailed"),
+  detail: import_zod39.z.enum(["simple", "detailed"]).default("detailed"),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
-  singleKeyShortcuts: import_zod38.z.boolean().default(true),
-  quote: import_zod38.z.object({
-    signOff: import_zod38.z.string().max(300).default(""),
-    defaultChannel: import_zod38.z.enum(["whatsapp", "email"]).nullable().default(null)
+  singleKeyShortcuts: import_zod39.z.boolean().default(true),
+  quote: import_zod39.z.object({
+    signOff: import_zod39.z.string().max(300).default(""),
+    defaultChannel: import_zod39.z.enum(["whatsapp", "email"]).nullable().default(null)
   }).default({ signOff: "", defaultChannel: null }),
-  board: import_zod38.z.object({
-    view: import_zod38.z.string().max(40).default("GOLD"),
-    pins: import_zod38.z.array(import_zod38.z.number().int().positive()).max(60).default([])
+  board: import_zod39.z.object({
+    view: import_zod39.z.string().max(40).default("GOLD"),
+    pins: import_zod39.z.array(import_zod39.z.number().int().positive()).max(60).default([])
   }).default({ view: "GOLD", pins: [] }),
-  notifications: import_zod38.z.object({ muted: import_zod38.z.array(NotificationKindSchema).default([]) }).default({ muted: [] })
+  notifications: import_zod39.z.object({ muted: import_zod39.z.array(NotificationKindSchema).default([]) }).default({ muted: [] })
 }).refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: "Those settings are too large to save." });
-var CompanyQuoteTemplateSchema = import_zod38.z.object({
-  opening: import_zod38.z.string().trim().max(500).nullable(),
-  closingNote: import_zod38.z.string().trim().max(1e3).nullable()
+var CompanyQuoteTemplateSchema = import_zod39.z.object({
+  opening: import_zod39.z.string().trim().max(500).nullable(),
+  closingNote: import_zod39.z.string().trim().max(1e3).nullable()
 });
 var QUOTE_PLACEHOLDERS = ["name", "spot_time"];
 function renderQuoteText(template, values) {
@@ -10027,35 +10111,35 @@ function renderQuoteText(template, values) {
     (whole, key) => QUOTE_PLACEHOLDERS.includes(key) ? values[key] : whole
   );
 }
-var NotificationSchema = import_zod38.z.object({
-  id: import_zod38.z.number().int(),
+var NotificationSchema = import_zod39.z.object({
+  id: import_zod39.z.number().int(),
   kind: NotificationKindSchema,
-  title: import_zod38.z.string(),
-  body: import_zod38.z.string(),
-  link: import_zod38.z.string().nullable(),
-  createdAt: import_zod38.z.string(),
-  readAt: import_zod38.z.string().nullable()
+  title: import_zod39.z.string(),
+  body: import_zod39.z.string(),
+  link: import_zod39.z.string().nullable(),
+  createdAt: import_zod39.z.string(),
+  readAt: import_zod39.z.string().nullable()
 });
-var NotificationListSchema = import_zod38.z.object({ items: import_zod38.z.array(NotificationSchema), unread: import_zod38.z.number().int() });
+var NotificationListSchema = import_zod39.z.object({ items: import_zod39.z.array(NotificationSchema), unread: import_zod39.z.number().int() });
 function isMuted(prefs, kind) {
   return prefs.muted.includes(kind);
 }
-var SignedInSessionSchema = import_zod38.z.object({
-  id: import_zod38.z.string(),
-  device: import_zod38.z.string(),
-  ip: import_zod38.z.string().nullable(),
-  createdAt: import_zod38.z.string(),
-  lastActiveAt: import_zod38.z.string(),
-  current: import_zod38.z.boolean()
+var SignedInSessionSchema = import_zod39.z.object({
+  id: import_zod39.z.string(),
+  device: import_zod39.z.string(),
+  ip: import_zod39.z.string().nullable(),
+  createdAt: import_zod39.z.string(),
+  lastActiveAt: import_zod39.z.string(),
+  current: import_zod39.z.boolean()
 });
-var SignedInSessionListSchema = import_zod38.z.array(SignedInSessionSchema);
+var SignedInSessionListSchema = import_zod39.z.array(SignedInSessionSchema);
 function parseUserAgent(ua) {
   if (!ua) return "Unknown device";
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown system";
   return `${browser} on ${system}`;
 }
-var MarkNotificationsReadSchema = import_zod38.z.object({ ids: import_zod38.z.array(import_zod38.z.number().int().positive()).max(200).optional() });
+var MarkNotificationsReadSchema = import_zod39.z.object({ ids: import_zod39.z.array(import_zod39.z.number().int().positive()).max(200).optional() });
 
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
@@ -10073,12 +10157,17 @@ function parseViewAs(raw) {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  ACTIVITY_ACTION_LABELS,
+  ACTIVITY_AREAS,
+  ACTIVITY_AREA_LABELS,
   ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH,
   ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
+  ActivityBatchSchema,
+  ActivityEventSchema,
   AddBarRequestSchema,
   AddCoinRequestSchema,
   AddEvidenceRequestSchema,
@@ -10555,6 +10644,8 @@ function parseViewAs(raw) {
   WorkbookChunkRequestSchema,
   WorkbookChunkResultSchema,
   absorbFile,
+  activityActionLabel,
+  activityAreaOf,
   aiInputLimit,
   aliasKey,
   aliasOk,
