@@ -655,6 +655,8 @@ var PublicSpotSchema = z8.object({
   eurPerOz: z8.number(),
   /** Day change as a percent: 1.5 is +1.5%. */
   changePct: z8.number(),
+  /** What the company pays per gram of this metal (the pricing engine's Buyback); null when there is none. */
+  buybackPerGram: z8.number().nullable(),
   /** Euro per ounce over the last 24 hours, oldest first, at most 25 points; empty when there is too little data. */
   history24h: z8.array(z8.number())
 });
@@ -673,7 +675,9 @@ var PublicProductSchema = z8.object({
   /** The branches holding it are at or under their low-stock threshold. */
   lowStock: z8.boolean(),
   sellPrice: z8.number().nullable(),
-  pricePerGram: z8.number().nullable()
+  pricePerGram: z8.number().nullable(),
+  /** What the company pays to buy this product back, whole euros; null when there is none. */
+  buybackPrice: z8.number().nullable()
 });
 var publicCatalogSchema = z8.object({
   asOf: z8.iso.datetime(),

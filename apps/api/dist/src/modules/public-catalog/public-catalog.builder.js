@@ -44,6 +44,16 @@ let PublicCatalogBuilder = class PublicCatalogBuilder {
             quote.hasFallback ||
             freshness.state === 'stale' ||
             freshness.state === 'unknown';
+        const buybackPerGram = new Map();
+        const heaviest = new Map();
+        for (const p of quote.products) {
+            if (!p.isActive || p.weight <= 0 || p.priceBuy <= 0)
+                continue;
+            if (p.weight > (heaviest.get(p.metalType) ?? 0)) {
+                heaviest.set(p.metalType, p.weight);
+                buybackPerGram.set(p.metalType, round2(p.priceBuy / p.weight));
+            }
+        }
         const spot = METAL_ORDER.flatMap((metal) => {
             const s = quote.spots.find((x) => x.metalType === metal);
             return s
@@ -52,6 +62,7 @@ let PublicCatalogBuilder = class PublicCatalogBuilder {
                         metal,
                         eurPerOz: round2(s.priceEur),
                         changePct: s.changePercent,
+                        buybackPerGram: buybackPerGram.get(metal) ?? null,
                         history24h: stale
                             ? []
                             : (0, shared_types_1.downsampleSeries)(history.get(metal) ?? []),
@@ -83,6 +94,7 @@ let PublicCatalogBuilder = class PublicCatalogBuilder {
                 branches,
                 lowStock: branches.length > 0 && level?.state === 'LOW',
                 sellPrice,
+                buybackPrice: p.priceBuy > 0 ? p.priceBuy : null,
                 pricePerGram: sellPrice !== null && p.weight > 0
                     ? round2(sellPrice / p.weight)
                     : null,

@@ -1175,6 +1175,7 @@ declare const PublicSpotSchema: z.ZodObject<{
     }>;
     eurPerOz: z.ZodNumber;
     changePct: z.ZodNumber;
+    buybackPerGram: z.ZodNullable<z.ZodNumber>;
     history24h: z.ZodArray<z.ZodNumber>;
 }, z.core.$strip>;
 declare const PublicProductSchema: z.ZodObject<{
@@ -1207,6 +1208,7 @@ declare const PublicProductSchema: z.ZodObject<{
     lowStock: z.ZodBoolean;
     sellPrice: z.ZodNullable<z.ZodNumber>;
     pricePerGram: z.ZodNullable<z.ZodNumber>;
+    buybackPrice: z.ZodNullable<z.ZodNumber>;
 }, z.core.$strip>;
 /**
  * GET /public/catalog - what the public shop is allowed to know. While the spot feed is stale (`stale: true`) the
@@ -1224,6 +1226,7 @@ declare const publicCatalogSchema: z.ZodObject<{
         }>;
         eurPerOz: z.ZodNumber;
         changePct: z.ZodNumber;
+        buybackPerGram: z.ZodNullable<z.ZodNumber>;
         history24h: z.ZodArray<z.ZodNumber>;
     }, z.core.$strip>>;
     products: z.ZodArray<z.ZodObject<{
@@ -1256,6 +1259,7 @@ declare const publicCatalogSchema: z.ZodObject<{
         lowStock: z.ZodBoolean;
         sellPrice: z.ZodNullable<z.ZodNumber>;
         pricePerGram: z.ZodNullable<z.ZodNumber>;
+        buybackPrice: z.ZodNullable<z.ZodNumber>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 type PublicBranch = z.infer<typeof PublicBranchEnum>;
