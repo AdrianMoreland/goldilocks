@@ -169,24 +169,24 @@ describe('GET /public/catalog', () => {
         );
     });
 
-    it('nulls prices and flags stale when the feed is degraded', async () => {
+    it('keeps the last prices and flags stale when the feed is degraded', async () => {
         marketData.getPublicQuote.mockResolvedValue(
             quote({ degradedMetals: ['GOLD'] }),
         );
         const body = publicCatalogSchema.parse((await get().expect(200)).body);
         expect(body.stale).toBe(true);
-        expect(body.products[0].sellPrice).toBeNull();
-        expect(body.products[0].pricePerGram).toBeNull();
+        expect(body.products[0].sellPrice).not.toBeNull();
+        expect(body.products[0].pricePerGram).not.toBeNull();
     });
 
-    it('nulls prices when the last fetch is old', async () => {
+    it('keeps the last prices and flags stale when the last fetch is old', async () => {
         const old = new Date(NOW.getTime() - 3 * 3600_000).toISOString();
         marketData.getPublicQuote.mockResolvedValue(
             quote({ snapshotAt: old, lastFetchAt: old }),
         );
         const body = publicCatalogSchema.parse((await get().expect(200)).body);
         expect(body.stale).toBe(true);
-        expect(body.products[0].sellPrice).toBeNull();
+        expect(body.products[0].sellPrice).not.toBeNull();
     });
 
     it('excludes inactive products', async () => {

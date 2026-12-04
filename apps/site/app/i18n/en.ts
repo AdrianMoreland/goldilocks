@@ -47,7 +47,7 @@ export const en = {
     },
     view: { label: "View", grid: "Grid", table: "Table" },
     table: { product: "Product", fineness: "Fineness", availability: "Availability", perGram: "€ per g", price: "Price", add: "Add to cart" },
-    stalePrices: "Prices are delayed, so adding to the cart is paused. Refresh them, or call us for a live price.",
+    stalePrices: "Prices are delayed: these are the last prices we had, and a colleague confirms the final price by email. Refresh them, or call us for a live price.",
     ranges: {
       label: "Shop by range",
       "gold-coins": "Gold coins",

@@ -232,6 +232,7 @@ let SheetApplyService = class SheetApplyService {
     plans(g) {
         const out = [];
         const skipped = {};
+        const latestDate = day(new Date(Date.now() + 24 * 60 * 60 * 1000));
         for (const row of g.rows) {
             const prior = g.priors.get(keyOf(row.kind, row.referenceKey, row.occurrence)) ?? null;
             const plan = (0, shared_types_1.planRow)(row, prior, {
@@ -241,6 +242,7 @@ let SheetApplyService = class SheetApplyService {
                 candidates: row.branchCode
                     ? this.candidatesFor(g, row.branchCode, row.metal)
                     : [],
+                latestDate,
             });
             if (plan.type === 'SKIP') {
                 if (plan.reason !== 'INELIGIBLE' && plan.reason !== 'UNCHANGED')

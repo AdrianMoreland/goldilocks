@@ -92,9 +92,9 @@ export function toCatalog(raw: PublicCatalog): Catalog {
       branches: branchesOf(p),
       lowStock: p.availability === "in-stock" && (p.lowStock ?? LOW_STOCK.has(p.slug)),
       purity: p.purity ?? sampleFineness(p.slug, p.metal.toLowerCase() as Metal),
-      // Stale prices are never shown: the contract sends null, and this guards a catalogue that does not.
-      sellPrice: stale ? null : p.sellPrice,
-      pricePerGram: stale ? null : p.pricePerGram,
+      // While stale these are the last known prices (the API keeps sending them); the pages say they are delayed.
+      sellPrice: p.sellPrice,
+      pricePerGram: p.pricePerGram,
       imageUrl: getProductImageUrl(p.slug),
     })),
   };
@@ -104,7 +104,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
 export const API_URL: string = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 /** How often the store asks for fresh prices; the API caches for 30 s. */
 export const POLL_MS = 60_000;
-/** Live data older than this is treated as stale: prices hidden, adding paused. */
+/** Live data older than this is treated as stale: the last prices stay, marked as delayed. */
 export const MAX_AGE_MS = 3 * 60_000;
 
 const sampleCatalog = () => toCatalog(sample as PublicCatalog);
@@ -126,34 +126,83 @@ export async function fetchCatalog(fetcher: typeof fetch = fetch, apiUrl: string
   return toCatalog(publicCatalogSchema.parse(await res.json()) as PublicCatalog);
 }
 
-/** A live catalogue turned stale: kept for its products, prices hidden. */
+/** A catalogue whose prices are no longer live: the last prices stay, marked as delayed. */
 export const asStale = (catalog: Catalog): Catalog => ({
   ...catalog,
   state: "stale",
   loading: false,
   spot: catalog.spot.map((s) => ({ ...s, history: [] })),
-  products: catalog.products.map((p) => ({ ...p, sellPrice: null, pricePerGram: null })),
 });
+
+/** The last catalogue this browser received, so a page that cannot reach the API still shows the last prices. */
+const SAVED_KEY = "merrion.catalog.v1";
+
+function saveCatalog(catalog: Catalog) {
+  try {
+    localStorage.setItem(SAVED_KEY, JSON.stringify(catalog));
+  } catch {
+    // Storage full or blocked (private mode): the page simply has no fallback.
+  }
+}
+
+export function savedCatalog(): Catalog | null {
+  try {
+    const raw = localStorage.getItem(SAVED_KEY);
+    if (!raw) return null;
+    const catalog = JSON.parse(raw) as Catalog;
+    return Array.isArray(catalog.products) && Array.isArray(catalog.spot) ? asStale(catalog) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The catalogue for every component: one shared copy, refreshed every minute while the page is visible. The first
  * render (and the prerendered HTML) shows no prices when live prices are configured; a failed refresh keeps the last
- * good data until it is three minutes old, then hides prices.
+ * good data and marks it delayed once it is three minutes old.
  */
 const listeners = new Set<(c: Catalog) => void>();
 let shared: Catalog | null = null;
 let lastGood = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 
-async function refresh() {
-  try {
-    shared = await fetchCatalog();
-    lastGood = Date.now();
-  } catch {
-    if (shared && !shared.loading && Date.now() - lastGood > MAX_AGE_MS) shared = asStale(shared);
-    else if (!shared || shared.loading) shared = { ...loadingCatalog(), loading: false };
+function publish(catalog: Catalog) {
+  shared = catalog;
+  if (!catalog.loading && API_URL) saveCatalog(catalog);
+  listeners.forEach((l) => l(catalog));
+}
+
+/** Nothing usable from the API: keep what the page has, else the prices this browser saw last, else no prices. */
+function fallBack() {
+  if (shared && !shared.loading) {
+    if (Date.now() - lastGood > MAX_AGE_MS) shared = asStale(shared);
+  } else {
+    shared = savedCatalog() ?? { ...loadingCatalog(), loading: false };
   }
   listeners.forEach((l) => l(shared!));
+}
+
+async function refresh() {
+  try {
+    const catalog = await fetchCatalog();
+    lastGood = Date.now();
+    publish(catalog);
+  } catch {
+    fallBack();
+  }
+}
+
+/**
+ * The first load asks the API to refresh prices (the API fetches from the feed only when they are stale, at most once
+ * every 10 minutes); if that fails, it reads the catalogue as usual, and failing that the last prices it saw.
+ */
+async function loadFresh() {
+  try {
+    publish(await postRefresh());
+    lastGood = Date.now();
+  } catch {
+    await refresh();
+  }
 }
 
 /**
@@ -164,20 +213,25 @@ async function refresh() {
 export async function requestFreshPrices(fetcher: typeof fetch = fetch, apiUrl: string = API_URL): Promise<boolean> {
   if (!apiUrl) return false;
   try {
-    const res = await fetcher(`${apiUrl}/public/catalog/refresh`, { method: "POST", headers: { Accept: "application/json" } });
-    if (!res.ok) return false;
-    shared = toCatalog(publicCatalogSchema.parse(await res.json()) as PublicCatalog);
+    const catalog = await postRefresh(fetcher, apiUrl);
     lastGood = Date.now();
-    listeners.forEach((l) => l(shared!));
-    return shared.state !== "stale";
+    publish(catalog);
+    return catalog.state !== "stale";
   } catch {
     return false;
   }
 }
 
+async function postRefresh(fetcher: typeof fetch = fetch, apiUrl: string = API_URL): Promise<Catalog> {
+  if (!apiUrl) throw new Error("no API");
+  const res = await fetcher(`${apiUrl}/public/catalog/refresh`, { method: "POST", headers: { Accept: "application/json" } });
+  if (!res.ok) throw new Error(`refresh ${res.status}`);
+  return toCatalog(publicCatalogSchema.parse(await res.json()) as PublicCatalog);
+}
+
 function start() {
   if (timer || typeof window === "undefined") return;
-  void refresh();
+  void (API_URL ? loadFresh() : refresh());
   timer = setInterval(() => {
     if (document.visibilityState === "visible") void refresh();
   }, POLL_MS);

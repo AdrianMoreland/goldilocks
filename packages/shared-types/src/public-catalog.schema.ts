@@ -33,7 +33,10 @@ export const PublicProductSchema = z.object({
   pricePerGram: z.number().nullable(),
 });
 
-/** GET /public/catalog - what the public shop is allowed to know. Prices are null while the spot feed is stale. */
+/**
+ * GET /public/catalog - what the public shop is allowed to know. While the spot feed is stale (`stale: true`) the
+ * prices are the last known ones; a price is null only when the product has none.
+ */
 export const publicCatalogSchema = z.object({
   asOf: z.iso.datetime(),
   stale: z.boolean(),

@@ -68,12 +68,13 @@ const direction = (points: number[]) => {
 export function PriceTicker({ prices, state = "live" }: PriceTickerProps) {
   return (
     <div role="region" aria-label={en.ticker.label} className="bg-inverse text-inverse-foreground relative flex w-full max-w-full min-w-0 items-center gap-x-6 overflow-x-auto px-4 py-1.5 text-xs font-medium whitespace-nowrap tabular-nums [scrollbar-width:none] sm:px-6 lg:px-8 print:hidden">
-      {state === "stale" ? (
-        <span className="flex items-center gap-3">
+      {state === "stale" && (
+        <span className="flex shrink-0 items-center gap-3">
           {en.ticker.stale}
           <RefreshPricesButton compact />
         </span>
-      ) : prices === null ? (
+      )}
+      {prices === null ? (
         <span>{en.ticker.loading}</span>
       ) : (
         prices.map((p) => (

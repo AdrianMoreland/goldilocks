@@ -71,7 +71,9 @@ export class PublicCatalogBuilder {
         const products = quote.products
             .filter((p) => p.isActive)
             .map((p) => {
-                const sellPrice = stale ? null : p.priceSell;
+                // While stale the last known price still goes out, flagged by `stale`: the shop shows it as the last
+                // price rather than none, and a colleague confirms the final price on every order request.
+                const sellPrice = p.priceSell;
                 // Branch stock from the live stock board where the product is matched to its lines; otherwise the
                 // product's own stock figure decides in stock or supplier order, with no branch named.
                 const level = levelOf.get(p.id);
