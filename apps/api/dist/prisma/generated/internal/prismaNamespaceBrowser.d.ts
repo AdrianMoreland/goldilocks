@@ -76,6 +76,8 @@ export declare const ModelName: {
     readonly UserPreference: "UserPreference";
     readonly CompanySetting: "CompanySetting";
     readonly Notification: "Notification";
+    readonly UserActivity: "UserActivity";
+    readonly UserActiveHour: "UserActiveHour";
 };
 export type ModelName = (typeof ModelName)[keyof typeof ModelName];
 export declare const TransactionIsolationLevel: {
@@ -1075,6 +1077,22 @@ export declare const NotificationScalarFieldEnum: {
     readonly readAt: "readAt";
 };
 export type NotificationScalarFieldEnum = (typeof NotificationScalarFieldEnum)[keyof typeof NotificationScalarFieldEnum];
+export declare const UserActivityScalarFieldEnum: {
+    readonly id: "id";
+    readonly at: "at";
+    readonly userId: "userId";
+    readonly kind: "kind";
+    readonly area: "area";
+    readonly action: "action";
+    readonly detail: "detail";
+};
+export type UserActivityScalarFieldEnum = (typeof UserActivityScalarFieldEnum)[keyof typeof UserActivityScalarFieldEnum];
+export declare const UserActiveHourScalarFieldEnum: {
+    readonly userId: "userId";
+    readonly hour: "hour";
+    readonly seconds: "seconds";
+};
+export type UserActiveHourScalarFieldEnum = (typeof UserActiveHourScalarFieldEnum)[keyof typeof UserActiveHourScalarFieldEnum];
 export declare const SortOrder: {
     readonly asc: "asc";
     readonly desc: "desc";

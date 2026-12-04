@@ -225,6 +225,12 @@ export interface PrismaClient<in LogOpts extends Prisma.LogLevel = never, in out
     get notification(): Prisma.NotificationDelegate<ExtArgs, {
         omit: OmitOpts;
     }>;
+    get userActivity(): Prisma.UserActivityDelegate<ExtArgs, {
+        omit: OmitOpts;
+    }>;
+    get userActiveHour(): Prisma.UserActiveHourDelegate<ExtArgs, {
+        omit: OmitOpts;
+    }>;
 }
 export declare function getPrismaClientClass(): PrismaClientConstructor;
 //# sourceMappingURL=class.d.ts.map

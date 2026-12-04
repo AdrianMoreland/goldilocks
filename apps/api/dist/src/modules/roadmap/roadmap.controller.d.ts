@@ -46,11 +46,11 @@ export declare class RoadmapController {
         view: {
             items: {
                 id: string;
-                scope: "fixes" | "features" | "ops";
+                scope: "ops" | "fixes" | "features";
                 title: string;
                 priority: "P0" | "P1" | "P2" | "P3";
                 effort: "S" | "M" | "L" | "XL";
-                status: "done" | "idea" | "next" | "planned" | "doing" | "dropped";
+                status: "done" | "next" | "idea" | "planned" | "doing" | "dropped";
                 after: string[];
                 flags: string[];
                 verified: string | null;
@@ -67,7 +67,7 @@ export declare class RoadmapController {
             }[];
             done: {
                 id: string;
-                scope: "fixes" | "features" | "ops";
+                scope: "ops" | "fixes" | "features";
                 text: string;
             }[];
             decisions: {

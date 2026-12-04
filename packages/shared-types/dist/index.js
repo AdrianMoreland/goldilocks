@@ -6288,7 +6288,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z39) => t.has(z39)),
+    match: (t) => t.has("year") && ZODIAC.some((z40) => t.has(z40)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9269,10 +9269,87 @@ function diffOverrides(before, after) {
   return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id(a.get(k)) !== id(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
 }
 
-// src/settings.schema.ts
+// src/activity.schema.ts
 import { z as z38 } from "zod";
+var ACTIVITY_AREAS = [
+  "dashboard",
+  "pricing",
+  "orders",
+  "customer-orders",
+  "customers",
+  "inventory",
+  "stocktake",
+  "invoices",
+  "tradesheets",
+  "import",
+  "knowledge",
+  "assistant",
+  "analytics",
+  "rules",
+  "project",
+  "admin",
+  "settings",
+  "other"
+];
+var ACTIVITY_AREA_LABELS = {
+  dashboard: "Pricing workbook",
+  pricing: "Pricing",
+  orders: "Orders",
+  "customer-orders": "Customer orders",
+  customers: "Customers",
+  inventory: "Inventory",
+  stocktake: "Stocktake",
+  invoices: "Invoices",
+  tradesheets: "Tradesheets",
+  import: "Import",
+  knowledge: "Knowledge",
+  assistant: "Assistant",
+  analytics: "Analytics",
+  rules: "Rules",
+  project: "Project",
+  admin: "Admin",
+  settings: "Settings",
+  other: "Other"
+};
+function activityAreaOf(path) {
+  const first = (path.replace(/^[#/]+/, "").split(/[/?#]/)[0] ?? "").toLowerCase();
+  return ACTIVITY_AREAS.includes(first) ? first : "other";
+}
+var ACTIVITY_ACTION_LABELS = {
+  "price.copy": "Copied a price",
+  "assistant.ask": "Asked the assistant",
+  "order.update": "Updated an order",
+  "handover.create": "Wrote a handover",
+  "customer-order.create": "Logged a customer order",
+  "customer-order.update": "Updated a customer order",
+  "product.update": "Edited a product",
+  "market-mode.set": "Changed market mode",
+  "import.run": "Ran an import",
+  "stocktake.update": "Worked on a stocktake",
+  "live-stock.paste": "Pasted live stock",
+  "live-stock.update": "Updated live stock",
+  "kb.edit": "Edited an SOP",
+  "export.csv": "Exported a file"
+};
+var activityActionLabel = (key) => ACTIVITY_ACTION_LABELS[key] ?? key;
+var ActivityEventSchema = z38.object({
+  kind: z38.enum(["view", "action"]),
+  area: z38.enum(ACTIVITY_AREAS),
+  action: z38.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
+  detail: z38.string().trim().max(120).optional(),
+  /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
+  at: z38.string().datetime().optional()
+});
+var ActivityBatchSchema = z38.object({
+  events: z38.array(ActivityEventSchema).max(50).default([]),
+  /** Seconds of active use since the last batch (tab visible and touched); capped server-side. */
+  activeSeconds: z38.number().int().min(0).max(600).default(0)
+});
+
+// src/settings.schema.ts
+import { z as z39 } from "zod";
 var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
-var NotificationKindSchema = z38.enum(NOTIFICATION_KINDS);
+var NotificationKindSchema = z39.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
@@ -9280,24 +9357,24 @@ var NOTIFICATION_LABELS = {
   permission_changed: "Someone\u2019s role or permissions changed"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
-var UserPreferencesSchema = z38.object({
+var UserPreferencesSchema = z39.object({
   /** The page-wide Simple / Detailed switch. */
-  detail: z38.enum(["simple", "detailed"]).default("detailed"),
+  detail: z39.enum(["simple", "detailed"]).default("detailed"),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
-  singleKeyShortcuts: z38.boolean().default(true),
-  quote: z38.object({
-    signOff: z38.string().max(300).default(""),
-    defaultChannel: z38.enum(["whatsapp", "email"]).nullable().default(null)
+  singleKeyShortcuts: z39.boolean().default(true),
+  quote: z39.object({
+    signOff: z39.string().max(300).default(""),
+    defaultChannel: z39.enum(["whatsapp", "email"]).nullable().default(null)
   }).default({ signOff: "", defaultChannel: null }),
-  board: z38.object({
-    view: z38.string().max(40).default("GOLD"),
-    pins: z38.array(z38.number().int().positive()).max(60).default([])
+  board: z39.object({
+    view: z39.string().max(40).default("GOLD"),
+    pins: z39.array(z39.number().int().positive()).max(60).default([])
   }).default({ view: "GOLD", pins: [] }),
-  notifications: z38.object({ muted: z38.array(NotificationKindSchema).default([]) }).default({ muted: [] })
+  notifications: z39.object({ muted: z39.array(NotificationKindSchema).default([]) }).default({ muted: [] })
 }).refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: "Those settings are too large to save." });
-var CompanyQuoteTemplateSchema = z38.object({
-  opening: z38.string().trim().max(500).nullable(),
-  closingNote: z38.string().trim().max(1e3).nullable()
+var CompanyQuoteTemplateSchema = z39.object({
+  opening: z39.string().trim().max(500).nullable(),
+  closingNote: z39.string().trim().max(1e3).nullable()
 });
 var QUOTE_PLACEHOLDERS = ["name", "spot_time"];
 function renderQuoteText(template, values) {
@@ -9306,35 +9383,35 @@ function renderQuoteText(template, values) {
     (whole, key) => QUOTE_PLACEHOLDERS.includes(key) ? values[key] : whole
   );
 }
-var NotificationSchema = z38.object({
-  id: z38.number().int(),
+var NotificationSchema = z39.object({
+  id: z39.number().int(),
   kind: NotificationKindSchema,
-  title: z38.string(),
-  body: z38.string(),
-  link: z38.string().nullable(),
-  createdAt: z38.string(),
-  readAt: z38.string().nullable()
+  title: z39.string(),
+  body: z39.string(),
+  link: z39.string().nullable(),
+  createdAt: z39.string(),
+  readAt: z39.string().nullable()
 });
-var NotificationListSchema = z38.object({ items: z38.array(NotificationSchema), unread: z38.number().int() });
+var NotificationListSchema = z39.object({ items: z39.array(NotificationSchema), unread: z39.number().int() });
 function isMuted(prefs, kind) {
   return prefs.muted.includes(kind);
 }
-var SignedInSessionSchema = z38.object({
-  id: z38.string(),
-  device: z38.string(),
-  ip: z38.string().nullable(),
-  createdAt: z38.string(),
-  lastActiveAt: z38.string(),
-  current: z38.boolean()
+var SignedInSessionSchema = z39.object({
+  id: z39.string(),
+  device: z39.string(),
+  ip: z39.string().nullable(),
+  createdAt: z39.string(),
+  lastActiveAt: z39.string(),
+  current: z39.boolean()
 });
-var SignedInSessionListSchema = z38.array(SignedInSessionSchema);
+var SignedInSessionListSchema = z39.array(SignedInSessionSchema);
 function parseUserAgent(ua) {
   if (!ua) return "Unknown device";
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown system";
   return `${browser} on ${system}`;
 }
-var MarkNotificationsReadSchema = z38.object({ ids: z38.array(z38.number().int().positive()).max(200).optional() });
+var MarkNotificationsReadSchema = z39.object({ ids: z39.array(z39.number().int().positive()).max(200).optional() });
 
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
@@ -9351,12 +9428,17 @@ function parseViewAs(raw) {
   return VIEW_AS_OPTIONS.find((o) => o.value === value) ?? null;
 }
 export {
+  ACTIVITY_ACTION_LABELS,
+  ACTIVITY_AREAS,
+  ACTIVITY_AREA_LABELS,
   ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH,
   ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
+  ActivityBatchSchema,
+  ActivityEventSchema,
   AddBarRequestSchema,
   AddCoinRequestSchema,
   AddEvidenceRequestSchema,
@@ -9833,6 +9915,8 @@ export {
   WorkbookChunkRequestSchema,
   WorkbookChunkResultSchema,
   absorbFile,
+  activityActionLabel,
+  activityAreaOf,
   aiInputLimit,
   aliasKey,
   aliasOk,

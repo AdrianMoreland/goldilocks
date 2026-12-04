@@ -71,4 +71,6 @@ export type AiFeedback = Prisma.AiFeedbackModel;
 export type UserPreference = Prisma.UserPreferenceModel;
 export type CompanySetting = Prisma.CompanySettingModel;
 export type Notification = Prisma.NotificationModel;
+export type UserActivity = Prisma.UserActivityModel;
+export type UserActiveHour = Prisma.UserActiveHourModel;
 //# sourceMappingURL=client.d.ts.map
