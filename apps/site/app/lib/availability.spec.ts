@@ -10,7 +10,7 @@ describe("stockLabel", () => {
   });
 
   it("gives the supplier lead time and the unavailable state", () => {
-    expect(stockLabel({ availability: "supplier-order", branches: [] })).toBe("Supplier order · 7 to 10 days");
+    expect(stockLabel({ availability: "supplier-order", branches: [] })).toBe("Supplier order · up to 4 weeks");
     expect(stockLabel({ availability: "unavailable", branches: [] })).toBe("Unavailable");
   });
 });

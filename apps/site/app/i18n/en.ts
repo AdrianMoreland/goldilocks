@@ -111,7 +111,7 @@ export const en = {
     inYourCart: "In your cart",
     askUs: "Ask us about this",
     askUsFor: (name: string) => `Ask us about ${name} on WhatsApp`,
-    days: (min: number, max: number) => `${min} to ${max} days`,
+    days: (max: number) => (max % 7 === 0 ? `up to ${max / 7} weeks` : `up to ${max} days`),
     added: (name: string) => `${name} added to your cart`,
     details: "Details",
     detailsFor: (name: string) => ` for ${name}`,
@@ -123,7 +123,7 @@ export const en = {
     availability: { "in-stock": "In stock", "supplier-order": "Supplier order", unavailable: "Unavailable" },
     availabilityHint: {
       "in-stock": "Ready to collect once your quote is confirmed and paid. Items held at another branch are moved for you.",
-      "supplier-order": "Ordered from the supplier after your payment, usually 7 to 10 days.",
+      "supplier-order": "Ordered from the supplier after your payment, up to 4 weeks, and sometimes sooner.",
       unavailable: "Not available to order right now.",
     },
     detailsTitle: "Product details",

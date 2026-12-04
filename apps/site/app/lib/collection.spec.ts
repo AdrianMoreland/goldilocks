@@ -54,7 +54,7 @@ describe("readinessAt", () => {
   it("allows the supplier's longest time for supplier orders, and nothing for unavailable items", () => {
     const at = readinessAt(getBranch("CO")!, [supplier], now);
     expect(at.lines[0]!.kind).toBe("supplier");
-    expect(day(at.readyBy)).toBe("2026-12-14");
+    expect(day(at.readyBy)).toBe("2026-12-31"); // 28 days, then 1 business day
     expect(readinessAt(getBranch("CO")!, [make({ id: "x", availability: "unavailable" })], now).readyBy).toBeNull();
   });
 });

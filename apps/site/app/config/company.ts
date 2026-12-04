@@ -88,8 +88,8 @@ export function transferDays(from: BranchCode, to: BranchCode): number {
   return TRANSFER_DAYS[key] ?? 2;
 }
 
-/** Supplier orders: the range quoted to customers, in days. */
-export const SUPPLIER_ORDER_DAYS = { min: 7, max: 10 } as const;
+/** Supplier orders: the longest wait quoted to customers, in days (4 weeks). They can be ready sooner. */
+export const SUPPLIER_ORDER_DAYS = { max: 28 } as const;
 
 export const getBranch = (code: string): Branch | undefined => BRANCHES.find((b) => b.code === code);
 
