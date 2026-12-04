@@ -1,3 +1,4 @@
+import { trackAction } from "@/lib/activity"
 import * as React from "react"
 import type { Table as TanstackTable } from "@tanstack/react-table"
 import { Check, ChevronDown, Copy, Plus } from "lucide-react"
@@ -165,6 +166,7 @@ async function copyPrice(p: DisplayProduct, side: Side) {
     try {
         await navigator.clipboard.writeText(text)
         toast.success(`Copied ${text}`)
+        trackAction("price.copy", `${p.name} · ${label}`)
     } catch {
         toast.error("Couldn't copy - your browser blocked clipboard access")
     }

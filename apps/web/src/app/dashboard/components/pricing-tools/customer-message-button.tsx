@@ -1,3 +1,4 @@
+import { trackAction } from "@/lib/activity"
 import { useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowLeftRight, Mail, MessageCircle, MessageSquareText, PackageCheck, PackageX, Tag } from "lucide-react"
 import { toast } from "sonner"
@@ -84,6 +85,7 @@ export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, q
                 await navigator.clipboard.writeText(text)
             }
             toast.success(`${CHANNEL_LABEL[channel]} message copied - paste it into your reply`)
+            trackAction("price.copy", `${CHANNEL_LABEL[channel]} message`)
             setOpen(false)
             reset()
         } catch {

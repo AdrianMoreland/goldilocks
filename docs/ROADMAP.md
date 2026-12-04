@@ -207,7 +207,8 @@ Four sections, ordered by "is the app lying to me right now?". Builds on the 0.3
 - [ ] **Fetch history table:** last 50–100 attempts, filter by metal/outcome, expandable failure snippet, per-row retry, CSV export, summary (success rate 24h/7d, avg + p95 latency, longest gap) - M
 - [ ] **Data sanity:** sudden-move flag (optionally reject), gold/silver ratio band, zero/null/stale-timestamp rejection, **currency check (EUR not USD)**, market-open-aware staleness - M *(weekend gap done 2026-11-19 in `spot-freshness.ts`; the rest open)*
 - [ ] Config snapshot (read-only, key masked) and actions row (force refresh, clear Redis, run health check, download diagnostics JSON) - S
-- [ ] Usage analytics: most-viewed metals, most-copied products, copy-format usage, active sessions (management pitch evidence) - M
+- [ ] Usage analytics: most-viewed metals, most-copied products, copy-format usage, active sessions (management pitch evidence) - M *(active sessions and price copies are recorded since 2026-12-04, see the Activity tab below; most-viewed metals and per-product copy counts still open)*
+- [x] Staff activity: Admin Console → Activity tab (admins only) shows who uses the app, when (weekday × hour), where (pages), for how long (active time), what they do (orders, customer orders, imports, stocktake, live stock, SOP edits, market mode, price copies) and assistant questions per person, with a page per person; private accounts (`ACTIVITY_PRIVATE_EMAILS`) are shown only to themselves; kept 13 months - M
 - [x] Metrics widget: fetch success rate 24h, avg latency, cache hit ratio - S
 
 ## 0.10 Testing, CI and docs 🟠

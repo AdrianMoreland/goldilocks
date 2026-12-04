@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Activity, Database, Gauge, KeyRound, ScrollText, SquareTerminal, Table2, Users } from "lucide-react"
+import { Activity, Database, MousePointerClick, Gauge, KeyRound, ScrollText, SquareTerminal, Table2, Users } from "lucide-react"
 import { RangeSelect, type Range } from "@/app/analytics/components/range"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
@@ -14,9 +14,12 @@ import { DatabaseTab } from "./components/database/database-tab"
 import { PeopleTab } from "./components/people/people-tab"
 import { RolesTab } from "./components/roles/roles-tab"
 import { OpsTab } from "./components/ops/ops-tab"
+import { ActivityTab } from "./components/activity/activity-tab"
 
 const TABS = [
     { value: "overview", label: "Overview", icon: Activity },
+    // Who uses the app, when, where and what they do.
+    { value: "activity", label: "Activity", icon: MousePointerClick },
     // The price-feed and import charts and the held cut-off; they left Analytics.
     { value: "ops", label: "Ops", icon: Gauge },
     { value: "logs", label: "Logs", icon: ScrollText },
@@ -50,7 +53,7 @@ export default function AdminPage() {
             showLogo
             headerActions={() => (
                 <>
-                    {tab === "ops" && <RangeSelect value={opsRange} onChange={setOpsRange} />}
+                    {(tab === "ops" || tab === "activity") && <RangeSelect value={opsRange} onChange={setOpsRange} />}
                     <Button asChild variant="outline" size="sm" className="cursor-pointer">
                         <Link to="/dashboard">
                             <Table2 /> Pricing workbook
@@ -71,6 +74,9 @@ export default function AdminPage() {
 
                     <TabsContent value="overview">
                         <OverviewTab onOpenLogs={() => setParams({ tab: "logs" }, { replace: true })} />
+                    </TabsContent>
+                    <TabsContent value="activity">
+                        <ActivityTab range={opsRange} />
                     </TabsContent>
                     <TabsContent value="ops">
                         <OpsTab range={opsRange} />

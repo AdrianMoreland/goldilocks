@@ -16,6 +16,11 @@ export const queryKeys = {
     analyticsHeldCutoff: ['analytics', 'held-cutoff'] as const,
     analytics: (userId: string, tab: string, preset: string) => ['analytics', userId, tab, preset] as const,
     people: { list: ['people', 'list'] as const, matrix: ['people', 'matrix'] as const },
+    // Keyed by viewer: a private account is visible only to its owner.
+    activity: {
+        overview: (viewerId: string, preset: string) => ['activity', viewerId, 'overview', preset] as const,
+        person: (viewerId: string, id: string, preset: string) => ['activity', viewerId, 'person', id, preset] as const,
+    },
     settings: {
         me: (userId: string) => ['settings', 'me', userId] as const,
         quoteTemplate: ['settings', 'quote-template'] as const,

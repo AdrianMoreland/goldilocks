@@ -5,6 +5,7 @@ import { AuthProvider } from '@/contexts/auth-context'
 import { DocksProvider } from '@/contexts/docks-context'
 import { ThemePreferenceProvider } from '@/contexts/theme-preference-context'
 import { AppRouter } from '@/components/router/app-router'
+import { ActivityTracker } from '@/components/activity-tracker'
 import { Toaster } from '@/components/ui/sonner'
 import { useEffect } from 'react'
 import { initGTM } from '@/utils/analytics'
@@ -26,6 +27,7 @@ function App() {
                         <SidebarConfigProvider>
                             <DocksProvider>
                                 <Router basename={basename}>
+                                    <ActivityTracker />
                                     <AppRouter />
                                 </Router>
                             </DocksProvider>
