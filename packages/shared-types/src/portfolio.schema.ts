@@ -60,14 +60,17 @@ export const PortfolioProductTypeFilterEnum = z.enum(['either', 'bar', 'coin']) 
 
 export const PriorityStrengthEnum = z.enum(['none', 'low', 'medium', 'high']) satisfies z.ZodType<PriorityStrength>;
 
+/** Well above any desk quote: PORTFOLIO_MAX_QTY of a 1 oz bar binds long before this. */
+export const PORTFOLIO_MAX_BUDGET = 10_000_000;
+
 export const PortfolioBuildRequestSchema = z.object({
   metalType: MetalTypeEnum,
-  budget: z.coerce.number().positive(),
+  budget: z.coerce.number().positive().max(PORTFOLIO_MAX_BUDGET),
   productType: PortfolioProductTypeFilterEnum,
   priorityProductId: z.number().optional(),
   priorityStrength: PriorityStrengthEnum,
   /** The spot the user is quoting from (a card override) - omitted means the server's latest market spot. */
-  customSpot: z.number().positive().optional(),
+  customSpot: z.number().min(1).optional(),
 });
 export type PortfolioBuildRequest = z.infer<typeof PortfolioBuildRequestSchema>;
 

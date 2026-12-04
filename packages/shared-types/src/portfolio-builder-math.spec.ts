@@ -105,6 +105,21 @@ describe('buildPortfolioStrategies', () => {
   });
 });
 
+describe('buildPortfolioStrategies bounds', () => {
+  it('returns at most PORTFOLIO_MAX_QTY of the 1 oz product for a budget of 1e30', () => {
+    for (const s of buildPortfolioStrategies([oneOz], 1e30, 'bar', '', 'none')) {
+      for (const item of s.result.items) expect(item.quantity).toBeLessThanOrEqual(PORTFOLIO_MAX_QTY);
+    }
+  });
+
+  it('ignores products priced at 0', () => {
+    const free = bar(99, 'Free 1 oz Bar', 31.1035, 0, 0);
+    const out = buildPortfolioStrategies([free, oneOz], 50_000, 'bar', '', 'none');
+    expect(out.flatMap((s) => s.result.items.map((i) => i.product))).not.toContain(free.product);
+    expect(() => buildPortfolioStrategies([free], 50_000, 'bar', '', 'none')).toThrow();
+  });
+});
+
 describe('PortfolioBuildRequestSchema', () => {
   const valid = {
     metalType: 'GOLD',
@@ -131,6 +146,8 @@ describe('PortfolioBuildRequestSchema', () => {
     ['unknown strength', { priorityStrength: 'extreme' }],
     ['unknown metal', { metalType: 'COPPER' }],
     ['non-positive custom spot', { customSpot: 0 }],
+    ['a vanishingly small custom spot', { customSpot: 1e-300 }],
+    ['a budget above the maximum', { budget: 10_000_001 }],
   ])('rejects %s', (_label, patch) => {
     expect(PortfolioBuildRequestSchema.safeParse({ ...valid, ...patch }).success).toBe(false);
   });
