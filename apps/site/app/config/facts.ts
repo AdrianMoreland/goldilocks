@@ -1,7 +1,7 @@
 // Every fact that more than one page states, in one place. Each carries the date it was last checked against the
 // owner's decisions and the live merriongold.ie, so a page never repeats a figure that has gone stale.
-// Where the old merriongold.ie pages disagree, the owner's decision is used and the old versions are listed in
-// apps/site/docs/site-redesign-conflicts.md. Never fill a gap here by guessing: leave the fact out instead.
+// Where the old merriongold.ie pages disagree, the owner's decision is used. Never fill a gap here by guessing:
+// leave the fact out instead.
 import { COMPANY } from "./company";
 import { PRICE_NOTICE } from "./order-notices";
 
@@ -87,6 +87,7 @@ export const FACTS = {
     ],
     "Owner decision: every branch holds gold; branches are Burlington Road, Blanchardstown and Cork. Addresses from merriongold.ie /locations/. The UK and Spain branches are undecided and are not listed",
   ),
+  orderWait: fact("Items in stock can be collected immediately. Items that need to be ordered can take up to 4 weeks, and may be ready sooner.", "Owner decision 2026-12-04"),
   delivery: fact("Collection only, in branch. We do not deliver.", "Owner decision 2026-12-04"),
   vaultsUrl: fact(COMPANY.vaultsUrl, "merriongold.ie footer"),
 } as const;

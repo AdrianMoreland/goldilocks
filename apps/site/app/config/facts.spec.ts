@@ -45,6 +45,10 @@ describe("FACTS", () => {
     const text = JSON.stringify(FACTS).toLowerCase();
     for (const banned of ["largest", "15 facilities", "cheque", "leading", "only purpose"]) expect(text).not.toContain(banned);
   });
+  it("states the order wait", () => {
+    expect(FACTS.orderWait.value).toMatch(/immediately/);
+    expect(FACTS.orderWait.value).toMatch(/up to 4 weeks/);
+  });
   it("says collection only", () => {
     expect(FACTS.delivery.value).toMatch(/Collection only/);
   });
