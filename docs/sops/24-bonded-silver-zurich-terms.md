@@ -5,8 +5,8 @@ category: storage
 jurisdiction: IE
 owner: Merrion Gold
 status: approved
-version: 2
-updatedAt: 2026-10-07
+version: 3
+updatedAt: 2026-12-04
 ---
 
 ## Purpose
@@ -14,12 +14,11 @@ The fee formula and terms for silver stored in the bonded warehouse of Loomis In
 Sources: Agreement for Bonded Storage at Loomis Zurich, Bonded Storage Info, Loomis release order form, sample bonded invoice.
 
 ## Storage fee
-1. The annual fee is 1% plus VAT, charged quarterly in arrears.
-2. The quarterly fee is 0.25% plus VAT of the value of the silver stored.
+1. The annual fee is 1%, charged quarterly in arrears.
+2. The quarterly fee is 0.25% of the value of the silver stored.
 3. Value is the value of the silver at the time of billing, not the value at purchase ([[bonded-silver-storage#storage-fee]]).
 4. Fees are calculated and paid in euro unless agreed before purchase.
 5. Silver bought part-way through a quarter is charged for the days stored, counted as actual days over 365.
-6. VAT on the storage fee is 23%.
 
 ## Withdrawal and VAT
 1. Silver can be withdrawn by the customer or by Merrion Gold on the customer's behalf. Merrion Gold can bring it to the Dublin premises.
@@ -36,7 +35,7 @@ Sources: Agreement for Bonded Storage at Loomis Zurich, Bonded Storage Info, Loo
 
 ## Documents
 1. Merrion Gold issues an invoice for the purchase. Serial numbers can be requested and appear on the invoice.
-2. The invoice should state the bar serial number, the total ounces, and that a storage fee of 1% per annum plus VAT applies, billed quarterly.
+2. The invoice should state the bar serial number, the total ounces, and that a storage fee of 1% per annum applies, billed quarterly.
 
 ## Visits and services
 - Warehouse visits are arranged through Merrion Gold with at least five working days' notice.
