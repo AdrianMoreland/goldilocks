@@ -47,7 +47,7 @@ export const HOW_TO_BUY: ContentPageContent = {
     {
       id: "collection",
       heading: "Collection only",
-      paragraphs: [FACTS.delivery.value, "Bring photo ID when you collect. Collect from any of our branches in Dublin (Burlington Road and Blanchardstown) or Cork."],
+      paragraphs: [FACTS.delivery.value, `Bring photo ID when you collect. You can collect from any of our branches: ${FACTS.branches.value.map((b) => b.name).join(", ")}.`],
     },
     {
       id: "wait",

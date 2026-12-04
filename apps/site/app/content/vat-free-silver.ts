@@ -34,7 +34,7 @@ export const VAT_FREE_SILVER: ContentPageContent = {
     {
       id: "vat-on-collection",
       heading: "If you collect it",
-      paragraphs: ["Silver you collect carries VAT. If you want to take it, we can arrange for it to come from Zurich to our premises in Dublin for storage or collection."],
+      paragraphs: ["VAT applies once silver leaves the bonded warehouse in Zurich. If you want to take it, we can arrange for it to be brought from Zurich to our premises in Dublin, and VAT is charged on it at that point. It is no longer VAT-free once it has left Zurich."],
     },
     {
       id: "selling",

@@ -4,7 +4,7 @@ import { Button } from "@goldilocks/ui/button";
 
 import { FACTS } from "../config/facts";
 import { useCatalog } from "../lib/catalog";
-import { estimate, formatCents, weightToMilligrams, type BuybackRates, type EstimateProduct, type SellItem, type WeightUnit } from "../lib/sell-estimate";
+import { estimate, formatCents, hasPricedData, weightToMilligrams, type BuybackRates, type EstimateProduct, type SellItem, type WeightUnit } from "../lib/sell-estimate";
 import { formatWeight } from "../lib/format";
 import { METALS, type Metal, type ProductType } from "../lib/store-types";
 import { QuantityStepper } from "./quantity-stepper";
@@ -22,7 +22,7 @@ const nextId = () => `line-${++counter}`;
 
 /** The line-item list: a row per item with its name, quantity, estimate and a remove button. */
 function LineItem({ item, cents, onQuantity, onRemove, loading }: { item: SellItem; cents: number | null; onQuantity: (n: number) => void; onRemove: () => void; loading: boolean }) {
-  const name = item.kind === "product" ? item.product.name : `${METAL_LABEL[item.metal]} ${TYPE_LABEL[item.type].toLowerCase()}, ${item.weight} ${item.unit}`;
+  const name = item.kind === "product" ? item.product.name : `${METAL_LABEL[item.metal]}, ${item.weight} ${item.unit}`;
   const detail = item.kind === "product" ? `${METAL_LABEL[item.product.metal]} ${TYPE_LABEL[item.product.type].toLowerCase()}, ${formatWeight(item.product.weightGrams)}` : "Entered by weight";
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
@@ -31,7 +31,7 @@ function LineItem({ item, cents, onQuantity, onRemove, loading }: { item: SellIt
         <p className="text-muted-foreground text-xs">{detail}</p>
       </div>
       <QuantityStepper value={item.quantity} onChange={onQuantity} min={1} max={999} label={`Quantity of ${name}`} size="sm" />
-      <p className="min-w-28 text-right text-sm font-semibold tabular-nums" aria-live="polite">
+      <p className="min-w-28 text-right text-sm font-semibold tabular-nums">
         {loading ? <span className="text-muted-foreground font-normal">Loading</span> : cents === null ? <span className="text-muted-foreground font-normal">Price on request</span> : formatCents(cents)}
       </p>
       <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label={`Remove ${name}`}>
@@ -52,21 +52,20 @@ export function SellEstimator() {
   const [productId, setProductId] = useState("");
   const [productQty, setProductQty] = useState(1);
   const [metal, setMetal] = useState<Metal>("gold");
-  const [type, setType] = useState<ProductType>("bar");
   const [weightText, setWeightText] = useState("");
   const [unit, setUnit] = useState<WeightUnit>("g");
   const [weightQty, setWeightQty] = useState(1);
   const [weightError, setWeightError] = useState("");
 
   const loading = !!catalog.loading;
-  const hasData = catalog.products.length > 0 || catalog.spot.length > 0;
-  const failed = !loading && !hasData;
 
   const products: EstimateProduct[] = useMemo(
     () => catalog.products.map((p) => ({ id: p.id, name: p.name, metal: p.metal, type: p.type, weightGrams: p.weightGrams, buybackPrice: p.buybackPrice ?? null })),
     [catalog.products],
   );
   const rates: BuybackRates = useMemo(() => Object.fromEntries(catalog.spot.map((s) => [s.metal, s.buybackPerGram ?? null])), [catalog.spot]);
+  // No priced data at all (no per-gram rate, every product without a buyback price) means nothing can be estimated.
+  const failed = !loading && !hasPricedData(rates, products);
   // A line keeps the product as it was picked; its price is read fresh from the catalogue, so a refresh updates it.
   const live: SellItem[] = items.map((i) => (i.kind === "product" ? { ...i, product: products.find((p) => p.id === i.product.id) ?? i.product } : i));
   const result = estimate(live, loading ? {} : rates);
@@ -89,7 +88,7 @@ export function SellEstimator() {
       return;
     }
     setWeightError("");
-    setItems((cur) => [...cur, { id: nextId(), kind: "custom", metal, type, weight, unit, quantity: weightQty }]);
+    setItems((cur) => [...cur, { id: nextId(), kind: "custom", metal, weight, unit, quantity: weightQty }]);
     setWeightText("");
     setWeightQty(1);
   };
@@ -121,7 +120,7 @@ export function SellEstimator() {
         </p>
       )}
 
-      <div role="tablist" aria-label="How to add an item" className="mt-5 inline-flex rounded-md border p-0.5">
+      <div role="group" aria-label="How to add an item" className="mt-5 inline-flex rounded-md border p-0.5">
         {(
           [
             ["product", "Pick a product"],
@@ -131,10 +130,7 @@ export function SellEstimator() {
           <button
             key={id}
             type="button"
-            role="tab"
-            id={`${uid}-tab-${id}`}
-            aria-selected={mode === id}
-            aria-controls={`${uid}-panel-${id}`}
+            aria-pressed={mode === id}
             onClick={() => setMode(id)}
             className={`focus-visible:ring-ring/50 rounded px-3 py-1.5 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden ${mode === id ? "bg-inverse text-inverse-foreground" : "text-muted-foreground hover:text-foreground"}`}
           >
@@ -144,7 +140,7 @@ export function SellEstimator() {
       </div>
 
       {mode === "product" ? (
-        <div role="tabpanel" id={`${uid}-panel-product`} aria-labelledby={`${uid}-tab-product`} className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
+        <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${uid}-product`} className={labelClass}>
               Product
@@ -171,8 +167,8 @@ export function SellEstimator() {
           </Button>
         </div>
       ) : (
-        <div role="tabpanel" id={`${uid}-panel-weight`} aria-labelledby={`${uid}-tab-weight`} className="mt-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-start">
+        <div className="mt-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto] lg:items-start">
             <div className="flex flex-col gap-1.5">
               <label htmlFor={`${uid}-metal`} className={labelClass}>
                 Metal
@@ -183,15 +179,6 @@ export function SellEstimator() {
                     {METAL_LABEL[m]}
                   </option>
                 ))}
-              </select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={`${uid}-type`} className={labelClass}>
-                Type
-              </label>
-              <select id={`${uid}-type`} className={field} value={type} onChange={(e) => setType(e.target.value as ProductType)}>
-                <option value="bar">Bar</option>
-                <option value="coin">Coin</option>
               </select>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -252,11 +239,12 @@ export function SellEstimator() {
           </ul>
         )}
 
-        {items.length > 0 && (
+        <div aria-live="polite" aria-atomic="true">
+          {items.length > 0 && (
           <div className="bg-muted mt-4 rounded-md p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-medium">Estimated total</p>
-              <p className="text-2xl font-semibold tabular-nums" aria-live="polite">
+              <p className="text-2xl font-semibold tabular-nums">
                 {loading ? "Loading" : result.hasTotal ? formatCents(result.totalCents) : "Price on request"}
               </p>
             </div>
@@ -266,6 +254,7 @@ export function SellEstimator() {
             </button>
           </div>
         )}
+        </div>
       </div>
 
       <p className="mt-4 text-sm leading-6">
@@ -273,7 +262,7 @@ export function SellEstimator() {
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button asChild>
+        <Button asChild variant="outline">
           <Link to="/locations/">Visit a branch</Link>
         </Button>
         <Button asChild variant="outline">

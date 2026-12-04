@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clampQuantity, estimate, estimateLine, formatCents, toCents, valueOfWeightCents, weightToMilligrams, type EstimateProduct, type SellItem } from "./sell-estimate";
+import { clampQuantity, estimate, hasPricedData, estimateLine, formatCents, toCents, valueOfWeightCents, weightToMilligrams, type EstimateProduct, type SellItem } from "./sell-estimate";
 
 const bar: EstimateProduct = { id: "1", name: "1 oz Gold Bar", metal: "gold", type: "bar", weightGrams: 31.1, buybackPrice: 3000 };
 const noPrice: EstimateProduct = { ...bar, id: "2", name: "No price", buybackPrice: null };
@@ -37,7 +37,7 @@ describe("sell estimate", () => {
   });
 
   it("prices a custom line from the metal's per-gram rate", () => {
-    const item: SellItem = { id: "c", kind: "custom", metal: "silver", type: "coin", weight: 31.1, unit: "g", quantity: 2 };
+    const item: SellItem = { id: "c", kind: "custom", metal: "silver", weight: 31.1, unit: "g", quantity: 2 };
     expect(estimateLine(item, { silver: 1.1 }).cents).toBe(Math.floor((31_100 * 110) / 1000) * 2);
     expect(estimateLine(item, { silver: null }).cents).toBeNull();
     expect(estimateLine(item, {}).cents).toBeNull();
@@ -65,5 +65,12 @@ describe("sell estimate", () => {
     expect(clampQuantity(5000)).toBe(999);
     expect(clampQuantity(Number.NaN)).toBe(1);
     expect(formatCents(123_450)).toBe("€1,234.50");
+  });
+
+  it("knows when the catalogue has no priced data at all", () => {
+    expect(hasPricedData({}, [])).toBe(false);
+    expect(hasPricedData({ gold: null, silver: 0 }, [{ buybackPrice: null }])).toBe(false);
+    expect(hasPricedData({ gold: 100 }, [])).toBe(true);
+    expect(hasPricedData({ gold: null }, [{ buybackPrice: 50 }])).toBe(true);
   });
 });

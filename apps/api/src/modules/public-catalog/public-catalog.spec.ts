@@ -175,7 +175,7 @@ describe('GET /public/catalog', () => {
         const engine = calculateProductPrice(raw, spotMap).priceBuy;
         expect(body.products[0].buybackPrice).toBe(engine);
         expect(body.spot[0].buybackPerGram).toBe(
-            Math.round((engine / 31.1 + Number.EPSILON) * 100) / 100,
+            Math.round((engine / 31.1 + Number.EPSILON) * 10000) / 10000,
         );
         // Metals with no priced product have no per-gram buyback.
         expect(body.spot[1].buybackPerGram).toBeNull();

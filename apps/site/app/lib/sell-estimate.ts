@@ -19,7 +19,7 @@ export interface EstimateProduct {
 
 export type SellItem =
   | { id: string; kind: "product"; product: EstimateProduct; quantity: number }
-  | { id: string; kind: "custom"; metal: Metal; type: ProductType; weight: number; unit: WeightUnit; quantity: number };
+  | { id: string; kind: "custom"; metal: Metal; weight: number; unit: WeightUnit; quantity: number };
 
 export interface LineEstimate {
   id: string;
@@ -35,6 +35,11 @@ export interface Estimate {
   hasUnpriced: boolean;
   /** Every line is unpriced (or there are none): there is no total to show. */
   hasTotal: boolean;
+}
+
+/** True when the catalogue offers at least one buyback figure (a per-gram rate or a product price). */
+export function hasPricedData(rates: BuybackRates, products: readonly { buybackPrice: number | null }[]): boolean {
+  return Object.values(rates).some((r) => r != null && r > 0) || products.some((p) => p.buybackPrice != null && p.buybackPrice > 0);
 }
 
 export const toCents = (euro: number): number => Math.round(euro * 100);
