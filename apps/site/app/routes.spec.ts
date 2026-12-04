@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import sample from "./data/catalog.sample.json";
 import routes from "./routes";
 
 type Entry = { path?: string; index?: boolean; children?: Entry[] };
@@ -35,7 +36,14 @@ describe("_redirects", () => {
 
   it("sends every redirect to a page the site serves", () => {
     const live = new Set(paths);
-    expect(redirects.filter(([, to]) => !live.has(to))).toEqual([]);
+    expect(redirects.filter(([, to]) => !live.has(to!.split("?")[0]!))).toEqual([]);
+  });
+
+  it("opens a product panel only for a product the shop sells", () => {
+    const slugs = new Set((sample as { products: { slug: string }[] }).products.map((p) => p.slug));
+    const linked = redirects.map(([, to]) => new URL(to!, "https://x").searchParams.get("product")).filter((s): s is string => !!s);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.filter((s) => !slugs.has(s))).toEqual([]);
   });
 
   it("lists each old path once", () => {
