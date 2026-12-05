@@ -22,7 +22,9 @@ import { PublicCatalogController } from './public-catalog.controller';
 import { PublicCatalogService } from './public-catalog.service';
 import { PublicCatalogStore } from './public-catalog.store';
 
-const NOW = new Date();
+// A fixed weekday: on a weekend the spot market is closed and an old price reads as the
+// closing price, not stale, so a real clock makes the staleness tests fail every weekend.
+const NOW = new Date('2026-12-02T12:00:00Z');
 const iso = NOW.toISOString();
 
 const raw: RawProduct = {
@@ -84,6 +86,11 @@ describe('GET /public/catalog', () => {
     }
 
     beforeAll(async () => {
+        jest.useFakeTimers({
+            now: NOW,
+            advanceTimers: true,
+            doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'],
+        });
         const moduleRef = await Test.createTestingModule({
             imports: [
                 ThrottlerModule.forRoot({
@@ -112,7 +119,10 @@ describe('GET /public/catalog', () => {
         await app.init();
     });
 
-    afterAll(() => app.close());
+    afterAll(async () => {
+        await app.close();
+        jest.useRealTimers();
+    });
 
     const get = () =>
         request(app.getHttpServer() as Server).get('/public/catalog');

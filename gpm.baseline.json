@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "commit": "30305310f66537ea19214d62451358830fac1d46",
+  "findings": [],
+  "dependencies": [
+    "pkg:api>pkg:@goldilocks/shared-types",
+    "pkg:site>pkg:@goldilocks/shared-types",
+    "pkg:site>pkg:@goldilocks/ui",
+    "pkg:web>pkg:@goldilocks/shared-types",
+    "pkg:web>pkg:@goldilocks/ui"
+  ]
+}
