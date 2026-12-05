@@ -216,7 +216,7 @@ export function SellEstimator() {
           </p>
         )}
 
-        <div className="mt-8 grid items-start gap-6 min-[860px]:grid-cols-[1fr_1.05fr]">
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-6 min-[860px]:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
           <section aria-label="Build your estimate" className={`${card} flex flex-col gap-6`}>
             <div className="flex flex-col gap-2.5">
               <StepTitle n={1}>Which metal?</StepTitle>
