@@ -1,4 +1,5 @@
-import { PageBody, PageFrame, PageHero } from "../../components/page-parts";
+import { HowItWorks } from "../../components/blocks/how-it-works";
+import { PageBody, PageFrame } from "../../components/page-parts";
 import { SellEstimator } from "../../components/sell-estimator";
 import { FACTS } from "../../config/facts";
 import { SELL_CONTACT, SELL_GOLD } from "../../content/sell-gold";
@@ -6,16 +7,22 @@ import { buildMeta } from "../../lib/seo";
 
 export const meta = () => buildMeta({ title: SELL_GOLD.seo.title, description: SELL_GOLD.seo.description, path: SELL_GOLD.path });
 
+/** The three sections that describe the sale in order become the "how selling works" steps; the rest stay as text. */
+const STEP_IDS = ["what-to-bring", "how-priced", "how-paid"];
+const steps = STEP_IDS.map((id) => SELL_GOLD.sections.find((s) => s.id === id)!).map((s) => ({ title: s.heading, text: (s.paragraphs ?? []).join(" ") }));
+const otherSections = SELL_GOLD.sections.filter((s) => !STEP_IDS.includes(s.id ?? ""));
+
 export default function SellGold() {
   const phone = FACTS.phone.value;
   const whatsapp = FACTS.whatsapp.value;
   return (
-    <PageFrame>
-      <PageHero h1={SELL_GOLD.h1} intro={SELL_GOLD.intro} action={SELL_GOLD.primaryAction} />
-      <PageBody className="flex flex-col gap-12">
-        <SellEstimator />
+    // The estimator has its own bottom bar on a phone, so the cart bar steps aside on this page.
+    <PageFrame cartBar={false}>
+      <SellEstimator />
+      <HowItWorks heading="How selling works" steps={steps} />
+      <PageBody className="flex flex-col gap-10">
         <div className="grid max-w-5xl gap-x-10 gap-y-8 md:grid-cols-2">
-          {SELL_GOLD.sections.map((section) => (
+          {otherSections.map((section) => (
             <section key={section.heading} id={section.id} className="scroll-mt-6">
               <h2 className="text-2xl leading-snug">{section.heading}</h2>
               {section.paragraphs?.map((text) => (
