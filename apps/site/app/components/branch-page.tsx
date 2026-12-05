@@ -69,7 +69,7 @@ export function BranchPage({ page }: { page: BranchPageContent }) {
       </PageBody>
       <LocationCards
         heading="Our other branches"
-        phone={phone}
+        contact={{ email: FACTS.email.value, action: { label: `Call ${phone.display}`, href: `tel:${phone.tel}` } }}
         hours={page.hours.goldOffice}
         locations={FACTS.branches.value.filter((b) => b.path !== page.path).map((b) => ({ name: b.name, address: b.address, to: b.path, directionsUrl: mapUrl(b.address) }))}
       />

@@ -91,7 +91,7 @@ export default function Contact() {
           <ContactForm content={CONTACT} />
         </section>
       </PageBody>
-      <LocationCards heading="Our branches" phone={phone} hours={hours} locations={FACTS.branches.value.map((b) => ({ name: b.name, address: b.address, to: b.path, directionsUrl: mapUrl(b.address) }))} />
+      <LocationCards heading="Our branches" contact={{ email: FACTS.email.value, action: { label: `Call ${phone.display}`, href: `tel:${phone.tel}` } }} hours={hours} locations={FACTS.branches.value.map((b) => ({ name: b.name, address: b.address, to: b.path, directionsUrl: mapUrl(b.address) }))} />
     </PageFrame>
   );
 }
