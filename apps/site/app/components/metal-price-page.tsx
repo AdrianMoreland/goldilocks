@@ -3,7 +3,10 @@ import { METAL_PRICES, SPOT_EXPLAINER } from "../content/prices";
 import { useCatalog } from "../lib/catalog";
 import { formatEuro, formatEuroCents, formatSignedPercent } from "../lib/format";
 import type { Metal } from "../lib/store-types";
-import { PageBody, PageFrame, PageHero } from "./page-parts";
+import { InfoHero } from "./info-page";
+import { PageBody, PageFrame } from "./page-parts";
+import "./sell/sell.css";
+import { SpotStrip } from "./sell/spot-strip";
 import { SpotChart } from "./spot-chart";
 
 export function SpotExplainer() {
@@ -22,7 +25,7 @@ export function SpotExplainer() {
 }
 
 export const PriceNotice = () => (
-  <p className="bg-muted rounded-md px-4 py-3 text-sm leading-6">
+  <p className="bg-panel border-hairline rounded-xl border px-4 py-3 text-sm leading-6">
     <strong>Indicative prices.</strong> {FACTS.priceNotice.value} Spot prices are in euro per troy ounce.
   </p>
 );
@@ -35,7 +38,10 @@ export function MetalPricePage({ metal }: { metal: Metal }) {
   const stale = !catalog.loading && catalog.state === "stale";
   return (
     <PageFrame>
-      <PageHero h1={page.h1} intro={page.intro} action={page.primaryAction} />
+      <div className="sell-tool">
+        <SpotStrip prices={catalog.spot} asOf={catalog.asOf} loading={!!catalog.loading} stale={stale} />
+      </div>
+      <InfoHero eyebrow="Prices" h1={page.h1} intro={page.intro} action={page.primaryAction} />
       <PageBody className="flex flex-col gap-10">
         <section aria-labelledby="live-price" className="grid gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
           <div>
