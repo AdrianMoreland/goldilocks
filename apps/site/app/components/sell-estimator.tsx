@@ -1,277 +1,368 @@
-import { useId, useMemo, useState } from "react";
-import { Link } from "react-router";
-import { Button } from "@goldilocks/ui/button";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { FACTS } from "../config/facts";
+import { SELL_GOLD } from "../content/sell-gold";
 import { useCatalog } from "../lib/catalog";
-import { estimate, formatCents, hasPricedData, weightToMilligrams, type BuybackRates, type EstimateProduct, type SellItem, type WeightUnit } from "../lib/sell-estimate";
 import { formatWeight } from "../lib/format";
-import { METALS, type Metal, type ProductType } from "../lib/store-types";
-import { QuantityStepper } from "./quantity-stepper";
+import { generateReference } from "../lib/reference";
+import {
+  estimate,
+  formatCents,
+  formatEnteredWeight,
+  estimateLine,
+  GRAMS_PER_TROY_OUNCE,
+  hasPricedData,
+  JEWELLERY_PURITIES,
+  meltValue,
+  parseItems,
+  serializeItems,
+  splitByMetal,
+  weightToMilligrams,
+  type BuybackRates,
+  type EstimateProduct,
+  type JewelleryFineness,
+  type SellItem,
+  type WeightUnit,
+} from "../lib/sell-estimate";
+import { METALS, type Metal } from "../lib/store-types";
+import "./sell/sell.css";
+import { Chip, focusRing, Segmented, Stepper, StepTitle, WeightControl, parseWeight } from "./sell/controls";
+import { SpotStrip } from "./sell/spot-strip";
+import { ESTIMATE_DISCLAIMER, METAL_LABEL, Statement } from "./sell/statement";
+import { VisitPass } from "./sell/visit-pass";
 
-const METAL_LABEL: Record<Metal, string> = { gold: "Gold", silver: "Silver", platinum: "Platinum", palladium: "Palladium" };
-const TYPE_LABEL: Record<ProductType, string> = { bar: "Bar", coin: "Coin" };
+export { ESTIMATE_DISCLAIMER };
 
-export const ESTIMATE_DISCLAIMER = "This is an estimate only. The final price is set after we test and weigh your items at the branch. It depends on the spot price at that time, and the condition of an item can affect the payment.";
-
-const field = "bg-background border-input focus-visible:ring-ring/50 h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-[3px] focus-visible:outline-hidden";
-const labelClass = "text-sm font-medium";
+type Kind = "jewellery" | "coin" | "bar";
+const STORAGE_KEY = "merrion.sell-estimate.v1";
 
 let counter = 0;
-const nextId = () => `line-${++counter}`;
+const nextId = () => `line-${Date.now().toString(36)}-${++counter}`;
 
-/** The line-item list: a row per item with its name, quantity, estimate and a remove button. */
-function LineItem({ item, cents, onQuantity, onRemove, loading }: { item: SellItem; cents: number | null; onQuantity: (n: number) => void; onRemove: () => void; loading: boolean }) {
-  const name = item.kind === "product" ? item.product.name : `${METAL_LABEL[item.metal]}, ${item.weight} ${item.unit}`;
-  const detail = item.kind === "product" ? `${METAL_LABEL[item.product.metal]} ${TYPE_LABEL[item.product.type].toLowerCase()}, ${formatWeight(item.product.weightGrams)}` : "Entered by weight";
-  return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="font-medium">{name}</p>
-        <p className="text-muted-foreground text-xs">{detail}</p>
-      </div>
-      <QuantityStepper value={item.quantity} onChange={onQuantity} min={1} max={999} label={`Quantity of ${name}`} size="sm" />
-      <p className="min-w-28 text-right text-sm font-semibold tabular-nums">
-        {loading ? <span className="text-muted-foreground font-normal">Loading</span> : cents === null ? <span className="text-muted-foreground font-normal">Price on request</span> : formatCents(cents)}
-      </p>
-      <Button type="button" variant="ghost" size="sm" onClick={onRemove} aria-label={`Remove ${name}`}>
-        Remove
-      </Button>
-    </li>
-  );
+const trim2 = (n: number) => String(Number(n.toFixed(2)));
+
+/** A bar's size as a label: 1 oz, 100 oz, 100 g, 1 kg. */
+export function barSizeLabel(grams: number): string {
+  if (grams >= 1000 && Math.abs(grams / 1000 - Math.round(grams / 1000)) < 0.001) return `${Math.round(grams / 1000)} kg`;
+  const oz = grams / GRAMS_PER_TROY_OUNCE;
+  if (Math.round(oz) >= 1 && Math.abs(oz - Math.round(oz)) < 0.01) return `${Math.round(oz)} oz`;
+  return formatWeight(grams);
 }
 
-/** Sell estimator: pick catalogue products or enter metal, type and weight, and see an estimated buyback total. */
+const lower = (s: string) => s.toLowerCase();
+
+/** The sell estimator page body: spot strip, heading, builder card, statement and the mobile bar. */
 export function SellEstimator() {
   const catalog = useCatalog();
   const uid = useId();
-  const [items, setItems] = useState<SellItem[]>([]);
-  const [mode, setMode] = useState<"product" | "weight">("product");
-
-  // Picker state
-  const [productId, setProductId] = useState("");
-  const [productQty, setProductQty] = useState(1);
-  const [metal, setMetal] = useState<Metal>("gold");
-  const [weightText, setWeightText] = useState("");
-  const [unit, setUnit] = useState<WeightUnit>("g");
-  const [weightQty, setWeightQty] = useState(1);
-  const [weightError, setWeightError] = useState("");
-
   const loading = !!catalog.loading;
 
+  const [items, setItems] = useState<SellItem[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [pass, setPass] = useState<string | null>(null);
+
+  const [metal, setMetal] = useState<Metal>("gold");
+  const [kind, setKind] = useState<Kind>("jewellery");
+  const [fineness, setFineness] = useState<JewelleryFineness>(917);
+  const [weightText, setWeightText] = useState("");
+  const [unit, setUnit] = useState<WeightUnit>("g");
+  const [weightError, setWeightError] = useState("");
+  const [coinId, setCoinId] = useState("");
+  const [coinQuery, setCoinQuery] = useState("");
+  const [barKey, setBarKey] = useState("");
+  const [quantity, setQuantity] = useState(1);
+
+  const [statementVisible, setStatementVisible] = useState(false);
+  const statementRef = useRef<HTMLDivElement>(null);
+
+  // The visitor's list lives in this browser only. Read after hydration so the prerendered page and the first render agree.
+  useEffect(() => {
+    try {
+      setItems(parseItems(localStorage.getItem(STORAGE_KEY)));
+    } catch {
+      // Storage blocked: the list simply starts empty.
+    }
+    setHydrated(true);
+  }, []);
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      if (items.length === 0) localStorage.removeItem(STORAGE_KEY);
+      else localStorage.setItem(STORAGE_KEY, serializeItems(items));
+    } catch {
+      // Storage full or blocked: the list still works for this visit.
+    }
+  }, [items, hydrated]);
+
+  useEffect(() => {
+    const el = statementRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setStatementVisible(!!entry?.isIntersecting), { threshold: 0.15 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   const products: EstimateProduct[] = useMemo(
-    () => catalog.products.map((p) => ({ id: p.id, name: p.name, metal: p.metal, type: p.type, weightGrams: p.weightGrams, buybackPrice: p.buybackPrice ?? null })),
+    () =>
+      catalog.products.map((p) => {
+        const fine = Number.parseFloat(p.purity ?? "");
+        return { id: p.id, name: p.name, metal: p.metal, type: p.type, weightGrams: p.weightGrams, buybackPrice: p.buybackPrice ?? null, fineness: Number.isFinite(fine) ? fine : undefined };
+      }),
     [catalog.products],
   );
   const rates: BuybackRates = useMemo(() => Object.fromEntries(catalog.spot.map((s) => [s.metal, s.buybackPerGram ?? null])), [catalog.spot]);
-  // No priced data at all (no per-gram rate, every product without a buyback price) means nothing can be estimated.
+  const spotPerOunce = useMemo(() => Object.fromEntries(catalog.spot.map((s) => [s.metal, s.price])) as Partial<Record<Metal, number>>, [catalog.spot]);
   const failed = !loading && !hasPricedData(rates, products);
-  // A line keeps the product as it was picked; its price is read fresh from the catalogue, so a refresh updates it.
-  const live: SellItem[] = items.map((i) => (i.kind === "product" ? { ...i, product: products.find((p) => p.id === i.product.id) ?? i.product } : i));
-  const result = estimate(live, loading ? {} : rates);
+  const stale = !loading && !failed && catalog.state === "stale";
+  const blocked = loading || failed;
 
-  const addProduct = () => {
-    const product = products.find((p) => p.id === productId);
-    if (!product) return;
-    setItems((cur) => {
-      const existing = cur.find((i) => i.kind === "product" && i.product.id === product.id);
-      if (existing) return cur.map((i) => (i === existing ? { ...i, quantity: Math.min(999, i.quantity + productQty) } : i));
-      return [...cur, { id: nextId(), kind: "product", product, quantity: productQty }];
-    });
-    setProductQty(1);
+  // A line keeps the product as it was picked; its price is read fresh from the catalogue, so a refresh updates it.
+  const live: SellItem[] = items.map((i) => (i.kind === "product" ? { ...i, product: { ...(products.find((p) => p.id === i.product.id) ?? i.product), name: i.product.name } } : i));
+  const result = estimate(live, loading ? {} : rates);
+  const melt = meltValue(live, loading ? {} : spotPerOunce);
+  const split = loading ? [] : splitByMetal(live, result.lines);
+
+  const coins = useMemo(() => products.filter((p) => p.metal === metal && p.type === "coin"), [products, metal]);
+  const shownCoins = coins.filter((c) => lower(c.name).includes(lower(coinQuery.trim())));
+  // One chip per bar size; where several bars share a size, the one with a buyback price stands for it.
+  const bars = useMemo(() => {
+    const bySize = new Map<string, EstimateProduct>();
+    for (const p of products.filter((x) => x.metal === metal && x.type === "bar").sort((a, b) => a.weightGrams - b.weightGrams)) {
+      const key = barSizeLabel(p.weightGrams);
+      const have = bySize.get(key);
+      if (!have || (have.buybackPrice == null && p.buybackPrice != null)) bySize.set(key, p);
+    }
+    return [...bySize.entries()].map(([label, product]) => ({ label, product: { ...product, name: `${label} ${lower(METAL_LABEL[metal])} bar` } }));
+  }, [products, metal]);
+
+  const pickMetal = (m: Metal) => {
+    setMetal(m);
+    setCoinId("");
+    setBarKey("");
+    setCoinQuery("");
+    if (m !== "gold" && kind === "jewellery") setKind("coin");
   };
 
-  const addWeight = () => {
-    const weight = Number(weightText.replace(",", "."));
-    if (weightToMilligrams(weight, unit) <= 0) {
-      setWeightError("Enter a weight greater than zero.");
+  /** The item the builder would add now, or null while it is incomplete. */
+  const draft: SellItem | null = (() => {
+    if (kind === "jewellery") {
+      const w = parseWeight(weightText);
+      return weightToMilligrams(w, unit) > 0 ? { id: "draft", kind: "jewellery", metal: "gold", weight: w, unit, fineness, quantity: 1 } : null;
+    }
+    if (kind === "coin") {
+      const c = coins.find((p) => p.id === coinId);
+      return c ? { id: "draft", kind: "product", product: c, quantity } : null;
+    }
+    const b = bars.find((x) => x.label === barKey);
+    return b ? { id: "draft", kind: "product", product: b.product, quantity } : null;
+  })();
+  const draftCents = draft ? estimateLine(draft.kind === "product" ? { ...draft, product: products.find((p) => p.id === draft.product.id) ?? draft.product } : draft, loading ? {} : rates).cents : null;
+  const previewName = draft ? (draft.kind === "jewellery" ? `${formatEnteredWeight(draft.weight, draft.unit)} ${JEWELLERY_PURITIES.find((p) => p.fineness === draft.fineness)!.carat}ct jewellery` : `${draft.quantity > 1 ? `${draft.quantity} × ` : ""}${draft.kind === "product" ? draft.product.name : ""}`) : "";
+
+  const add = () => {
+    if (kind === "jewellery" && !draft) {
+      setWeightError("Enter a weight above zero.");
       return;
     }
+    if (!draft || blocked) return;
     setWeightError("");
-    setItems((cur) => [...cur, { id: nextId(), kind: "custom", metal, weight, unit, quantity: weightQty }]);
-    setWeightText("");
-    setWeightQty(1);
+    const id = nextId();
+    if (draft.kind === "product") {
+      const existing = items.find((i) => i.kind === "product" && i.product.id === draft.product.id);
+      if (existing && existing.kind === "product") {
+        setItems((cur) => cur.map((i) => (i === existing ? { ...i, quantity: Math.min(999, i.quantity + draft.quantity) } : i)));
+        setJustAddedId(existing.id);
+      } else {
+        setItems((cur) => [...cur, { ...draft, id }]);
+        setJustAddedId(id);
+      }
+      setQuantity(1);
+    } else {
+      setItems((cur) => [...cur, { ...draft, id }]);
+      setJustAddedId(id);
+      setWeightText("");
+    }
   };
 
   const phone = FACTS.phone.value;
-  const whatsapp = FACTS.whatsapp.value;
-  const byMetal = METALS.map((m) => ({ metal: m, items: products.filter((p) => p.metal === m) })).filter((g) => g.items.length > 0);
+  const total = formatCents(result.totalCents);
+  const toStatement = () => statementRef.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  const card = "border-hairline bg-card rounded-2xl border p-[22px]";
+  const fieldLabel = "text-muted-foreground text-xs font-semibold tracking-widest uppercase";
 
   return (
-    <section aria-labelledby={`${uid}-h`} className="bg-card rounded-lg border p-5 sm:p-6">
-      <h2 id={`${uid}-h`} className="text-2xl sm:text-3xl">
-        Estimate what we would pay
-      </h2>
-      <p className="text-muted-foreground mt-2 max-w-2xl text-sm leading-6">Add your items to see a rough buyback total at today&apos;s prices. It takes a minute and nothing is sent to us.</p>
-
-      {loading && (
-        <p role="status" className="bg-muted mt-4 rounded-md px-3 py-2 text-sm">
-          Loading today&apos;s prices.
+    <div className="sell-tool">
+      <SpotStrip prices={catalog.spot} asOf={catalog.asOf} loading={loading} stale={!loading && catalog.state === "stale"} />
+      <div className="mx-auto max-w-[1312px] px-4 pt-8 pb-28 sm:px-6 sm:pt-12 lg:px-8 min-[860px]:pb-16 xl:px-20">
+        <h1 className="font-sans text-[clamp(32px,5vw,50px)] leading-[1.05] font-semibold tracking-tight">What would we pay for your gold?</h1>
+        <p className="text-muted-foreground mt-4 max-w-2xl text-base leading-7 sm:text-lg">
+          {SELL_GOLD.intro} Add your items to see a rough buyback total at today&apos;s prices. Nothing is sent to us.
         </p>
-      )}
-      {failed && (
-        <p role="alert" className="bg-warning text-warning-text mt-4 rounded-md px-3 py-2 text-sm">
-          We could not load prices just now, so we cannot show an estimate. Call us on {phone.display} for a price.
-        </p>
-      )}
-      {!loading && !failed && catalog.state === "stale" && (
-        <p role="status" className="bg-warning text-warning-text mt-4 rounded-md px-3 py-2 text-sm">
-          Prices are delayed, so this estimate may be out of date. Call us for a live price.
-        </p>
-      )}
 
-      <div role="group" aria-label="How to add an item" className="mt-5 inline-flex rounded-md border p-0.5">
-        {(
-          [
-            ["product", "Pick a product"],
-            ["weight", "Enter a weight"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={mode === id}
-            onClick={() => setMode(id)}
-            className={`focus-visible:ring-ring/50 rounded px-3 py-1.5 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden ${mode === id ? "bg-inverse text-inverse-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+        {loading && (
+          <p role="status" className="bg-muted mt-5 rounded-md px-3 py-2 text-sm">
+            Loading today&apos;s prices.
+          </p>
+        )}
+        {failed && (
+          <p role="alert" className="bg-warning text-warning-text mt-5 rounded-md px-3 py-2 text-sm">
+            We could not load prices just now, so we cannot show an estimate. Call us on {phone.display} for a price.
+          </p>
+        )}
+        {stale && (
+          <p role="status" className="bg-warning text-warning-text mt-5 rounded-md px-3 py-2 text-sm">
+            Prices are delayed, so this estimate may be out of date. Call us for a live price.
+          </p>
+        )}
 
-      {mode === "product" ? (
-        <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${uid}-product`} className={labelClass}>
-              Product
-            </label>
-            <select id={`${uid}-product`} className={field} value={productId} onChange={(e) => setProductId(e.target.value)} disabled={loading || failed}>
-              <option value="">Choose a product</option>
-              {byMetal.map((g) => (
-                <optgroup key={g.metal} label={METAL_LABEL[g.metal]}>
-                  {g.items.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <span className={labelClass}>Quantity</span>
-            <QuantityStepper value={productQty} onChange={setProductQty} min={1} max={999} label="Quantity to add" />
-          </div>
-          <Button type="button" onClick={addProduct} disabled={!productId}>
-            Add item
-          </Button>
-        </div>
-      ) : (
-        <div className="mt-4">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto] lg:items-start">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={`${uid}-metal`} className={labelClass}>
-                Metal
-              </label>
-              <select id={`${uid}-metal`} className={field} value={metal} onChange={(e) => setMetal(e.target.value as Metal)}>
-                {METALS.map((m) => (
-                  <option key={m} value={m}>
-                    {METAL_LABEL[m]}
-                  </option>
-                ))}
-              </select>
+        <div className="mt-8 grid items-start gap-6 min-[860px]:grid-cols-[1fr_1.05fr]">
+          <section aria-label="Build your estimate" className={`${card} flex flex-col gap-6`}>
+            <div className="flex flex-col gap-2.5">
+              <StepTitle n={1}>Which metal?</StepTitle>
+              <Segmented<Metal> label="Metal" value={metal} onChange={pickMetal} options={METALS.map((m) => ({ value: m, label: METAL_LABEL[m] }))} />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={`${uid}-weight`} className={labelClass}>
-                Weight of one item
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id={`${uid}-weight`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className={field}
-                  value={weightText}
-                  onChange={(e) => setWeightText(e.target.value.replace(/[^\d.,]/g, ""))}
-                  onKeyDown={(e) => e.key === "Enter" && addWeight()}
-                  aria-invalid={weightError ? true : undefined}
-                  aria-describedby={weightError ? `${uid}-weight-error` : undefined}
-                  placeholder="31.1"
-                />
-                <select aria-label="Weight unit" className={`${field} w-28`} value={unit} onChange={(e) => setUnit(e.target.value as WeightUnit)}>
-                  <option value="g">grams</option>
-                  <option value="oz">troy oz</option>
-                </select>
+
+            <div className="flex flex-col gap-2.5">
+              <StepTitle n={2}>What is it?</StepTitle>
+              <div role="group" aria-label="Type of item" className="flex flex-wrap gap-2">
+                {metal === "gold" && (
+                  <Chip selected={kind === "jewellery"} onClick={() => setKind("jewellery")}>
+                    Jewellery or scrap
+                  </Chip>
+                )}
+                <Chip selected={kind === "coin"} onClick={() => setKind("coin")}>
+                  Coin
+                </Chip>
+                <Chip selected={kind === "bar"} onClick={() => setKind("bar")}>
+                  Bar
+                </Chip>
               </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <span className={labelClass}>Quantity</span>
-              <QuantityStepper value={weightQty} onChange={setWeightQty} min={1} max={999} label="Quantity to add" />
-            </div>
-            <Button type="button" onClick={addWeight} className="lg:mt-[1.625rem]" disabled={loading || failed}>
-              Add item
-            </Button>
-          </div>
-          {weightError && (
-            <p id={`${uid}-weight-error`} role="alert" className="text-destructive mt-2 text-sm">
-              {weightError}
-            </p>
-          )}
-        </div>
-      )}
 
-      <div className="mt-6 border-t pt-4">
-        <h3 className="text-lg">Your items</h3>
-        {items.length === 0 ? (
-          <p className="text-muted-foreground mt-2 text-sm">Nothing added yet. Pick a product or enter a weight above to see an estimate.</p>
-        ) : (
-          <ul className="divide-border mt-1 divide-y">
-            {live.map((item, i) => (
-              <LineItem
-                key={item.id}
-                item={item}
-                cents={result.lines[i]!.cents}
-                loading={loading}
-                onQuantity={(n) => setItems((cur) => cur.map((c) => (c.id === item.id ? { ...c, quantity: n } : c)))}
-                onRemove={() => setItems((cur) => cur.filter((c) => c.id !== item.id))}
-              />
-            ))}
-          </ul>
-        )}
+            {kind === "jewellery" && (
+              <>
+                <div className="flex flex-col gap-2.5">
+                  <StepTitle n={3}>Purity</StepTitle>
+                  <div role="group" aria-label="Purity" className="flex flex-wrap gap-2">
+                    {JEWELLERY_PURITIES.map((p) => (
+                      <Chip key={p.fineness} selected={fineness === p.fineness} onClick={() => setFineness(p.fineness)}>
+                        {p.carat}ct <span className={`text-xs font-normal tabular-nums ${fineness === p.fineness ? "opacity-70" : "text-muted-foreground"}`}>{p.fineness}</span>
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <StepTitle n={4}>
+                    <label htmlFor={`${uid}-weight`}>Weight</label>
+                  </StepTitle>
+                  <WeightControl id={`${uid}-weight`} text={weightText} onText={(t) => { setWeightText(t); setWeightError(""); }} unit={unit} onUnit={setUnit} error={weightError} onEnter={add} />
+                </div>
+              </>
+            )}
 
-        <div aria-live="polite" aria-atomic="true">
-          {items.length > 0 && (
-          <div className="bg-muted mt-4 rounded-md p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-medium">Estimated total</p>
-              <p className="text-2xl font-semibold tabular-nums">
-                {loading ? "Loading" : result.hasTotal ? formatCents(result.totalCents) : "Price on request"}
+            {kind === "coin" && (
+              <>
+                <div className="flex flex-col gap-2.5">
+                  <StepTitle n={3}>Which coin?</StepTitle>
+                  <label htmlFor={`${uid}-coin-search`} className="sr-only">
+                    Search {lower(METAL_LABEL[metal])} coins
+                  </label>
+                  <input id={`${uid}-coin-search`} type="search" value={coinQuery} onChange={(e) => setCoinQuery(e.target.value)} placeholder="Search coins" autoComplete="off" className={`${focusRing} bg-card border-hairline h-11 rounded-xl border px-3 text-sm`} />
+                  {shownCoins.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">{coins.length === 0 ? `We have no ${lower(METAL_LABEL[metal])} coins listed.` : "No coin matches that search."}</p>
+                  ) : (
+                    <ul className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto p-1 sm:grid-cols-3 min-[860px]:grid-cols-2 xl:grid-cols-3">
+                      {shownCoins.map((c) => (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            aria-pressed={coinId === c.id}
+                            onClick={() => setCoinId(c.id)}
+                            className={`${focusRing} flex min-h-14 w-full flex-col items-start justify-center rounded-xl border px-3 py-2 text-left transition-shadow ${coinId === c.id ? "border-gold ring-gold ring-2" : "border-hairline bg-card hover:border-gold"}`}
+                          >
+                            <span className="text-sm leading-tight font-medium">{c.name}</span>
+                            {c.fineness && <span className="text-muted-foreground text-xs tabular-nums">{trim2((c.weightGrams * c.fineness) / 1000)} g fine</span>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <StepTitle n={4}>How many?</StepTitle>
+                  <Stepper value={quantity} onChange={setQuantity} label="Quantity" />
+                </div>
+              </>
+            )}
+
+            {kind === "bar" && (
+              <>
+                <div className="flex flex-col gap-2.5">
+                  <StepTitle n={3}>Bar size</StepTitle>
+                  {bars.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">We have no {lower(METAL_LABEL[metal])} bars listed.</p>
+                  ) : (
+                    <div role="group" aria-label="Bar size" className="flex flex-wrap gap-2">
+                      {bars.map((b) => (
+                        <Chip key={b.label} selected={barKey === b.label} onClick={() => setBarKey(b.label)}>
+                          {b.label}
+                        </Chip>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <StepTitle n={4}>How many?</StepTitle>
+                  <Stepper value={quantity} onChange={setQuantity} label="Quantity" />
+                </div>
+              </>
+            )}
+
+            <div className="border-hairline border-t pt-5">
+              <p className={fieldLabel}>This item</p>
+              <p aria-live="polite" className="mt-2 flex items-baseline gap-2 text-sm">
+                <span className="max-w-[60%] truncate">{previewName || <span className="text-muted-foreground">Choose an item above</span>}</span>
+                <span aria-hidden="true" className="border-hairline mb-1 h-px min-w-4 flex-1 self-end border-b border-dotted" />
+                <span className="font-semibold tabular-nums">{!draft ? "" : loading ? "Loading" : draftCents === null ? <span className="text-muted-foreground font-normal">Price on request</span> : formatCents(draftCents)}</span>
               </p>
+              <button type="button" onClick={add} disabled={blocked || (kind !== "jewellery" && !draft)} className={`${focusRing} bg-inverse text-inverse-foreground mt-4 h-[52px] w-full rounded-xl text-base font-semibold transition-opacity hover:opacity-90 disabled:opacity-45`}>
+                Add to estimate
+              </button>
             </div>
-            {!loading && result.hasUnpriced && result.hasTotal && <p className="text-muted-foreground mt-1 text-sm">The total leaves out items marked price on request. We will price those at the branch.</p>}
-            <button type="button" onClick={() => setItems([])} className="text-gold-text mt-2 text-sm underline underline-offset-4">
-              Clear all items
-            </button>
+          </section>
+
+          <div ref={statementRef} id="statement" className="scroll-mt-4 min-[860px]:sticky min-[860px]:top-4">
+            <Statement
+              lines={live.map((item, i) => ({ item, estimate: result.lines[i]! }))}
+              totalCents={result.totalCents}
+              hasTotal={result.hasTotal}
+              hasUnpriced={result.hasUnpriced}
+              loading={loading}
+              melt={melt}
+              split={split}
+              justAddedId={justAddedId}
+              onRemove={(id) => setItems((cur) => cur.filter((i) => i.id !== id))}
+              onClear={() => {
+                setItems([]);
+                setPass(null);
+              }}
+              onBook={() => setPass((cur) => cur ?? generateReference())}
+              bookDisabled={items.length === 0 || loading}
+            />
+            {pass && items.length > 0 && <VisitPass key={pass} reference={pass} count={items.reduce((n, i) => n + i.quantity, 0)} totalCents={result.totalCents} hasTotal={result.hasTotal} />}
           </div>
-        )}
         </div>
       </div>
 
-      <p className="mt-4 text-sm leading-6">
-        <strong>Estimate only.</strong> {ESTIMATE_DISCLAIMER.replace("This is an estimate only. ", "")}
-      </p>
-
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button asChild variant="outline">
-          <Link to="/locations/">Visit a branch</Link>
-        </Button>
-        <Button asChild variant="outline">
-          <a href={`tel:${phone.tel}`}>Call {phone.display}</a>
-        </Button>
-        <Button asChild variant="outline">
-          <a href={whatsapp.href}>WhatsApp</a>
-        </Button>
+      <div className={`bg-inverse text-inverse-foreground fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-3 px-4 py-3 min-[860px]:hidden ${statementVisible ? "invisible" : ""}`} style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <p className="text-sm">
+          Estimate <span className="font-heading text-xl tabular-nums">{loading ? "…" : result.hasTotal || items.length === 0 ? `€${new Intl.NumberFormat("en-IE").format(Math.floor(result.totalCents / 100))}` : "on request"}</span>
+        </p>
+        <button type="button" onClick={toStatement} className={`${focusRing} bg-gold text-primary-foreground min-h-11 rounded-xl px-5 text-sm font-semibold`}>
+          See statement
+        </button>
       </div>
-    </section>
+    </div>
   );
 }

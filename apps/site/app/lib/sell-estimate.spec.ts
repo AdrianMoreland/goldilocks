@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clampQuantity, estimate, hasPricedData, estimateLine, formatCents, toCents, valueOfWeightCents, weightToMilligrams, type EstimateProduct, type SellItem } from "./sell-estimate";
+import { JEWELLERY_PURITIES, LIKELY_RANGE_PERCENT, likelyRange, meltValue, parseItems, serializeItems, splitByMetal, clampQuantity, estimate, hasPricedData, estimateLine, formatCents, toCents, valueOfWeightCents, weightToMilligrams, type EstimateProduct, type SellItem } from "./sell-estimate";
 
 const bar: EstimateProduct = { id: "1", name: "1 oz Gold Bar", metal: "gold", type: "bar", weightGrams: 31.1, buybackPrice: 3000 };
 const noPrice: EstimateProduct = { ...bar, id: "2", name: "No price", buybackPrice: null };
@@ -72,5 +72,87 @@ describe("sell estimate", () => {
     expect(hasPricedData({ gold: null, silver: 0 }, [{ buybackPrice: null }])).toBe(false);
     expect(hasPricedData({ gold: 100 }, [])).toBe(true);
     expect(hasPricedData({ gold: null }, [{ buybackPrice: 50 }])).toBe(true);
+  });
+
+  it("takes jewellery in 21ct, 22ct and 24ct only", () => {
+    expect(JEWELLERY_PURITIES.map((p) => [p.carat, p.fineness])).toEqual([
+      [21, 875],
+      [22, 917],
+      [24, 999],
+    ]);
+  });
+
+  it("shows no price for jewellery while there is no rate for its purity", () => {
+    const item: SellItem = { id: "j", kind: "jewellery", metal: "gold", weight: 12, unit: "g", fineness: 917, quantity: 1 };
+    expect(estimateLine(item, { gold: 100 }).cents).toBeNull(); // the bullion rate is never borrowed
+    expect(estimateLine(item, { gold: 100 }, { 917: null }).cents).toBeNull();
+  });
+
+  it("prices jewellery from its own purity rate when one is given", () => {
+    const item: SellItem = { id: "j", kind: "jewellery", metal: "gold", weight: 10, unit: "g", fineness: 917, quantity: 2 };
+    expect(estimateLine(item, {}, { 917: 80 }).cents).toBe(10 * 8000 * 2);
+    expect(estimateLine(item, {}, { 875: 80 }).cents).toBeNull();
+  });
+
+  it("totals a mix of jewellery, coin and bar as the sum of its priced lines", () => {
+    const coin: EstimateProduct = { id: "c", name: "Sovereign", metal: "gold", type: "coin", weightGrams: 7.32, buybackPrice: 700 };
+    const silverBar: EstimateProduct = { id: "s", name: "1 kg silver bar", metal: "silver", type: "bar", weightGrams: 1000, buybackPrice: 1459 };
+    const items: SellItem[] = [
+      { id: "1", kind: "jewellery", metal: "gold", weight: 12, unit: "g", fineness: 917, quantity: 1 },
+      { id: "2", kind: "product", product: coin, quantity: 2 },
+      { id: "3", kind: "product", product: silverBar, quantity: 1 },
+    ];
+    const withRate = estimate(items, {}, { 917: 80 });
+    expect(withRate.lines.map((l) => l.cents)).toEqual([96_000, 140_000, 145_900]);
+    expect(withRate.totalCents).toBe(381_900);
+    const noRate = estimate(items, {});
+    expect(noRate.lines[0]!.cents).toBeNull();
+    expect(noRate.totalCents).toBe(285_900);
+    expect(noRate).toMatchObject({ hasUnpriced: true, hasTotal: true });
+  });
+
+  it("gives the likely range as the total plus and minus a small percent", () => {
+    expect(LIKELY_RANGE_PERCENT).toBe(3);
+    expect(likelyRange(100_000)).toEqual({ low: 97_000, high: 103_000 });
+    expect(likelyRange(0)).toEqual({ low: 0, high: 0 });
+  });
+
+  it("works out the melt value from spot and fineness, and says when it is partial", () => {
+    const bar: EstimateProduct = { id: "b", name: "1 oz", metal: "gold", type: "bar", weightGrams: 31.1034768, buybackPrice: null, fineness: 999.9 };
+    const items: SellItem[] = [{ id: "1", kind: "product", product: bar, quantity: 2 }];
+    expect(meltValue(items, { gold: 3000 })).toEqual({ cents: 2 * Math.floor(0.9999 * 300_000), complete: true });
+    expect(meltValue(items, {})).toEqual({ cents: 0, complete: false });
+    const noFineness: SellItem = { id: "2", kind: "product", product: { ...bar, fineness: undefined }, quantity: 1 };
+    expect(meltValue([noFineness], { gold: 3000 }).complete).toBe(false);
+  });
+
+  it("splits the priced total by metal", () => {
+    const silver: EstimateProduct = { id: "s", name: "Silver", metal: "silver", type: "bar", weightGrams: 1000, buybackPrice: 1000 };
+    const gold: EstimateProduct = { id: "g", name: "Gold", metal: "gold", type: "bar", weightGrams: 31.1, buybackPrice: 3000 };
+    const items: SellItem[] = [
+      { id: "1", kind: "product", product: silver, quantity: 1 },
+      { id: "2", kind: "product", product: gold, quantity: 1 },
+      { id: "3", kind: "jewellery", metal: "gold", weight: 5, unit: "g", fineness: 875, quantity: 1 },
+    ];
+    const { lines } = estimate(items, {});
+    expect(splitByMetal(items, lines)).toEqual([
+      { metal: "silver", cents: 100_000 },
+      { metal: "gold", cents: 300_000 },
+    ]);
+  });
+
+  it("keeps a list in the browser and reads it back, dropping bad lines", () => {
+    const items: SellItem[] = [
+      { id: "1", kind: "jewellery", metal: "gold", weight: 12.5, unit: "g", fineness: 917, quantity: 2 },
+      { id: "2", kind: "product", product: bar, quantity: 3 },
+    ];
+    const back = parseItems(serializeItems(items));
+    expect(back).toHaveLength(2);
+    expect(back[0]).toMatchObject({ kind: "jewellery", fineness: 917, quantity: 2 });
+    expect(back[1]).toMatchObject({ kind: "product", quantity: 3, product: { id: "1", buybackPrice: null } });
+    expect(parseItems(null)).toEqual([]);
+    expect(parseItems("not json")).toEqual([]);
+    expect(parseItems(JSON.stringify([{ id: "x", kind: "jewellery", metal: "gold", weight: 5, unit: "g", fineness: 750, quantity: 1 }]))).toEqual([]);
+    expect(parseItems(JSON.stringify([{ id: "x", kind: "jewellery", metal: "gold", weight: 0, unit: "g", fineness: 917, quantity: 1 }]))).toEqual([]);
   });
 });

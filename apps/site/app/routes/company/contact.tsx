@@ -1,8 +1,8 @@
-import { Link } from "react-router";
-
 import { ContactForm } from "../../components/contact-form";
-import { PageBody, PageFrame, PageHero } from "../../components/page-parts";
-import { FACTS } from "../../config/facts";
+import { LocationCards } from "../../components/blocks/location-cards";
+import { InfoHero } from "../../components/info-page";
+import { PageBody, PageFrame } from "../../components/page-parts";
+import { FACTS, mapUrl } from "../../config/facts";
 import { CONTACT } from "../../content/contact";
 import { buildMeta } from "../../lib/seo";
 
@@ -16,7 +16,11 @@ export default function Contact() {
   const hours = FACTS.hours.goldOffice.value;
   return (
     <PageFrame>
-      <PageHero h1={CONTACT.h1} intro={CONTACT.intro} action={CONTACT.primaryAction} />
+      <InfoHero eyebrow="Contact" h1={CONTACT.h1} intro={CONTACT.intro} action={CONTACT.primaryAction}>
+        <a href={`mailto:${FACTS.email.value}`} className="focus-visible:ring-ring/50 inline-flex min-h-11 items-center text-sm font-medium hover:underline focus-visible:ring-[3px] focus-visible:outline-hidden">
+          {FACTS.email.value}
+        </a>
+      </InfoHero>
       <PageBody className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="flex flex-col gap-10">
           <section aria-labelledby="reach-us">
@@ -65,7 +69,7 @@ export default function Contact() {
               <caption className="sr-only">Opening hours, {hours.label}</caption>
               <tbody>
                 {hours.rows.map((row) => (
-                  <tr key={row.days} className="border-b last:border-b-0">
+                  <tr key={row.days} className="border-hairline border-b last:border-b-0">
                     <th scope="row" className="py-2 pr-4 text-left font-medium">
                       {row.days}
                     </th>
@@ -76,32 +80,18 @@ export default function Contact() {
             </table>
             {hours.note && <p className="text-muted-foreground mt-2 text-xs">{hours.note}</p>}
           </section>
-          <section aria-labelledby="branches">
-            <h2 id="branches" className="text-2xl">
-              Our branches
-            </h2>
-            <ul className="mt-4 space-y-2">
-              {FACTS.branches.value.map((b) => (
-                <li key={b.slug}>
-                  <Link to={b.path} className={link}>
-                    {b.name}
-                  </Link>
-                  <span className="text-muted-foreground block text-sm">{b.address.join(", ")}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
           <p className="text-muted-foreground text-sm">
             {FACTS.company.value.legalName}. Company number <span className="tabular-nums">{FACTS.company.value.companyNumber}</span>. LEI <span className="tabular-nums">{FACTS.company.value.lei}</span>.
           </p>
         </div>
-        <section id="message" aria-labelledby="form-heading" className="scroll-mt-6">
+        <section id="message" aria-labelledby="form-heading" className="bg-panel border-hairline h-fit scroll-mt-6 rounded-2xl border p-5 sm:p-6">
           <h2 id="form-heading" className="mb-4 text-2xl">
             {CONTACT.formHeading}
           </h2>
           <ContactForm content={CONTACT} />
         </section>
       </PageBody>
+      <LocationCards heading="Our branches" phone={phone} hours={hours} locations={FACTS.branches.value.map((b) => ({ name: b.name, address: b.address, to: b.path, directionsUrl: mapUrl(b.address) }))} />
     </PageFrame>
   );
 }

@@ -1,0 +1,70 @@
+/*
+ * Sell estimator only. Local tokens and keyframes for the estimator (the shared theme in app.css is not edited).
+ * Metal colours for the split bar and key; each keeps 3:1 against the panel in light and in night.
+ */
+.sell-tool {
+  --metal-gold: var(--gold);
+  --metal-silver: light-dark(#7d838c, #b4b9c2);
+  --metal-platinum: light-dark(#52719a, #8fb0d9);
+  --metal-palladium: light-dark(#7a6590, #b9a3d0);
+  --gain: light-dark(#1b7a45, #6fcf97);
+  --loss: light-dark(#b3382a, #f08a7c);
+}
+
+/* A line "prints" in: the receipt paper is revealed from the top. Only the newly added line carries this class. */
+@keyframes sell-print {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(-4px);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+    transform: none;
+  }
+}
+.sell-print {
+  animation: sell-print 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* The pass drops in under the statement. */
+@keyframes sell-pass {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sell-pass {
+  animation: sell-pass 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* The sliding pill of the segmented control: placed by percentage, with a spring on the move. */
+.sell-pill {
+  transition: left 420ms cubic-bezier(0.34, 1.45, 0.5, 1);
+}
+
+/* Weight slider: gold accent; the bubble rides above the thumb. */
+.sell-range {
+  accent-color: var(--gold);
+  height: 2.75rem;
+  width: 100%;
+  cursor: pointer;
+}
+.sell-range:focus-visible {
+  outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
+  outline-offset: 2px;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sell-print,
+  .sell-pass {
+    animation: none;
+  }
+  .sell-pill {
+    transition: none;
+  }
+}

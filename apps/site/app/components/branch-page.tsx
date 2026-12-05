@@ -1,6 +1,8 @@
 import { FACTS, mapUrl, type HoursTable } from "../config/facts";
 import type { BranchPageContent } from "../content/types";
-import { PageBody, PageFrame, PageHero } from "./page-parts";
+import { LocationCards } from "./blocks/location-cards";
+import { InfoHero } from "./info-page";
+import { PageBody, PageFrame } from "./page-parts";
 
 function Hours({ table }: { table: HoursTable }) {
   return (
@@ -10,7 +12,7 @@ function Hours({ table }: { table: HoursTable }) {
         <caption className="sr-only">Opening hours, {table.label}</caption>
         <tbody>
           {table.rows.map((row) => (
-            <tr key={row.days} className="border-b last:border-b-0">
+            <tr key={row.days} className="border-hairline border-b last:border-b-0">
               <th scope="row" className="py-2 pr-4 text-left font-medium">
                 {row.days}
               </th>
@@ -33,7 +35,7 @@ export function BranchPage({ page }: { page: BranchPageContent }) {
   const whatsapp = FACTS.whatsapp.value;
   return (
     <PageFrame>
-      <PageHero h1={page.h1} intro={page.intro} action={page.primaryAction} />
+      <InfoHero eyebrow="Branch" h1={page.h1} intro={page.intro} action={page.primaryAction} />
       <PageBody className="grid gap-10 md:grid-cols-2">
         <section aria-labelledby="branch-contact">
           <h2 id="branch-contact" className="text-2xl">
@@ -65,6 +67,12 @@ export function BranchPage({ page }: { page: BranchPageContent }) {
           <Hours table={page.hours.vaults} />
         </div>
       </PageBody>
+      <LocationCards
+        heading="Our other branches"
+        phone={phone}
+        hours={page.hours.goldOffice}
+        locations={FACTS.branches.value.filter((b) => b.path !== page.path).map((b) => ({ name: b.name, address: b.address, to: b.path, directionsUrl: mapUrl(b.address) }))}
+      />
     </PageFrame>
   );
 }
