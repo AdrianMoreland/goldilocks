@@ -1,0 +1,47 @@
+{
+  "boundaries": {
+    "groups": {
+      "api": ["apps/api"],
+      "web": ["apps/web"],
+      "site": ["apps/site"],
+      "shared-types": ["packages/shared-types"],
+      "ui": ["packages/ui"]
+    },
+    "rules": [
+      {
+        "kind": "allow-only",
+        "from": "shared-types",
+        "to": [],
+        "reason": "Shared types are the base layer every app builds on, so they import nothing else from the workspace."
+      },
+      {
+        "kind": "allow-only",
+        "from": "ui",
+        "to": ["shared-types"],
+        "reason": "The component library is shared by web and site and knows nothing about either app or the API."
+      },
+      {
+        "kind": "allow-only",
+        "from": "api",
+        "to": ["shared-types"],
+        "reason": "The API shares only types with the frontends; it never imports frontend code."
+      },
+      {
+        "kind": "forbid",
+        "from": "web",
+        "to": ["api", "site"],
+        "reason": "The web app reaches the API over HTTP and does not share code with the public site."
+      },
+      {
+        "kind": "forbid",
+        "from": "site",
+        "to": ["api", "web"],
+        "reason": "The public site reaches the API over HTTP and does not share code with the web app."
+      },
+      {
+        "kind": "public-api",
+        "reason": "Packages are used through their index file so their internals can change."
+      }
+    ]
+  }
+}
