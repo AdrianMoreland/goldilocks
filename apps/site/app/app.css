@@ -8,41 +8,47 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * The public site theme: day (ivory) and night (the store design), both with vault gold as the accent.
+ * The public site theme (reskin, slice 1). Light ground: white page, warm off-white panels, warm ink, hairline
+ * rules and one Merrion gold accent. Night keeps the same roles on a warm near-black.
  * Role names follow the shadcn convention so packages/ui works unchanged; the staff app keeps its own theme.
+ * Extra roles for the reskinned blocks: --panel (quiet band behind a section), --gold-soft (tint behind a gold
+ * highlight), --hairline (1px rules). Text on --gold-soft or --panel uses --gold-text or --foreground.
  * Every text pairing below meets WCAG AA (4.5:1) on the surfaces it is used on.
  */
 :root {
   color-scheme: light;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 
-  --background: #faf7f2;
-  --foreground: #141210;
+  --background: #ffffff;
+  --foreground: #17140f;
   --card: #ffffff;
-  --card-foreground: #141210;
+  --card-foreground: #17140f;
   --popover: #ffffff;
-  --popover-foreground: #141210;
-  --primary: #b8893f;
-  --primary-foreground: #141210;
-  --secondary: #f1ebdd;
-  --secondary-foreground: #141210;
-  --muted: #f1ebdd;
-  --muted-foreground: #6b6358;
-  --accent: #ece4d4;
-  --accent-foreground: #141210;
+  --popover-foreground: #17140f;
+  --primary: #9c7a2b;
+  --primary-foreground: #17140f;
+  --secondary: #f7f5f1;
+  --secondary-foreground: #17140f;
+  --muted: #f7f5f1;
+  --muted-foreground: #6e675d;
+  --accent: #f5edda;
+  --accent-foreground: #17140f;
   --destructive: #a63d2f;
-  --border: #e4dccd;
-  --input: #e4dccd;
-  --ring: #b8893f;
+  --border: #e7e2d9;
+  --input: #d9d3c7;
+  --ring: #9c7a2b;
 
-  /* Bands drawn in the inverse colours: the price ticker and the page hero. */
-  --inverse: #141210;
-  --inverse-foreground: #faf7f2;
-  --inverse-muted: #c9c0b0;
+  /* Bands drawn in the inverse colours: the price ticker, the notice strip and dark panels. */
+  --inverse: #17140f;
+  --inverse-foreground: #f7f5f1;
+  --inverse-muted: #bdb6a9;
 
-  --gold: #b8893f;
-  --gold-text: #8f6a2e;
-  --price-text: #8f6a2e;
+  --panel: #f7f5f1;
+  --gold-soft: #f5edda;
+  --hairline: #e7e2d9;
+  --gold: #9c7a2b;
+  --gold-text: #7d6020;
+  --price-text: #7d6020;
   --warning: #fff4e0;
   --warning-text: #6b3f06;
 }
@@ -50,32 +56,35 @@
 .dark {
   color-scheme: dark;
 
-  --background: #0c0c0e;
-  --foreground: #f4f2ee;
-  --card: #18171c;
-  --card-foreground: #f4f2ee;
-  --popover: #18171c;
-  --popover-foreground: #f4f2ee;
-  --primary: #b8893f;
-  --primary-foreground: #141210;
-  --secondary: #222126;
-  --secondary-foreground: #f4f2ee;
-  --muted: #222126;
-  --muted-foreground: #a8a29e;
-  --accent: #2a292f;
-  --accent-foreground: #f4f2ee;
+  --background: #100e0b;
+  --foreground: #f4f1ea;
+  --card: #17140f;
+  --card-foreground: #f4f1ea;
+  --popover: #1c1913;
+  --popover-foreground: #f4f1ea;
+  --primary: #d9b866;
+  --primary-foreground: #17140f;
+  --secondary: #1c1913;
+  --secondary-foreground: #f4f1ea;
+  --muted: #1c1913;
+  --muted-foreground: #a8a095;
+  --accent: #2a2214;
+  --accent-foreground: #f4f1ea;
   --destructive: #ef8a7a;
-  --border: #2c2b31;
-  --input: #34333a;
-  --ring: #d4a851;
+  --border: #2b2720;
+  --input: #3a352b;
+  --ring: #d9b866;
 
-  --inverse: #e4e2dd;
-  --inverse-foreground: #0c0c0e;
-  --inverse-muted: #52504a;
+  --inverse: #e9e5db;
+  --inverse-foreground: #17140f;
+  --inverse-muted: #5a5347;
 
-  --gold: #b8893f;
-  --gold-text: #d4a851;
-  --price-text: #d4a851;
+  --panel: #17140f;
+  --gold-soft: #2a2214;
+  --hairline: #2b2720;
+  --gold: #d9b866;
+  --gold-text: #d9b866;
+  --price-text: #d9b866;
   --warning: #2a2111;
   --warning-text: #f0c987;
 }
@@ -110,6 +119,9 @@
   --color-inverse: var(--inverse);
   --color-inverse-foreground: var(--inverse-foreground);
   --color-inverse-muted: var(--inverse-muted);
+  --color-panel: var(--panel);
+  --color-gold-soft: var(--gold-soft);
+  --color-hairline: var(--hairline);
   --color-gold: var(--gold);
   --color-gold-text: var(--gold-text);
   --color-price-text: var(--price-text);
@@ -124,10 +136,9 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
-  /* Playfair Display for h1 to h3 and the wordmark; Inter for body text and every figure. */
+  /* Playfair Display for h1, h2, the wordmark and big figures (.font-heading); Inter for everything else, h3 included. */
   h1,
   h2,
-  h3,
   .font-heading {
     font-family: var(--font-heading);
     font-weight: 600;
@@ -139,6 +150,10 @@
   [data-figure] {
     font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
+  }
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
   summary::-webkit-details-marker {
     display: none;
@@ -194,6 +209,39 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .cart-pop {
+    animation: none;
+  }
+}
+
+/* Newsletter success: the confirmation fades in and its tick draws itself. Off for reduced motion. */
+@keyframes success-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tick-draw {
+  from {
+    stroke-dashoffset: 12;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.newsletter-success {
+  animation: success-in 300ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.newsletter-success .tick {
+  stroke-dasharray: 12;
+  animation: tick-draw 400ms 150ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .newsletter-success,
+  .newsletter-success .tick {
     animation: none;
   }
 }

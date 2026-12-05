@@ -6,11 +6,11 @@ import { useTheme } from "../lib/theme";
 const icon = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
 
 /** Day and night. Pressed means night; the icon follows the class on <html>, so it is right before hydration too. */
-export function ThemeToggle() {
+export function ThemeToggle({ className = "" }: { className?: string }) {
   const [theme, setTheme] = useTheme();
   const dark = theme === "dark";
   return (
-    <Button type="button" variant="ghost" size="icon" className="size-8" aria-label={en.header.darkTheme} aria-pressed={dark} onClick={() => setTheme(dark ? "light" : "dark")}>
+    <Button type="button" variant="ghost" size="icon" className={`size-11 sm:size-9 ${className}`} aria-label={en.header.darkTheme} aria-pressed={dark} onClick={() => setTheme(dark ? "light" : "dark")}>
       {/* Moon in day (switch to night), sun in night (switch to day). */}
       <svg {...icon} className="dark:hidden">
         <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />

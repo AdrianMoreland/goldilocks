@@ -3,12 +3,17 @@ import type { HubCard, PageContent } from "./types";
 
 export interface HomeContent extends PageContent {
   pricesHeading: string;
+  /** The three doors under the hero: Buy, Sell, Store. */
+  entryCards: readonly HubCard[];
   routes: readonly HubCard[];
+  howItWorks: { heading: string; steps: readonly { title: string; text: string }[]; link: { label: string; to: string } };
+  newsletter: { heading: string; text: string; successText: string };
   metalRoutes: readonly HubCard[];
   trustHeading: string;
   /** Each line is a fact published on merriongold.ie (see FACTS for the shared ones). */
   trust: readonly { title: string; text: string }[];
-  reviews: { text: string; links: readonly { label: string; href: string }[] };
+  /** `count` and `asOf` are the figures in `text`; there is no published score, star split or review text. */
+  reviews: { heading: string; source: string; count: number; asOf: string; text: string; links: readonly { label: string; href: string }[] };
   contactHeading: string;
 }
 
@@ -24,6 +29,25 @@ export const HOME: HomeContent = {
   primaryAction: { label: "Shop now", to: "/buy/" },
   lastReviewed: "2026-12-04",
   pricesHeading: "Live prices",
+  entryCards: [
+    { title: "Buy", text: "Gold, silver, platinum and palladium bars and coins, ready to collect when in stock.", to: "/buy/" },
+    { title: "Sell", text: "Bring your items to us for testing and verification. We agree a live price on the spot and pay you by bank transfer.", to: "/sell-gold/" },
+    { title: "Store", text: "Store what you buy in your own safe deposit box at the Dublin vault, from less than €5 per week.", to: "/safe-deposit-box/" },
+  ],
+  howItWorks: {
+    heading: "How buying works",
+    steps: [
+      { title: "Pick your products", text: "Add bars and coins to your cart. Each product shows whether it is in stock." },
+      { title: "Send an order request", text: "We send you a confirmed quote. Your price is locked when your funds land with us." },
+      { title: "Collect from a branch", text: "Collection only, with photo ID. Items in stock can be collected immediately." },
+    ],
+    link: { label: "Read how to buy", to: "/how-to-buy/" },
+  },
+  newsletter: {
+    heading: "Sign up to our newsletter",
+    text: "Market updates and news from Merrion Gold by email.",
+    successText: "Your email app should have opened with your sign-up request. Send it and we will add you to the list.",
+  },
   routes: [
     { title: "Sell gold or silver", text: "Bring your items to us for testing and verification. We agree a live price on the spot and pay you by bank transfer.", to: "/sell-gold/" },
     { title: "Safe deposit boxes", text: "Store what you buy in your own safe deposit box at the Dublin vault, from less than €5 per week.", to: "/safe-deposit-box/" },
@@ -44,6 +68,10 @@ export const HOME: HomeContent = {
     { title: "Pay your way", text: `${FACTS.paymentWhenBuying.value.join(", ")}.` },
   ],
   reviews: {
+    heading: "What customers say",
+    source: "Trustpilot",
+    count: 428,
+    asOf: "December 2026",
     text: "Rated by 428 customers on Trustpilot (December 2026).",
     links: [
       { label: "Read the reviews", href: "https://www.trustpilot.com/review/merriongold.ie" },

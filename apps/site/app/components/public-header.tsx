@@ -21,7 +21,8 @@ export interface NavItem {
   children?: readonly NavChild[];
 }
 
-// Six top items, two levels. Branch links come from the facts file so a branch is named once.
+// Header groups, two levels at most: Buy, Sell, Storage, Learn and Company, plus Prices. Branch links come from the
+// facts file so a branch is named once. Every route the old header linked to is still reachable from here.
 export const NAV_ITEMS: readonly NavItem[] = [
   {
     to: "/buy/",
@@ -34,8 +35,14 @@ export const NAV_ITEMS: readonly NavItem[] = [
       { to: "/buy/copper/", label: "Copper" },
     ],
   },
-  { to: "/sell-gold/", label: "Sell" },
-  { to: "/prices/", label: "Prices" },
+  {
+    to: "/sell-gold/",
+    label: "Sell",
+    children: [
+      { to: "/sell-gold/", label: "Sell gold or silver" },
+      { to: "/prices/", label: "Live prices" },
+    ],
+  },
   { to: "/safe-deposit-box/", label: "Storage" },
   {
     to: "/faq/",
@@ -49,23 +56,32 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
   {
     to: "/locations/",
-    label: "Branches",
-    children: FACTS.branches.value.map((b) => ({ to: b.path, label: b.name })),
+    label: "Company",
+    children: [
+      { to: "/locations/", label: "All branches" },
+      ...FACTS.branches.value.map((b) => ({ to: b.path, label: b.name })),
+      { to: "/about/", label: "About" },
+      { to: "/contact/", label: "Contact" },
+    ],
   },
 ];
 
 export function Logo() {
   return (
-    <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${COMPANY.name}, home`}>
+    <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2.5" aria-label={`${COMPANY.name}, home`}>
       <BrandMark size={32} />
       <span className="font-heading text-[0.95rem] font-semibold tracking-[0.2em] whitespace-nowrap sm:text-[1.2rem] sm:tracking-[0.24em]">MERRION GOLD</span>
     </Link>
   );
 }
 
-const linkClass = ({ isActive }: { isActive: boolean }) => `text-[0.9375rem] font-medium hover:text-gold-text ${isActive ? "text-gold-text" : ""}`;
+/** Header link style: quiet ink, gold on hover and on the current page. */
+const linkClass = ({ isActive }: { isActive: boolean }) => `text-[0.9375rem] font-medium hover:text-gold-text ${isActive ? "text-gold-text" : "text-foreground/85"}`;
 
-/** A top item with a second level: the label is a link; the chevron button opens the list (Escape or a click outside closes it). */
+/**
+ * A top item with a second level (navbar-12 pattern): the label is a link; the chevron button, a hover or the
+ * keyboard opens a rounded panel of links. Escape, a click outside or moving focus away closes it.
+ */
 function NavGroup({ item }: { item: NavItem }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -81,20 +97,20 @@ function NavGroup({ item }: { item: NavItem }) {
     };
   }, [open]);
   return (
-    <div ref={ref} className="relative flex items-center gap-0.5" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div ref={ref} className="relative flex items-center gap-0.5" onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)} onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <NavLink to={item.to} className={linkClass}>
         {item.label}
       </NavLink>
-      <button type="button" aria-expanded={open} aria-label={`${item.label}: more`} onClick={() => setOpen((o) => !o)} className="hover:text-gold-text focus-visible:ring-ring/50 flex size-6 items-center justify-center rounded-sm focus-visible:ring-[3px] focus-visible:outline-hidden">
+      <button type="button" aria-expanded={open} aria-label={`${item.label}: more`} onClick={() => setOpen((o) => !o)} className="hover:text-gold-text focus-visible:ring-ring/50 flex size-7 items-center justify-center rounded-md focus-visible:ring-[3px] focus-visible:outline-hidden">
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={open ? "rotate-180" : ""}>
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
       {open && (
-        <ul className="bg-popover text-popover-foreground absolute top-full left-0 z-50 mt-2 min-w-52 rounded-md border py-1 shadow-lg">
+        <ul className="bg-popover text-popover-foreground border-hairline absolute top-full left-0 z-50 min-w-56 rounded-xl border p-1.5 shadow-xl shadow-black/5">
           {item.children!.map((child) => (
             <li key={child.to}>
-              <NavLink to={child.to} onClick={() => setOpen(false)} className={(a) => `${linkClass(a)} hover:bg-accent block px-4 py-2`}>
+              <NavLink to={child.to} onClick={() => setOpen(false)} className={(a) => `${linkClass(a)} hover:bg-accent block rounded-lg px-3 py-2`}>
                 {child.label}
               </NavLink>
             </li>
@@ -153,64 +169,75 @@ export interface PublicHeaderProps {
   cartCount?: number;
 }
 
-/** The site header: logo, the six sections, the phone number and the cart. Collapses into a sheet on a phone. */
+/**
+ * The site header (navbar-12 pattern): logo, grouped dropdowns, the phone number, the day/night switch and one
+ * primary button (the cart). Collapses into a sheet on a phone, with each group as an expandable list.
+ */
 export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
   const drawer = useCartDrawer();
   const headerRef = useRef<HTMLElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <>
-    <header ref={headerRef} className="bg-background flex items-center gap-3 border-b px-4 py-4 sm:gap-6 sm:px-6 lg:px-8 print:hidden">
+    <header ref={headerRef} className="bg-background border-hairline flex items-center gap-3 border-b px-4 py-3 sm:gap-6 sm:px-6 lg:px-8 print:hidden">
       <Logo />
-      <nav aria-label="Main" className="hidden items-center gap-6 md:flex">
-        {NAV_ITEMS.map((item) => (item.children ? <NavGroup key={item.to} item={item} /> : <NavLink key={item.to} to={item.to} className={linkClass}>{item.label}</NavLink>))}
+      <nav aria-label="Main" className="ml-4 hidden items-center gap-6 lg:flex">
+        {NAV_ITEMS.map((item) => (item.children ? <NavGroup key={item.label} item={item} /> : <NavLink key={item.to} to={item.to} className={linkClass}>{item.label}</NavLink>))}
       </nav>
-      <div className="ml-auto flex items-center gap-2 sm:gap-4">
-        <a href={`tel:${COMPANY.phone.tel}`} className="text-foreground hidden text-sm font-medium tabular-nums hover:underline lg:inline">
+      <div className="ml-auto flex items-center gap-1 sm:gap-3">
+        <a href={`tel:${COMPANY.phone.tel}`} className="text-foreground hidden text-sm font-medium tabular-nums hover:underline xl:inline">
           {COMPANY.phone.display}
         </a>
-        <a href={COMPANY.whatsapp.href} className="text-foreground hidden text-sm hover:underline xl:inline">
+        <a href={COMPANY.whatsapp.href} className="text-foreground hidden text-sm hover:underline 2xl:inline">
           {en.header.whatsapp}
         </a>
-        <ThemeToggle />
-        <Button type="button" size="sm" className="relative" aria-label={en.header.cartLabel(cartCount)} aria-haspopup="dialog" onClick={drawer.show}>
+        <ThemeToggle className="hidden sm:inline-flex" />
+        <Button type="button" className="relative h-11 rounded-full px-5 sm:h-10" aria-label={en.header.cartLabel(cartCount)} aria-haspopup="dialog" onClick={drawer.show}>
           <CartIcon />
           <span className="hidden sm:inline">{en.header.cartShort}</span>
           {/* The count bubble: hidden while the cart is empty; it pops each time the count changes. */}
           <CartCount count={cartCount} />
         </Button>
-        <Sheet>
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
-            <Button type="button" variant="outline" size="sm" className="md:hidden" aria-label={en.header.openMenu}>
+            <Button type="button" variant="outline" className="h-11 rounded-full px-4 sm:h-10 lg:hidden" aria-label={en.header.openMenu}>
               {en.header.menu}
             </Button>
           </SheetTrigger>
-          <SheetContent side="right">
+          <SheetContent side="right" className="w-[min(22rem,100vw)] sm:max-w-sm">
             <SheetHeader>
               <SheetTitle>{en.header.menu}</SheetTitle>
             </SheetHeader>
-            <nav aria-label="Mobile" className="flex flex-col gap-4 overflow-y-auto px-4 pb-6">
-              {NAV_ITEMS.map((item) => (
-                <div key={item.to} className="flex flex-col gap-2">
-                  <NavLink to={item.to} className={({ isActive }) => `${linkClass({ isActive })} text-base`}>
-                    {item.label}
-                  </NavLink>
-                  {item.children && (
-                    <ul className="border-border ml-1 flex flex-col gap-2 border-l pl-4">
+            <nav aria-label="Mobile" className="flex flex-col overflow-y-auto px-4 pb-6">
+              {NAV_ITEMS.map((item) =>
+                item.children ? (
+                  <details key={item.label} className="border-hairline group border-b">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-base font-medium">
+                      {item.label}
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-open:rotate-180">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </summary>
+                    <ul className="flex flex-col pb-2">
                       {item.children.map((child) => (
                         <li key={child.to}>
-                          <NavLink to={child.to} className={linkClass}>
+                          <NavLink to={child.to} onClick={() => setMenuOpen(false)} className={(a) => `${linkClass(a)} flex min-h-11 items-center pl-3`}>
                             {child.label}
                           </NavLink>
                         </li>
                       ))}
                     </ul>
-                  )}
-                </div>
-              ))}
-              <a href={`tel:${COMPANY.phone.tel}`} className="text-sm font-medium tabular-nums">
+                  </details>
+                ) : (
+                  <NavLink key={item.to} to={item.to} onClick={() => setMenuOpen(false)} className={(a) => `${linkClass(a)} border-hairline flex min-h-12 items-center border-b text-base`}>
+                    {item.label}
+                  </NavLink>
+                ),
+              )}
+              <a href={`tel:${COMPANY.phone.tel}`} className="mt-4 flex min-h-11 items-center text-sm font-medium tabular-nums">
                 {COMPANY.phone.display}
               </a>
-              <a href={COMPANY.whatsapp.href} className="text-sm">
+              <a href={COMPANY.whatsapp.href} className="flex min-h-11 items-center text-sm">
                 {en.header.whatsapp} {COMPANY.whatsapp.display}
               </a>
             </nav>
