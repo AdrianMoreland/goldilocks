@@ -6,6 +6,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { BRANCHES, getBranch, type BranchCode } from "../config/company";
 import { PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
+import { shop } from "../i18n/shop";
+import { productPath } from "../lib/product-path";
 import { stockLabel } from "../lib/availability";
 import { cartItemCount, markAdded, priceCart, useCart, useCartBranch, useCartDrawer, useLastAdded } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
@@ -107,58 +109,91 @@ export function CartDrawer() {
               </div>
               {!branch && <p className="text-muted-foreground mt-2 text-xs">{en.drawer.decideLater}</p>}
             </div>
-            <ul className="flex-1 divide-y overflow-y-auto" aria-label={en.drawer.title}>
-              {priced.lines.map(({ line, product, unitPrice, lineTotal }) => {
-                const chip = chosen ? readyChip(lineReady(line.productId), chosen.shortName) : null;
-                const alt = swapFor(product, branch, catalog.products);
-                const fresh = lastAdded === line.productId;
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {(() => {
+                const fresh = priced.lines.find((l) => l.line.productId === lastAdded);
+                const rest = priced.lines.filter((l) => l !== fresh);
+                const renderLine = ({ line, product, unitPrice, lineTotal }: (typeof priced.lines)[number], highlighted: boolean) => {
+                  const chip = chosen ? readyChip(lineReady(line.productId), chosen.shortName) : null;
+                  const alt = swapFor(product, branch, catalog.products);
+                  return (
+                    <li key={line.productId} className={highlighted ? "border-gold bg-gold-soft/70 rounded-2xl border p-3 just-added" : "border-hairline border-b py-4 first:pt-0 last:border-b-0"}>
+                      <div className="flex gap-3">
+                        <ProductImage src={product?.imageUrl} alt="" className="bg-gold-soft/60 size-16 shrink-0 rounded-xl p-1.5" />
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              {product && <p className="text-muted-foreground text-[0.6875rem] font-semibold tracking-widest uppercase">{shop.cart.category(en.filters.metals[product.metal], en.product.typeTag[product.type])}</p>}
+                              <p className="text-sm leading-snug font-semibold">
+                                {product ? (
+                                  <Link to={productPath(product)} onClick={() => drawer.setOpen(false)} className="hover:text-gold-text rounded-sm">
+                                    {line.name}
+                                  </Link>
+                                ) : (
+                                  line.name
+                                )}
+                              </p>
+                            </div>
+                            <p className="text-sm font-semibold tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</p>
+                          </div>
+                          {chip ? (
+                            <p className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
+                              <span className={`inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 font-semibold ${chip.ok ? "bg-secondary" : "bg-warning text-warning-text"}`}>
+                                <span aria-hidden="true" className={`size-1.5 rounded-full ${chip.ok ? "bg-emerald-500" : "bg-current"}`} />
+                                {chip.text}
+                              </span>
+                              {unitPrice !== null && line.quantity > 1 && <span className="text-muted-foreground">{en.drawer.each(formatEuro(unitPrice))}</span>}
+                            </p>
+                          ) : (
+                            <p className="text-muted-foreground text-xs tabular-nums">
+                              {product ? stockLabel(product) : en.cart.unavailableLine}
+                              {unitPrice !== null && ` · ${en.drawer.each(formatEuro(unitPrice))}`}
+                            </p>
+                          )}
+                          <div className="mt-1 flex items-center justify-between gap-3">
+                            <QuantityStepper size="sm" value={line.quantity} min={0} onChange={(q) => (q === 0 ? cart.remove(line.productId) : cart.setQuantity(line.productId, q))} label={en.product.quantityOf(line.name)} />
+                            <button type="button" className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 min-h-11 rounded-sm px-1 text-xs underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" aria-label={en.cart.remove(line.name)} onClick={() => cart.remove(line.productId)}>
+                              {en.cart.removeButton}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      {alt && chosen && (
+                        <button type="button" onClick={() => swap(line.productId, alt.product, line.quantity)} aria-label={en.drawer.swapLabel(line.name, alt.product.name)} className="text-gold-text focus-visible:ring-ring/50 mt-2 w-fit rounded-sm text-left text-xs underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden">
+                          {en.drawer.swap(alt.product.name, chosen.shortName, alt.delta < 0 ? en.drawer.less(formatEuro(-alt.delta * line.quantity)) : alt.delta > 0 ? en.drawer.more(formatEuro(alt.delta * line.quantity)) : en.drawer.same)}
+                        </button>
+                      )}
+                    </li>
+                  );
+                };
                 return (
-                <li key={line.productId} className={`flex gap-3 px-5 py-4 ${fresh ? "just-added" : ""}`}>
-                  <ProductImage src={product?.imageUrl} alt="" className="bg-muted/50 size-[4.5rem] shrink-0 rounded-md p-1.5" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-sm leading-snug font-semibold">{line.name}</p>
-                      <p className="text-sm font-bold tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</p>
-                    </div>
-                    {fresh && <p className="text-gold-text -mt-1 text-xs font-semibold">{en.drawer.justAdded}</p>}
-                    {chip ? (
-                      <p className="flex flex-wrap items-center gap-x-2 text-xs tabular-nums">
-                        <span className={`inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 font-semibold ${chip.ok ? "bg-secondary" : "bg-warning text-warning-text"}`}>
-                          <span aria-hidden="true" className={`size-1.5 rounded-full ${chip.ok ? "bg-emerald-500" : "bg-current"}`} />
-                          {chip.text}
-                        </span>
-                        {unitPrice !== null && line.quantity > 1 && <span className="text-muted-foreground">{en.drawer.each(formatEuro(unitPrice))}</span>}
-                      </p>
-                    ) : (
-                      <p className="text-muted-foreground text-xs tabular-nums">
-                        {product ? stockLabel(product) : en.cart.unavailableLine}
-                        {unitPrice !== null && ` · ${en.drawer.each(formatEuro(unitPrice))}`}
-                      </p>
+                  <>
+                    {fresh && (
+                      <section aria-label={shop.cart.justAdded}>
+                        <p className="mb-2 flex items-center gap-2 text-xs">
+                          <span className="bg-gold-soft text-gold-text rounded-full px-2 py-0.5 font-semibold">✓ {shop.cart.justAdded}</span>
+                        </p>
+                        <ul>{renderLine(fresh, true)}</ul>
+                      </section>
                     )}
-                    <div className="flex items-center justify-between gap-3">
-                      <QuantityStepper size="sm" value={line.quantity} onChange={(q) => cart.setQuantity(line.productId, q)} label={en.product.quantityOf(line.name)} />
-                      <button type="button" className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 rounded-sm text-xs underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" aria-label={en.cart.remove(line.name)} onClick={() => cart.remove(line.productId)}>
-                        {en.cart.removeButton}
-                      </button>
-                    </div>
-                    {alt && chosen && (
-                      <button type="button" onClick={() => swap(line.productId, alt.product, line.quantity)} aria-label={en.drawer.swapLabel(line.name, alt.product.name)} className="text-gold-text focus-visible:ring-ring/50 w-fit rounded-sm text-left text-xs underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden">
-                        {en.drawer.swap(alt.product.name, chosen.shortName, alt.delta < 0 ? en.drawer.less(formatEuro(-alt.delta * line.quantity)) : alt.delta > 0 ? en.drawer.more(formatEuro(alt.delta * line.quantity)) : en.drawer.same)}
-                      </button>
+                    {rest.length > 0 && (
+                      <section aria-label={en.drawer.title} className={fresh ? "mt-5" : ""}>
+                        {fresh && <p className="text-muted-foreground mb-2 text-[0.6875rem] font-semibold tracking-widest uppercase">{shop.cart.alsoIn(rest.length)}</p>}
+                        <ul>{rest.map((l) => renderLine(l, false))}</ul>
+                      </section>
                     )}
-                  </div>
-                </li>
+                  </>
                 );
-              })}
-            </ul>
+              })()}
+            </div>
 
-            <div className="bg-card flex flex-col gap-4 border-t px-5 pt-4 pb-5">
+            <div className="bg-secondary/60 flex flex-col gap-3 border-t px-5 pt-4 pb-5">
               <div className="flex items-baseline justify-between gap-4">
-                <p className="text-sm font-medium">{en.cart.total}</p>
+                <p className="text-muted-foreground text-sm">{en.cart.total}</p>
                 <p className="text-price-text text-2xl font-bold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</p>
               </div>
               {readiness?.readyBy && chosen && <p className="-mt-2 text-sm">{en.drawer.everythingAt(chosen.shortName, formatShortDate(readiness.readyBy))}</p>}
-              <p className="bg-warning text-warning-text rounded-md border border-current/20 px-3 py-2 text-xs leading-relaxed">
+              <p className="text-muted-foreground text-xs leading-relaxed">
                 {PRICE_NOTICE} {en.drawer.notice}
               </p>
               {blocked && (
@@ -166,16 +201,23 @@ export function CartDrawer() {
                   {catalog.state === "stale" ? en.cart.stale : en.cart.lineUnavailable}
                 </p>
               )}
-              <Button asChild={!blocked} size="lg" className="w-full" disabled={blocked}>
-                {blocked ? (
-                  <span>{en.drawer.continue}</span>
-                ) : (
-                  <Link to="/checkout" onClick={() => drawer.setOpen(false)}>
-                    {en.drawer.continue}
+              <div className="grid grid-cols-[auto_1fr] gap-3">
+                <Button asChild variant="outline" size="lg" className="rounded-lg">
+                  <Link to="/cart" onClick={() => drawer.setOpen(false)}>
+                    {shop.cart.viewCart}
                   </Link>
-                )}
-              </Button>
-              <button type="button" className="focus-visible:ring-ring/50 mx-auto rounded-sm text-sm underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => drawer.setOpen(false)}>
+                </Button>
+                <Button asChild={!blocked} size="lg" className="rounded-lg" disabled={blocked}>
+                  {blocked ? (
+                    <span>{en.drawer.continue}</span>
+                  ) : (
+                    <Link to="/checkout" onClick={() => drawer.setOpen(false)}>
+                      {en.drawer.continue} <span aria-hidden="true">→</span>
+                    </Link>
+                  )}
+                </Button>
+              </div>
+              <button type="button" className="focus-visible:ring-ring/50 mx-auto min-h-11 rounded-sm text-sm underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => drawer.setOpen(false)}>
                 {en.drawer.keepBrowsing}
               </button>
             </div>

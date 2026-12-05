@@ -10,6 +10,8 @@ import { StoreLayout } from "../components/store-layout";
 import { BRANCHES, getBranch } from "../config/company";
 import { PAYMENT_OPTIONS, PRICE_NOTICE, withCashFee } from "../config/order-notices";
 import { en } from "../i18n/en";
+import { shop } from "../i18n/shop";
+import { QuantityStepper } from "../components/quantity-stepper";
 import { priceCart, useCart, useCartBranch } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
 import { readinessForAll, soonestBranch, type BranchReadiness, type ReadyLine } from "../lib/collection";
@@ -79,7 +81,7 @@ function readyText(line: ReadyLine): string {
 function BranchOption({ option, checked, onSelect }: { option: BranchReadiness; checked: boolean; onSelect: () => void }) {
   const { branch, lines, readyBy } = option;
   return (
-    <label className={`has-[:focus-visible]:ring-ring/50 flex cursor-pointer gap-3 rounded-md border p-4 transition-colors has-[:focus-visible]:ring-[3px] ${checked ? "border-gold bg-secondary/60 ring-gold ring-1" : "hover:border-gold/60"}`}>
+    <label className={`has-[:focus-visible]:ring-ring/50 flex min-h-11 cursor-pointer gap-3 rounded-2xl border p-4 transition-colors has-[:focus-visible]:ring-[3px] ${checked ? "border-gold bg-gold-soft/60 ring-gold ring-1" : "hover:border-gold/60"}`}>
       <input type="radio" name="branch" value={branch.code} checked={checked} onChange={onSelect} className="mt-1 size-4 shrink-0 accent-[var(--gold)]" />
       <span className="flex min-w-0 flex-1 flex-col gap-2">
         <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -116,7 +118,7 @@ function Step({ step, index, state, summary, onEdit, headingRef, children }: Ste
   const id = `step-${step}`;
   if (state === "open") {
     return (
-      <section aria-labelledby={id} className="bg-card ring-gold/70 rounded-lg border p-5 ring-1 sm:p-6">
+      <section aria-labelledby={id} className="bg-card ring-gold/70 rounded-2xl border p-5 ring-1 sm:p-6">
         <div className="flex items-center gap-3">
           <span aria-hidden="true" className="border-gold text-gold-text flex size-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold">
             {index + 1}
@@ -131,7 +133,7 @@ function Step({ step, index, state, summary, onEdit, headingRef, children }: Ste
   }
   if (state === "done") {
     return (
-      <section aria-labelledby={id} className="bg-card flex items-center gap-3 rounded-lg border px-5 py-4">
+      <section aria-labelledby={id} className="bg-card flex items-center gap-3 rounded-2xl border px-5 py-4">
         <span aria-hidden="true" className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-full">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
             <path d="m5 12 5 5 9-10" />
@@ -343,7 +345,7 @@ export default function Checkout() {
                       const checked = (form.paymentMethod ?? "bank") === method;
                       const total = priced.total;
                       return (
-                        <label key={method} className={`has-[:focus-visible]:ring-ring/50 flex cursor-pointer flex-col gap-2 rounded-md border p-4 transition-colors has-[:focus-visible]:ring-[3px] ${checked ? "border-gold bg-secondary/60 ring-gold ring-1" : "hover:border-gold/60"}`}>
+                        <label key={method} className={`has-[:focus-visible]:ring-ring/50 flex cursor-pointer flex-col gap-2 rounded-2xl border p-4 transition-colors has-[:focus-visible]:ring-[3px] ${checked ? "border-gold bg-gold-soft/60 ring-gold ring-1" : "hover:border-gold/60"}`}>
                           <span className="flex items-center gap-2">
                             <input type="radio" name="paymentMethod" value={method} checked={checked} onChange={() => set("paymentMethod", method)} className="size-4 shrink-0 accent-[var(--gold)]" />
                             <span className="font-semibold">{copy.title}</span>
@@ -434,37 +436,71 @@ export default function Checkout() {
             </Step>
           </div>
 
-          <aside className="bg-card rounded-lg border p-5 lg:sticky lg:top-6" aria-labelledby="summary-title">
-            <h2 id="summary-title" className="text-muted-foreground font-sans text-xs font-semibold tracking-widest uppercase">
-              {en.checkout.summary}
-            </h2>
-            <ul className="mt-4 flex flex-col gap-3">
+          <aside className="bg-card overflow-hidden rounded-2xl border lg:sticky lg:top-6" aria-labelledby="summary-title">
+            <div className="flex items-baseline justify-between px-5 pt-5">
+              <h2 id="summary-title" className="font-sans text-base font-semibold tracking-normal">
+                {en.checkout.summary}
+              </h2>
+              <span className="text-muted-foreground text-xs tabular-nums">{shop.checkout.summaryItems(cart.count)}</span>
+            </div>
+            <ul className="mt-3 px-5">
               {priced.lines.map(({ line, product, lineTotal }) => (
-                <li key={line.productId} className="flex items-center gap-3 text-sm">
-                  <ProductImage src={product?.imageUrl} alt="" className="bg-muted/50 size-10 shrink-0 rounded-md p-1" />
-                  <span className="min-w-0 flex-1 leading-snug">
-                    {line.quantity} × {line.name}
-                  </span>
-                  <span className="font-medium tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</span>
+                <li key={line.productId} className="border-hairline flex gap-3 border-b py-3 last:border-b-0">
+                  <ProductImage src={product?.imageUrl} alt="" className="bg-gold-soft/60 size-14 shrink-0 rounded-xl p-1" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm leading-snug font-medium">{line.name}</p>
+                      <button type="button" aria-label={shop.checkout.removeLine(line.name)} onClick={() => cart.remove(line.productId)} className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -mt-2 -mr-2 flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-[3px] focus-visible:outline-hidden">
+                        <span aria-hidden="true">×</span>
+                      </button>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <QuantityStepper size="sm" value={line.quantity} onChange={(q) => cart.setQuantity(line.productId, q)} label={en.product.quantityOf(line.name)} />
+                      <span className="text-sm font-medium tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</span>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex items-baseline justify-between border-t pt-4">
-              <span className="text-sm font-medium">{en.cart.total}</span>
-              <span className="text-price-text text-2xl font-bold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</span>
-            </div>
-            {collectLine && <p className="mt-2 text-sm">{en.drawer.collectFrom}: {collectLine}</p>}
-            <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
-              {PRICE_NOTICE} {PAYMENT_OPTIONS.cashFee}
-            </p>
-            {!canSend && (
-              <p role="status" className="bg-warning text-warning-text mt-3 rounded-md border px-3 py-2 text-sm">
-                {catalog.state === "stale" ? en.cart.stale : en.cart.lineUnavailable}
+            <dl className="border-hairline mt-1 flex flex-col gap-2 border-t px-5 pt-4 text-sm">
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">{shop.checkout.collectLine}</dt>
+                <dd className="font-medium">{shop.checkout.collectFree}</dd>
+              </div>
+              {form.paymentMethod === "cash" && priced.total !== null && (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">{shop.checkout.cashFeeLine}</dt>
+                  <dd className="font-medium tabular-nums">{formatEuro(withCashFee(priced.total) - priced.total)}</dd>
+                </div>
+              )}
+              <div className="border-hairline flex items-baseline justify-between border-t pt-3">
+                <dt className="font-medium">{en.cart.total}</dt>
+                <dd className="text-price-text text-2xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(form.paymentMethod === "cash" ? withCashFee(priced.total) : priced.total) : en.none}</dd>
+              </div>
+            </dl>
+            <div className="px-5 pt-3 pb-5">
+              {collectLine && (
+                <p className="text-sm">
+                  {en.drawer.collectFrom}: {collectLine}
+                </p>
+              )}
+              <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+                {PRICE_NOTICE} {PAYMENT_OPTIONS.cashFee}
               </p>
-            )}
-            <Button asChild variant="link" className="text-gold-text mt-2 h-auto w-full px-0 underline decoration-1 underline-offset-4">
-              <Link to="/cart">{en.checkout.backToCart}</Link>
-            </Button>
+              {!canSend && (
+                <p role="status" className="bg-warning text-warning-text mt-3 rounded-md border px-3 py-2 text-sm">
+                  {catalog.state === "stale" ? en.cart.stale : en.cart.lineUnavailable}
+                </p>
+              )}
+              <ul className="text-muted-foreground mt-4 grid grid-cols-3 gap-2 text-center text-[0.6875rem]">
+                {shop.checkout.secure.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+              <Button asChild variant="link" className="text-gold-text mt-2 h-11 w-full px-0 underline decoration-1 underline-offset-4">
+                <Link to="/cart">{en.checkout.backToCart}</Link>
+              </Button>
+            </div>
           </aside>
         </form>
       </div>

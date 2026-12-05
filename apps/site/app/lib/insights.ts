@@ -134,3 +134,32 @@ export function rangeTiles(products: StoreProduct[]): RangeTile[] {
 
 /** The first in-stock, priced products in a given order, for the empty-cart shortcuts. */
 export const popularPicks = (sorted: StoreProduct[], limit = 3) => sorted.filter((p) => p.availability === "in-stock" && p.sellPrice !== null).slice(0, limit);
+
+/** Euro per gram a product costs above the value of its metal at spot. Null without a price. */
+export function premiumPerGram(product: Pick<StoreProduct, "metal" | "weightGrams" | "sellPrice">, spot: readonly TickerPrice[]): number | null {
+  const price = spot.find((s) => s.metal === product.metal)?.price;
+  if (product.sellPrice === null || !price || product.weightGrams <= 0) return null;
+  return Math.round((product.sellPrice / product.weightGrams - price / GRAMS_PER_OUNCE) * 100) / 100;
+}
+
+/**
+ * Products to show under a product: the other sizes of its line first, then other products of the same metal and type
+ * nearest in weight. Never the product itself or one that cannot be ordered.
+ */
+export function relatedProducts(product: StoreProduct, products: StoreProduct[], limit = 4): StoreProduct[] {
+  const pool = products.filter((p) => p.id !== product.id && p.metal === product.metal && p.availability !== "unavailable");
+  const line = new Set(sizeSiblings(product, products).map((p) => p.id));
+  const distance = (p: StoreProduct) => Math.abs(Math.log(p.weightGrams / product.weightGrams));
+  return pool
+    .sort((a, b) => Number(line.has(b.id)) - Number(line.has(a.id)) || Number(b.type === product.type) - Number(a.type === product.type) || distance(a) - distance(b) || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
+/** One short, factual sentence about a product, built from its catalogue data. */
+export function productStory(product: StoreProduct): string {
+  const kind = product.type === "bar" ? "bar" : "coin";
+  const metal = product.metal;
+  const fine = product.purity ? `, ${product.purity} fine` : "";
+  const from = product.mint ? ` from ${product.mint.replace(/^The /, "")}` : "";
+  return `${weightLabel(product.weightGrams)} ${metal} ${kind}${from}${fine}.`;
+}

@@ -1,7 +1,10 @@
+import { Link } from "react-router";
+
 import { en } from "../i18n/en";
 import { formatEuro, formatEuroCents, formatWeight } from "../lib/format";
 import type { SortKey } from "../lib/filters";
 import { premiumOverSpot } from "../lib/insights";
+import { productPath } from "../lib/product-path";
 import type { StoreProduct, TickerPrice } from "../lib/store-types";
 import { formatPremium } from "./product-card";
 import { BuyControl } from "./buy-control";
@@ -11,7 +14,6 @@ import { StockBadge } from "./stock-badge";
 export interface ProductTableProps {
   products: StoreProduct[];
   sort: SortKey;
-  onDetails?: (product: StoreProduct) => void;
   onAdded?: (product: StoreProduct) => void;
   spot?: readonly TickerPrice[];
   /** Ids ticked for comparison, and the toggle. Without them the tick column is not shown. */
@@ -24,11 +26,11 @@ const typeLabel = (p: StoreProduct) => (p.type === "coin" ? "Coin" : "Bar");
 const th = "text-muted-foreground px-3 py-2.5 text-left text-xs font-semibold tracking-wide uppercase";
 
 /** The price board: one row per product, for comparing many at once. On a phone the row folds to name, stock and price. */
-export function ProductTable({ products, sort, onDetails, onAdded, spot, compare, onCompare, compareLimit = 3 }: ProductTableProps) {
+export function ProductTable({ products, sort, onAdded, spot, compare, onCompare, compareLimit = 3 }: ProductTableProps) {
   const full = compare !== undefined && compare.length >= compareLimit;
   const sorted = (key: SortKey) => (sort === key ? "ascending" : undefined);
   return (
-    <div className="bg-card overflow-hidden rounded-lg border">
+    <div className="bg-card overflow-x-auto rounded-2xl border">
       <table className="w-full border-collapse text-sm">
         <caption className="sr-only">{en.store.title}</caption>
         <thead className="bg-muted/50 border-b">
@@ -87,9 +89,9 @@ export function ProductTable({ products, sort, onDetails, onAdded, spot, compare
                 <div className="flex items-center gap-3">
                   <ProductImage src={p.imageUrl} alt="" className="hidden size-11 shrink-0 sm:flex" />
                   <div className="min-w-0">
-                    <button type="button" onClick={() => onDetails?.(p)} className="hover:text-gold-text focus-visible:ring-ring/50 rounded-sm text-left leading-snug font-semibold focus-visible:ring-[3px] focus-visible:outline-hidden">
+                    <Link to={productPath(p)} className="hover:text-gold-text focus-visible:ring-ring/50 rounded-sm text-left leading-snug font-semibold focus-visible:ring-[3px] focus-visible:outline-hidden">
                       {p.name}
-                    </button>
+                    </Link>
                     <p className="text-muted-foreground text-xs sm:text-[0.8125rem]">{[typeLabel(p), formatWeight(p.weightGrams), p.mint].filter(Boolean).join(" · ")}</p>
                     <p className="text-price-text mt-0.5 text-sm font-bold tabular-nums sm:hidden">{p.sellPrice !== null ? formatEuro(p.sellPrice) : en.none}</p>
                     <StockBadge product={p} className="mt-1 md:hidden" />

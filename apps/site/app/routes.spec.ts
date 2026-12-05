@@ -39,11 +39,20 @@ describe("_redirects", () => {
     expect(redirects.filter(([, to]) => !live.has(to!.split("?")[0]!))).toEqual([]);
   });
 
-  it("opens a product panel only for a product the shop sells", () => {
+  it("sends an old product page only to a product page the shop has", () => {
     const slugs = new Set((sample as { products: { slug: string }[] }).products.map((p) => p.slug));
-    const linked = redirects.map(([, to]) => new URL(to!, "https://x").searchParams.get("product")).filter((s): s is string => !!s);
+    const linked = redirects.flatMap(([, to]) => {
+      const slug = /^\/buy\/(?:gold|silver|platinum-palladium)\/([^/]+)\/$/.exec(to!)?.[1];
+      return slug && slug !== "bars" && slug !== "coins" ? [slug] : [];
+    });
     expect(linked.length).toBeGreaterThan(0);
     expect(linked.filter((s) => !slugs.has(s))).toEqual([]);
+  });
+
+  it("serves a page for every product in the catalogue", () => {
+    const live = new Set(paths);
+    const missing = (sample as { products: { slug: string; metal: string }[] }).products.filter((p) => !live.has(`/buy/${/platinum|palladium/i.test(p.metal) ? "platinum-palladium" : p.metal.toLowerCase()}/${p.slug}/`));
+    expect(missing).toEqual([]);
   });
 
   it("lists each old path once", () => {

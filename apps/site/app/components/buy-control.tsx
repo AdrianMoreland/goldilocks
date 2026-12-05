@@ -2,6 +2,8 @@ import { Button } from "@goldilocks/ui/button";
 
 import { COMPANY } from "../config/company";
 import { en } from "../i18n/en";
+import { shop } from "../i18n/shop";
+import { formatEuro } from "../lib/format";
 import { markAdded, useCart } from "../lib/cart";
 import type { StoreProduct } from "../lib/store-types";
 import { QuantityStepper } from "./quantity-stepper";
@@ -10,8 +12,8 @@ export const canBuy = (product: StoreProduct) => product.availability !== "unava
 
 export interface BuyControlProps {
   product: StoreProduct;
-  /** "card" fills the width; "row" is compact for the table. */
-  layout?: "card" | "row";
+  /** "card" fills the width; "row" is compact for the table; "pill" is the rounded Add button with the price on it. */
+  layout?: "card" | "row" | "pill";
   /** Called after the first Add to cart (the store announces it to screen readers). */
   onAdded?: (product: StoreProduct) => void;
 }
@@ -24,6 +26,7 @@ export function BuyControl({ product, layout = "card", onAdded }: BuyControlProp
   const cart = useCart();
   const line = cart.lines.find((l) => l.productId === product.id);
   const row = layout === "row";
+  const pill = layout === "pill";
 
   if (product.availability === "unavailable") {
     // No restock list yet: the button opens an email to the desk with the product filled in.
@@ -41,6 +44,41 @@ export function BuyControl({ product, layout = "card", onAdded }: BuyControlProp
           </a>
         )}
       </div>
+    );
+  }
+
+  if (pill) {
+    const label = product.sellPrice !== null ? shop.card.add(formatEuro(product.sellPrice)) : shop.card.addNoPrice;
+    const minus = "text-foreground hover:bg-background focus-visible:ring-ring/50 flex size-11 items-center justify-center rounded-lg transition-colors focus-visible:ring-[3px] focus-visible:outline-hidden";
+    return line ? (
+      <div className="bg-muted border-border flex h-11 items-center justify-between rounded-xl border px-0.5">
+        <button type="button" className={minus} aria-label={line.quantity === 1 ? shop.card.remove : shop.card.lessOne} onClick={() => (line.quantity <= 1 ? cart.remove(product.id) : cart.setQuantity(product.id, line.quantity - 1))}>
+          <span aria-hidden="true">−</span>
+        </button>
+        <span aria-live="polite" className="flex items-center gap-1.5 text-sm font-medium">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="text-gold-text">
+            <path d="m5 12 5 5 9-10" />
+          </svg>
+          {shop.card.inCart(line.quantity)}
+        </span>
+        <button type="button" className={minus} aria-label={shop.card.moreOne} onClick={() => cart.setQuantity(product.id, line.quantity + 1)}>
+          <span aria-hidden="true">+</span>
+        </button>
+      </div>
+    ) : (
+      <Button
+        type="button"
+        className="h-11 w-full rounded-xl text-sm font-medium tabular-nums motion-safe:transition-transform motion-safe:active:scale-[0.98]"
+        disabled={!canBuy(product)}
+        onClick={() => {
+          cart.add(product, 1);
+          markAdded(product.id);
+          onAdded?.(product);
+        }}
+      >
+        {label}
+        <span className="sr-only">: {product.name}</span>
+      </Button>
     );
   }
 
