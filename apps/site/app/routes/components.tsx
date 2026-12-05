@@ -1,11 +1,13 @@
 import { useState } from "react";
 
+import { SearchableFaq } from "../components/blocks/searchable-faq";
 import { PriceTicker } from "../components/price-ticker";
 import { ProductCard } from "../components/product-card";
 import { ProductTable } from "../components/product-table";
 import { PublicFooter } from "../components/public-footer";
 import { PublicHeader } from "../components/public-header";
 import { StoreFilters, StoreFiltersSheet } from "../components/store-filters";
+import { FAQ } from "../content/faq";
 import { emptyFilters, type StoreFilterState } from "../lib/filters";
 import type { StoreProduct, TickerPrice } from "../lib/store-types";
 
@@ -65,6 +67,11 @@ export default function Components() {
         <section className="flex flex-col gap-4">
           <h2 className="text-2xl">Price board</h2>
           <ProductTable products={PRODUCTS} sort="per-gram" />
+        </section>
+
+        <section className="flex flex-col gap-4">
+          <h2 className="text-2xl">Searchable FAQ (block, built for the FAQ page)</h2>
+          <SearchableFaq groups={FAQ.groups} description="Search the questions or pick a topic." contact={{ title: "Still stuck?", text: "Call or email the team.", label: "Contact us", href: "/contact/" }} />
         </section>
       </main>
       <PublicFooter />

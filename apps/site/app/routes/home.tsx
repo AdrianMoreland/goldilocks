@@ -1,12 +1,14 @@
 import { Link } from "react-router";
 import { Button } from "@goldilocks/ui/button";
 
+import { LocationCards } from "../components/blocks/location-cards";
 import { HowItWorks } from "../components/blocks/how-it-works";
 import { NewsletterCta } from "../components/blocks/newsletter-cta";
 import { Reviews } from "../components/blocks/reviews";
 import { StatsBand, type Stat } from "../components/blocks/stats-band";
+import { ArrowRight, ArrowUpRight, Bag, Swap, Vault } from "../components/icons";
 import { PageBody, PageFrame } from "../components/page-parts";
-import { FACTS } from "../config/facts";
+import { FACTS, mapUrl } from "../config/facts";
 import { HOME } from "../content/home";
 import { useCatalog } from "../lib/catalog";
 import { formatEuro, formatEuroCents, formatSignedPercent } from "../lib/format";
@@ -14,43 +16,57 @@ import { buildMeta } from "../lib/seo";
 
 export const meta = () => buildMeta({ title: HOME.seo.title, description: HOME.seo.description, path: HOME.path });
 
-const arrow = (
-  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M5 12h14M13 6l6 6-6 6" />
-  </svg>
-);
+const ENTRY_ICONS = { "/buy/": Bag, "/sell-gold/": Swap, "/safe-deposit-box/": Vault } as const;
 
 /**
- * Hero (reui hero-15 pattern): headline, two buttons and three entry cards (Buy, Sell, Store). The only h1 on the page.
- * A soft gold glow sits behind the headline; everything else is the plain ground.
+ * Hero (reui hero-15): one bordered card. A status pill (live prices, linking to the prices page), the headline, the
+ * intro, two buttons, then under a hairline three entry cells (Buy, Sell, Store), each an icon tile with a title,
+ * a line of text and an arrow, divided by hairlines and tinted on hover. The only h1 on the page.
  */
 function Hero() {
+  const catalog = useCatalog();
+  const live = !catalog.loading && catalog.state !== "stale";
   return (
-    <section className="relative overflow-hidden px-4 pt-12 pb-10 sm:px-6 sm:pt-20 sm:pb-14 lg:px-8 xl:px-20">
-      <div aria-hidden="true" className="bg-gold-soft absolute -top-40 left-1/2 -z-10 h-80 w-[44rem] max-w-[140vw] -translate-x-1/2 rounded-full opacity-70 blur-3xl" />
-      <div className="mx-auto max-w-[1312px]">
-        <h1 className="max-w-4xl text-4xl leading-[1.05] sm:text-6xl lg:text-7xl">{HOME.h1}</h1>
-        <p className="text-muted-foreground mt-5 max-w-2xl text-base leading-7 sm:text-lg">{HOME.intro}</p>
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-          <Button asChild size="lg" className="h-12 rounded-full px-7 text-base">
-            <Link to={HOME.primaryAction.to}>{HOME.primaryAction.label}</Link>
-          </Button>
-          <Button asChild variant="outline" size="lg" className="h-12 rounded-full px-7 text-base">
-            <Link to="/sell-gold/">Sell gold or silver</Link>
-          </Button>
+    <section className="px-4 pt-6 sm:px-6 sm:pt-10 lg:px-8 xl:px-20">
+      <div className="bg-card border-hairline relative mx-auto max-w-[1312px] overflow-hidden rounded-3xl border">
+        <div aria-hidden="true" className="bg-gold-soft absolute -top-32 right-0 -z-0 h-72 w-[36rem] max-w-full rounded-full opacity-60 blur-3xl" />
+        <div className="relative px-5 pt-14 pb-10 sm:px-10 sm:pt-28 sm:pb-12">
+          <Link to="/prices/" className="bg-background border-hairline hover:bg-accent focus-visible:ring-ring/50 inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:outline-hidden">
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${live ? "bg-emerald-500" : "bg-amber-500"}`} />
+            {live ? "Live spot prices" : "Spot prices"}
+            <ArrowUpRight size={12} className="text-muted-foreground" />
+          </Link>
+          <h1 className="mt-5 max-w-3xl text-4xl leading-[1.05] sm:text-6xl">{HOME.h1}</h1>
+          <p className="text-muted-foreground mt-5 max-w-2xl text-base leading-7 sm:text-lg">{HOME.intro}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <Button asChild size="lg" className="h-11 rounded-lg px-6 text-sm">
+              <Link to={HOME.primaryAction.to}>{HOME.primaryAction.label}</Link>
+            </Button>
+            <Button asChild variant="outline" size="lg" className="h-11 rounded-lg px-6 text-sm">
+              <Link to="/sell-gold/">Sell gold or silver</Link>
+            </Button>
+          </div>
         </div>
-        <ul className="mt-12 grid gap-4 md:grid-cols-3">
-          {HOME.entryCards.map((card) => (
-            <li key={card.to} className="bg-card border-hairline hover:border-gold focus-within:border-gold group relative rounded-2xl border p-6 transition-colors">
-              <h2 className="flex items-center justify-between text-xl font-semibold">
-                <Link to={card.to} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">
-                  {card.title}
-                </Link>
-                <span className="text-gold-text transition-transform group-hover:translate-x-1">{arrow}</span>
-              </h2>
-              <p className="text-muted-foreground mt-3 text-sm leading-6">{card.text}</p>
-            </li>
-          ))}
+        <ul className="border-hairline relative grid divide-y border-t md:grid-cols-3 md:divide-x md:divide-y-0">
+          {HOME.entryCards.map((card) => {
+            const Glyph = ENTRY_ICONS[card.to as keyof typeof ENTRY_ICONS];
+            return (
+              <li key={card.to} className="hover:bg-muted/60 focus-within:bg-muted/60 group relative flex items-start gap-4 p-6 transition-colors sm:px-8">
+                <span aria-hidden="true" className="bg-background border-hairline flex size-10 shrink-0 items-center justify-center rounded-lg border shadow-xs">
+                  {Glyph && <Glyph size={18} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-base font-semibold">
+                    <Link to={card.to} className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ring/50">
+                      {card.title}
+                    </Link>
+                  </h2>
+                  <p className="text-muted-foreground mt-1 text-sm leading-6">{card.text}</p>
+                </div>
+                <ArrowRight size={16} className="text-muted-foreground mt-1 shrink-0 transition-transform group-hover:translate-x-1" />
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>
@@ -126,7 +142,7 @@ export default function Home() {
     <PageFrame>
       <Hero />
       <LivePrices />
-      <StatsBand label="Merrion Gold in figures" stats={homeStats()} />
+      <StatsBand label="Merrion Gold in figures" eyebrow="In figures" stats={homeStats()} />
       <PageBody className="flex flex-col gap-14 !pt-4">
         <section aria-labelledby="by-metal">
           <h2 id="by-metal" className="text-2xl sm:text-3xl">
@@ -162,14 +178,15 @@ export default function Home() {
         </section>
       </PageBody>
       {/* Only the count is published (no score, star split or review text), so only the count and the link show. */}
-      <Reviews heading={HOME.reviews.heading} source={HOME.reviews.source} count={HOME.reviews.count} asOf={HOME.reviews.asOf} link={HOME.reviews.links[0]} />
+      <Reviews eyebrow="Reviews" heading={HOME.reviews.heading} source={HOME.reviews.source} count={HOME.reviews.count} asOf={HOME.reviews.asOf} link={HOME.reviews.links[0]} />
       <PageBody className="flex flex-col gap-14 !pt-0">
-        <NewsletterCta {...HOME.newsletter} />
-        <section aria-labelledby="contact" className="bg-panel border-hairline rounded-2xl border p-6">
-          <h2 id="contact" className="text-2xl">
-            {HOME.contactHeading}
-          </h2>
-          <p className="mt-3 leading-7">
+        <NewsletterCta eyebrow="Newsletter" {...HOME.newsletter} />
+      </PageBody>
+      <LocationCards
+        eyebrow="Branches"
+        heading={HOME.contactHeading}
+        description={
+          <p>
             Call{" "}
             <a href={`tel:${phone.tel}`} className="text-gold-text font-medium tabular-nums underline underline-offset-4">
               {phone.display}
@@ -180,8 +197,11 @@ export default function Home() {
             </a>
             . Gold office: {hours.rows[0]!.days}, <span className="tabular-nums">{hours.rows[0]!.time}</span>.
           </p>
-        </section>
-      </PageBody>
+        }
+        contact={{ email: FACTS.email.value, action: { label: "Call us", href: `tel:${phone.tel}` } }}
+        hours={hours}
+        locations={FACTS.branches.value.map((b) => ({ name: b.name, address: b.address, to: b.path, directionsUrl: mapUrl(b.address) }))}
+      />
     </PageFrame>
   );
 }

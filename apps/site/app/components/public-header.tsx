@@ -76,7 +76,7 @@ export function Logo() {
 }
 
 /** Header link style: quiet ink, gold on hover and on the current page. */
-const linkClass = ({ isActive }: { isActive: boolean }) => `text-[0.9375rem] font-medium hover:text-gold-text ${isActive ? "text-gold-text" : "text-foreground/85"}`;
+const linkClass = ({ isActive }: { isActive: boolean }) => `text-sm font-medium hover:text-gold-text ${isActive ? "text-gold-text" : "text-foreground/85"}`;
 
 /**
  * A top item with a second level (navbar-12 pattern): the label is a link; the chevron button, a hover or the
@@ -97,7 +97,7 @@ function NavGroup({ item }: { item: NavItem }) {
     };
   }, [open]);
   return (
-    <div ref={ref} className="relative flex items-center gap-0.5" onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)} onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
+    <div ref={ref} className="hover:bg-accent/60 relative flex items-center gap-0.5 rounded-md px-2.5 py-1.5" onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(true)} onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
       <NavLink to={item.to} className={linkClass}>
         {item.label}
       </NavLink>
@@ -179,10 +179,11 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <>
-    <header ref={headerRef} className="bg-background border-hairline flex items-center gap-3 border-b px-4 py-3 sm:gap-6 sm:px-6 lg:px-8 print:hidden">
+    <header ref={headerRef} className="bg-background border-hairline flex items-center gap-3 border-b px-4 py-2 sm:gap-4 sm:px-6 lg:px-8 print:hidden">
       <Logo />
-      <nav aria-label="Main" className="ml-4 hidden items-center gap-6 lg:flex">
-        {NAV_ITEMS.map((item) => (item.children ? <NavGroup key={item.label} item={item} /> : <NavLink key={item.to} to={item.to} className={linkClass}>{item.label}</NavLink>))}
+      <span aria-hidden="true" className="bg-hairline hidden h-5 w-px lg:block" />
+      <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+        {NAV_ITEMS.map((item) => (item.children ? <NavGroup key={item.label} item={item} /> : <NavLink key={item.to} to={item.to} className={(a) => `${linkClass(a)} hover:bg-accent/60 rounded-md px-2.5 py-1.5`}>{item.label}</NavLink>))}
       </nav>
       <div className="ml-auto flex items-center gap-1 sm:gap-3">
         <a href={`tel:${COMPANY.phone.tel}`} className="text-foreground hidden text-sm font-medium tabular-nums hover:underline xl:inline">
@@ -192,7 +193,7 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
           {en.header.whatsapp}
         </a>
         <ThemeToggle className="hidden sm:inline-flex" />
-        <Button type="button" className="relative h-11 rounded-full px-5 sm:h-10" aria-label={en.header.cartLabel(cartCount)} aria-haspopup="dialog" onClick={drawer.show}>
+        <Button type="button" className="relative h-11 rounded-lg px-4 sm:h-9" aria-label={en.header.cartLabel(cartCount)} aria-haspopup="dialog" onClick={drawer.show}>
           <CartIcon />
           <span className="hidden sm:inline">{en.header.cartShort}</span>
           {/* The count bubble: hidden while the cart is empty; it pops each time the count changes. */}
@@ -200,7 +201,7 @@ export function PublicHeader({ cartCount = 0 }: PublicHeaderProps) {
         </Button>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
-            <Button type="button" variant="outline" className="h-11 rounded-full px-4 sm:h-10 lg:hidden" aria-label={en.header.openMenu}>
+            <Button type="button" variant="outline" className="h-11 rounded-lg px-4 sm:h-9 lg:hidden" aria-label={en.header.openMenu}>
               {en.header.menu}
             </Button>
           </SheetTrigger>

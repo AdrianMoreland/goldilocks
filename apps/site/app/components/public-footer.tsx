@@ -4,6 +4,7 @@ import { COMPANY } from "../config/company";
 import { FACTS } from "../config/facts";
 import { useCatalog } from "../lib/catalog";
 import { useTheme } from "../lib/theme";
+import { Moon, Sun } from "./icons";
 import { NewsletterCta } from "./blocks/newsletter-cta";
 import { Logo } from "./public-header";
 
@@ -39,110 +40,148 @@ const COLUMNS = [
   },
 ] as const;
 
-/** Price status for the pill: live while the feed is fresh, delayed when it is stale. Says "checking" while it loads. */
+/** Price status pill (mega-footer status pill): a dot, a pulse while live, and a link to the prices page. */
 function StatusPill() {
   const catalog = useCatalog();
   const state = catalog.loading ? "checking" : catalog.state === "stale" ? "delayed" : "live";
   const dot = state === "live" ? "bg-emerald-500" : state === "delayed" ? "bg-amber-500" : "bg-muted-foreground";
+  const ring = state === "live" ? "bg-emerald-500/40" : "bg-amber-500/40";
   return (
-    <p role="status" className="border-hairline bg-background inline-flex min-h-8 w-fit items-center gap-2 rounded-full border px-3 text-xs font-medium">
-      <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
+    <Link to="/prices/" className="bg-background hover:bg-accent focus-visible:ring-ring/50 inline-flex min-h-11 w-fit items-center gap-2 rounded-full border py-1 ps-2.5 pe-3 text-xs transition-colors focus-visible:ring-[3px] focus-visible:outline-hidden sm:min-h-8">
+      <span aria-hidden="true" className="relative flex size-2">
+        {state !== "checking" && <span className={`absolute inset-0 rounded-full motion-safe:animate-ping [animation-duration:2.4s] ${ring}`} />}
+        <span className={`relative size-2 rounded-full ${dot}`} />
+      </span>
       Prices {state}
-    </p>
+    </Link>
   );
 }
 
-/** Day or night as a two-way switch (pressed = current). Follows the class on <html>, like the header toggle. */
+/** Day or night as a two-button radio group with icons (mega-footer theme switch); arrow keys move between them. */
 function ThemeSwitch() {
   const [theme, setTheme] = useTheme();
   const opts = [
-    { value: "light", label: "Day" },
-    { value: "dark", label: "Night" },
+    { value: "light", label: "Day theme", icon: Sun },
+    { value: "dark", label: "Night theme", icon: Moon },
   ] as const;
   return (
-    <div role="group" aria-label="Theme" className="border-hairline bg-background inline-flex rounded-full border p-0.5">
+    <div role="radiogroup" aria-label="Theme" className="bg-muted flex rounded-full border p-0.5">
       {opts.map((o) => (
-        <button key={o.value} type="button" aria-pressed={theme === o.value} onClick={() => setTheme(o.value)} className={`focus-visible:ring-ring/50 min-h-11 rounded-full px-4 text-xs font-medium focus-visible:ring-[3px] focus-visible:outline-hidden sm:min-h-8 ${theme === o.value ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}>
-          {o.label}
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={theme === o.value}
+          aria-label={o.label}
+          title={o.label}
+          tabIndex={theme === o.value ? 0 : -1}
+          onClick={() => setTheme(o.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            setTheme(theme === "light" ? "dark" : "light");
+            (e.currentTarget.parentElement?.children[theme === "light" ? 1 : 0] as HTMLElement | undefined)?.focus();
+          }}
+          className={`focus-visible:ring-ring/50 flex size-11 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:size-8 ${theme === o.value ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
+        >
+          <o.icon size={14} />
         </button>
       ))}
     </div>
   );
 }
 
+const linkClass = "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-h-11 w-fit items-center rounded-sm text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:min-h-8";
+
 /**
- * The site footer (devl mega-footer pattern): brand and contact, link columns, gold office hours, a compact
- * newsletter sign-up, then a base row with company details, the price status pill and the day/night switch. The
- * Merrion Vaults link shows on the home page only, so no page mentions Merrion Vaults more than once.
+ * The site footer (devl mega-footer): brand, contact and sign-up on the left; link columns and the gold office hours
+ * on the right; an oversized wordmark fading into the floor; then a base row with the prices status pill, the
+ * company details and the day/night switch. The Merrion Vaults link and the sign-up show where they did before:
+ * Vaults on the home page only (so no page mentions it twice); the sign-up everywhere except home, which has its own.
  */
 export function PublicFooter() {
   const { pathname } = useLocation();
-  const showVaults = pathname === "/";
+  const isHome = pathname === "/";
   const phone = FACTS.phone.value;
   const whatsapp = FACTS.whatsapp.value;
   const hours = FACTS.hours.goldOffice.value;
   const company = FACTS.company.value;
   return (
-    <footer className="bg-panel border-hairline border-t px-4 py-12 sm:px-6 lg:px-8 xl:px-20 print:hidden">
-      <div className="mx-auto grid max-w-[1312px] gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr]">
-        <div className="flex flex-col gap-3 sm:col-span-2 lg:col-span-1">
-          <Logo />
-          <p className="text-muted-foreground text-sm">
-            Call{" "}
-            <a href={`tel:${phone.tel}`} className="text-foreground inline-flex min-h-11 items-center tabular-nums hover:underline sm:min-h-0">
-              {phone.display}
-            </a>{" "}
-            or WhatsApp{" "}
-            <a href={whatsapp.href} className="text-foreground inline-flex min-h-11 items-center tabular-nums hover:underline sm:min-h-0">
-              {whatsapp.display}
-            </a>
-            .
-          </p>
-          <p className="text-muted-foreground text-sm">
-            <a href={`mailto:${FACTS.email.value}`} className="text-foreground inline-flex min-h-11 items-center hover:underline sm:min-h-0">
-              {FACTS.email.value}
-            </a>
-          </p>
-        </div>
-        {COLUMNS.map((column) => (
-          <nav key={column.title} aria-label={column.title} className="flex flex-col gap-1">
-            <p className="text-muted-foreground mb-1 text-xs font-semibold tracking-widest uppercase">{column.title}</p>
-            {column.links.map((link) => (
-              <Link key={link.to} to={link.to} className="hover:text-gold-text flex min-h-11 w-fit items-center text-sm sm:min-h-8">
-                {link.label}
-              </Link>
-            ))}
-            {column.title === "Company" && showVaults && (
-              <a href={COMPANY.vaultsUrl} className="hover:text-gold-text flex min-h-11 w-fit items-center text-sm sm:min-h-8" rel="noopener">
-                Merrion Vaults
+    <footer className="bg-background overflow-hidden px-4 sm:px-6 lg:px-8 xl:px-20 print:hidden">
+      <div className="mx-auto max-w-[1312px]">
+        <div className="border-hairline grid gap-12 border-t pt-12 sm:pt-16 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)] lg:gap-16">
+          <div>
+            <Logo />
+            <p className="text-muted-foreground mt-3 max-w-xs text-sm leading-relaxed">
+              Call{" "}
+              <a href={`tel:${phone.tel}`} className="text-foreground tabular-nums hover:underline">
+                {phone.display}
+              </a>{" "}
+              or WhatsApp{" "}
+              <a href={whatsapp.href} className="text-foreground tabular-nums hover:underline">
+                {whatsapp.display}
               </a>
-            )}
-          </nav>
-        ))}
-        <section aria-label="Gold office hours" className="flex flex-col gap-1 text-sm">
-          <p className="text-muted-foreground mb-1 text-xs font-semibold tracking-widest uppercase">{hours.label} hours</p>
-          {hours.rows.map((row) => (
-            <p key={row.days}>
-              {row.days}: <span className="tabular-nums">{row.time}</span>
+              .
             </p>
-          ))}
-          {hours.note && <p className="text-muted-foreground text-xs">{hours.note}</p>}
-        </section>
-      </div>
-      {/* The home page has its own sign-up panel, so the footer form shows on every other page. */}
-      {pathname !== "/" && (
-        <div className="border-hairline mx-auto mt-10 max-w-[1312px] border-t pt-8">
-          <div className="max-w-md">
-            <NewsletterCta variant="compact" headingLevel={3} heading="Newsletter" text="Market updates and news from Merrion Gold by email." successText="Your email app should have opened with your sign-up request. Send it and we will add you to the list." />
+            <p className="mt-1 text-sm">
+              <a href={`mailto:${FACTS.email.value}`} className="text-foreground inline-flex min-h-11 items-center hover:underline sm:min-h-8">
+                {FACTS.email.value}
+              </a>
+            </p>
+            {!isHome && (
+              <div className="mt-6 max-w-xs">
+                <NewsletterCta variant="compact" headingLevel={3} heading="Newsletter" text="Market updates and news from Merrion Gold by email." successText="Your email app should have opened with your sign-up request. Send it and we will add you to the list." />
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-4">
+            {COLUMNS.map((column) => (
+              <nav key={column.title} aria-label={column.title}>
+                <h3 className="text-sm font-medium">{column.title}</h3>
+                <ul className="mt-3 flex flex-col">
+                  {column.links.map((link) => (
+                    <li key={link.to}>
+                      <Link to={link.to} className={linkClass}>
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                  {column.title === "Company" && isHome && (
+                    <li>
+                      <a href={COMPANY.vaultsUrl} className={linkClass} rel="noopener">
+                        Merrion Vaults
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </nav>
+            ))}
+            <section aria-label="Gold office hours" className="text-sm">
+              <h3 className="text-sm font-medium">{hours.label} hours</h3>
+              <div className="text-muted-foreground mt-3 flex flex-col gap-1">
+                {hours.rows.map((row) => (
+                  <p key={row.days}>
+                    {row.days}: <span className="text-foreground tabular-nums">{row.time}</span>
+                  </p>
+                ))}
+                {hours.note && <p className="text-xs">{hours.note}</p>}
+              </div>
+            </section>
           </div>
         </div>
-      )}
-      <div className="border-hairline mx-auto mt-8 flex max-w-[1312px] flex-col gap-4 border-t pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-muted-foreground text-xs">
-          {company.legalName} · Company number {company.companyNumber} · LEI {company.lei}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusPill />
+
+        {/* The wordmark: huge, hollow-looking, fading into the floor. Decorative; the logo above names the company. */}
+        <div aria-hidden="true" className="pointer-events-none mt-10 overflow-hidden select-none sm:mt-14">
+          <p className="font-heading from-foreground/14 via-foreground/6 to-foreground/0 bg-linear-to-b bg-clip-text text-center text-[clamp(2.5rem,11.5vw,10rem)] leading-[0.85] font-semibold tracking-[-0.04em] whitespace-nowrap text-transparent">merrion gold</p>
+        </div>
+
+        <div className="border-hairline relative flex flex-col gap-5 border-t py-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
+            <StatusPill />
+            <p className="text-muted-foreground text-xs">
+              {company.legalName} · Company number {company.companyNumber} · LEI {company.lei}
+            </p>
+          </div>
           <ThemeSwitch />
         </div>
       </div>

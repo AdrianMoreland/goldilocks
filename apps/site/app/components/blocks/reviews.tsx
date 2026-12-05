@@ -1,12 +1,16 @@
+import { Star } from "../icons";
+
 export interface ReviewItem {
   author: string;
   /** 1 to 5. */
   rating: number;
+  title?: string;
   text: string;
   date?: string;
 }
 
 export interface ReviewsProps {
+  eyebrow?: string;
   heading: string;
   /** The source of the rating, such as "Trustpilot". */
   source: string;
@@ -23,85 +27,94 @@ export interface ReviewsProps {
   link?: { label: string; href: string };
 }
 
-function Stars({ rating }: { rating: number }) {
+function Stars({ rating, size = 16 }: { rating: number; size?: number }) {
   return (
     <span className="inline-flex gap-0.5" role="img" aria-label={`${rating} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <svg key={n} aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" className={n <= Math.round(rating) ? "fill-gold text-gold" : "text-hairline fill-none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-          <path d="m12 2.5 2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z" />
-        </svg>
+        <Star key={n} size={size} className={n <= Math.round(rating) ? "fill-gold text-gold" : "text-hairline fill-none"} />
       ))}
     </span>
   );
 }
 
 /**
- * Reviews (reui review-3 pattern): the score with a star distribution and recent reviews. It draws only what it is
- * given: with just a count it shows the count and the link, never a made-up score, bar or review.
+ * Reviews (reui review-3): an eyebrow and heading, a summary card (score, stars, "based on", star bars, a button) and
+ * a "Recent reviews" list beside it. It draws only what it is given. With just a count it shows the count and the
+ * link in the card, and the card runs the full width; it never invents a score, a bar or a review.
  */
-export function Reviews({ heading, source, count, asOf, score, distribution, reviews, link }: ReviewsProps) {
+export function Reviews({ eyebrow = "Reviews", heading, source, count, asOf, score, distribution, reviews, link }: ReviewsProps) {
   const total = distribution?.reduce((a, b) => a + b, 0) ?? 0;
+  const hasList = Boolean(reviews && reviews.length > 0);
+  const basis = `${score !== undefined ? `Based on ${count} ratings on` : "Customers who rated us on"} ${source}${asOf ? ` (${asOf})` : ""}`;
   return (
     <section aria-labelledby="reviews" className="px-4 py-12 sm:px-6 sm:py-16 lg:px-8 xl:px-20">
-      <div className="mx-auto grid max-w-[1312px] gap-10 lg:grid-cols-[minmax(0,24rem)_1fr]">
-        <div>
-          <h2 id="reviews" className="text-3xl sm:text-4xl">
-            {heading}
-          </h2>
-          <div className="mt-6 flex items-end gap-4">
-            {score !== undefined ? (
-              <>
-                <p className="font-heading text-6xl leading-none tabular-nums">{score.toFixed(1)}</p>
-                <div className="pb-1">
+      <div className="mx-auto max-w-[1312px]">
+        <p className="text-muted-foreground text-xs font-medium tracking-[0.2em] uppercase">{eyebrow}</p>
+        <h2 id="reviews" className="mt-2 text-3xl sm:text-4xl">
+          {heading}
+        </h2>
+        <div className={`mt-8 grid gap-8 ${hasList ? "lg:grid-cols-[minmax(0,19rem)_1fr] lg:gap-10" : ""}`}>
+          <div className={`bg-card border-hairline rounded-3xl border p-6 ${hasList ? "" : "flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between"}`}>
+            <div>
+              <div className="flex items-end gap-3">
+                <p className="font-heading text-6xl leading-none tabular-nums">{score !== undefined ? score.toFixed(1) : count}</p>
+                {score !== undefined && <p className="text-muted-foreground pb-1 text-sm">out of 5</p>}
+              </div>
+              {score !== undefined && (
+                <div className="mt-3">
                   <Stars rating={score} />
                 </div>
-              </>
-            ) : count !== undefined ? (
-              <p className="font-heading text-6xl leading-none tabular-nums">{count}</p>
-            ) : null}
+              )}
+              {count !== undefined && <p className="text-muted-foreground mt-3 text-sm">{basis}.</p>}
+            </div>
+            {distribution && total > 0 && (
+              <ul className="mt-6 flex flex-col gap-2" aria-label="Ratings by star">
+                {[5, 4, 3, 2, 1].map((star) => {
+                  const n = distribution[star - 1]!;
+                  return (
+                    <li key={star} className="text-muted-foreground flex items-center gap-3 text-xs tabular-nums">
+                      <span className="w-6 shrink-0">{star}★</span>
+                      <span aria-hidden="true" className="bg-muted h-1.5 flex-1 overflow-hidden rounded-full">
+                        <span className="bg-foreground block h-full rounded-full" style={{ width: `${(n / total) * 100}%` }} />
+                      </span>
+                      <span className="w-10 shrink-0 text-right">{n}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {link && (
+              <a href={link.href} rel="noopener" className={`bg-foreground text-background focus-visible:ring-ring/50 inline-flex h-11 items-center justify-center rounded-lg px-6 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden ${hasList ? "mt-6 w-full" : "shrink-0"}`}>
+                {link.label}
+              </a>
+            )}
           </div>
-          {count !== undefined && (
-            <p className="text-muted-foreground mt-3 text-sm">
-              {score !== undefined ? `${count} ratings on ${source}` : `customers rated us on ${source}`}
-              {asOf ? ` (${asOf})` : ""}.
-            </p>
-          )}
-          {distribution && total > 0 && (
-            <ul className="mt-6 flex flex-col gap-2" aria-label="Ratings by star">
-              {[5, 4, 3, 2, 1].map((star) => {
-                const n = distribution[star - 1]!;
-                return (
-                  <li key={star} className="flex items-center gap-3 text-sm tabular-nums">
-                    <span className="w-12 shrink-0">{star} star{star > 1 ? "s" : ""}</span>
-                    <span aria-hidden="true" className="bg-panel h-2 flex-1 overflow-hidden rounded-full">
-                      <span className="bg-gold block h-full rounded-full" style={{ width: `${(n / total) * 100}%` }} />
-                    </span>
-                    <span className="text-muted-foreground w-10 shrink-0 text-right">{n}</span>
+          {hasList && (
+            <div>
+              <h3 className="text-lg">Recent reviews</h3>
+              <ul className="divide-hairline mt-2 divide-y">
+                {reviews!.map((r) => (
+                  <li key={`${r.author}-${r.text}`} className="py-6">
+                    <div className="flex items-center gap-3">
+                      <span aria-hidden="true" className="bg-gold-soft text-gold-text flex size-10 items-center justify-center rounded-full text-sm font-semibold">
+                        {r.author.slice(0, 1).toUpperCase()}
+                      </span>
+                      <div>
+                        <p className="text-sm font-medium">{r.author}</p>
+                        <p className="text-muted-foreground flex items-center gap-2 text-xs">
+                          <Stars rating={r.rating} size={13} />
+                          {r.date}
+                        </p>
+                      </div>
+                    </div>
+                    {r.title && <p className="mt-3 font-medium">{r.title}</p>}
+                    <p className="text-muted-foreground mt-2 text-sm leading-6">{r.text}</p>
                   </li>
-                );
-              })}
-            </ul>
-          )}
-          {link && (
-            <a href={link.href} rel="noopener" className="text-gold-text focus-visible:ring-ring/50 mt-6 inline-flex min-h-11 items-center font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden">
-              {link.label}
-            </a>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
-        {reviews && reviews.length > 0 && (
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {reviews.map((r) => (
-              <li key={`${r.author}-${r.text}`} className="bg-card border-hairline rounded-2xl border p-5">
-                <Stars rating={r.rating} />
-                <p className="mt-3 text-sm leading-6">{r.text}</p>
-                <p className="text-muted-foreground mt-4 text-xs">
-                  {r.author}
-                  {r.date ? ` · ${r.date}` : ""}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </section>
   );

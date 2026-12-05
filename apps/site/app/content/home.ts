@@ -6,7 +6,7 @@ export interface HomeContent extends PageContent {
   /** The three doors under the hero: Buy, Sell, Store. */
   entryCards: readonly HubCard[];
   routes: readonly HubCard[];
-  howItWorks: { heading: string; steps: readonly { title: string; text: string }[]; link: { label: string; to: string } };
+  howItWorks: { eyebrow: string; heading: string; description: string; steps: readonly { title: string; text: string }[]; link: { label: string; to: string } };
   newsletter: { heading: string; text: string; successText: string };
   metalRoutes: readonly HubCard[];
   trustHeading: string;
@@ -35,7 +35,9 @@ export const HOME: HomeContent = {
     { title: "Store", text: "Store what you buy in your own safe deposit box at the Dublin vault, from less than €5 per week.", to: "/safe-deposit-box/" },
   ],
   howItWorks: {
+    eyebrow: "How it works",
     heading: "How buying works",
+    description: "Choose your products, send an order request, and collect from a branch. We confirm your price before you pay.",
     steps: [
       { title: "Pick your products", text: "Add bars and coins to your cart. Each product shows whether it is in stock." },
       { title: "Send an order request", text: "We send you a confirmed quote. Your price is locked when your funds land with us." },

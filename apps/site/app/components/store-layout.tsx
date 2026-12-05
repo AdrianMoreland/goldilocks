@@ -10,9 +10,9 @@ import { PublicHeader } from "./public-header";
 /** Site-wide notices for the strip; each is a fact already on the site. The delayed-prices line shows only while prices are delayed. */
 function siteNotices(stale: boolean): Notice[] {
   return [
-    ...(stale ? [{ text: "Prices are delayed.", link: { label: "Why", to: "/prices/" } }] : []),
+    ...(stale ? [{ text: "Prices are delayed.", link: { label: "Prices", to: "/prices/" } }] : []),
     { text: FACTS.priceNotice.value },
-    { text: "Silver held in bonded storage is VAT-free.", link: { label: "How it works", to: "/vat-free-silver/" } },
+    { text: "Silver held in bonded storage is VAT-free.", link: { label: "VAT-free silver", to: "/vat-free-silver/" } },
   ];
 }
 
