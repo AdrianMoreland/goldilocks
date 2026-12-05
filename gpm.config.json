@@ -139,5 +139,19 @@
         "reason": "Packages are used through their index file so their internals can change."
       }
     ]
+  },
+  "contracts": {
+    "factories": [
+      "createDto"
+    ],
+    "models": {
+      "RawProductSchema": "Product",
+      "AuditLogResponseSchema": "AuditLog",
+      "BcReceiptRowSchema": "BcReceipt",
+      "BcShipmentRowSchema": "BcShipment",
+      "BcShipmentLineRowSchema": "BcShipmentLine",
+      "QuoteRowSchema": "Quote",
+      "ImportBatchSummarySchema": "ImportBatch"
+    }
   }
 }
