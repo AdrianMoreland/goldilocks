@@ -1,7 +1,152 @@
 {
   "schemaVersion": 1,
-  "commit": "30305310f66537ea19214d62451358830fac1d46",
-  "findings": [],
+  "commit": "f49809b3d165a78871ea2e659d2047890ac8669b",
+  "findings": [
+    {
+      "fingerprint": "0005e37b0799a869",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/settings/user/page.tsx"
+    },
+    {
+      "fingerprint": "0aad3bf0aefd9b97",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/errors/internal-server-error/page.tsx"
+    },
+    {
+      "fingerprint": "0d689c8e415bc79f",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/mail/page.tsx"
+    },
+    {
+      "fingerprint": "13fdee3f7a1beaf6",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/landing/page.tsx"
+    },
+    {
+      "fingerprint": "1afe8774d576fef6",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/dashboard-2/page.tsx"
+    },
+    {
+      "fingerprint": "342a41567ce4de40",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/settings/connections/page.tsx"
+    },
+    {
+      "fingerprint": "349dd1e865dda2f8",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/chat/page.tsx"
+    },
+    {
+      "fingerprint": "34c17ec5658a4b8b",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/users/page.tsx"
+    },
+    {
+      "fingerprint": "36526bb223a3bfa5",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/settings/account/page.tsx"
+    },
+    {
+      "fingerprint": "3afe1d61eedee12b",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/settings/billing/page.tsx"
+    },
+    {
+      "fingerprint": "44365976017f257d",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/settings/page.tsx"
+    },
+    {
+      "fingerprint": "452924b6e477cf5c",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/settings/notifications/page.tsx"
+    },
+    {
+      "fingerprint": "556cfdd0fb0ddc63",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/settings/appearance/page.tsx"
+    },
+    {
+      "fingerprint": "67c21e5688faaea6",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/errors/forbidden/page.tsx"
+    },
+    {
+      "fingerprint": "92ff0007eccd4753",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/calendar/page.tsx"
+    },
+    {
+      "fingerprint": "adf180d8237357e8",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/errors/unauthorized/page.tsx"
+    },
+    {
+      "fingerprint": "b6b25002c56efafc",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/pricing/page.tsx"
+    },
+    {
+      "fingerprint": "ca79f3d44db28b6e",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/errors/not-found/page.tsx"
+    },
+    {
+      "fingerprint": "cf90c6ec881a21b6",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/faqs/page.tsx"
+    },
+    {
+      "fingerprint": "eacde97a22e44aad",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/tasks/page.tsx"
+    },
+    {
+      "fingerprint": "ec9b02b97e12a2ab",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/api/src/common/guards/jwt-auth.guard.ts depends on apps/api/src/modules/auth/auth.service.ts"
+    },
+    {
+      "fingerprint": "fc03492309329ffe",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/api/src/common/guards/permission.guard.ts depends on apps/api/src/modules/permissions/permissions.service.ts"
+    },
+    {
+      "fingerprint": "ff53b3cc3dc75dab",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/web/src/config/routes.tsx depends on apps/web/src/app/errors/under-maintenance/page.tsx"
+    },
+    {
+      "fingerprint": "ffa1a5ba9624ea27",
+      "ruleId": "boundary/forbidden-dependency",
+      "severity": "error",
+      "title": "apps/api/src/common/filters/all-exceptions.filter.ts depends on apps/api/src/modules/error-log/error-log.service.ts"
+    }
+  ],
   "dependencies": [
     "pkg:api>pkg:@goldilocks/shared-types",
     "pkg:site>pkg:@goldilocks/shared-types",

@@ -1,11 +1,46 @@
 {
   "boundaries": {
     "groups": {
-      "api": ["apps/api"],
-      "web": ["apps/web"],
-      "site": ["apps/site"],
-      "shared-types": ["packages/shared-types"],
-      "ui": ["packages/ui"]
+      "api": [
+        "apps/api",
+        "apps/api/src/common/guards/route-auth.spec.ts",
+        "apps/api/src/common/guards/throttling.spec.ts"
+      ],
+      "web": [
+        "apps/web"
+      ],
+      "site": [
+        "apps/site"
+      ],
+      "shared-types": [
+        "packages/shared-types"
+      ],
+      "ui": [
+        "packages/ui"
+      ],
+      "api-common": [
+        "apps/api/src/common"
+      ],
+      "api-infrastructure": [
+        "apps/api/src/infrastructure"
+      ],
+      "api-modules": [
+        "apps/api/src/modules"
+      ],
+      "web-template": [
+        "apps/web/src/app/landing",
+        "apps/web/src/app/settings",
+        "apps/web/src/app/calendar",
+        "apps/web/src/app/chat",
+        "apps/web/src/app/tasks",
+        "apps/web/src/app/dashboard-2",
+        "apps/web/src/app/mail",
+        "apps/web/src/app/users",
+        "apps/web/src/app/faqs",
+        "apps/web/src/app/errors",
+        "apps/web/src/app/pricing",
+        "apps/web/src/admin"
+      ]
     },
     "rules": [
       {
@@ -17,25 +52,86 @@
       {
         "kind": "allow-only",
         "from": "ui",
-        "to": ["shared-types"],
+        "to": [
+          "shared-types"
+        ],
         "reason": "The component library is shared by web and site and knows nothing about either app or the API."
       },
       {
         "kind": "allow-only",
         "from": "api",
-        "to": ["shared-types"],
-        "reason": "The API shares only types with the frontends; it never imports frontend code."
+        "to": [
+          "shared-types",
+          "api-common",
+          "api-infrastructure",
+          "api-modules"
+        ],
+        "reason": "The API root wires modules together; outside the API it uses only shared types, never frontend code."
+      },
+      {
+        "kind": "allow-only",
+        "from": "api-modules",
+        "to": [
+          "shared-types",
+          "api-common",
+          "api-infrastructure"
+        ],
+        "reason": "Feature modules build on common and infrastructure code and never import the API root."
+      },
+      {
+        "kind": "allow-only",
+        "from": "api-common",
+        "to": [
+          "shared-types",
+          "api-infrastructure"
+        ],
+        "reason": "Common code sits below the feature modules: guards, filters and helpers must not import a feature module."
+      },
+      {
+        "kind": "allow-only",
+        "from": "api-infrastructure",
+        "to": [
+          "shared-types",
+          "api-common"
+        ],
+        "reason": "Infrastructure adapters sit below the feature modules and must not import one."
       },
       {
         "kind": "forbid",
         "from": "web",
-        "to": ["api", "site"],
-        "reason": "The web app reaches the API over HTTP and does not share code with the public site."
+        "to": [
+          "api",
+          "api-common",
+          "api-infrastructure",
+          "api-modules",
+          "site",
+          "web-template"
+        ],
+        "reason": "The web app reaches the API over HTTP, shares no code with the public site, and product pages do not depend on the unused template pages."
+      },
+      {
+        "kind": "forbid",
+        "from": "web-template",
+        "to": [
+          "api",
+          "api-common",
+          "api-infrastructure",
+          "api-modules",
+          "site"
+        ],
+        "reason": "Template pages follow the same app boundaries as the rest of the web app."
       },
       {
         "kind": "forbid",
         "from": "site",
-        "to": ["api", "web"],
+        "to": [
+          "api",
+          "api-common",
+          "api-infrastructure",
+          "api-modules",
+          "web",
+          "web-template"
+        ],
         "reason": "The public site reaches the API over HTTP and does not share code with the web app."
       },
       {
