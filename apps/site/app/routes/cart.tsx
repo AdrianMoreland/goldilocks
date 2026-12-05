@@ -11,6 +11,7 @@ import { priceCart } from "../lib/cart";
 import { useCart } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
 import { formatEuro } from "../lib/format";
+import { productPath } from "../lib/product-path";
 
 export function meta() {
   return [{ title: en.cart.metaTitle }];
@@ -37,12 +38,12 @@ export default function Cart() {
           </div>
         ) : (
           <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
-            <ul className="bg-card divide-y rounded-lg border" aria-label={en.cart.title}>
+            <ul className="bg-card divide-y rounded-2xl border" aria-label={en.cart.title}>
               {priced.lines.map(({ line, product, unitPrice, lineTotal }) => (
                 <li key={line.productId} className="flex flex-wrap items-center gap-4 p-4">
-                  <ProductImage src={product?.imageUrl} alt="" className="bg-muted/50 size-20 shrink-0 rounded-md p-2 text-xs" />
+                  <ProductImage src={product?.imageUrl} alt="" className="bg-gold-soft/60 size-20 shrink-0 rounded-xl p-2 text-xs" />
                   <div className="min-w-40 flex-1">
-                    <Link to={`/buy?product=${encodeURIComponent(line.slug)}`} className="hover:text-gold-text font-semibold underline-offset-4 hover:underline">
+                    <Link to={product ? productPath(product) : `/buy?product=${encodeURIComponent(line.slug)}`} className="hover:text-gold-text font-semibold underline-offset-4 hover:underline">
                       {line.name}
                     </Link>
                     <p className="text-muted-foreground text-sm tabular-nums">
@@ -59,7 +60,7 @@ export default function Cart() {
               ))}
             </ul>
 
-            <aside className="bg-card h-fit rounded-lg border p-5" aria-label={en.cart.total}>
+            <aside className="bg-card h-fit rounded-2xl border p-5 lg:sticky lg:top-6" aria-label={en.cart.total}>
               <div className="flex items-baseline justify-between gap-4">
                 <p className="text-sm font-semibold">{en.cart.total}</p>
                 <p className="text-price-text text-2xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</p>

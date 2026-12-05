@@ -4,10 +4,11 @@ import { Checkbox } from "@goldilocks/ui/checkbox";
 import { Label } from "@goldilocks/ui/label";
 import { RangeSlider } from "@goldilocks/ui/range-slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@goldilocks/ui/select";
-import { Sheet, SheetContent, SheetClose, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@goldilocks/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@goldilocks/ui/sheet";
 
 import { BRANCHES, getBranch, isBranchCode } from "../config/company";
 import { en } from "../i18n/en";
+import { shop } from "../i18n/shop";
 import { activeFilterCount, emptyFilters, type Bounds, type Range, type StoreFilterState } from "../lib/filters";
 import { isInStockOnly, type FacetCounts } from "../lib/insights";
 import { formatEuro, formatWeight } from "../lib/format";
@@ -49,6 +50,33 @@ function CheckGroup<T extends string>({ legend, items, selected, label, onToggle
   );
 }
 
+/** Pill toggles (ReUI filter-sidebar-5 "Department"): one pill per option, with how many products it would show. */
+function ChipGroup<T extends string>({ legend, items, selected, label, onToggle, count }: { legend: string; items: readonly T[]; selected: T[]; label: (item: T) => string; onToggle: (item: T, on: boolean) => void; count?: (item: T) => number | undefined }) {
+  return (
+    <fieldset>
+      <legend className="mb-3 text-sm font-semibold">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {items.map((item) => {
+          const on = selected.includes(item);
+          const n = count?.(item);
+          return (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onToggle(item, !on)}
+              className={`focus-visible:ring-ring/50 inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden sm:h-9 sm:px-3.5 ${on ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:border-gold"} ${n === 0 && !on ? "text-muted-foreground" : ""}`}
+            >
+              {label(item)}
+              {n !== undefined && <span className={`text-xs tabular-nums ${on ? "opacity-80" : "text-muted-foreground"}`}>{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 /** A two-thumb slider that moves freely while dragging and writes to the filters (and so the URL) only on release. */
 function RangeFilter({ title, bounds, value, onCommit, format, thumbLabels, step, hideTitle }: { title: string; bounds: Range; value: Range | null; onCommit: (value: Range | null) => void; format: (n: number) => string; thumbLabels: [string, string]; step: number; hideTitle?: boolean }) {
   const current = value ?? bounds;
@@ -78,7 +106,7 @@ function RangeFilter({ title, bounds, value, onCommit, format, thumbLabels, step
 /** A filter section that starts folded; it opens by itself when one of its filters is in use. */
 function Collapsible({ title, active, badge = 0, children }: { title: string; active: boolean; badge?: number; children: React.ReactNode }) {
   return (
-    <details className="group border-t pt-3" open={active || undefined}>
+    <details className="group border-hairline border-t border-dashed pt-3" open={active || undefined}>
       <summary className="focus-visible:ring-ring/50 -mx-1 flex cursor-pointer list-none items-center gap-2 rounded-sm px-1 py-1 text-sm font-semibold focus-visible:ring-[3px] focus-visible:outline-hidden">
         {title}
         {badge > 0 && (
@@ -104,7 +132,7 @@ export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f", b
   const count = activeFilterCount(value);
   const inStockOnly = isInStockOnly(value);
   return (
-    <div className={`flex w-full flex-col gap-4 ${bare ? "" : "bg-card rounded-lg border p-4"}`}>
+    <div className={`flex w-full flex-col gap-4 ${bare ? "" : "bg-card rounded-2xl border p-5"}`}>
       <div className={`flex items-center justify-between ${bare ? "hidden" : ""}`}>
         <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{en.filters.title}</p>
         {count > 0 && (
@@ -114,7 +142,7 @@ export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f", b
         )}
       </div>
       {!bare && <ActiveFilterChips value={value} onChange={onChange} compact />}
-      <div className={`flex items-center justify-between gap-3 border-y py-2.5 ${bare ? "border-t-0 pt-0" : ""}`}>
+      <div className={`border-hairline flex items-center justify-between gap-3 border-y border-dashed py-2.5 ${bare ? "border-t-0 pt-0" : ""}`}>
         <Label htmlFor={`${idPrefix}-instock`} className="text-sm font-semibold">
           {en.filters.inStockOnly}
           {counts && <span className="text-muted-foreground text-xs font-normal tabular-nums">{counts.inStock}</span>}
@@ -130,14 +158,14 @@ export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f", b
           <span aria-hidden="true" className={`bg-background absolute top-1 left-1 size-4 rounded-full shadow transition-transform ${inStockOnly ? "translate-x-4" : ""}`} />
         </button>
       </div>
-      <CheckGroup legend={en.filters.metal} items={METALS} selected={value.metals} label={(m) => en.filters.metals[m]} count={counts && ((m) => counts.metals[m])} idPrefix={`${idPrefix}-metal`} onToggle={(m, on) => onChange({ ...value, metals: toggle(value.metals, m, on) })} />
-      <div className="border-t pt-4">
-        <CheckGroup legend={en.filters.type} items={PRODUCT_TYPES} selected={value.types} label={(t) => en.filters.types[t]} count={counts && ((t) => counts.types[t])} idPrefix={`${idPrefix}-type`} onToggle={(t, on) => onChange({ ...value, types: toggle(value.types, t, on) })} />
+      <ChipGroup legend={en.filters.metal} items={METALS} selected={value.metals} label={(m) => en.filters.metals[m]} count={counts && ((m) => counts.metals[m])} onToggle={(m, on) => onChange({ ...value, metals: toggle(value.metals, m, on) })} />
+      <div className="border-hairline border-t border-dashed pt-4">
+        <ChipGroup legend={en.filters.type} items={PRODUCT_TYPES} selected={value.types} label={(t) => en.filters.types[t]} count={counts && ((t) => counts.types[t])} onToggle={(t, on) => onChange({ ...value, types: toggle(value.types, t, on) })} />
       </div>
-      <div className="border-t pt-4">
+      <div className="border-hairline border-t border-dashed pt-4">
         <RangeFilter title={en.filters.price} bounds={bounds.price} value={value.price} format={formatEuro} step={10} thumbLabels={[en.filters.minPrice, en.filters.maxPrice]} onCommit={(price) => onChange({ ...value, price })} />
       </div>
-      <div className="flex flex-col gap-2 border-t pt-4">
+      <div className="border-hairline flex flex-col gap-2 border-t border-dashed pt-4">
         <Label htmlFor={`${idPrefix}-collect`} className="text-sm font-semibold">
           {en.filters.collectFrom}
         </Label>
@@ -171,33 +199,60 @@ export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f", b
   );
 }
 
-/** On a phone the same filters open from a button in a bottom sheet. */
-export function StoreFiltersSheet(props: Omit<StoreFiltersProps, "idPrefix">) {
+/**
+ * The filter sheet (ReUI filter-sidebar-5): opens from the right, the chips of what is chosen on top, the same
+ * filters below, and Apply filters with Reset at the foot. Changes wait in the sheet until Apply.
+ */
+export function StoreFiltersSheet(props: Omit<StoreFiltersProps, "idPrefix" | "bare">) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(props.value);
   const count = activeFilterCount(props.value);
+  const draftCount = activeFilterCount(draft);
   return (
-    <Sheet>
+    <Sheet
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setDraft(props.value);
+        setOpen(next);
+      }}
+    >
       <SheetTrigger asChild>
-        <Button type="button" variant="outline">
+        <Button type="button" variant="outline" className="h-11 rounded-lg">
           {en.filters.button(count)}
         </Button>
       </SheetTrigger>
-      <SheetContent side="bottom" className="max-h-[88vh] overflow-y-auto rounded-t-xl">
-        <SheetHeader>
-          <SheetTitle className="text-xl">{en.filters.title}</SheetTitle>
-          <SheetDescription>{en.filters.sheetDescription}</SheetDescription>
+      <SheetContent side="right" className="bg-background w-full gap-0 p-0 sm:max-w-[420px]">
+        <SheetHeader className="border-hairline border-b px-5 py-4 pr-14">
+          <div className="flex items-baseline justify-between gap-3">
+            <SheetTitle className="font-heading text-xl">{en.filters.title}</SheetTitle>
+            <button type="button" disabled={draftCount === 0} onClick={() => setDraft(emptyFilters())} className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 min-h-11 rounded-sm px-1 text-sm underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-40">
+              {en.filters.clearAll}
+            </button>
+          </div>
+          <SheetDescription className="sr-only">{en.filters.sheetDescription}</SheetDescription>
         </SheetHeader>
-        <div className="px-4">
-          <StoreFilters {...props} idPrefix="sheet" bare />
+        <div className="flex-1 overflow-y-auto px-5 py-4">
+          {draftCount > 0 && (
+            <div className="border-hairline mb-4 border-b border-dashed pb-4">
+              <ActiveFilterChips value={draft} onChange={setDraft} compact />
+            </div>
+          )}
+          <StoreFilters value={draft} onChange={setDraft} bounds={props.bounds} mints={props.mints} counts={props.counts} idPrefix="sheet" bare />
         </div>
-        <SheetFooter className="bg-background sticky bottom-0 flex-row border-t">
-          <Button type="button" variant="outline" className="flex-1" disabled={count === 0} onClick={() => props.onChange(emptyFilters())}>
-            {en.filters.clearAll}
+        <SheetFooter className="bg-background border-hairline flex-row gap-3 border-t p-4">
+          <Button
+            type="button"
+            className="h-11 flex-1 rounded-lg"
+            onClick={() => {
+              props.onChange(draft);
+              setOpen(false);
+            }}
+          >
+            {shop.filters.apply}
           </Button>
-          <SheetClose asChild>
-            <Button type="button" className="flex-1">
-              {en.filters.done}
-            </Button>
-          </SheetClose>
+          <Button type="button" variant="ghost" className="h-11 rounded-lg" onClick={() => setDraft(emptyFilters())}>
+            {shop.filters.reset}
+          </Button>
         </SheetFooter>
       </SheetContent>
     </Sheet>
@@ -228,7 +283,7 @@ export function ActiveFilterChips({ value, onChange, compact }: ActiveFilterChip
     <ul aria-label={en.filters.active} className={`flex flex-wrap items-center ${compact ? "gap-1.5" : "gap-2"}`}>
       {chips.map((chip) => (
         <li key={chip.key}>
-          <button type="button" onClick={chip.remove} aria-label={en.filters.remove(chip.label)} className={`hover:border-gold focus-visible:ring-ring/50 inline-flex items-center rounded-full border focus-visible:ring-4 focus-visible:outline-hidden ${compact ? "bg-secondary h-7 gap-1.5 px-2.5 text-xs font-medium" : "bg-card h-8 gap-2 px-3 text-sm"}`}>
+          <button type="button" onClick={chip.remove} aria-label={en.filters.remove(chip.label)} className={`hover:border-gold focus-visible:ring-ring/50 inline-flex items-center rounded-full border focus-visible:ring-4 focus-visible:outline-hidden ${compact ? "bg-secondary h-8 gap-1.5 px-3 text-xs font-medium" : "bg-card h-9 gap-2 px-3.5 text-sm"}`}>
             {chip.label}
             <span aria-hidden="true" className="text-muted-foreground">×</span>
           </button>

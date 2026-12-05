@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@goldilocks/ui/select";
 import { Label } from "@goldilocks/ui/label";
 
 import { BudgetStrip } from "../components/budget-strip";
 import { CompareSheet, CompareTray } from "../components/compare";
-import { ProductCard } from "../components/product-card";
-import { ProductDetailsSheet } from "../components/product-details-sheet";
 import { ProductTable } from "../components/product-table";
-import { RangeTiles } from "../components/range-tiles";
+import { CategoryCards } from "../components/shop/category-cards";
+import { ProductRows } from "../components/shop/product-rows";
+import { ShopHero } from "../components/shop/shop-hero";
 import { ActiveFilterChips, StoreFilters, StoreFiltersSheet } from "../components/store-filters";
 import { StoreLayout } from "../components/store-layout";
 import { PRICE_NOTICE } from "../config/order-notices";
@@ -19,7 +19,8 @@ import { presetFilters, useBuyPreset } from "../lib/presets";
 import { useNow } from "../lib/use-now";
 import { formatDublinTime } from "../lib/format";
 import { applyFilters, boundsOf, mintsOf, parseQuery, SORTS, sortProducts, toSearchParams, VIEWS, type SortKey, type StoreFilterState, type ViewMode } from "../lib/filters";
-import { facetCounts, rangeTiles, type RangeTile } from "../lib/insights";
+import { facetCounts, rangeTiles } from "../lib/insights";
+import { productPath } from "../lib/product-path";
 import type { StoreProduct } from "../lib/store-types";
 
 export function meta() {
@@ -47,7 +48,7 @@ export default function Buy() {
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [details, setDetails] = useState<StoreProduct | null>(null);
+  const navigate = useNavigate();
   const now = useNow();
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
@@ -60,25 +61,19 @@ export default function Buy() {
   const counts = useMemo(() => facetCounts(catalog.products, query.filters, mints), [catalog.products, query.filters, mints]);
   const sameSet = <T,>(a: readonly T[], b: readonly T[]) => a.length === b.length && a.every((x) => b.includes(x));
   const activeTile = tiles.find((tile) => sameSet(tile.metals, query.filters.metals) && sameSet(tile.types, query.filters.types))?.key ?? null;
-  const pickTile = (tile: RangeTile) => {
-    const off = activeTile === tile.key;
-    update({ filters: { ...query.filters, metals: off ? [] : tile.metals, types: off ? [] : tile.types } });
-    if (!off) document.getElementById("results")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const priced = useMemo(() => catalog.products.filter((p) => p.sellPrice !== null && p.availability !== "unavailable"), [catalog.products]);
+  const from = priced.length ? Math.min(...priced.map((p) => p.sellPrice!)) : null;
+  const feature = catalog.products.find((p) => p.slug === "gold-1oz-pamp-bar") ?? catalog.products[0];
   const compared = useMemo(() => compareIds.flatMap((id) => catalog.products.filter((p) => p.id === id)), [compareIds, catalog.products]);
   const shown = useMemo(() => sortProducts(applyFilters(catalog.products, query.filters), query.sort), [catalog.products, query.filters, query.sort]);
 
-  // A link such as /buy?product=<slug> (from a cart line) opens that product's Details panel.
+  // An older link such as /buy?product=<slug> (a saved cart link) goes to that product's own page.
   const linkedSlug = hydrated ? params.get("product") : null;
   useEffect(() => {
     if (!linkedSlug) return;
     const linked = catalog.products.find((p) => p.slug === linkedSlug);
-    if (linked) setDetails(linked);
-  }, [linkedSlug, catalog.products]);
-  const closeDetails = () => {
-    setDetails(null);
-    if (linkedSlug) setParams(toSearchParams(query), { replace: true, preventScrollReset: true });
-  };
+    if (linked) void navigate(productPath(linked), { replace: true });
+  }, [linkedSlug, catalog.products, navigate]);
 
   const update = (patch: Partial<{ filters: StoreFilterState; sort: SortKey; view: ViewMode }>) => setParams(toSearchParams({ ...query, ...patch }), { replace: true, preventScrollReset: true });
 
@@ -87,16 +82,16 @@ export default function Buy() {
 
   return (
     <StoreLayout>
-      <section className="bg-inverse text-inverse-foreground px-4 py-7 sm:px-6 sm:py-9 lg:px-8 xl:px-20">
-        <div className="mx-auto max-w-[1312px]">
-          <p className="text-inverse-muted text-xs font-semibold tracking-[0.2em] uppercase">{en.store.eyebrow}</p>
-          <h1 className="mt-2 text-3xl leading-tight md:text-[2.5rem]">{preset?.title ?? en.store.heroTitle}</h1>
-          <p className="text-inverse-muted mt-2 max-w-2xl text-base">{en.store.heroText}</p>
-          <RangeTiles tiles={tiles} active={activeTile} onPick={pickTile} />
-        </div>
-      </section>
+      <ShopHero
+        title={preset?.title ?? en.store.heroTitle}
+        count={catalog.products.length}
+        from={from}
+        feature={feature && { name: feature.name, imageUrl: feature.imageUrl, price: feature.sellPrice }}
+        primary={{ label: preset ? preset.title : en.store.title, to: "#results" }}
+      />
+      <CategoryCards tiles={tiles} active={activeTile} />
 
-      <div className="mx-auto grid max-w-[1472px] gap-8 px-4 py-8 sm:px-6 md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr] lg:px-8 xl:px-20">
+      <div className="mx-auto grid max-w-[1472px] gap-8 px-4 py-10 sm:px-6 md:grid-cols-[240px_1fr] lg:grid-cols-[260px_1fr] lg:px-8 xl:px-20">
         <aside className="hidden md:block" aria-label={en.filters.title}>
           <div className="sticky top-4">
             <StoreFilters value={query.filters} onChange={setFilters} bounds={bounds} mints={mints} counts={counts} />
@@ -111,7 +106,9 @@ export default function Buy() {
             </div>
           )}
 
-          <BudgetStrip products={catalog.products} spot={catalog.spot} onAdded={setNotice} />
+          <div id="budget" className="scroll-mt-4">
+            <BudgetStrip products={catalog.products} spot={catalog.spot} onAdded={setNotice} />
+          </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative min-w-0 flex-1 basis-64">
@@ -189,17 +186,15 @@ export default function Buy() {
               <p className="font-heading text-xl">{en.store.noResults}</p>
               <p className="text-muted-foreground mt-2 text-sm">{en.store.noResultsHint}</p>
             </div>
-          ) : query.view === "table" ? (
+          ) : (
             <>
-              <ProductTable products={shown} sort={query.sort} onDetails={setDetails} onAdded={added} spot={catalog.spot} compare={compareIds} onCompare={toggleCompare} />
+              {query.view === "table" ? (
+                <ProductTable products={shown} sort={query.sort} onAdded={added} spot={catalog.spot} compare={compareIds} onCompare={toggleCompare} />
+              ) : (
+                <ProductRows products={shown} spot={catalog.spot} onAdded={added} compare={compareIds} onCompare={toggleCompare} />
+              )}
               <CompareTray products={compared} onClear={() => setCompareIds([])} onOpen={() => setCompareOpen(true)} />
             </>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:gap-5">
-              {shown.map((product) => (
-                <ProductCard key={product.id} product={product} spot={catalog.spot} now={now} onAdded={added} onDetails={setDetails} />
-              ))}
-            </div>
           )}
           <p role="status" className="sr-only">
             {notice}
@@ -207,7 +202,6 @@ export default function Buy() {
         </div>
       </div>
 
-      <ProductDetailsSheet product={details} catalog={catalog} now={now} onClose={closeDetails} onSelect={setDetails} />
       <CompareSheet products={compared} spot={catalog.spot} now={now} open={compareOpen && compared.length > 1} onOpenChange={setCompareOpen} onRemove={(p) => toggleCompare(p, false)} />
     </StoreLayout>
   );

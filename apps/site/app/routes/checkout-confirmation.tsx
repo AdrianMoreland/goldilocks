@@ -5,6 +5,7 @@ import { Button } from "@goldilocks/ui/button";
 import { StoreLayout } from "../components/store-layout";
 import { BANK_ACCOUNTS, COMPANY, getBranch } from "../config/company";
 import { en } from "../i18n/en";
+import { shop } from "../i18n/shop";
 import { bankText, collectionIcs } from "../lib/calendar";
 import { formatLongDate, formatShortDate } from "../lib/dates";
 import { formatDublinDateTime, formatEuro } from "../lib/format";
@@ -23,46 +24,45 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-/** Where the request is: sent (done), confirmed quote (now), then funds received, ready to collect and collected. */
-function StatusTrack({ branchName }: { branchName: string }) {
+/** The order journey (ReUI receipt-2): a vertical timeline, done steps filled, the current one ringed in gold. */
+function Journey({ branchName, sentAt, collection }: { branchName: string; sentAt: Date; collection: Date | null }) {
   const CURRENT = 1;
+  const texts = [formatDublinDateTime(sentAt), en.confirmation.track[1]!.text, en.confirmation.track[2]!.text, collection ? `${branchName} · ${formatShortDate(collection)}` : branchName, ""];
   return (
-    <section aria-labelledby="track-title" className="bg-card mt-8 rounded-lg border p-5 sm:p-6">
-      <h2 id="track-title" className="sr-only">
-        {en.confirmation.trackLabel}
+    <section aria-labelledby="track-title" className="bg-card rounded-2xl border p-5 sm:p-6">
+      <h2 id="track-title" className="font-sans text-base font-semibold tracking-normal">
+        {shop.receipt.journey}
       </h2>
-      <ol className="grid gap-4 sm:grid-cols-5 sm:gap-0">
-        {en.confirmation.track.map((step, i) => {
+      <ol className="mt-5">
+        {shop.receipt.stepsAt.map((title, i) => {
           const state = i < CURRENT ? "done" : i === CURRENT ? "current" : "next";
-          const text = i === 3 ? branchName : step.text;
+          const last = i === shop.receipt.stepsAt.length - 1;
           return (
-            <li key={step.title} className="relative flex gap-3 sm:flex-col sm:gap-2 sm:pr-4" aria-current={state === "current" ? "step" : undefined}>
-              {/* The joining line: down the side on a phone, across on wider screens. */}
-              {i < en.confirmation.track.length - 1 && (
-                <span aria-hidden="true" className={`absolute top-5 left-[9px] h-[calc(100%-4px)] w-0.5 sm:top-[9px] sm:left-6 sm:h-0.5 sm:w-[calc(100%-1.75rem)] ${i < CURRENT ? "bg-primary" : "bg-border"}`} />
-              )}
-              <span
-                aria-hidden="true"
-                className={`relative z-10 flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${state === "done" ? "border-primary bg-primary" : state === "current" ? "border-gold bg-background ring-gold/25 ring-4" : "border-border bg-card"}`}
-              >
+            <li key={title} className="relative flex gap-3 pb-6 last:pb-0" aria-current={state === "current" ? "step" : undefined}>
+              {!last && <span aria-hidden="true" className={`absolute top-5 left-[9px] h-[calc(100%-1rem)] w-0.5 ${state === "done" ? "bg-foreground" : "bg-border"}`} />}
+              <span aria-hidden="true" className={`relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 ${state === "done" ? "border-foreground bg-foreground" : state === "current" ? "border-gold bg-background ring-gold/25 ring-4" : "border-border bg-card"}`}>
                 {state === "done" && (
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--primary-foreground)" strokeWidth="4">
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--background)" strokeWidth="4">
                     <path d="m5 12 5 5 9-10" />
                   </svg>
                 )}
                 {state === "current" && <span className="bg-gold size-2 rounded-full" />}
               </span>
               <span className="flex flex-col">
-                <span className={`text-sm font-semibold ${state === "next" ? "text-muted-foreground" : ""}`}>
-                  {step.title}
+                <span className={`text-sm font-medium ${state === "next" ? "text-muted-foreground" : ""}`}>
+                  {title}
                   <span className="sr-only"> ({en.confirmation.trackState[state]})</span>
                 </span>
-                {text && <span className="text-muted-foreground text-xs">{text}</span>}
+                {texts[i] && <span className="text-muted-foreground text-xs">{texts[i]}</span>}
               </span>
             </li>
           );
         })}
       </ol>
+      <div className="border-hairline mt-6 border-t pt-5">
+        <p className="text-muted-foreground text-[0.6875rem] font-semibold tracking-[0.18em] uppercase">{shop.receipt.nextStep}</p>
+        <p className="mt-2 text-sm leading-6">{shop.receipt.nextText}</p>
+      </div>
     </section>
   );
 }
@@ -161,29 +161,46 @@ export default function CheckoutConfirmation() {
   const branch = getBranch(request.branch);
   const collection = request.readyBy ? new Date(request.readyBy) : null;
 
+  const sentAt = new Date(request.createdAt);
+  const methodTitle = en.checkout.methods[request.paymentMethod ?? "bank"].title;
+
   return (
     <StoreLayout>
-      <div className="mx-auto max-w-4xl px-6 py-10">
-        <p className="text-gold-text text-xs font-semibold tracking-widest uppercase">{en.confirmation.sent(request.reference)}</p>
-        <h1 className="mt-2 text-3xl sm:text-4xl">{en.confirmation.thanks}</h1>
-        <p className="text-muted-foreground mt-2">{en.confirmation.thanksHint}</p>
+      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        <section className="bg-card flex flex-col gap-5 rounded-2xl border p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="bg-gold-soft text-gold-text rounded-full px-2.5 py-0.5 font-semibold">{shop.receipt.status}</span>
+              <span className="text-muted-foreground">{shop.receipt.placed(formatDublinDateTime(sentAt))}</span>
+            </p>
+            <h1 className="mt-3 text-3xl sm:text-4xl">{en.confirmation.thanks}</h1>
+            <p className="text-muted-foreground mt-1.5 text-sm">{en.confirmation.thanksHint}</p>
+            <p className="mt-3 text-sm">
+              {en.confirmation.reference}:{" "}
+              <span className="font-mono text-lg font-semibold tracking-wider" data-testid="reference">
+                {request.reference}
+              </span>
+            </p>
+            <p className="text-muted-foreground text-xs">{en.confirmation.referenceHint}</p>
+          </div>
+          <div className="sm:border-hairline sm:border-l sm:pl-6 sm:text-right">
+            <p className="text-muted-foreground text-xs tracking-[0.18em] uppercase">{shop.receipt.totalLabel}</p>
+            <p className="font-heading text-4xl font-semibold tabular-nums" data-figure>
+              {formatEuro(request.indicativeTotal)}
+            </p>
+            <p className="text-muted-foreground text-xs">{methodTitle}</p>
+          </div>
+        </section>
         {request.placedWhileClosed && <p className="bg-warning text-warning-text mt-4 rounded-md border px-4 py-3 text-sm">{en.confirmation.placedClosed}</p>}
 
         <ActionTiles request={request} />
 
-        <StatusTrack branchName={branch?.name ?? request.branch} />
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <Journey branchName={branch?.name ?? request.branch} sentAt={sentAt} collection={collection} />
 
-        <div className="bg-card mt-8 rounded-lg border p-6">
-          <p className="text-muted-foreground text-sm">{en.confirmation.reference}</p>
-          <p className="mt-1 font-mono text-3xl font-semibold tracking-wider" data-testid="reference">
-            {request.reference}
-          </p>
-          <p className="text-muted-foreground mt-1 text-sm">{en.confirmation.referenceHint}</p>
-        </div>
-
-        <div className="mt-6 grid gap-6 md:grid-cols-2">
-          <section className="bg-card rounded-lg border p-6" aria-labelledby="items-title">
-            <h2 id="items-title" className="font-heading text-xl">
+          <section className="bg-card rounded-2xl border p-5 sm:p-6" aria-labelledby="items-title">
+            <p className="text-muted-foreground text-[0.6875rem] font-semibold tracking-[0.18em] uppercase">{shop.receipt.details}</p>
+            <h2 id="items-title" className="mt-1 font-sans text-base font-semibold tracking-normal">
               {en.confirmation.items}
             </h2>
             <ul className="mt-4 flex flex-col gap-3">
@@ -191,53 +208,54 @@ export default function CheckoutConfirmation() {
                 <li key={i} className="flex justify-between gap-3 text-sm">
                   <span>
                     {line.quantity} × {line.name}
+                    {line.quantity > 1 && <span className="text-muted-foreground block text-xs tabular-nums">{en.cart.each(formatEuro(line.unitPrice))}</span>}
                   </span>
                   <span className="font-medium tabular-nums">{formatEuro(line.lineTotal)}</span>
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex items-baseline justify-between border-t pt-4">
+            <div className="border-hairline mt-4 flex items-baseline justify-between border-t pt-4">
               <span className="text-sm font-semibold">{en.confirmation.indicativeTotal}</span>
               <span className="text-price-text text-2xl font-semibold tabular-nums">{formatEuro(request.indicativeTotal)}</span>
             </div>
             <p className="text-muted-foreground mt-2 text-xs">{en.confirmation.priceAsOf(formatDublinDateTime(new Date(request.spotAsOf)))}</p>
             <p className="text-muted-foreground mt-1 text-sm">{en.confirmation.indicativeNote}</p>
           </section>
-
-          <div className="flex flex-col gap-6">
-            <section className="bg-card rounded-lg border p-6" aria-labelledby="collection-title">
-              <h2 id="collection-title" className="font-heading text-xl">
-                {en.confirmation.collectionTitle}
-              </h2>
-              <dl className="mt-4 flex flex-col gap-3">
-                <Detail label={en.confirmation.branch}>{branch ? `${branch.name}, ${branch.address}` : request.branch}</Detail>
-                {collection && <Detail label={en.confirmation.estimatedCollection}>{formatLongDate(collection)}</Detail>}
-              </dl>
-              <p className="text-muted-foreground mt-3 text-sm">{en.confirmation.estimatedNote}</p>
-            </section>
-
-            <section className="bg-card rounded-lg border p-6" aria-labelledby="bank-title">
-              <h2 id="bank-title" className="font-heading text-xl">
-                {en.confirmation.bankTitle}
-              </h2>
-              <p className="text-muted-foreground mt-1 text-sm">{en.confirmation.bankHint}</p>
-              {BANK_ACCOUNTS.map((account) => (
-                <dl key={account.bank} className="mt-4 flex flex-col gap-3">
-                  <Detail label={en.confirmation.bank}>{account.bank}</Detail>
-                  <Detail label={en.confirmation.accountName}>{account.accountName}</Detail>
-                  <Detail label={en.confirmation.iban}>{account.iban}</Detail>
-                  <Detail label={en.confirmation.bic}>{account.bic}</Detail>
-                </dl>
-              ))}
-              <dl className="mt-4 flex flex-col gap-3 border-t pt-4">
-                <Detail label={en.confirmation.paymentReference}>{request.reference}</Detail>
-              </dl>
-            </section>
-          </div>
         </div>
 
-        <section className="bg-card mt-6 rounded-lg border p-6" aria-labelledby="steps-title">
-          <h2 id="steps-title" className="font-heading text-xl">
+        <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <section className="bg-card rounded-2xl border p-5 sm:p-6" aria-labelledby="collection-title">
+            <h2 id="collection-title" className="font-sans text-base font-semibold tracking-normal">
+              {en.confirmation.collectionTitle}
+            </h2>
+            <dl className="mt-4 flex flex-col gap-3">
+              <Detail label={en.confirmation.branch}>{branch ? `${branch.name}, ${branch.address}` : request.branch}</Detail>
+              {collection && <Detail label={en.confirmation.estimatedCollection}>{formatLongDate(collection)}</Detail>}
+            </dl>
+            <p className="text-muted-foreground mt-3 text-sm">{en.confirmation.estimatedNote}</p>
+          </section>
+
+          <section className="bg-card rounded-2xl border p-5 sm:p-6" aria-labelledby="bank-title">
+            <h2 id="bank-title" className="font-sans text-base font-semibold tracking-normal">
+              {en.confirmation.bankTitle}
+            </h2>
+            <p className="text-muted-foreground mt-1 text-sm">{en.confirmation.bankHint}</p>
+            {BANK_ACCOUNTS.map((account) => (
+              <dl key={account.bank} className="mt-4 flex flex-col gap-3">
+                <Detail label={en.confirmation.bank}>{account.bank}</Detail>
+                <Detail label={en.confirmation.accountName}>{account.accountName}</Detail>
+                <Detail label={en.confirmation.iban}>{account.iban}</Detail>
+                <Detail label={en.confirmation.bic}>{account.bic}</Detail>
+              </dl>
+            ))}
+            <dl className="border-hairline mt-4 flex flex-col gap-3 border-t pt-4">
+              <Detail label={en.confirmation.paymentReference}>{request.reference}</Detail>
+            </dl>
+          </section>
+        </div>
+
+        <section className="bg-card mt-6 rounded-2xl border p-5 sm:p-6" aria-labelledby="steps-title">
+          <h2 id="steps-title" className="font-sans text-base font-semibold tracking-normal">
             {en.confirmation.stepsTitle}
           </h2>
           <ol className="mt-4 flex flex-col gap-3">
@@ -252,11 +270,16 @@ export default function CheckoutConfirmation() {
           </ol>
         </section>
 
-        <div className="mt-6 flex flex-wrap gap-3 print:hidden">
-          <Button asChild variant="ghost">
-            <Link to="/buy">{en.confirmation.backToStore}</Link>
-          </Button>
-        </div>
+        <p className="text-muted-foreground mt-8 flex flex-wrap items-center justify-center gap-x-2 text-sm print:hidden">
+          {shop.receipt.needHelp}
+          <Link to="/contact/" className="text-gold-text underline underline-offset-4">
+            {shop.receipt.contact}
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/buy" className="underline underline-offset-4">
+            {en.confirmation.backToStore}
+          </Link>
+        </p>
       </div>
     </StoreLayout>
   );
