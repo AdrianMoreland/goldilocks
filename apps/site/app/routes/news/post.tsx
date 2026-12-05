@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router";
 
-import { PageBody, PageFrame, PageHero } from "../../components/page-parts";
+import { NewsletterCta } from "../../components/blocks/newsletter-cta";
+import { PageBody, PageFrame, PrimaryAction } from "../../components/page-parts";
 import { formatPostDate, HISTORICAL_NOTE, neighbours, NEWS_ACTION, postDescription, postForPath, type NewsSummary } from "../../content/news";
 import { buildMeta } from "../../lib/seo";
 
@@ -16,7 +17,7 @@ const ARTICLE =
 
 function Neighbour({ post, label }: { post: NewsSummary; label: string }) {
   return (
-    <Link to={post.path} className="bg-card hover:border-gold-text focus-visible:ring-ring block rounded-lg border p-4 focus-visible:ring-2 focus-visible:outline-none">
+    <Link to={post.path} className="bg-card hover:border-gold-text focus-visible:ring-ring block rounded-xl border p-4 focus-visible:ring-2 focus-visible:outline-none">
       <span className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{label}</span>
       <span className="mt-1 block font-medium">{post.title}</span>
     </Link>
@@ -30,32 +31,51 @@ export default function NewsPost() {
   const { newer, older } = neighbours(post.slug);
   return (
     <PageFrame>
-      <PageHero h1={post.title} intro={`Published ${formatPostDate(post.date)}`} action={NEWS_ACTION} />
-      <PageBody>
-        <nav aria-label="Breadcrumb" className="text-muted-foreground mb-6 text-sm">
-          <Link to="/news/" className="underline underline-offset-4">
-            ← All news
-          </Link>
+      <PageBody className="max-w-[860px]!">
+        <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">
+          <ol className="flex items-center gap-2">
+            <li>
+              <Link to="/news/" className="hover:text-foreground inline-flex min-h-11 items-center underline underline-offset-4">
+                News
+              </Link>
+            </li>
+            <li aria-hidden>›</li>
+            <li aria-current="page" className="text-foreground">
+              {post.marketUpdate ? "Market update" : "Article"}
+            </li>
+          </ol>
         </nav>
         <article>
-          <p className="sr-only">
-            <time dateTime={post.date.slice(0, 10)}>{formatPostDate(post.date)}</time>
-          </p>
+          <header>
+            <h1 className="font-heading text-3xl leading-tight sm:text-4xl md:text-5xl">{post.title}</h1>
+            <p className="bg-panel mt-6 inline-flex rounded-xl px-4 py-2 text-sm">
+              <span className="text-muted-foreground">Published&nbsp;</span>
+              <time dateTime={post.date.slice(0, 10)} className="font-medium">
+                {formatPostDate(post.date)}
+              </time>
+            </p>
+          </header>
           {post.hero ? (
-            <img src={post.hero.src} alt={post.hero.alt} width={post.hero.width} height={post.hero.height} loading="eager" fetchPriority="high" decoding="async" className="bg-muted mb-8 aspect-[16/9] w-full max-w-[68ch] rounded-lg object-cover" />
-          ) : null}
+            <img src={post.hero.src} alt={post.hero.alt} width={post.hero.width} height={post.hero.height} loading="eager" fetchPriority="high" decoding="async" className="bg-muted border-hairline mt-8 mb-10 aspect-[16/9] w-full rounded-2xl border object-cover" />
+          ) : (
+            <div className="mt-8" />
+          )}
           <div className={ARTICLE} dangerouslySetInnerHTML={{ __html: post.body }} />
           {post.marketUpdate ? (
-            <aside aria-label="Note" className="bg-warning text-warning-text mt-10 max-w-[68ch] rounded-lg p-4 text-sm leading-6">
+            <aside aria-label="Note" className="bg-warning text-warning-text mt-10 max-w-[68ch] rounded-xl p-4 text-sm leading-6">
               {HISTORICAL_NOTE}
             </aside>
           ) : null}
         </article>
-        <nav aria-label="More posts" className="mt-12 grid max-w-[68ch] gap-4 sm:grid-cols-2">
+        <PrimaryAction action={NEWS_ACTION} className="mt-10" />
+        <nav aria-label="More posts" className="mt-12 grid gap-4 sm:grid-cols-2">
           {older ? <Neighbour post={older} label="Previous post" /> : <span />}
           {newer ? <Neighbour post={newer} label="Next post" /> : <span />}
         </nav>
       </PageBody>
+      <div className="mx-auto w-full max-w-[1312px] px-4 pb-14 sm:px-6 lg:px-8 xl:px-20">
+        <NewsletterCta heading="Sign up to our newsletter" text="Market updates and news from Merrion Gold by email." successText="Your email app should have opened with your sign-up request. Send it and we will add you to the list." />
+      </div>
     </PageFrame>
   );
 }

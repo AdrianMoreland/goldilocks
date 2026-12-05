@@ -1,12 +1,15 @@
 import {
   isRouteErrorResponse,
   Links,
+  useLocation,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
 } from "react-router";
 
+import { NotFound } from "./components/not-found";
+import { PageFrame } from "./components/page-parts";
 import { COMPANY } from "./config/company";
 import { THEME_INIT_SCRIPT } from "./lib/theme";
 import "./app.css";
@@ -39,11 +42,19 @@ export default function App() {
 
 export function ErrorBoundary({ error }: { error: unknown }) {
   const notFound = isRouteErrorResponse(error) && error.status === 404;
+  const { pathname } = useLocation();
+  if (notFound) {
+    return (
+      <PageFrame cartBar={false}>
+        <NotFound path={pathname} />
+      </PageFrame>
+    );
+  }
   return (
     <main className="mx-auto max-w-2xl px-6 py-24">
-      <h1 className="font-heading text-4xl">{notFound ? "Page not found" : "Something went wrong"}</h1>
+      <h1 className="font-heading text-4xl">Something went wrong</h1>
       <p className="mt-4 text-muted-foreground">
-        {notFound ? "We could not find that page." : `Please try again, or call ${COMPANY.phone.display}.`}
+        {`Please try again, or call ${COMPANY.phone.display}.`}
       </p>
     </main>
   );
