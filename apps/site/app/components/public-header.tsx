@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Link, NavLink } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { Button } from "@goldilocks/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@goldilocks/ui/sheet";
 
@@ -144,7 +144,7 @@ function CartCount({ count }: { count: number }) {
 
 /**
  * The cart button that floats in the bottom-right corner once the header has scrolled out of view, so the cart is
- * always one tap away. Hidden while the header's own cart button is visible.
+ * always one tap away. Hidden while the header's own cart button is visible, and on the cart and checkout pages.
  */
 function FloatingCart({ count, headerRef, onOpen }: { count: number; headerRef: RefObject<HTMLElement | null>; onOpen: () => void }) {
   const [show, setShow] = useState(false);
@@ -155,7 +155,9 @@ function FloatingCart({ count, headerRef, onOpen }: { count: number; headerRef: 
     io.observe(el);
     return () => io.disconnect();
   }, [headerRef]);
-  if (!show) return null;
+  // The cart and checkout pages show the order already; a floating button would only cover their cards.
+  const { pathname } = useLocation();
+  if (!show || pathname.startsWith("/cart") || pathname.startsWith("/checkout")) return null;
   return (
     <Button type="button" className="fixed right-4 bottom-4 z-40 size-14 rounded-full shadow-lg sm:right-6 sm:bottom-6 print:hidden" aria-label={en.header.cartLabel(count)} aria-haspopup="dialog" onClick={onOpen}>
       <CartIcon size={22} />
