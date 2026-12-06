@@ -133,4 +133,4 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v7
-      - uses: AdrianMoreland/graph-project-manager/action@ce26593dfcc19453ae3f1c6e7fa36134353e1f8e # main, 2026-12-06 (M16)
+      - uses: AdrianMoreland/graph-project-manager/action@3d090866f9c9ecda3b81dbbd9add3d09f0d1ba37 # main, 2026-12-06 (M9, M12, M15.1)
