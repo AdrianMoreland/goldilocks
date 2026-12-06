@@ -121,3 +121,16 @@ jobs:
       - name: Roadmap tool tests
         if: steps.scope.outputs.docs_only != 'true'
         run: node --test tools/roadmap-tick/tick.test.js
+
+  # Architecture gate: fails on new dependency cycles or boundary-rule violations against gpm.baseline.json,
+  # and keeps one summary comment on the pull request. Rules live in gpm.config.json.
+  gpm:
+    name: gpm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: AdrianMoreland/graph-project-manager/action@a56509bfaa74840e10fee72f8f7f2a656d8c214d # main, 2026-12-05
