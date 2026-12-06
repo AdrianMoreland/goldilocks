@@ -96,13 +96,7 @@ export function CartDrawer() {
               </p>
               <div role="group" aria-labelledby="drawer-collect" className="flex flex-wrap gap-2">
                 {BRANCHES.map((b) => (
-                  <button
-                    key={b.code}
-                    type="button"
-                    aria-pressed={branch === b.code}
-                    onClick={() => setBranch(branch === b.code ? null : b.code)}
-                    className={`focus-visible:ring-ring/50 h-8 rounded-md border px-3 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden ${branch === b.code ? "bg-primary text-primary-foreground border-primary" : "hover:border-gold"}`}
-                  >
+                  <button key={b.code} type="button" aria-pressed={branch === b.code} onClick={() => setBranch(branch === b.code ? null : b.code)} className={`focus-visible:ring-ring/50 tap h-8 rounded-md border px-3 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden ${branch === b.code ? "bg-primary text-primary-foreground border-primary" : "hover:border-gold"}`}>
                     {b.shortName}
                   </button>
                 ))}
@@ -126,7 +120,7 @@ export function CartDrawer() {
                               {product && <p className="text-muted-foreground text-[0.6875rem] font-semibold tracking-widest uppercase">{shop.cart.category(en.filters.metals[product.metal], en.product.typeTag[product.type])}</p>}
                               <p className="text-sm leading-snug font-semibold">
                                 {product ? (
-                                  <Link to={productPath(product)} onClick={() => drawer.setOpen(false)} className="hover:text-gold-text rounded-sm">
+                                  <Link to={productPath(product)} onClick={() => drawer.setOpen(false)} className="hover:text-gold-text tap rounded-sm">
                                     {line.name}
                                   </Link>
                                 ) : (

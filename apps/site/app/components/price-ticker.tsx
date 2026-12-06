@@ -67,7 +67,7 @@ const direction = (points: number[]) => {
  */
 export function PriceTicker({ prices, state = "live" }: PriceTickerProps) {
   return (
-    <div role="region" aria-label={en.ticker.label} className="bg-inverse text-inverse-foreground relative flex w-full max-w-full min-w-0 items-center gap-x-6 overflow-x-auto px-4 py-1.5 text-xs font-medium whitespace-nowrap tabular-nums [scrollbar-width:none] sm:px-6 lg:px-8 print:hidden">
+    <div role="region" aria-label={en.ticker.label} className="bg-inverse text-inverse-foreground relative flex w-full max-w-full min-w-0 items-center gap-x-6 overflow-x-auto px-4 py-1.5 pointer-coarse:py-0 text-xs font-medium whitespace-nowrap tabular-nums [scrollbar-width:none] sm:px-6 lg:px-8 print:hidden">
       {state === "stale" && (
         <span className="flex shrink-0 items-center gap-3">
           {en.ticker.stale}
@@ -78,7 +78,7 @@ export function PriceTicker({ prices, state = "live" }: PriceTickerProps) {
         <span>{en.ticker.loading}</span>
       ) : (
         prices.map((p) => (
-          <Link key={p.metal} to={`/prices/${p.metal}/`} className="flex shrink-0 items-center gap-2 hover:underline">
+          <Link key={p.metal} to={`/prices/${p.metal}/`} className="flex shrink-0 items-center gap-2 hover:underline pointer-coarse:min-h-11">
             <span className="font-semibold">{p.label}</span>
             <RollingNumber text={p.metal === "silver" ? formatEuroCents(p.price) : formatEuro(p.price)} />
             <span className={p.changePercent < 0 ? "text-red-400 dark:text-red-700" : p.changePercent > 0 ? "text-emerald-400 dark:text-emerald-700" : ""}>{formatSignedPercent(p.changePercent)}</span>

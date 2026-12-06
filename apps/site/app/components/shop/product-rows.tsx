@@ -50,7 +50,7 @@ export function ProductRows({ products, spot, onAdded, compare, onCompare, compa
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="text-base leading-snug sm:text-lg">
-                    <Link to={href} className="hover:text-gold-text focus-visible:ring-ring/50 rounded-sm focus-visible:ring-[3px] focus-visible:outline-hidden">
+                    <Link to={href} className="hover:text-gold-text focus-visible:ring-ring/50 tap rounded-sm focus-visible:ring-[3px] focus-visible:outline-hidden">
                       {p.name}
                     </Link>
                   </h3>

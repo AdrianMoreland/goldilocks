@@ -77,7 +77,7 @@ function ScoreCard({ row, now, onRemove }: { row: RankedProduct; now: Date | nul
         <ProductImage src={p.imageUrl} alt="" className="bg-gold-soft/60 size-20 shrink-0 rounded-xl p-2" />
         <div className="min-w-0">
           <h3 className="text-base leading-snug">
-            <Link to={productPath(p)} className="hover:text-gold-text rounded-sm">
+            <Link to={productPath(p)} className="hover:text-gold-text tap rounded-sm">
               {p.name}
             </Link>
           </h3>

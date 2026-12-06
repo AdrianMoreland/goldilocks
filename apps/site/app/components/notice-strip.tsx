@@ -21,12 +21,12 @@ export function NoticeStrip({ notices }: { notices: readonly Notice[] }) {
   return (
     <div role="region" aria-label="Notices" className="bg-inverse text-inverse-foreground flex w-full min-w-0 items-center text-[0.8125rem] print:hidden">
       <Bolt size={16} className="mx-3 shrink-0 opacity-80 sm:ms-8 sm:me-3" />
-      <ul className="flex min-w-0 flex-1 items-center gap-x-8 overflow-x-auto py-1.5 whitespace-nowrap [scrollbar-width:none]">
+      <ul className="flex min-w-0 flex-1 items-center gap-x-8 self-stretch overflow-x-auto py-1.5 whitespace-nowrap [scrollbar-width:none]">
         {notices.map((n) => (
           <li key={n.text} className="flex shrink-0 items-center gap-3">
             <span>{n.text}</span>
             {n.link && (
-              <Link to={n.link.to} className="bg-inverse-foreground text-inverse focus-visible:ring-ring inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium hover:opacity-90 focus-visible:ring-2 focus-visible:outline-hidden">
+              <Link to={n.link.to} className="bg-inverse-foreground text-inverse focus-visible:ring-ring tap inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium hover:opacity-90 focus-visible:ring-2 focus-visible:outline-hidden">
                 {n.link.label}
               </Link>
             )}

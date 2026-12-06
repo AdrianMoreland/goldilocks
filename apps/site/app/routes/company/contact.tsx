@@ -8,7 +8,7 @@ import { buildMeta } from "../../lib/seo";
 
 export const meta = () => buildMeta({ title: CONTACT.seo.title, description: CONTACT.seo.description, path: CONTACT.path });
 
-const link = "text-gold-text font-medium underline underline-offset-4";
+const link = "text-gold-text font-medium underline underline-offset-4 tap";
 
 export default function Contact() {
   const phone = FACTS.phone.value;

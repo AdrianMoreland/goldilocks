@@ -31,7 +31,7 @@ function Hero() {
       <div className="bg-card border-hairline relative mx-auto max-w-[1312px] overflow-hidden rounded-3xl border">
         <div aria-hidden="true" className="bg-gold-soft absolute -top-32 right-0 -z-0 h-72 w-[36rem] max-w-full rounded-full opacity-60 blur-3xl" />
         <div className="relative px-5 pt-14 pb-10 sm:px-10 sm:pt-28 sm:pb-12">
-          <Link to="/prices/" className="bg-background border-hairline hover:bg-accent focus-visible:ring-ring/50 inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:outline-hidden">
+          <Link to="/prices/" className="bg-background border-hairline hover:bg-accent focus-visible:ring-ring/50 tap inline-flex min-h-8 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:outline-hidden">
             <span aria-hidden="true" className={`size-1.5 rounded-full ${live ? "bg-emerald-500" : "bg-amber-500"}`} />
             {live ? "Live spot prices" : "Spot prices"}
             <ArrowUpRight size={12} className="text-muted-foreground" />
@@ -192,7 +192,7 @@ export default function Home() {
               {phone.display}
             </a>{" "}
             or message us on{" "}
-            <a href={whatsapp.href} className="text-gold-text font-medium underline underline-offset-4">
+            <a href={whatsapp.href} className="text-gold-text font-medium underline underline-offset-4 tap">
               WhatsApp
             </a>
             . Gold office: {hours.rows[0]!.days}, <span className="tabular-nums">{hours.rows[0]!.time}</span>.

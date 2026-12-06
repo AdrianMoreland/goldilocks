@@ -35,7 +35,7 @@ export default function NewsPost() {
         <nav aria-label="Breadcrumb" className="text-muted-foreground text-sm">
           <ol className="flex items-center gap-2">
             <li>
-              <Link to="/news/" className="hover:text-foreground inline-flex min-h-11 items-center underline underline-offset-4">
+              <Link to="/news/" className="hover:text-foreground tap inline-flex min-h-11 items-center underline underline-offset-4">
                 News
               </Link>
             </li>

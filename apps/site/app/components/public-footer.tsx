@@ -91,7 +91,7 @@ function ThemeSwitch() {
   );
 }
 
-const linkClass = "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex min-h-11 w-fit items-center rounded-sm text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:min-h-8";
+const linkClass = "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 tap flex min-h-11 w-fit items-center rounded-sm text-sm transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:min-h-8";
 
 /**
  * The site footer (devl mega-footer): brand, contact and sign-up on the left; link columns and the gold office hours

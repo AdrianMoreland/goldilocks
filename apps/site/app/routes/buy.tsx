@@ -125,7 +125,7 @@ export default function Buy() {
                 value={query.filters.search}
                 placeholder={en.store.searchPlaceholder}
                 onChange={(e) => setFilters({ ...query.filters, search: e.target.value })}
-                className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 placeholder:text-muted-foreground h-10 w-full rounded-md border pr-3 pl-9 text-sm focus-visible:ring-[3px] focus-visible:outline-hidden"
+                className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/50 placeholder:text-muted-foreground h-11 w-full rounded-md border pr-3 pl-9 text-sm focus-visible:ring-[3px] focus-visible:outline-hidden"
               />
             </div>
             <div className="md:hidden">
@@ -148,15 +148,9 @@ export default function Buy() {
                 </SelectContent>
               </Select>
             </div>
-            <div role="group" aria-label={en.store.view.label} className="bg-card flex h-10 overflow-hidden rounded-md border">
+            <div role="group" aria-label={en.store.view.label} className="bg-card flex h-11 overflow-hidden rounded-md border">
               {VIEWS.map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={query.view === mode}
-                  onClick={() => update({ view: mode })}
-                  className={`focus-visible:ring-ring/50 px-3.5 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden focus-visible:ring-inset ${query.view === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                >
+                <button key={mode} type="button" aria-pressed={query.view === mode} onClick={() => update({ view: mode })} className={`focus-visible:ring-ring/50 min-h-11 px-3.5 text-sm font-medium focus-visible:ring-[3px] focus-visible:outline-hidden focus-visible:ring-inset ${query.view === mode ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                   {en.store.view[mode]}
                 </button>
               ))}

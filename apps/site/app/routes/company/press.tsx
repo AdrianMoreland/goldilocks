@@ -18,7 +18,7 @@ export default function Press() {
               <span className="font-heading text-lg sm:w-56 sm:shrink-0">{entry.publisher}</span>
               <span className="flex flex-wrap gap-x-5 gap-y-1">
                 {entry.links.map((link, i) => (
-                  <a key={link.href} href={link.href} rel="noopener" className="text-gold-text inline-block py-1 font-medium underline underline-offset-4">
+                  <a key={link.href} href={link.href} rel="noopener" className="text-gold-text inline-flex min-h-11 items-center font-medium underline underline-offset-4">
                     {pressLinkLabel(entry, i)}
                     <span className="sr-only"> ({entry.publisher})</span>
                   </a>

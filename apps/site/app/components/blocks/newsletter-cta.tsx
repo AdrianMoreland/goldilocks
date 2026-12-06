@@ -103,7 +103,14 @@ export function NewsletterCta({ eyebrow, heading, text, successText, variant = "
       {typoFix && !errors.email && (
         <p role="status" className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm">
           Did you mean <span className="text-foreground font-medium">{typoFix}</span>?
-          <button type="button" onClick={() => { set("email", typoFix); emailRef.current?.focus(); }} className="text-gold-text focus-visible:ring-ring/50 inline-flex min-h-11 items-center font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              set("email", typoFix);
+              emailRef.current?.focus();
+            }}
+            className="text-gold-text focus-visible:ring-ring/50 inline-flex min-h-11 items-center font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden"
+          >
             Use this address
           </button>
         </p>
@@ -116,9 +123,12 @@ export function NewsletterCta({ eyebrow, heading, text, successText, variant = "
       <div className="flex flex-col gap-1.5">
         <div className="flex items-start gap-3">
           <input id={fid("consent")} type="checkbox" checked={values.consent} onChange={(e) => set("consent", e.target.checked)} className="accent-gold mt-0.5 size-5 shrink-0" {...invalid("consent")} />
-          <label htmlFor={fid("consent")} className="text-muted-foreground text-xs leading-5">
+          <label htmlFor={fid("consent")} className="text-muted-foreground min-h-11 text-xs leading-5">
             I agree to receive Merrion Gold emails with offers and news, as described in the{" "}
-            <Link to="/privacy-policy/" className="text-gold-text underline underline-offset-4">privacy policy</Link>.
+            <Link to="/privacy-policy/" className="text-gold-text tap underline underline-offset-4">
+              privacy policy
+            </Link>
+            .
           </label>
         </div>
         {err("consent")}

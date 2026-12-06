@@ -158,6 +158,25 @@
   summary::-webkit-details-marker {
     display: none;
   }
+  /* Phone first: every shared button, input and select is at least 44 px (2.75rem) to tap. */
+  [data-slot="button"],
+  [data-slot="select-trigger"] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  /* Sheet close: 44 px hit box in the same corner. */
+  [data-slot="sheet-content"] > button.absolute {
+    top: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  [data-slot="input"] {
+    min-height: 2.75rem;
+  }
 }
 
 /* Ticker: the digits that changed roll in from below; calm (under 300 ms) and off for reduced motion. */
@@ -271,5 +290,19 @@
 @media (prefers-reduced-motion: reduce) {
   .newsletter-shake {
     animation: none;
+  }
+}
+
+/* A 44 x 44 px hit area around a small control (a phone number, a chip, a ticker price) without changing how it looks. */
+@utility tap {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
   }
 }

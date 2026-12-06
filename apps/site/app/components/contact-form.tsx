@@ -7,7 +7,7 @@ import { FACTS } from "../config/facts";
 import type { ContactContent } from "../content/contact";
 import { buildMailto, EMPTY_ENQUIRY, validateEnquiry, type EnquiryErrors, type EnquiryField, type EnquiryValues } from "../lib/mailto";
 
-const FIELD_CLASS = "border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm";
+const FIELD_CLASS = "border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive min-h-11 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm";
 
 function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
   return (
@@ -107,9 +107,9 @@ export function ContactForm({ content }: { content: ContactContent }) {
       <div>
         <div className="flex items-start gap-3">
           <input id={id("consent")} name="consent" type="checkbox" checked={values.consent} onChange={(e) => set("consent", e.target.checked)} className="accent-gold-text mt-1 size-5 shrink-0" {...invalid("consent")} />
-          <label htmlFor={id("consent")} className="text-sm leading-6">
+          <label htmlFor={id("consent")} className="min-h-11 text-sm leading-6">
             {content.consent}{" "}
-            <Link to="/privacy-policy/" className="text-gold-text font-medium underline underline-offset-4">
+            <Link to="/privacy-policy/" className="text-gold-text font-medium underline underline-offset-4 tap">
               Privacy policy
             </Link>
           </label>

@@ -73,23 +73,25 @@ export function ProductTable({ products, sort, onAdded, spot, compare, onCompare
             return (
             <tr key={p.id} className={`border-b last:border-b-0 ${ticked ? "bg-secondary/70 shadow-[inset_3px_0_0_var(--gold)]" : "hover:bg-muted/40"}`}>
               {onCompare && (
-                <td className="py-2.5 pr-0 pl-4 align-middle">
-                  <input
-                    type="checkbox"
-                    checked={ticked}
-                    disabled={!ticked && full}
-                    title={!ticked && full ? en.store.compare.limit : undefined}
-                    onChange={(e) => onCompare(p, e.target.checked)}
-                    aria-label={en.store.compare.pick(p.name)}
-                    className="size-4 accent-[var(--gold)] disabled:opacity-40"
-                  />
+                <td className="py-0 pr-0 pl-2 align-middle">
+                  <label className="flex size-11 cursor-pointer items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={ticked}
+                      disabled={!ticked && full}
+                      title={!ticked && full ? en.store.compare.limit : undefined}
+                      onChange={(e) => onCompare(p, e.target.checked)}
+                      aria-label={en.store.compare.pick(p.name)}
+                      className="size-4 accent-[var(--gold)] disabled:opacity-40"
+                    />
+                  </label>
                 </td>
               )}
               <td className={`py-2.5 pr-3 align-middle sm:py-3 ${onCompare ? "pl-2" : "pl-4"}`}>
                 <div className="flex items-center gap-3">
                   <ProductImage src={p.imageUrl} alt="" className="hidden size-11 shrink-0 sm:flex" />
                   <div className="min-w-0">
-                    <Link to={productPath(p)} className="hover:text-gold-text focus-visible:ring-ring/50 rounded-sm text-left leading-snug font-semibold focus-visible:ring-[3px] focus-visible:outline-hidden">
+                    <Link to={productPath(p)} className="hover:text-gold-text focus-visible:ring-ring/50 tap rounded-sm text-left leading-snug font-semibold focus-visible:ring-[3px] focus-visible:outline-hidden">
                       {p.name}
                     </Link>
                     <p className="text-muted-foreground text-xs sm:text-[0.8125rem]">{[typeLabel(p), formatWeight(p.weightGrams), p.mint].filter(Boolean).join(" · ")}</p>

@@ -62,7 +62,15 @@ export function LocationCards({ eyebrow = "Branches", heading, description, loca
         <ul className="border-hairline mt-10 grid border-t pt-10 md:grid-cols-3">
           {locations.map((loc) => (
             <li key={loc.name} className="border-hairline py-6 first:pt-0 max-md:border-b max-md:last:border-b-0 md:border-l md:px-8 md:py-0 md:first:border-l-0 md:first:ps-0">
-              <h3 className="text-xl">{loc.to ? <Link to={loc.to} className="hover:text-gold-text">{loc.name}</Link> : loc.name}</h3>
+              <h3 className="text-xl">
+                {loc.to ? (
+                  <Link to={loc.to} className="hover:text-gold-text tap">
+                    {loc.name}
+                  </Link>
+                ) : (
+                  loc.name
+                )}
+              </h3>
               <address className="text-muted-foreground mt-4 text-sm leading-6 not-italic">
                 {loc.address.map((line) => (
                   <span key={line} className="block">

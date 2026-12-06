@@ -136,7 +136,7 @@ export function StoreFilters({ value, onChange, bounds, mints, idPrefix = "f", b
       <div className={`flex items-center justify-between ${bare ? "hidden" : ""}`}>
         <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">{en.filters.title}</p>
         {count > 0 && (
-          <button type="button" className="text-gold-text focus-visible:ring-ring/50 rounded-sm text-xs font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => onChange(emptyFilters())}>
+          <button type="button" className="text-gold-text focus-visible:ring-ring/50 tap rounded-sm text-xs font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => onChange(emptyFilters())}>
             {en.filters.clearAll}
           </button>
         )}
@@ -283,7 +283,7 @@ export function ActiveFilterChips({ value, onChange, compact }: ActiveFilterChip
     <ul aria-label={en.filters.active} className={`flex flex-wrap items-center ${compact ? "gap-1.5" : "gap-2"}`}>
       {chips.map((chip) => (
         <li key={chip.key}>
-          <button type="button" onClick={chip.remove} aria-label={en.filters.remove(chip.label)} className={`hover:border-gold focus-visible:ring-ring/50 inline-flex items-center rounded-full border focus-visible:ring-4 focus-visible:outline-hidden ${compact ? "bg-secondary h-8 gap-1.5 px-3 text-xs font-medium" : "bg-card h-9 gap-2 px-3.5 text-sm"}`}>
+          <button type="button" onClick={chip.remove} aria-label={en.filters.remove(chip.label)} className={`hover:border-gold focus-visible:ring-ring/50 tap inline-flex items-center rounded-full border focus-visible:ring-4 focus-visible:outline-hidden ${compact ? "bg-secondary h-8 gap-1.5 px-3 text-xs font-medium" : "bg-card h-9 gap-2 px-3.5 text-sm"}`}>
             {chip.label}
             <span aria-hidden="true" className="text-muted-foreground">×</span>
           </button>
@@ -291,7 +291,7 @@ export function ActiveFilterChips({ value, onChange, compact }: ActiveFilterChip
       ))}
       {!compact && (
         <li>
-          <button type="button" className="text-gold-text focus-visible:ring-ring/50 rounded-sm px-1 text-sm font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => onChange(emptyFilters())}>
+          <button type="button" className="text-gold-text focus-visible:ring-ring/50 tap rounded-sm px-1 text-sm font-medium underline underline-offset-4 focus-visible:ring-[3px] focus-visible:outline-hidden" onClick={() => onChange(emptyFilters())}>
             {en.filters.clearAll}
           </button>
         </li>

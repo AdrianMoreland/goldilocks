@@ -28,8 +28,9 @@ export function QuantityStepper({ value, onChange, min = 1, max = 99, label = "Q
     setText(String(next));
     if (next !== value) onChange(next);
   };
-  const height = size === "sm" ? "h-8" : "h-9";
-  const button = size === "sm" ? "w-8" : "w-9";
+  // Both sizes give 44 x 44 px buttons to tap (phone first).
+  const height = "h-[2.875rem]"; // 44 px inside the 1 px border
+  const button = "w-11";
 
   return (
     <div role="group" aria-label={label} className={`bg-background border-input inline-flex ${height} shrink-0 items-stretch overflow-hidden rounded-md border ${className}`}>
@@ -44,7 +45,7 @@ export function QuantityStepper({ value, onChange, min = 1, max = 99, label = "Q
         onChange={(event) => setText(event.target.value.replace(/[^\d]/g, ""))}
         onBlur={commit}
         onKeyDown={(event) => event.key === "Enter" && commit()}
-        className="focus-visible:ring-ring/50 w-9 border-x bg-transparent text-center text-sm font-semibold tabular-nums focus-visible:ring-[3px] focus-visible:outline-hidden disabled:opacity-50"
+        className="focus-visible:ring-ring/50 w-11 border-x bg-transparent text-center text-sm font-semibold tabular-nums focus-visible:ring-[3px] focus-visible:outline-hidden disabled:opacity-50"
       />
       <button type="button" className={`${buttonClass} ${button}`} aria-label="Increase quantity" disabled={disabled || value >= max} onClick={() => onChange(clamp(value + 1))}>
         <span aria-hidden="true">+</span>

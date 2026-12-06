@@ -50,13 +50,19 @@ export function BranchPage({ page }: { page: BranchPageContent }) {
           </address>
           <ul className="mt-4 space-y-2 text-base">
             <li>
-              Phone: <a href={`tel:${phone.tel}`} className="text-gold-text font-medium underline underline-offset-4">{phone.display}</a>
+              Phone:{" "}
+              <a href={`tel:${phone.tel}`} className="text-gold-text font-medium underline underline-offset-4 tap">
+                {phone.display}
+              </a>
             </li>
             <li>
-              WhatsApp: <a href={whatsapp.href} className="text-gold-text font-medium underline underline-offset-4">{whatsapp.display}</a>
+              WhatsApp:{" "}
+              <a href={whatsapp.href} className="text-gold-text font-medium underline underline-offset-4 tap">
+                {whatsapp.display}
+              </a>
             </li>
             <li>
-              <a href={mapUrl(page.address)} rel="noopener" className="text-gold-text font-medium underline underline-offset-4">
+              <a href={mapUrl(page.address)} rel="noopener" className="text-gold-text font-medium underline underline-offset-4 tap">
                 Open in maps
               </a>
             </li>
