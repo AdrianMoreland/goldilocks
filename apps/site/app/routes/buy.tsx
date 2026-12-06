@@ -5,7 +5,7 @@ import { Label } from "@goldilocks/ui/label";
 
 import { BudgetStrip } from "../components/budget-strip";
 import { CompareSheet, CompareTray } from "../components/compare";
-import { ProductCard } from "../components/product-card";
+import { ProductGrid } from "../components/product-grid";
 import { ProductDetailsSheet } from "../components/product-details-sheet";
 import { ProductTable } from "../components/product-table";
 import { RangeTiles } from "../components/range-tiles";
@@ -180,11 +180,7 @@ export default function Buy() {
               <CompareTray products={compared} onClear={() => setCompareIds([])} onOpen={() => setCompareOpen(true)} />
             </>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:gap-5">
-              {shown.map((product) => (
-                <ProductCard key={product.id} product={product} spot={catalog.spot} now={now} onAdded={added} onDetails={setDetails} />
-              ))}
-            </div>
+            <ProductGrid products={shown} spot={catalog.spot} now={now} onAdded={added} onDetails={setDetails} />
           )}
           <p role="status" className="sr-only">
             {notice}
