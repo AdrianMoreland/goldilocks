@@ -565,6 +565,10 @@ One place in `/project` to capture, sort, tick and edit roadmap tasks, with real
 - [x] Slice 3: sync push (opens or updates one `roadmap-sync/<date>` PR, never merges), plus the daily schedule - M
 - [x] Slice 4: inbox (`roadmap_inbox` migration): quick add, triage, GitHub `roadmap` issue intake - M
 - [ ] Slice 5: backlog (`backlog_item` migration): board, bugs and fixes, decisions, one-off import of the external Backlog page data - M
+- [ ] 🔴 Slice 6: app as only source of truth, no GitHub steps - L
+  - [ ] Phone Shortcut posts straight to the app with a secret key (ROADMAP_CAPTURE_KEY), no GitHub token. Idea only: goes to the Inbox. Idea plus a phase: appears in that section as a greyed "new, to review" card and in the Inbox until confirmed.
+  - [ ] Big "New task" button on /project (name, optional section, confirm). Ticks, edits and deletes already save instantly and must show everywhere with no sync, PR or merge. Remove the sync banner, Sync from GitHub, Send app edits, the webhook and the GitHub issue intake.
+  - [ ] Nightly Markdown backup of the roadmap to goldilocks-private (no CI); keep the database snapshots. Update docs/ENGINEERING.md section 17 so the app is the record. Decide what replaces the PR "Roadmap:" line that ticks tasks.
 
 ## 1.21 Serial trace: vendor to collection 🟠 ← depends: 1.19; feeds 1.11, 1.12
 
