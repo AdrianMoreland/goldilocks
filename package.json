@@ -25,7 +25,7 @@
 		"figma:build": "figma-bridge build --config design/figma/figma-bridge.config.mjs && node design/figma/coverage.mjs && node design/figma/patch-ui.mjs && node design/figma/gaps.mjs"
 	},
 	"devDependencies": {
-		"@saotesi/figma-bridge": "0.1.0",
+		"@saotesi/figma-bridge": "0.2.0",
 		"prettier": "^3.8.3",
 		"turbo": "^2.9.16",
 		"typescript": "~5.9.3"

@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@saotesi/figma-bridge':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       prettier:
         specifier: ^3.8.3
         version: 3.8.3
@@ -3167,8 +3167,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@saotesi/figma-bridge@0.1.0':
-    resolution: {integrity: sha512-LUC4FfI4w2SqTTAqrtTF4cVY2ol1ykuDjpijy59Je3m+mNGv3ytBIKA9CGbw3gkhQxnadHOFSMeSGePlMGpQMA==}
+  '@saotesi/figma-bridge@0.2.0':
+    resolution: {integrity: sha512-rTTudQL6VK7hql8AHuwnvL4VCGZ9eyDfh6Jbh++uGc5OuARCeMpSDgDgfRfrdk60woPTan9WDvQG6vbPcWzatw==}
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -12055,7 +12055,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.61.1':
     optional: true
 
-  '@saotesi/figma-bridge@0.1.0':
+  '@saotesi/figma-bridge@0.2.0':
     dependencies:
       zod: 4.4.3
 
