@@ -1172,8 +1172,6 @@ describe('AskService reply drafts', () => {
         'A 100g gold bar is €10,120 (taken 01 Oct, 11:00).',
         '',
         'Kind regards,',
-        '[Your name]',
-        'Merrion Gold',
         '---NOTES---',
         '- Customer wants a 100g gold bar price.',
         '- Silver VAT [[pricing#vat]].',

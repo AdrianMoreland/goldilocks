@@ -14,6 +14,7 @@ import { AuthService } from '../auth/auth.service';
 import { AiController } from './ai.controller';
 import { AskStreamResponder } from './ask-stream.responder';
 import { QuestionLogService } from './question-log.service';
+import { ReplyStyleService } from './reply-style.service';
 import { AskService, type AskEvent } from './ask.service';
 
 const RESPONSE: AskResponse = {
@@ -53,6 +54,7 @@ describe('POST /ai/ask/stream over real HTTP', () => {
             providers: [
                 AskStreamResponder,
                 { provide: QuestionLogService, useValue: {} },
+                { provide: ReplyStyleService, useValue: {} },
                 { provide: APP_GUARD, useClass: JwtAuthGuard },
                 { provide: APP_PIPE, useClass: ZodValidationPipe },
                 {

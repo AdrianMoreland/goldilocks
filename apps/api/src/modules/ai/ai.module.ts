@@ -4,6 +4,7 @@ import { LlmModule } from '../../infrastructure/llm/llm.module';
 import { MarketDataModule } from '../market-data/market-data.module';
 import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
 import { RedisModule } from '../../infrastructure/redis/redis.module';
+import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { AiController } from './ai.controller';
@@ -13,6 +14,7 @@ import { AiSettings } from './ai.settings';
 import { AnswerCacheService } from './answer-cache.service';
 import { AskService } from './ask.service';
 import { QuestionLogService } from './question-log.service';
+import { ReplyStyleService } from './reply-style.service';
 import { QuotaService } from './quota.service';
 import { FullCorpusContext, SOP_CONTEXT } from './sop-context.provider';
 import { AI_TOOLS } from './tools/ai-tool.port';
@@ -28,6 +30,7 @@ import { ToolRegistry } from './tools/tool.registry';
  */
 @Module({
     imports: [
+        AuditLogModule,
         AuthModule, // needed by JwtAuthGuard/RolesGuard
         ConfigModule,
         KnowledgeModule,
@@ -44,6 +47,7 @@ import { ToolRegistry } from './tools/tool.registry';
         AskStreamResponder,
         AiSettings,
         QuotaService,
+        ReplyStyleService,
         AnswerCacheService,
         QuestionLogService,
         AiRetentionService,

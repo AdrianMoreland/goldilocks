@@ -3,6 +3,7 @@ import {
     AnalyticsQuerySchema,
     CompanyQuoteTemplateSchema,
     HeldCutoffSchema,
+    ReplyStyleSchema,
     MarkNotificationsReadSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
@@ -769,6 +770,11 @@ export class AnalyticsQueryDto extends createDto(
 export class AiFeedbackRequestDto extends createDto(
     AiFeedbackRequestSchema,
     'AiFeedbackRequestDto',
+) {}
+
+export class ReplyStyleDto extends createDto(
+    ReplyStyleSchema,
+    'ReplyStyleDto',
 ) {}
 
 export class UpdateUserRequestDto extends createDto(

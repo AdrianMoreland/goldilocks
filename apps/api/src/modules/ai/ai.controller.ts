@@ -1,3 +1,4 @@
+import { Roles } from '../../common/decorators/roles.decorator';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
 import {
     Body,
@@ -8,6 +9,7 @@ import {
     Param,
     ParseIntPipe,
     Post,
+    Put,
     Req,
     Res,
     UseGuards,
@@ -28,7 +30,10 @@ import {
     AiStatusDto,
     AskRequestDto,
     AskResponseDto,
+    ReplyStyleDto,
 } from '../../common/dto/dtos';
+import type { ReplyStyleResponse } from '@goldilocks/shared-types';
+import { ReplyStyleService } from './reply-style.service';
 import { AskService, type Actor } from './ask.service';
 import { QuestionLogService } from './question-log.service';
 import { AskStreamResponder } from './ask-stream.responder';
@@ -59,7 +64,27 @@ export class AiController {
         private readonly ask: AskService,
         private readonly streams: AskStreamResponder,
         private readonly questionLog: QuestionLogService,
+        private readonly replyStyle: ReplyStyleService,
     ) {}
+
+    @Get('reply-style')
+    @Roles('admin')
+    @ApiOperation({
+        summary: 'The private reply style used for drafts (admin)',
+    })
+    getReplyStyle(): Promise<ReplyStyleResponse> {
+        return this.replyStyle.get();
+    }
+
+    @Put('reply-style')
+    @Roles('admin')
+    @ApiOperation({ summary: 'Save the private reply style (admin)' })
+    saveReplyStyle(
+        @Body() body: ReplyStyleDto,
+        @Req() request: RequestWithUser,
+    ): Promise<ReplyStyleResponse> {
+        return this.replyStyle.save(body, request.user.email);
+    }
 
     @Post('questions/:id/feedback')
     @HttpCode(204)

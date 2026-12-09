@@ -126,3 +126,20 @@ export const AskStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('error'), status: z.number().int(), message: z.string() }),
 ]);
 export type AskStreamEvent = z.infer<typeof AskStreamEventSchema>;
+
+/** The company's reply voice for drafted emails and WhatsApp messages: one private row of company_settings, never committed. */
+export const REPLY_STYLE_SETTING_KEY = 'ai.replyStyle';
+export const REPLY_STYLE_MAX_LENGTH = 40_000;
+
+export const ReplyStyleSchema = z.object({
+  guide: z.string().max(REPLY_STYLE_MAX_LENGTH),
+  examples: z.string().max(REPLY_STYLE_MAX_LENGTH),
+});
+export type ReplyStyle = z.infer<typeof ReplyStyleSchema>;
+
+/** What the admin editor shows: the saved style (empty when none), and who last changed it and when. */
+export const ReplyStyleResponseSchema = ReplyStyleSchema.extend({
+  updatedAt: z.string().nullable(),
+  updatedBy: z.string().nullable(),
+});
+export type ReplyStyleResponse = z.infer<typeof ReplyStyleResponseSchema>;

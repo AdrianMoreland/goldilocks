@@ -27,6 +27,7 @@ import {
 } from '@goldilocks/shared-types';
 import { PermissionsController } from '../../modules/permissions/permissions.controller';
 import { PermissionsService } from '../../modules/permissions/permissions.service';
+import { ReplyStyleService } from '../../modules/ai/reply-style.service';
 import { QuestionLogService } from '../../modules/ai/question-log.service';
 import { AppController } from '../../app.controller';
 import { AdminController } from '../../modules/admin/admin.controller';
@@ -271,6 +272,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: AskService, useValue: {} },
                 { provide: AskStreamResponder, useValue: {} },
                 { provide: QuestionLogService, useValue: {} },
+                { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },
@@ -503,7 +505,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
 
         it('finds the pricing and assistant routes it is meant to check', () => {
             expect(gated('pricingWorkbook').length).toBeGreaterThan(8);
-            expect(gated('assistant').length).toBe(4);
+            expect(gated('assistant').length).toBe(6);
         });
 
         it.each(
@@ -544,6 +546,17 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             });
             // The AskService is a stub here, so the handler may still fail; it must not be an auth refusal.
             expect([401, 403]).not.toContain(res.status);
+        });
+
+        it.each([
+            ['GET', '/ai/reply-style'],
+            ['PUT', '/ai/reply-style'],
+        ])('%s %s is refused to non-admin staff', async (method, url) => {
+            const res = await send({ method, url }, 'staff').send({
+                guide: '',
+                examples: '',
+            });
+            expect(res.status).toBe(403);
         });
     });
 
