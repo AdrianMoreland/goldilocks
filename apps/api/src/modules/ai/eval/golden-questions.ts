@@ -56,8 +56,8 @@ export interface GoldenCase {
     notesMustMatch?: RegExp[];
 }
 
-/** A finished message has no gaps like [price]; [Your name] is the one placeholder allowed. */
-const NO_PLACEHOLDER = /\[(?!Your name\])[^\]]{2,60}\]/;
+/** A finished message has no bracketed gaps at all, such as [price] or [Your name]. */
+const NO_PLACEHOLDER = /\[[^\]]{2,60}\]/;
 
 export const GOLDEN_QUESTIONS: GoldenCase[] = [
     {
