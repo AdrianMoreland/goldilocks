@@ -44,6 +44,7 @@ import { BranchesService } from '../../modules/branches/branches.service';
 import { ErrorLogController } from '../../modules/error-log/error-log.controller';
 import { ErrorLogService } from '../../modules/error-log/error-log.service';
 import { AiController } from '../../modules/ai/ai.controller';
+import { UnansweredReportController } from '../../modules/ai/unanswered-report.controller';
 import { AskService } from '../../modules/ai/ask.service';
 import { AskStreamResponder } from '../../modules/ai/ask-stream.responder';
 import { KnowledgeController } from '../../modules/knowledge/knowledge.controller';
@@ -84,6 +85,7 @@ const CONTROLLERS: Type<unknown>[] = [
     ErrorLogController,
     KnowledgeController,
     AiController,
+    UnansweredReportController,
     MarketDataController,
     MarketModeController,
     MetalsController,

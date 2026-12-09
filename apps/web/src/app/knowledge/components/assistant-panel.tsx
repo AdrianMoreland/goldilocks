@@ -348,6 +348,7 @@ export function ExchangeView({ exchange, library, onNavigate }: { exchange: Exch
                             </Badge>
                         )}
                     </div>
+                    <AiGeneratedLabel />
 
                     {info.isDraft && response.status === 'answered' ? (
                         <DraftBlock message={response.answer} label={info.label} />
@@ -371,6 +372,11 @@ export function ExchangeView({ exchange, library, onNavigate }: { exchange: Exch
             )}
         </div>
     );
+}
+
+/** Shown on every answer and draft: the assistant can be wrong, so staff check it before they rely on or send it. */
+export function AiGeneratedLabel() {
+    return <p className="text-xs text-muted-foreground">AI-generated - check before use</p>;
 }
 
 /** Was this answer helpful? One rating per answer, changeable; feeds the Chatbot tab in Analytics. */

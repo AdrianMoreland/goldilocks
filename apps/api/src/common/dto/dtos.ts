@@ -10,6 +10,7 @@ import {
     UpdatePermissionMatrixRequestSchema,
     UpdateUserRequestSchema,
     AiFeedbackRequestSchema,
+    AiUnansweredQuerySchema,
     MessageResponseSchema,
     RawSpotPriceSchema,
     LoginRequestSchema,
@@ -764,6 +765,11 @@ export class ResolveSheetApplicationRequestDto extends createDto(
 export class AnalyticsQueryDto extends createDto(
     AnalyticsQuerySchema,
     'AnalyticsQueryDto',
+) {}
+
+export class AiUnansweredQueryDto extends createDto(
+    AiUnansweredQuerySchema,
+    'AiUnansweredQueryDto',
 ) {}
 
 export class AiFeedbackRequestDto extends createDto(

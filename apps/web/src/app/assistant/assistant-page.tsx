@@ -9,6 +9,8 @@ import { UNDERLINE_TAB, UNDERLINE_TAB_LIST } from "@/lib/underline-tabs"
 import { useAiAssistant } from "@/hooks/use-ai-assistant.hook"
 import { useKnowledgeLibrary } from "@/hooks/use-knowledge.hook"
 import { useMyPermissions } from "@/api/permissions.api"
+import { useAuth } from "@/contexts/auth-context"
+import { UnansweredReport } from "./unanswered-report"
 import { cn } from "@/lib/utils"
 import { ExchangeView, MODE_ORDER, MODES } from "@/app/knowledge/components/assistant-panel"
 import { ChartCard, Empty, KpiRow, TabSkeleton } from "@/app/analytics/components/kit"
@@ -31,16 +33,19 @@ export function AssistantView() {
     const permissions = useMyPermissions()
     const canUsage = permissions.can("assistant.usage")
     const [params, setParams] = useSearchParams()
-    const tab = params.get("tab") === "usage" && canUsage ? "usage" : "chat"
+    const { isAdmin } = useAuth()
+    const requested = params.get("tab")
+    const tab = requested === "usage" && canUsage ? "usage" : requested === "unanswered" && isAdmin ? "unanswered" : "chat"
     const [range, setRange] = useState<Range>({ preset: "month" })
     return (
         <BaseLayout title="Assistant" description="Ask about procedures and prices, or draft a reply to a customer" headerActions={tab === "usage" ? () => <RangeSelect value={range} onChange={setRange} /> : undefined}>
             <div className="px-4 lg:px-6">
                 <Tabs value={tab} onValueChange={(v) => setParams(v === "chat" ? {} : { tab: v }, { replace: true })} className="gap-4">
-                    {canUsage && (
+                    {(canUsage || isAdmin) && (
                         <TabsList className={UNDERLINE_TAB_LIST}>
                             <TabsTrigger value="chat" className={UNDERLINE_TAB}>Chat</TabsTrigger>
-                            <TabsTrigger value="usage" className={UNDERLINE_TAB}>Usage</TabsTrigger>
+                            {canUsage && <TabsTrigger value="usage" className={UNDERLINE_TAB}>Usage</TabsTrigger>}
+                            {isAdmin && <TabsTrigger value="unanswered" className={UNDERLINE_TAB}>Unanswered</TabsTrigger>}
                         </TabsList>
                     )}
                     <TabsContent value="chat">
@@ -49,6 +54,11 @@ export function AssistantView() {
                     {canUsage && (
                         <TabsContent value="usage">
                             <Usage range={range} />
+                        </TabsContent>
+                    )}
+                    {isAdmin && (
+                        <TabsContent value="unanswered">
+                            <UnansweredReport />
                         </TabsContent>
                     )}
                 </Tabs>

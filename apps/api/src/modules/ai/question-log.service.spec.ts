@@ -122,3 +122,137 @@ describe('QuestionLogService.rate', () => {
         expect(upsert).not.toHaveBeenCalled();
     });
 });
+
+describe('QuestionLogService.unanswered', () => {
+    // Wednesday 2026-12-09 is in ISO week 2026-W50 (Monday 2026-12-07).
+    const NOW = new Date('2026-12-09T10:00:00Z');
+
+    function buildReport(
+        page: unknown[],
+        recent: unknown[],
+        total = page.length,
+    ) {
+        const findMany = jest
+            .fn()
+            .mockResolvedValueOnce(page)
+            .mockResolvedValueOnce(recent);
+        const count = jest.fn(async () => total);
+        const prisma = {
+            aiQuestionLog: { findMany, count },
+        } as unknown as PrismaService;
+        return { service: new QuestionLogService(prisma), findMany, count };
+    }
+
+    it('filters by status, newest first, and pages', async () => {
+        const { service, findMany, count } = buildReport([], [], 0);
+        await service.unanswered(
+            { status: 'refused', page: 3, pageSize: 10 },
+            NOW,
+        );
+        expect(findMany.mock.calls[0]).toEqual([
+            expect.objectContaining({
+                where: { status: { in: ['refused'] } },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                skip: 20,
+                take: 10,
+            }),
+        ]);
+        expect(count).toHaveBeenCalledWith({
+            where: { status: { in: ['refused'] } },
+        });
+    });
+
+    it('covers both statuses when none is asked for', async () => {
+        const { service, findMany } = buildReport([], []);
+        await service.unanswered({ page: 1, pageSize: 20 }, NOW);
+        expect(findMany.mock.calls[0]).toEqual([
+            expect.objectContaining({
+                where: { status: { in: ['refused', 'uncited'] } },
+            }),
+        ]);
+    });
+
+    it('shows the scrubbed text for procedures but only mode and length for email and WhatsApp', async () => {
+        const row = (id: number, mode: string, question: string) => ({
+            id,
+            createdAt: new Date('2026-12-08T09:00:00Z'),
+            status: 'refused',
+            mode,
+            question,
+        });
+        const { service } = buildReport(
+            [
+                row(3, 'procedures', 'Is [customer] VAT free?'),
+                row(2, 'email', '(email reply request, 412 characters)'),
+                row(1, 'whatsapp', 'Dear John, my IBAN is IE12 secret'),
+            ],
+            [],
+        );
+        const report = await service.unanswered({ page: 1, pageSize: 20 }, NOW);
+        expect(report.items).toEqual([
+            expect.objectContaining({
+                id: 3,
+                mode: 'procedures',
+                question: 'Is [customer] VAT free?',
+                length: null,
+            }),
+            expect.objectContaining({
+                id: 2,
+                mode: 'email',
+                question: null,
+                length: 412,
+            }),
+            expect.objectContaining({
+                id: 1,
+                mode: 'whatsapp',
+                question: null,
+                length: null,
+            }),
+        ]);
+        expect(JSON.stringify(report)).not.toContain('IBAN');
+    });
+
+    it('counts per ISO week for the last 8 weeks, oldest first, zero-filled', async () => {
+        const at = (iso: string, status: string) => ({
+            createdAt: new Date(iso),
+            status,
+        });
+        const { service } = buildReport(
+            [],
+            [
+                at('2026-12-07T00:00:00Z', 'refused'), // Monday, this week
+                at('2026-12-09T08:00:00Z', 'uncited'),
+                at('2026-12-06T23:59:00Z', 'refused'), // Sunday, last week
+                at('2026-10-19T12:00:00Z', 'uncited'), // first week shown
+            ],
+        );
+        const { weeks } = await service.unanswered(
+            { page: 1, pageSize: 20 },
+            NOW,
+        );
+        expect(weeks).toHaveLength(8);
+        expect(weeks[0]).toEqual({
+            week: '2026-W43',
+            weekStart: '2026-10-19',
+            refused: 0,
+            uncited: 1,
+        });
+        expect(weeks[6]).toMatchObject({ week: '2026-W49', refused: 1 });
+        expect(weeks[7]).toEqual({
+            week: '2026-W50',
+            weekStart: '2026-12-07',
+            refused: 1,
+            uncited: 1,
+        });
+        expect(weeks[3]).toMatchObject({ refused: 0, uncited: 0 });
+    });
+
+    it('labels weeks across the new year by the ISO year', async () => {
+        const { service } = buildReport([], []);
+        const { weeks } = await service.unanswered(
+            { page: 1, pageSize: 20 },
+            new Date('2027-01-02T10:00:00Z'),
+        );
+        expect(weeks[7]?.week).toBe('2026-W53');
+    });
+});
