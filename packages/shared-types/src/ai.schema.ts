@@ -101,7 +101,7 @@ export const AskResponseSchema = z.object({
   warnings: z.array(z.string()),
   /** Present only when the answer used a price lookup. Shown to staff beside the answer, never written into it. */
   spotNote: AiSpotNoteSchema.nullable(),
-  /** Which live lookups the answer used (getSpot, findProductPrices). Empty for a pure SOP answer. */
+  /** Which live lookups the answer used (getSpot, findProductPrices, getBranch). Empty for a pure SOP answer. */
   toolsUsed: z.array(z.string()),
 });
 export type AskResponse = z.infer<typeof AskResponseSchema>;

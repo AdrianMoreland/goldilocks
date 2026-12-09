@@ -23,6 +23,8 @@ const CURRENCIES: Currency[] = ["EUR", "USD", "GBP"]
 const EMPTY_FORM = {
     name: "",
     address: "",
+    phone: "",
+    openingHours: "",
     currency: "EUR" as Currency,
     region: "IE" as BranchRegion,
 }
@@ -49,6 +51,8 @@ export function AddBranchDialog({ open, onOpenChange }: AddBranchDialogProps) {
             await api.createBranch({
                 name: form.name.trim(),
                 address: form.address.trim() || undefined,
+                phone: form.phone.trim() || undefined,
+                openingHours: form.openingHours.trim() || undefined,
                 currency: form.currency,
                 region: form.region,
             })
@@ -78,6 +82,14 @@ export function AddBranchDialog({ open, onOpenChange }: AddBranchDialogProps) {
                     <div className="col-span-2 flex flex-col gap-1">
                         <Label className="text-xs">Address</Label>
                         <Input value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} />
+                    </div>
+                    <div className="col-span-2 flex flex-col gap-1">
+                        <Label className="text-xs">Phone</Label>
+                        <Input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+                    </div>
+                    <div className="col-span-2 flex flex-col gap-1">
+                        <Label className="text-xs">Opening hours</Label>
+                        <Input value={form.openingHours} onChange={(e) => setForm((f) => ({ ...f, openingHours: e.target.value }))} />
                     </div>
                     <div className="flex flex-col gap-1">
                         <Label className="text-xs">Currency</Label>

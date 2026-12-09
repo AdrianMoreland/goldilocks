@@ -155,9 +155,9 @@ describe('buildPrompt', () => {
             );
 
             expect(styled).toBe(plain);
-            // Pinned to what the builder produced before reply styles existed.
+            // Pinned: the style must not change the procedures prompt. Re-pin when a rule is edited.
             expect(sha(plain)).toBe(
-                'b50951799e21ac2eb7f34a7e254eff00d2c5e5bb9143a33ba19aaec71cccc55e',
+                'b344312dfa585e9dbe9597cc10b402be3a5811f2a5bd3093206df2217da0557d',
             );
             expect(plain).not.toContain('REPLY STYLE');
         });

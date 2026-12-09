@@ -19,6 +19,8 @@ export const BranchSchema = z.object({
   name: z.string(),
   region: BranchRegionEnum,
   address: z.string().nullable(),
+  phone: z.string().nullable(),
+  openingHours: z.string().nullable(),
   currency: CurrencyEnum,
   createdAt: z.iso.datetime(),
 });
@@ -26,6 +28,8 @@ export const BranchSchema = z.object({
 export const CreateBranchRequestSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   address: z.string().optional(),
+  phone: z.string().trim().max(40).optional(),
+  openingHours: z.string().trim().max(500).optional(),
   region: BranchRegionEnum.default('IE'),
   currency: CurrencyEnum.default('EUR'),
 });
