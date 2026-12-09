@@ -11,6 +11,7 @@ import { useKnowledgeLibrary } from "@/hooks/use-knowledge.hook"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useAuth } from "@/contexts/auth-context"
 import { UnansweredReport } from "./unanswered-report"
+import { ReplyStyleEditor } from "@/app/admin/components/assistant/reply-style-editor"
 import { cn } from "@/lib/utils"
 import { ExchangeView, MODE_ORDER, MODES } from "@/app/knowledge/components/assistant-panel"
 import { ChartCard, Empty, KpiRow, TabSkeleton } from "@/app/analytics/components/kit"
@@ -58,7 +59,10 @@ export function AssistantView() {
                     )}
                     {isAdmin && (
                         <TabsContent value="unanswered">
-                            <UnansweredReport />
+                            <div className="space-y-8">
+                                <UnansweredReport />
+                                <ReplyStyleEditor />
+                            </div>
                         </TabsContent>
                     )}
                 </Tabs>
