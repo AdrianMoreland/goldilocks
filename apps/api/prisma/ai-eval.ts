@@ -154,10 +154,10 @@ async function main() {
     const args = process.argv.slice(2);
     const fromFiles = args.includes('--sops-from-files');
     const filter = args.find((arg) => !arg.startsWith('--'));
-    const cases = GOLDEN_QUESTIONS.filter(
+    const matching = GOLDEN_QUESTIONS.filter(
         (golden) => !filter || golden.id.includes(filter),
     );
-    if (cases.length === 0) {
+    if (matching.length === 0) {
         console.error(`No golden question id contains "${filter}".`);
         process.exit(1);
     }
@@ -165,6 +165,20 @@ async function main() {
     const config = new ConfigService();
     const prisma = fromFiles ? null : new PrismaService(config);
     await prisma?.$connect();
+    // Cases that check the reply-style guide only make sense when one is saved.
+    const styleRow = await prisma?.companySetting.findUnique({
+        where: { key: 'ai.replyStyle' },
+    });
+    const hasStyle = Boolean(styleRow);
+    const cases = matching.filter((golden) => {
+        if (golden.needsStyle && !hasStyle) {
+            console.log(
+                `SKIP  ${golden.id}  (needs the reply-style guide; no "ai.replyStyle" setting present)`,
+            );
+            return false;
+        }
+        return true;
+    });
     const sops: SopContextProvider = prisma
         ? new FullCorpusContext(new KnowledgeService(prisma))
         : {

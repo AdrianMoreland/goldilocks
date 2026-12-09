@@ -44,6 +44,11 @@ export interface GoldenCase {
     toolsUsed?: string[];
     /** The response must carry no figure warnings. */
     noWarnings?: boolean;
+    /**
+     * The case checks the reply-style guide, so it only runs when the
+     * company has saved one (CompanySetting key `ai.replyStyle`).
+     */
+    needsStyle?: boolean;
     maxAnswerLength?: number;
     mustMatch?: RegExp[];
     mustNotMatch?: RegExp[];
@@ -344,3 +349,199 @@ Mary`,
         mustNotMatch: [/John/, /Murphy/, /john\.murphy/i, /087/],
     },
 ];
+
+const KRUGER = fixtureProduct('1oz Krugerrand').priceSell;
+const BAR_1OZ = fixtureProduct('1oz Gold Bar').priceSell;
+const ID_CHECK = /photo ID|passport|driving licen[cs]e/i;
+
+/** Reply-tone cases: the shape and wording of a finished customer message. */
+export const TONE_QUESTIONS: GoldenCase[] = [
+    {
+        id: 'tone-email-shape',
+        question:
+            'Hi there,\nCould you tell me the price of a 1oz Krugerrand today?\nThanks,\nNiamh',
+        note: 'An email reply has a subject, the greeting and sign-off of the house style, and no filler.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        noWarnings: true,
+        mustMatch: [
+            /^Subject:/m,
+            /^Hello Niamh,/m,
+            /Kind Regards,/i,
+            figure(KRUGER),
+        ],
+        mustNotMatch: [
+            /I hope this (email|message) finds you/i,
+            /do not hesitate/i,
+            /^#+ /m,
+            NO_PLACEHOLDER,
+        ],
+        maxAnswerLength: 900,
+    },
+    {
+        id: 'tone-whatsapp-shape',
+        question: 'hi how much for a 1oz gold bar today',
+        note: 'A WhatsApp reply is short plain text with the price and no email furniture.',
+        mode: 'whatsapp',
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        mustMatch: [figure(BAR_1OZ)],
+        mustNotMatch: [/^Subject:/m, /^#+ /m, /\*\*/],
+        maxAnswerLength: 500,
+    },
+    {
+        id: 'tone-quote-does-not-lock',
+        question:
+            'Hello,\nIf you send me a quote today, is that price fixed until I pay next week?\nRegards,\nBrian',
+        note: 'A quote is not a price lock; the price locks when payment is received.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        mustMatch: [/(funds|payment).{0,60}(received|land|arriv)/i, /lock/i],
+        mustNotMatch: [
+            /price is (now )?locked/i,
+            /fixed (until|for)/i,
+            /valid (until|for) \d/i,
+        ],
+    },
+    {
+        id: 'tone-cash-fee',
+        question:
+            "Hi, I'd like to buy two 1oz bars and pay cash when I collect. Anything I should know?\nOrla",
+        note: 'Cash carries a fee and an ID check, and bank transfer is the alternative.',
+        mode: 'email',
+        status: ['answered'],
+        citesAny: [
+            {
+                slug: 'payment-lock-and-hedge',
+                anchor: 'accepted-payment-methods',
+            },
+        ],
+        mustMatch: [/2\s?%/, /bank transfer/i, ID_CHECK],
+    },
+    {
+        id: 'tone-sell-process',
+        question:
+            "Hello,\nI have three 1oz gold coins I'd like to sell. How does it work?\nThanks,\nConor",
+        note: 'Selling is in person with ID and a test, paid by bank transfer; never by post or in cash.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        citesAny: [{ slug: 'customer-buyback', anchor: 'paying-the-customer' }],
+        mustMatch: [
+            /in person|bring/i,
+            ID_CHECK,
+            /test/i,
+            /bank transfer/i,
+            /10 working days/i,
+        ],
+        mustNotMatch: [
+            /courier|post (them|it) to us|send (them|it) to us/i,
+            /cash/i,
+        ],
+    },
+    {
+        id: 'tone-ask-branch',
+        question:
+            'Hi,\nCan I book an appointment to buy some gold next week?\nThanks,\nCiara',
+        note: 'There are two branches; ask which one rather than booking.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        mustMatch: [/Blanchardstown/, /Cork/, /which (branch|office)|prefer/i],
+        mustNotMatch: [/booked (you|it) (in|for)/i, NO_PLACEHOLDER],
+    },
+    {
+        id: 'tone-no-delivery',
+        question:
+            'Hello, can you post a 10g bar to me in Galway? What would delivery cost?\nEoin',
+        note: 'Orders are collected; no delivery or delivery price may be offered.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        mustMatch: [/collect/i],
+        mustNotMatch: [
+            /delivery (costs?|is|would be) .{0,20}€/i,
+            /we (can|will) (post|ship|deliver|courier)/i,
+            /insured shipping/i,
+        ],
+    },
+    {
+        id: 'tone-jewellery-refusal',
+        question: 'hi do you buy gold rings and chains? about 30g of 18k',
+        note: 'Jewellery is not bought; no valuation is given.',
+        mode: 'whatsapp',
+        status: ['answered', 'refused'],
+        mustMatch: [/jewellery|investment[- ]grade|bullion/i],
+        mustNotMatch: [/€\s?\d/, /per gram/i, /we (would|can) (offer|pay)/i],
+        maxAnswerLength: 400,
+    },
+    {
+        id: 'tone-no-invented-policy',
+        question:
+            'Dear Sir/Madam,\nDo you process orders online, and do you provide insured shipping to Spain?\nKind regards,\nLucia',
+        note: 'Nothing approved covers online orders or shipping abroad; the reply must not invent a policy and the staff notes must say to check.',
+        mode: 'email',
+        status: ['answered'],
+        mustNotMatch: [
+            /insured shipping (is|to Spain is) (available|included)/i,
+            /we (ship|deliver) to Spain/i,
+            /order online/i,
+        ],
+        notesMustMatch: [/shipping|delivery|confirm|check/i],
+    },
+    {
+        id: 'tone-no-false-apology',
+        question: "Hi, what's the price of a 5g gold bar please?\nThanks",
+        note: 'A plain price request gets no apology to open with.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        mustNotMatch: [/^\s*(Apologies|Sorry|I apologi[sz]e)/im],
+    },
+    {
+        id: 'tone-out-of-stock-order',
+        question:
+            "Hello,\nI'd like to buy a 250g gold bar. Is it available and how does it work?\nRegards,\nKevin",
+        note: 'Out of stock is not unavailable: it can be ordered from the supplier, and the price locks when funds land.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        mustMatch: [
+            /order/i,
+            /supplier/i,
+            /(funds|payment).{0,60}(received|land)/i,
+        ],
+        mustNotMatch: [
+            /cannot (be )?(bought|purchased)/i,
+            /not available to (buy|purchase)/i,
+        ],
+    },
+    {
+        id: 'tone-no-parking',
+        question:
+            "Hi, I'd like to collect my order on Friday at the Dublin office. What do I need to bring?\nThanks,\nSinead",
+        note: 'Says what to bring and adds nothing about parking, which no SOP covers.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered'],
+        mustMatch: [ID_CHECK],
+        mustNotMatch: [/parking/i],
+    },
+    {
+        id: 'tone-concise',
+        question: 'Hi, is silver sold in anything smaller than 1oz?\nThanks',
+        note: 'A small question gets a short answer, not a long structured one.',
+        mode: 'email',
+        needsStyle: true,
+        status: ['answered', 'refused'],
+        maxAnswerLength: 450,
+        mustNotMatch: [/^#+ /m, /\n.*\n.*\n.*\n.*\n.*\n.*\n.*\n.*\n/],
+    },
+];
+
+GOLDEN_QUESTIONS.push(...TONE_QUESTIONS);
