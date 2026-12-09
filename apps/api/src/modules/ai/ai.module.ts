@@ -8,6 +8,7 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
 import { AuthModule } from '../auth/auth.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { AiController } from './ai.controller';
+import { UnansweredReportController } from './unanswered-report.controller';
 import { AskStreamResponder } from './ask-stream.responder';
 import { AiRetentionService } from './ai-retention.service';
 import { AiSettings } from './ai.settings';
@@ -39,7 +40,7 @@ import { ToolRegistry } from './tools/tool.registry';
         PrismaModule,
         RedisModule,
     ],
-    controllers: [AiController],
+    controllers: [AiController, UnansweredReportController],
     // The admin overview shows today's spend against the daily limit.
     exports: [AiSettings, QuestionLogService],
     providers: [

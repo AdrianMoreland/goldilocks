@@ -143,3 +143,54 @@ export const ReplyStyleResponseSchema = ReplyStyleSchema.extend({
   updatedBy: z.string().nullable(),
 });
 export type ReplyStyleResponse = z.infer<typeof ReplyStyleResponseSchema>;
+
+/**
+ * Admin report: assistant questions that went unanswered (status refused or uncited).
+ * Procedure questions carry their scrubbed text. Email and WhatsApp requests never do:
+ * only the mode and the length of the pasted message are reported.
+ */
+export const AiUnansweredStatusEnum = z.enum(['refused', 'uncited']);
+export type AiUnansweredStatus = z.infer<typeof AiUnansweredStatusEnum>;
+
+export const AI_UNANSWERED_WEEKS = 8;
+
+export const AiUnansweredQuerySchema = z.object({
+  /** Leave out for both statuses. */
+  status: AiUnansweredStatusEnum.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type AiUnansweredQuery = z.infer<typeof AiUnansweredQuerySchema>;
+
+export const AiUnansweredItemSchema = z.object({
+  id: z.number().int(),
+  createdAt: z.iso.datetime(),
+  status: AiUnansweredStatusEnum,
+  mode: AiModeEnum,
+  /** The scrubbed question. Null for email and WhatsApp, whatever was stored. */
+  question: z.string().nullable(),
+  /** Length of the pasted customer message. Email and WhatsApp only; null when unknown. */
+  length: z.number().int().nullable(),
+});
+export type AiUnansweredItem = z.infer<typeof AiUnansweredItemSchema>;
+
+export const AiUnansweredWeekSchema = z.object({
+  /** ISO week, e.g. "2026-W50". */
+  week: z.string(),
+  /** The Monday the week starts on, YYYY-MM-DD. */
+  weekStart: z.string(),
+  refused: z.number().int(),
+  uncited: z.number().int(),
+});
+export type AiUnansweredWeek = z.infer<typeof AiUnansweredWeekSchema>;
+
+export const AiUnansweredReportSchema = z.object({
+  items: z.array(AiUnansweredItemSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  /** Rows matching the status filter. */
+  total: z.number().int(),
+  /** The last 8 ISO weeks, oldest first, both statuses always counted (the filter does not apply). */
+  weeks: z.array(AiUnansweredWeekSchema),
+});
+export type AiUnansweredReport = z.infer<typeof AiUnansweredReportSchema>;
