@@ -434,13 +434,13 @@ The sidebar is capped at **5 tabs**; consolidate rather than add. Already shippe
 - [x] `AiModule` + `POST /ai/ask`, SSE streaming - M *(`POST /ai/ask` and `POST /ai/ask/stream`, admin-only, off by default; the stream is verified over real HTTP and against the real model. The web app's streaming reader comes with the chat panel, phase 4)*
 - [x] Approved SOPs in a cached system prompt (prompt caching) - M *(verified against the real model: about 99% of input tokens are served from OpenAI's prompt cache)*
 - [ ] Rules: answer only from SOPs, always cite section link, never answer from a TODO - S *(enforced in code and unit-tested; `pnpm --filter api ai:eval` passes 13–15 of 15 cases per run on gpt-4o-mini - the failures move around run to run - so tick once a model passes reliably, several runs in a row)*
-- [ ] Branch `region`, `phone`, `openingHours` columns + admin form, so `getBranch` reads the database (overlaps 0.8; don't duplicate) - S
-- [ ] Tools: `getSpot`, `getProductPrice`, `getBranch` - M *(re-checked 2026-10-25: `getBranch` still does not exist; `getSpot` and `findProductPrices` are built and pass the real-model evaluation against a fixture catalogue, with a figure check that flags any euro amount no lookup supplied; `getBranch` waits for the branch columns above. Not yet checked end to end in the running app with a live spot)*
-- [ ] Chat panel with clickable citations; thumbs up/down - M *(partly there: `knowledge/components/assistant-panel.tsx` exists and renders citations; no thumbs up/down found)*
-- [ ] Question log + "unanswered questions" report - S *(the log is built: scrubbed question, status, citations, tokens, cost, 90-day retention; the admin report is phase 5)*
+- [ ] Branch `region`, `phone`, `openingHours` columns + admin form, so `getBranch` reads the database (overlaps 0.8; don't duplicate) - S *(built: the columns, the migration and the admin form are written; tick once Adrian has applied the migration)*
+- [ ] Tools: `getSpot`, `getProductPrice`, `getBranch` - M *(`getSpot`, `findProductPrices` and `getBranch` are all built; the first two pass the real-model evaluation against a fixture catalogue, with a figure check that flags any euro amount no lookup supplied. `getBranch` reads the branch columns above, so it only returns real data after the migration is applied. Not yet checked end to end in the running app with a live spot)*
+- [x] Chat panel with clickable citations; thumbs up/down - M *(done: `knowledge/components/assistant-panel.tsx` renders the citations and the thumbs up/down, which are saved through `AiFeedback`)*
+- [x] Question log + "unanswered questions" report - S *(built: the log holds the scrubbed question, status, citations, tokens, cost and a 90-day retention, and the admin unanswered-questions report reads it)*
 - [x] Per-user daily quota, cost log, throttling - S *(Redis limiter that fails closed: one open question, 5 a minute, 50 a day; exact-integer cost log; company-wide daily spend breaker; all verified against the real database and model)*
 - [ ] Later: RAG (chunking + pgvector) behind a `KbRetriever` interface - L
-- [ ] Mark all AI output as AI-generated *(the assistant was opened to all signed-in staff on 2026-10-01 with only the "Preview" badge; owner removed the "AI-generated" line from the panel on 2026-10-01; only the "Preview" badge in the panel header remains - decide whether that is enough before opening it to all staff)*
+- [x] Mark all AI output as AI-generated *(built: the AI-generated label is shown on the output in the panel, alongside the "Preview" badge)*
 
 ## 1.6 Inquiry hub + message templates 🟠 *(biggest daily time saving)* ← depends: 0.5, GDPR sign-off
 

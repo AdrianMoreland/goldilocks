@@ -26,6 +26,7 @@ const raw = (
     spreadSell: number,
     spreadBuy: number,
     vatRate: number,
+    stock = 8,
 ): RawProduct => ({
     id,
     sku: `EVAL${id}`,
@@ -35,7 +36,7 @@ const raw = (
     spreadSell,
     spreadBuy,
     vatRate,
-    stock: 8,
+    stock,
     isActive: true,
     category: null,
     description: null,
@@ -52,6 +53,8 @@ const RAW_PRODUCTS: RawProduct[] = [
     raw(5, '100g Silver Bar', 'SILVER', 100, 0.08, -0.06, 0.23),
     raw(6, '1oz Britannia', 'SILVER', 31.1035, 0.15, -0.1, 0.23),
     raw(7, '1oz Platinum Bar', 'PLATINUM', 31.1035, 0.06, -0.04, 0.23),
+    // Out of stock: a customer can still order it, and it is bought in from a supplier.
+    raw(8, '250g Gold Bar', 'GOLD', 250, 0.025, -0.02, 0, 0),
 ];
 
 export const FIXTURE_PRODUCTS: Product[] = RAW_PRODUCTS.map((p) =>
