@@ -122,6 +122,8 @@ model Branch {
   id        Int           @id @default(autoincrement())
   name      String
   address   String?
+  phone     String?
+  openingHours String?
   /// IE and ES branches see the whole app; UK branches lose the Pricing Workbook and see only shared SOPs.
   region    BranchRegion  @default(IE)
   currency  Currency      @default(EUR)

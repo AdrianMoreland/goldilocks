@@ -20,6 +20,7 @@ import { QuotaService } from './quota.service';
 import { FullCorpusContext, SOP_CONTEXT } from './sop-context.provider';
 import { AI_TOOLS } from './tools/ai-tool.port';
 import { FindProductPricesTool } from './tools/find-product-prices.tool';
+import { GetBranchTool } from './tools/get-branch.tool';
 import { GetSpotTool } from './tools/get-spot.tool';
 import { ToolRegistry } from './tools/tool.registry';
 
@@ -54,14 +55,16 @@ import { ToolRegistry } from './tools/tool.registry';
         AiRetentionService,
         GetSpotTool,
         FindProductPricesTool,
+        GetBranchTool,
         // One entry per tool: adding a tool is writing its class and listing it here.
         {
             provide: AI_TOOLS,
-            useFactory: (spot: GetSpotTool, prices: FindProductPricesTool) => [
-                spot,
-                prices,
-            ],
-            inject: [GetSpotTool, FindProductPricesTool],
+            useFactory: (
+                spot: GetSpotTool,
+                prices: FindProductPricesTool,
+                branch: GetBranchTool,
+            ) => [spot, prices, branch],
+            inject: [GetSpotTool, FindProductPricesTool, GetBranchTool],
         },
         ToolRegistry,
         { provide: SOP_CONTEXT, useClass: FullCorpusContext },
