@@ -14,7 +14,7 @@ import {
     FetchMetricsSchema,
     RawSpotPriceSchema,
 } from '@goldilocks/shared-types';
-import type { Branch, CreateBranchRequest, CreateUserRequest, LogLevel, MetalType } from '@goldilocks/shared-types';
+import type { Branch, CreateBranchRequest, CreateUserRequest, UpdateBranchRequest, LogLevel, MetalType } from '@goldilocks/shared-types';
 
 const CronStatusResponseSchema = z.object({ running: z.boolean() });
 const MessageResponseSchema = z.object({ message: z.string() });
@@ -32,6 +32,7 @@ export function useAdminApi() {
         clearPriceCache: () => client.post('/metals/clear-cache', {}, MessageResponseSchema),
 
         getBranches: () => client.get('/branches', z.array(BranchSchema)),
+        updateBranch: (id: number, body: UpdateBranchRequest): Promise<Branch> => client.patch(`/branches/${id}`, body, BranchSchema),
         createBranch: (body: CreateBranchRequest): Promise<Branch> => client.post('/branches', body, BranchSchema),
 
         createUser: (body: CreateUserRequest) => client.post('/auth/admin/users', body, SessionUserResponseSchema),

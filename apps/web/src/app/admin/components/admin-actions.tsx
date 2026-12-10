@@ -1,8 +1,9 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { ArchiveRestore, CloudDownload, Pause, Play, Plus, Trash2 } from "lucide-react"
+import { ArchiveRestore, CloudDownload, Pause, Pencil, Play, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import type { Branch } from "@goldilocks/shared-types"
 import { cn } from "@/lib/utils"
 import { useAdminApi } from "@/api/admin.api"
 import { queryKeys } from "@/lib/query-keys"
@@ -77,8 +78,11 @@ export function AdminActions({ compact = false }: { compact?: boolean }) {
     const queryClient = useQueryClient()
     const [addUserOpen, setAddUserOpen] = React.useState(false)
     const [addBranchOpen, setAddBranchOpen] = React.useState(false)
+    const [editingBranch, setEditingBranch] = React.useState<Branch | null>(null)
     const [addProductOpen, setAddProductOpen] = React.useState(false)
     const [deletedProductsOpen, setDeletedProductsOpen] = React.useState(false)
+
+    const branches = useQuery({ queryKey: queryKeys.admin.branches, queryFn: api.getBranches })
 
     const cronStatus = useQuery({ queryKey: queryKeys.admin.cronStatus, queryFn: api.getCronStatus })
 
@@ -141,6 +145,29 @@ export function AdminActions({ compact = false }: { compact?: boolean }) {
                 </Button>
             </div>
 
+            <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium">Branches</span>
+                {(branches.data ?? []).map((b) => (
+                    <div key={b.id} className="bg-muted/30 flex items-center gap-3 rounded-xl border p-3">
+                        <div className="min-w-0 flex-1">
+                            <div className="truncate text-sm font-medium">{b.name}</div>
+                            <div className="text-muted-foreground truncate text-xs">
+                                {[b.phone, b.openingHours].filter(Boolean).join(" · ") || "No phone or opening hours set"}
+                            </div>
+                        </div>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="cursor-pointer"
+                            aria-label={`Edit ${b.name}`}
+                            onClick={() => setEditingBranch(b)}
+                        >
+                            <Pencil /> Edit
+                        </Button>
+                    </div>
+                ))}
+            </div>
+
             <div className={cn("grid gap-2", compact ? "grid-cols-1" : "sm:grid-cols-2")}>
                 <ActionRow
                     icon={CloudDownload}
@@ -166,6 +193,11 @@ export function AdminActions({ compact = false }: { compact?: boolean }) {
 
             <AddUserDialog open={addUserOpen} onOpenChange={setAddUserOpen} />
             <AddBranchDialog open={addBranchOpen} onOpenChange={setAddBranchOpen} />
+            <AddBranchDialog
+                open={editingBranch !== null}
+                onOpenChange={(o) => !o && setEditingBranch(null)}
+                branch={editingBranch ?? undefined}
+            />
             <AddProductDialog open={addProductOpen} onOpenChange={setAddProductOpen} />
             <DeletedProductsDialog open={deletedProductsOpen} onOpenChange={setDeletedProductsOpen} />
         </div>
