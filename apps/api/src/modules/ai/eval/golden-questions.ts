@@ -446,7 +446,7 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         id: 'tone-ask-branch',
         question:
             'Hi,\nCan I book an appointment to buy some gold next week?\nThanks,\nCiara',
-        note: 'There are two branches; ask which one rather than booking.',
+        note: 'There are three branches (Dublin city centre, Blanchardstown, Cork); ask which one rather than booking.',
         mode: 'email',
         needsStyle: true,
         status: ['answered'],
