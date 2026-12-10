@@ -34,5 +34,23 @@ export const CreateBranchRequestSchema = z.object({
   currency: CurrencyEnum.default('EUR'),
 });
 
+/** Nullable text fields accept null or an empty string to clear the value. */
+const clearableText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .transform((v) => (v === '' ? null : v));
+
+export const UpdateBranchRequestSchema = z.object({
+  name: z.string().trim().min(1, 'Name is required').optional(),
+  address: clearableText(500).optional(),
+  phone: clearableText(40).optional(),
+  openingHours: clearableText(500).optional(),
+  region: BranchRegionEnum.optional(),
+});
+
 export type Branch = z.infer<typeof BranchSchema>;
 export type CreateBranchRequest = z.infer<typeof CreateBranchRequestSchema>;
+export type UpdateBranchRequest = z.infer<typeof UpdateBranchRequestSchema>;

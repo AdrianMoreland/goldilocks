@@ -1,7 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
-import type { Branch, CreateBranchRequest } from '@goldilocks/shared-types';
+import type {
+    Branch,
+    CreateBranchRequest,
+    UpdateBranchRequest,
+} from '@goldilocks/shared-types';
 
 @Injectable()
 export class BranchesService {
@@ -49,6 +53,49 @@ export class BranchesService {
                 tx,
             );
             return created;
+        });
+
+        return {
+            id: row.id,
+            name: row.name,
+            address: row.address,
+            phone: row.phone,
+            openingHours: row.openingHours,
+            region: row.region,
+            currency: row.currency,
+            createdAt: row.createdAt.toISOString(),
+        };
+    }
+
+    async update(
+        id: number,
+        dto: UpdateBranchRequest,
+        actorEmail: string,
+    ): Promise<Branch> {
+        // Only the fields the caller sent change; null clears a nullable field.
+        const data = {
+            ...(dto.name !== undefined && { name: dto.name }),
+            ...(dto.address !== undefined && { address: dto.address }),
+            ...(dto.phone !== undefined && { phone: dto.phone }),
+            ...(dto.openingHours !== undefined && {
+                openingHours: dto.openingHours,
+            }),
+            ...(dto.region !== undefined && { region: dto.region }),
+        };
+
+        const row = await this.prisma.$transaction(async (tx) => {
+            const existing = await tx.branch.findUnique({ where: { id } });
+            if (!existing) {
+                throw new NotFoundException(`Branch ${id} not found.`);
+            }
+            const updated = await tx.branch.update({ where: { id }, data });
+            await this.audit.record(
+                actorEmail,
+                'branch-update',
+                `${updated.name}: ${Object.keys(data).join(', ') || 'no changes'}`,
+                tx,
+            );
+            return updated;
         });
 
         return {

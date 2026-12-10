@@ -222,6 +222,9 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             );
         }),
     };
+    const branches = {
+        update: jest.fn().mockResolvedValue({ id: 1 }),
+    };
     const marketData = {
         getMarketData: jest.fn(),
         recalculate: jest.fn().mockResolvedValue([]),
@@ -268,7 +271,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     provide: RequestMetricsService,
                     useValue: { recordLogin: jest.fn() },
                 },
-                { provide: BranchesService, useValue: {} },
+                { provide: BranchesService, useValue: branches },
                 { provide: ErrorLogService, useValue: {} },
                 { provide: KnowledgeService, useValue: {} },
                 { provide: AskService, useValue: {} },
@@ -458,6 +461,18 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 'admin',
             ).expect(201);
             expect(marketData.seedHistoricPrices).toHaveBeenCalledTimes(1);
+        });
+
+        it('PATCH /branches/:id is admin-only', async () => {
+            await send({ method: 'PATCH', url: '/branches/1' }, 'staff')
+                .send({ phone: '01 555 0100' })
+                .expect(403);
+            expect(branches.update).not.toHaveBeenCalled();
+
+            await send({ method: 'PATCH', url: '/branches/1' }, 'admin')
+                .send({ phone: '01 555 0100' })
+                .expect(200);
+            expect(branches.update).toHaveBeenCalledTimes(1);
         });
 
         it('GET /market-data/historic-close/debug is admin-only', async () => {

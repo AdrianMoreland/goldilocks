@@ -50,6 +50,7 @@ import {
     RoadmapSyncStatusSchema,
     UpdateMarketModeRequestSchema,
     CreateBranchRequestSchema,
+    UpdateBranchRequestSchema,
     CreateStocktakeRequestSchema,
     UpdateStocktakeRequestSchema,
     ImportJournalRequestSchema,
@@ -352,6 +353,11 @@ export class BranchResponseDto extends createDto(
 export class CreateBranchRequestDto extends createDto(
     CreateBranchRequestSchema,
     'CreateBranchRequestDto',
+) {}
+
+export class UpdateBranchRequestDto extends createDto(
+    UpdateBranchRequestSchema,
+    'UpdateBranchRequestDto',
 ) {}
 
 // ============================================================================
