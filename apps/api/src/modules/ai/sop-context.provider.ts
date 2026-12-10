@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { buildPrompt, type BuiltPrompt } from './prompt-builder';
+import { ReplyStyleService } from './reply-style.service';
 
 /**
  * Decides which procedures the assistant sees for a question. Today that is
@@ -17,9 +18,16 @@ export const SOP_CONTEXT = Symbol('SOP_CONTEXT');
 
 @Injectable()
 export class FullCorpusContext implements SopContextProvider {
-    constructor(private readonly knowledge: KnowledgeService) {}
+    constructor(
+        private readonly knowledge: KnowledgeService,
+        @Optional() private readonly replyStyle?: ReplyStyleService,
+    ) {}
 
     async load(): Promise<BuiltPrompt> {
-        return buildPrompt(await this.knowledge.listApproved());
+        const [docs, style] = await Promise.all([
+            this.knowledge.listApproved(),
+            this.replyStyle?.load() ?? null,
+        ]);
+        return buildPrompt(docs, style);
     }
 }

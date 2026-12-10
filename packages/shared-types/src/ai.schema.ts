@@ -101,7 +101,7 @@ export const AskResponseSchema = z.object({
   warnings: z.array(z.string()),
   /** Present only when the answer used a price lookup. Shown to staff beside the answer, never written into it. */
   spotNote: AiSpotNoteSchema.nullable(),
-  /** Which live lookups the answer used (getSpot, findProductPrices). Empty for a pure SOP answer. */
+  /** Which live lookups the answer used (getSpot, findProductPrices, getBranch). Empty for a pure SOP answer. */
   toolsUsed: z.array(z.string()),
 });
 export type AskResponse = z.infer<typeof AskResponseSchema>;
@@ -126,3 +126,71 @@ export const AskStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('error'), status: z.number().int(), message: z.string() }),
 ]);
 export type AskStreamEvent = z.infer<typeof AskStreamEventSchema>;
+
+/** The company's reply voice for drafted emails and WhatsApp messages: one private row of company_settings, never committed. */
+export const REPLY_STYLE_SETTING_KEY = 'ai.replyStyle';
+export const REPLY_STYLE_MAX_LENGTH = 40_000;
+
+export const ReplyStyleSchema = z.object({
+  guide: z.string().max(REPLY_STYLE_MAX_LENGTH),
+  examples: z.string().max(REPLY_STYLE_MAX_LENGTH),
+});
+export type ReplyStyle = z.infer<typeof ReplyStyleSchema>;
+
+/** What the admin editor shows: the saved style (empty when none), and who last changed it and when. */
+export const ReplyStyleResponseSchema = ReplyStyleSchema.extend({
+  updatedAt: z.string().nullable(),
+  updatedBy: z.string().nullable(),
+});
+export type ReplyStyleResponse = z.infer<typeof ReplyStyleResponseSchema>;
+
+/**
+ * Admin report: assistant questions that went unanswered (status refused or uncited).
+ * Procedure questions carry their scrubbed text. Email and WhatsApp requests never do:
+ * only the mode and the length of the pasted message are reported.
+ */
+export const AiUnansweredStatusEnum = z.enum(['refused', 'uncited']);
+export type AiUnansweredStatus = z.infer<typeof AiUnansweredStatusEnum>;
+
+export const AI_UNANSWERED_WEEKS = 8;
+
+export const AiUnansweredQuerySchema = z.object({
+  /** Leave out for both statuses. */
+  status: AiUnansweredStatusEnum.optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type AiUnansweredQuery = z.infer<typeof AiUnansweredQuerySchema>;
+
+export const AiUnansweredItemSchema = z.object({
+  id: z.number().int(),
+  createdAt: z.iso.datetime(),
+  status: AiUnansweredStatusEnum,
+  mode: AiModeEnum,
+  /** The scrubbed question. Null for email and WhatsApp, whatever was stored. */
+  question: z.string().nullable(),
+  /** Length of the pasted customer message. Email and WhatsApp only; null when unknown. */
+  length: z.number().int().nullable(),
+});
+export type AiUnansweredItem = z.infer<typeof AiUnansweredItemSchema>;
+
+export const AiUnansweredWeekSchema = z.object({
+  /** ISO week, e.g. "2026-W50". */
+  week: z.string(),
+  /** The Monday the week starts on, YYYY-MM-DD. */
+  weekStart: z.string(),
+  refused: z.number().int(),
+  uncited: z.number().int(),
+});
+export type AiUnansweredWeek = z.infer<typeof AiUnansweredWeekSchema>;
+
+export const AiUnansweredReportSchema = z.object({
+  items: z.array(AiUnansweredItemSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  /** Rows matching the status filter. */
+  total: z.number().int(),
+  /** The last 8 ISO weeks, oldest first, both statuses always counted (the filter does not apply). */
+  weeks: z.array(AiUnansweredWeekSchema),
+});
+export type AiUnansweredReport = z.infer<typeof AiUnansweredReportSchema>;

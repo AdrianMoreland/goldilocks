@@ -69,6 +69,7 @@ function build(events: () => AsyncGenerator<AskEvent>) {
         { askStream } as unknown as AskService,
         new AskStreamResponder(),
         {} as never,
+        {} as never,
     );
     return { controller, askStream };
 }
@@ -214,6 +215,7 @@ describe('AiController.askQuestionStream', () => {
             { askStream } as unknown as AskService,
             new AskStreamResponder(),
             {} as never,
+            {} as never,
         );
         const { response, raw } = fakeResponse();
 
@@ -243,6 +245,7 @@ describe('AiController.askQuestionStream', () => {
         const controller = new AiController(
             { askStream } as unknown as AskService,
             new AskStreamResponder(),
+            {} as never,
             {} as never,
         );
         const { response, raw } = fakeResponse();

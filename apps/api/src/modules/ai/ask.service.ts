@@ -28,7 +28,7 @@ import { costMicros, usdToMicros } from './cost.calculator';
 import { interpretDraft } from './draft-interpreter';
 import { dublinDate, startOfDublinDay } from './dublin-day';
 import { normaliseQuestion, scrubPersonalData } from './privacy-scrubber';
-import { modeInstructions } from './prompt-builder';
+import { systemPromptFor } from './prompt-builder';
 import { QuestionLogService } from './question-log.service';
 import { QuotaService } from './quota.service';
 import { RefusalGate } from './refusal-gate';
@@ -286,7 +286,7 @@ export class AskService {
 
             // The rules and SOPs come first and never change, so the vendor's prompt cache reuses them; what the
             // staff member wants this time is last.
-            const system = `${prompt.systemPrompt}\n\n${modeInstructions(mode)}`;
+            const system = systemPromptFor(prompt, mode);
             const maxOutputTokens = isDraft
                 ? Math.max(
                       this.settings.maxOutputTokens,

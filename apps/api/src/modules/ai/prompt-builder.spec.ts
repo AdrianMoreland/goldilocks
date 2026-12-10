@@ -1,5 +1,11 @@
+import { createHash } from 'node:crypto';
 import type { KbDocument } from '@goldilocks/shared-types';
-import { buildPrompt, NO_ANSWER_MARKER } from './prompt-builder';
+import {
+    buildPrompt,
+    modeInstructions,
+    NO_ANSWER_MARKER,
+    systemPromptFor,
+} from './prompt-builder';
 
 const doc = (
     slug: string,
@@ -128,5 +134,95 @@ describe('buildPrompt', () => {
 
         expect(built.documents).toBe(0);
         expect(built.systemPrompt).toContain('No procedures are approved yet');
+    });
+
+    describe('reply style', () => {
+        const style = {
+            guide: 'Warm, plain, never stiff.',
+            examples: 'Hello, thanks for getting in touch.',
+        };
+        const sha = (text: string) =>
+            createHash('sha256').update(text).digest('hex');
+
+        it('leaves the procedures system prompt byte-identical, with or without a style row', () => {
+            const plain = systemPromptFor(
+                buildPrompt([pricing, collection]),
+                'procedures',
+            );
+            const styled = systemPromptFor(
+                buildPrompt([pricing, collection], style),
+                'procedures',
+            );
+
+            expect(styled).toBe(plain);
+            // Pinned: the style must not change the procedures prompt. Re-pin when a rule is edited.
+            expect(sha(plain)).toBe(
+                'b344312dfa585e9dbe9597cc10b402be3a5811f2a5bd3093206df2217da0557d',
+            );
+            expect(plain).not.toContain('REPLY STYLE');
+        });
+
+        it('puts the style between the SOPs and the mode instructions for email and whatsapp only', () => {
+            const built = buildPrompt([pricing], style);
+
+            for (const mode of ['email', 'whatsapp'] as const) {
+                const system = systemPromptFor(built, mode);
+                const at = system.indexOf(
+                    'REPLY STYLE (how to write, never a source of facts)',
+                );
+                expect(at).toBeGreaterThan(system.indexOf('Silver carries'));
+                expect(at).toBeLessThan(system.indexOf(modeInstructions(mode)));
+                expect(system).toContain(style.guide);
+                expect(system).toContain(style.examples);
+                expect(system.endsWith(modeInstructions(mode))).toBe(true);
+            }
+        });
+
+        it('drafts without a style row are the rules, SOPs and mode instructions, as before', () => {
+            const built = buildPrompt([pricing]);
+
+            expect(built.replyStyleBlock).toBe('');
+            expect(systemPromptFor(built, 'email')).toBe(
+                `${built.systemPrompt}\n\n${modeInstructions('email')}`,
+            );
+            expect(built.corpusHash).toBe(
+                buildPrompt([pricing], null).corpusHash,
+            );
+        });
+
+        it('changes the corpus hash when the style changes, and not otherwise', () => {
+            const base = buildPrompt([pricing]).corpusHash;
+            const withStyle = buildPrompt([pricing], style).corpusHash;
+
+            expect(withStyle).not.toBe(base);
+            expect(buildPrompt([pricing], { ...style }).corpusHash).toBe(
+                withStyle,
+            );
+            expect(
+                buildPrompt([pricing], { ...style, guide: 'Brisk.' })
+                    .corpusHash,
+            ).not.toBe(withStyle);
+            expect(
+                buildPrompt([pricing], { guide: '  ', examples: '' })
+                    .corpusHash,
+            ).toBe(base);
+        });
+    });
+
+    describe('draft rules', () => {
+        it('asks for a branch, offers collection only, and signs off without a name', () => {
+            const email = modeInstructions('email');
+
+            expect(email).toContain(
+                'Dublin city centre, Blanchardstown and Cork',
+            );
+            expect(email).toMatch(/Never offer delivery or a courier/);
+            expect(email).toMatch(/Apologise only/);
+            expect(email).toMatch(/never locks the price/);
+            expect(email).toMatch(/attached or has been sent unless/);
+            expect(email).toContain('"Kind Regards,"');
+            expect(email).not.toContain('[Your name]');
+            expect(modeInstructions('whatsapp')).toMatch(/no formal sign-off/);
+        });
     });
 });

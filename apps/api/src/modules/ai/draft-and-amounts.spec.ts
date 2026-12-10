@@ -32,8 +32,6 @@ Hello Anna,
 A 100g gold bar is €10,120 [[payment#accepted-payment-methods]].
 
 Kind regards,
-[Your name]
-Merrion Gold
 ${NOTES_MARKER}
 - Customer wants a price for a 100g gold bar.
 - Cash over €10,000 needs checks [[payment#accepted-payment-methods]] and [[made-up#nothing]].`;
@@ -97,6 +95,9 @@ describe('modeInstructions', () => {
             expect(modeInstructions(mode)).toContain('findProductPrices');
         }
         expect(modeInstructions('email')).toMatch(/Subject:/);
+        expect(modeInstructions('email')).toContain('"Kind Regards,"');
+        expect(modeInstructions('email')).not.toContain('[Your name]');
+        expect(modeInstructions('email')).not.toContain('Merrion Gold');
         expect(modeInstructions('whatsapp')).toMatch(/no subject line/i);
     });
 });

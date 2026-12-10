@@ -27,6 +27,7 @@ import {
 } from '@goldilocks/shared-types';
 import { PermissionsController } from '../../modules/permissions/permissions.controller';
 import { PermissionsService } from '../../modules/permissions/permissions.service';
+import { ReplyStyleService } from '../../modules/ai/reply-style.service';
 import { QuestionLogService } from '../../modules/ai/question-log.service';
 import { AppController } from '../../app.controller';
 import { AdminController } from '../../modules/admin/admin.controller';
@@ -44,6 +45,7 @@ import { BranchesService } from '../../modules/branches/branches.service';
 import { ErrorLogController } from '../../modules/error-log/error-log.controller';
 import { ErrorLogService } from '../../modules/error-log/error-log.service';
 import { AiController } from '../../modules/ai/ai.controller';
+import { UnansweredReportController } from '../../modules/ai/unanswered-report.controller';
 import { AskService } from '../../modules/ai/ask.service';
 import { AskStreamResponder } from '../../modules/ai/ask-stream.responder';
 import { KnowledgeController } from '../../modules/knowledge/knowledge.controller';
@@ -84,6 +86,7 @@ const CONTROLLERS: Type<unknown>[] = [
     ErrorLogController,
     KnowledgeController,
     AiController,
+    UnansweredReportController,
     MarketDataController,
     MarketModeController,
     MetalsController,
@@ -219,6 +222,9 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             );
         }),
     };
+    const branches = {
+        update: jest.fn().mockResolvedValue({ id: 1 }),
+    };
     const marketData = {
         getMarketData: jest.fn(),
         recalculate: jest.fn().mockResolvedValue([]),
@@ -265,12 +271,13 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     provide: RequestMetricsService,
                     useValue: { recordLogin: jest.fn() },
                 },
-                { provide: BranchesService, useValue: {} },
+                { provide: BranchesService, useValue: branches },
                 { provide: ErrorLogService, useValue: {} },
                 { provide: KnowledgeService, useValue: {} },
                 { provide: AskService, useValue: {} },
                 { provide: AskStreamResponder, useValue: {} },
                 { provide: QuestionLogService, useValue: {} },
+                { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },
@@ -456,6 +463,18 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             expect(marketData.seedHistoricPrices).toHaveBeenCalledTimes(1);
         });
 
+        it('PATCH /branches/:id is admin-only', async () => {
+            await send({ method: 'PATCH', url: '/branches/1' }, 'staff')
+                .send({ phone: '01 555 0100' })
+                .expect(403);
+            expect(branches.update).not.toHaveBeenCalled();
+
+            await send({ method: 'PATCH', url: '/branches/1' }, 'admin')
+                .send({ phone: '01 555 0100' })
+                .expect(200);
+            expect(branches.update).toHaveBeenCalledTimes(1);
+        });
+
         it('GET /market-data/historic-close/debug is admin-only', async () => {
             await send(
                 { method: 'GET', url: '/market-data/historic-close/debug' },
@@ -503,7 +522,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
 
         it('finds the pricing and assistant routes it is meant to check', () => {
             expect(gated('pricingWorkbook').length).toBeGreaterThan(8);
-            expect(gated('assistant').length).toBe(4);
+            expect(gated('assistant').length).toBe(6);
         });
 
         it.each(
@@ -544,6 +563,17 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             });
             // The AskService is a stub here, so the handler may still fail; it must not be an auth refusal.
             expect([401, 403]).not.toContain(res.status);
+        });
+
+        it.each([
+            ['GET', '/ai/reply-style'],
+            ['PUT', '/ai/reply-style'],
+        ])('%s %s is refused to non-admin staff', async (method, url) => {
+            const res = await send({ method, url }, 'staff').send({
+                guide: '',
+                examples: '',
+            });
+            expect(res.status).toBe(403);
         });
     });
 

@@ -3,6 +3,7 @@ import {
     AnalyticsQuerySchema,
     CompanyQuoteTemplateSchema,
     HeldCutoffSchema,
+    ReplyStyleSchema,
     MarkNotificationsReadSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
@@ -10,6 +11,7 @@ import {
     UpdatePermissionMatrixRequestSchema,
     UpdateUserRequestSchema,
     AiFeedbackRequestSchema,
+    AiUnansweredQuerySchema,
     MessageResponseSchema,
     RawSpotPriceSchema,
     LoginRequestSchema,
@@ -48,6 +50,7 @@ import {
     RoadmapSyncStatusSchema,
     UpdateMarketModeRequestSchema,
     CreateBranchRequestSchema,
+    UpdateBranchRequestSchema,
     CreateStocktakeRequestSchema,
     UpdateStocktakeRequestSchema,
     ImportJournalRequestSchema,
@@ -350,6 +353,11 @@ export class BranchResponseDto extends createDto(
 export class CreateBranchRequestDto extends createDto(
     CreateBranchRequestSchema,
     'CreateBranchRequestDto',
+) {}
+
+export class UpdateBranchRequestDto extends createDto(
+    UpdateBranchRequestSchema,
+    'UpdateBranchRequestDto',
 ) {}
 
 // ============================================================================
@@ -766,9 +774,19 @@ export class AnalyticsQueryDto extends createDto(
     'AnalyticsQueryDto',
 ) {}
 
+export class AiUnansweredQueryDto extends createDto(
+    AiUnansweredQuerySchema,
+    'AiUnansweredQueryDto',
+) {}
+
 export class AiFeedbackRequestDto extends createDto(
     AiFeedbackRequestSchema,
     'AiFeedbackRequestDto',
+) {}
+
+export class ReplyStyleDto extends createDto(
+    ReplyStyleSchema,
+    'ReplyStyleDto',
 ) {}
 
 export class UpdateUserRequestDto extends createDto(
