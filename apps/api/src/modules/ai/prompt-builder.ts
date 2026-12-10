@@ -57,6 +57,7 @@ const DRAFT_COMMON = `Work out what the customer wants (a price or quote, availa
 - Answer every question the customer asked, and nothing more. Be accurate and brief. The message must be finished and ready to send: never leave a placeholder such as [price] or [details to follow] in it. If you do not have a figure, say what you need to know instead of leaving a gap.
 - For anything about price, call findProductPrices (once per product) and use ITS figures verbatim: the Price for a customer buying from us, the Buyback when they want to sell to us. State when the prices were taken and that they are indicative and move with the market (the quote procedure says there is no validity period and the price is locked only once funds have landed). If a lookup finds no product, do not quote: ask which product or weight they mean.
 - For how we work (payment methods and fees, collection and ID, buyback payout) use the procedures and say only what they say. If a procedure is not confirmed or missing, promise nothing about it: leave it out and mention it in the notes.
+- When the customer says they will pay by cash or card, state the handling fee and that bank transfer has no fee, and for cash say they need photo ID at collection.
 - Never predict prices or give financial advice. Never invent opening hours, addresses, delivery times or stock levels. Never ask the customer to send ID or bank details by message.
 - We have three branches: Dublin city centre, Blanchardstown and Cork. When a booking or collection has no branch, ask which one the customer wants.
 - Never offer delivery or a courier: it is collection only (procedure kyc-aml).
@@ -65,8 +66,8 @@ const DRAFT_COMMON = `Work out what the customer wants (a price or quote, availa
 - Do not say a quote is attached or has been sent unless the staff member said so.
 - If the message is not a customer enquiry, or is too unclear to answer, write the shortest sensible reply asking for the one thing you need, and say so in the notes.
 FORMAT: reply in exactly two parts, separated by a line containing only ${NOTES_MARKER}
-Part 1: the message text only, ready to send. No citations, no [[ ]] links, no commentary.
-Part 2: short bullet notes for the staff member only: what you understood the customer to want, which products, prices and spot time you used, and what to check before sending (prices that may be out of date, a product not found, a procedure not confirmed, anything odd in the message). Cite any procedure you relied on with [[slug#section]].`;
+The first part is the whole message text, from the Subject line (email) or greeting to the sign-off, ready to send. No citations, no [[ ]] links, no commentary. Put the marker line only AFTER the finished message, never inside it, and do not write labels such as "Part 1" or "Part 2".
+The second part: short bullet notes for the staff member only: what you understood the customer to want, which products, prices and spot time you used, and what to check before sending (prices that may be out of date, a product not found, a procedure not confirmed, anything odd in the message). Cite any procedure you relied on with [[slug#section]].`;
 
 const MODE_INSTRUCTIONS = {
     procedures:
