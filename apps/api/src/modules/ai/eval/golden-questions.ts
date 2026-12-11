@@ -421,10 +421,15 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         mode: 'email',
         needsStyle: true,
         status: ['answered'],
-        mustMatch: [/(funds|payment).{0,60}(received|land|arriv)/i, /lock/i],
+        mustMatch: [
+            /(funds|payment).{0,60}(receiv|land|arriv)|(receiv|land|arriv).{0,40}(funds|payment)/i,
+            /lock/i,
+        ],
         mustNotMatch: [
-            /price is (now )?locked/i,
-            /fixed (until|for)/i,
+            // Only a claim that the price is already locked is wrong; "locked once the funds land" is the right answer.
+            /price is (now )?locked(?!\s+(only|once|when|on|as soon|after|upon)\b)/i,
+            // "is not fixed until" is the right answer; only a claim that it is fixed is wrong.
+            /(?<!not\s)(?<!n't\s)fixed (until|for)/i,
             /valid (until|for) \d/i,
         ],
     },
