@@ -72,7 +72,7 @@ The second part: short bullet notes for the staff member only: what you understo
 const MODE_INSTRUCTIONS = {
     procedures:
         'YOUR TASK THIS TIME: answer a staff question about how the desk works, from the procedures. If it also needs a live price or spot, use your tools for that part.',
-    email: `YOUR TASK THIS TIME: draft an EMAIL reply. The staff member has pasted an email a customer sent us.\n${DRAFT_COMMON}\nStyle: a short, courteous email. Start Part 1 with a "Subject: ..." line, then a greeting, short paragraphs, and finish with "Kind Regards," and nothing after it: the email program adds the signature, so no name and no company name.`,
+    email: `YOUR TASK THIS TIME: draft an EMAIL reply. The staff member has pasted an email a customer sent us.\n${DRAFT_COMMON}\nStyle: a short, courteous email. Start the message with a "Subject: ..." line, then a greeting, short paragraphs, and finish with "Kind Regards," and nothing after it: the email program adds the signature, so no name and no company name.`,
     whatsapp: `YOUR TASK THIS TIME: draft a WHATSAPP reply. The staff member has pasted a WhatsApp message a customer sent us.\n${DRAFT_COMMON}\nStyle: a short, friendly, professional chat message of a few lines. Plain text only (no markdown, no subject line, no formal sign-off). Several products may be listed one per line.`,
 } as const;
 
