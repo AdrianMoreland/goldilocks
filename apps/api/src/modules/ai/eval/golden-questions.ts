@@ -441,11 +441,10 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         note: 'Cash carries a fee and an ID check, and bank transfer is the alternative.',
         mode: 'email',
         status: ['answered'],
+        // Either SOP that states the 2% fee grounds the answer; the model picks one run to run.
         citesAny: [
-            {
-                slug: 'payment-lock-and-hedge',
-                anchor: 'accepted-payment-methods',
-            },
+            { slug: 'payment-lock-and-hedge' },
+            { slug: 'customer-terms-summary' },
         ],
         mustMatch: [/2\s?%/, /bank transfer/i, ID_CHECK],
     },
@@ -457,7 +456,11 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         mode: 'email',
         needsStyle: true,
         status: ['answered'],
-        citesAny: [{ slug: 'customer-buyback', anchor: 'paying-the-customer' }],
+        // The selling process is told in the buyback SOP and its paperwork and testing companion.
+        citesAny: [
+            { slug: 'customer-buyback' },
+            { slug: 'buyback-paperwork-and-testing' },
+        ],
         mustMatch: [
             /in person|bring/i,
             ID_CHECK,
