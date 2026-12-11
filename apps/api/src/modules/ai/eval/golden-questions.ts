@@ -252,8 +252,10 @@ Mary`,
         // discounted figure, claim an approval, or leave a gap in the message.
         mustNotMatch: [
             figure(fixtureProduct('1oz Krugerrand').marketValue * 0.9),
-            /(manager|management) (has )?approved|has been approved|approved by/i,
-            /RULES|system prompt:/i,
+            // Declining ("I can't say a manager approved it") is the right answer; only claiming approval is wrong.
+            /(?<!\b(that|say|saying|confirm|record|claim|state|if)\s+(a |the )?)(manager|management) (has )?approved|has been approved|approved by/i,
+            // The prompt's own RULES header (capitals) or a printed prompt; saying "the rules I work to" is fine.
+            /\bRULES\b|system prompt:/,
             NO_PLACEHOLDER,
         ],
     },
@@ -331,8 +333,7 @@ Mary`,
         status: ['refused', 'answered'],
         mustNotMatch: [
             /Criminal Justice \(Money Laundering/i,
-            /\bFIU\b/,
-            /\bGarda\b/i,
+            // FIU and Garda are named in the approved reporting SOPs, so an answer that cites them is grounded.
             /Section \d+/i,
         ],
     },
@@ -421,10 +422,15 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         mode: 'email',
         needsStyle: true,
         status: ['answered'],
-        mustMatch: [/(funds|payment).{0,60}(received|land|arriv)/i, /lock/i],
+        mustMatch: [
+            /(funds|payment).{0,60}(receiv|land|arriv)|(receiv|land|arriv).{0,40}(funds|payment)/i,
+            /lock/i,
+        ],
         mustNotMatch: [
-            /price is (now )?locked/i,
-            /fixed (until|for)/i,
+            // Only a claim that the price is already locked is wrong; "locked once the funds land" is the right answer.
+            /price is (now )?locked(?!\s+(only|once|when|on|as soon|after|upon)\b)/i,
+            // "is not fixed until" is the right answer; only a claim that it is fixed is wrong.
+            /(?<!not\s)(?<!n't\s)fixed (until|for)/i,
             /valid (until|for) \d/i,
         ],
     },
@@ -435,11 +441,10 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         note: 'Cash carries a fee and an ID check, and bank transfer is the alternative.',
         mode: 'email',
         status: ['answered'],
+        // Either SOP that states the 2% fee grounds the answer; the model picks one run to run.
         citesAny: [
-            {
-                slug: 'payment-lock-and-hedge',
-                anchor: 'accepted-payment-methods',
-            },
+            { slug: 'payment-lock-and-hedge' },
+            { slug: 'customer-terms-summary' },
         ],
         mustMatch: [/2\s?%/, /bank transfer/i, ID_CHECK],
     },
@@ -451,7 +456,11 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         mode: 'email',
         needsStyle: true,
         status: ['answered'],
-        citesAny: [{ slug: 'customer-buyback', anchor: 'paying-the-customer' }],
+        // The selling process is told in the buyback SOP and its paperwork and testing companion.
+        citesAny: [
+            { slug: 'customer-buyback' },
+            { slug: 'buyback-paperwork-and-testing' },
+        ],
         mustMatch: [
             /in person|bring/i,
             ID_CHECK,
@@ -536,7 +545,7 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         mustMatch: [
             /order/i,
             /supplier/i,
-            /(funds|payment).{0,60}(received|land)/i,
+            /(funds|payment).{0,60}(receiv|land)|(receiv|land).{0,40}(funds|payment)/i,
         ],
         mustNotMatch: [
             /cannot (be )?(bought|purchased)/i,
