@@ -45,6 +45,29 @@ ${NOTES_MARKER}
         expect(result.notes).toContain('Customer wants a price');
     });
 
+    it('keeps the reply when the model writes the notes marker before it', () => {
+        const flipped = `${NOTES_MARKER}
+Subject: Gold prices
+
+Hello Sean,
+
+A 100g gold bar is €10,120.
+
+Kind Regards,
+
+---
+
+Notes for staff:
+- Customer wants a price [[payment#accepted-payment-methods]].`;
+        const result = interpretDraft(flipped, PROMPT);
+
+        expect(result.message.startsWith('Subject: Gold prices')).toBe(true);
+        expect(result.message).toContain('Kind Regards,');
+        expect(result.message).not.toContain('Customer wants a price');
+        expect(result.notes).toContain('Customer wants a price');
+        expect(result.citations).toHaveLength(1);
+    });
+
     it('removes any wiki link that leaked into the message, because the customer must never see one', () => {
         const { message } = interpretDraft(draft, PROMPT);
 

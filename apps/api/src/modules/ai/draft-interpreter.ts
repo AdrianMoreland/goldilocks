@@ -14,6 +14,8 @@ const MARKER_LINE = new RegExp(
     `^[ \\t]*-{2,}[ \\t]*${NOTES_MARKER.replace(/-/g, '')}[ \\t]*-{2,}[ \\t]*$`,
     'im',
 );
+/** Where the notes begin when the model put the marker before the reply: a rule line, or a "Notes ..." heading. */
+const NOTES_AFTER_REPLY = /^[ \t]*(?:-{3,}|notes\b[^\n]*:?)[ \t]*$/im;
 const ANY_LINK = /[ \t]?\[\[[^\]]*\]\]/g;
 
 /**
@@ -28,8 +30,19 @@ export function interpretDraft(
     const text = raw.trim();
     const match = MARKER_LINE.exec(text);
 
-    const messagePart = match ? text.slice(0, match.index) : text;
-    const notesPart = match ? text.slice(match.index + match[0].length) : '';
+    let messagePart = match ? text.slice(0, match.index) : text;
+    let notesPart = match ? text.slice(match.index + match[0].length) : '';
+
+    // The model sometimes writes the marker first and the reply after it. The reply is what follows, up to
+    // a "---" line or a "Notes ..." heading; anything after that is the staff notes.
+    if (match && !messagePart.trim() && notesPart.trim()) {
+        const split = NOTES_AFTER_REPLY.exec(notesPart);
+        // No separator means the text is notes only, so there is still no reply to send.
+        if (split && notesPart.slice(0, split.index).trim()) {
+            messagePart = notesPart.slice(0, split.index);
+            notesPart = notesPart.slice(split.index + split[0].length);
+        }
+    }
 
     const message = messagePart
         .replace(ANY_LINK, '')
