@@ -155,7 +155,25 @@ async function main() {
 
     const args = process.argv.slice(2);
     const fromFiles = args.includes('--sops-from-files');
-    const filter = args.find((arg) => !arg.startsWith('--'));
+    const runsAt = args.indexOf('--runs');
+    const runs = runsAt >= 0 ? Number(args[runsAt + 1]) : 1;
+    if (!Number.isInteger(runs) || runs < 1) {
+        console.error('--runs needs a whole number of at least 1.');
+        process.exit(1);
+    }
+    const minRateAt = args.indexOf('--min-rate');
+    // The share of runs each case must pass; 1 (every run) unless told otherwise.
+    const minRate = minRateAt >= 0 ? Number(args[minRateAt + 1]) : 1;
+    if (!(minRate > 0 && minRate <= 1)) {
+        console.error('--min-rate needs a number above 0 and at most 1.');
+        process.exit(1);
+    }
+    const flagValues = new Set(
+        [runsAt, minRateAt].filter((at) => at >= 0).map((at) => args[at + 1]),
+    );
+    const filter = args.find(
+        (arg) => !arg.startsWith('--') && !flagValues.has(arg),
+    );
     const matching = GOLDEN_QUESTIONS.filter(
         (golden) => !filter || golden.id.includes(filter),
     );
@@ -222,60 +240,94 @@ async function main() {
             `Model: ${llm.model}${fromFiles ? ' (SOPs from docs/sops, not the database)' : ''}\n`,
         );
 
-        for (const golden of cases) {
-            try {
-                const response = await service.ask(
-                    {
-                        question: golden.question,
-                        mode: golden.mode ?? 'procedures',
-                        spotOverrides: golden.spotOverrides,
-                    },
-                    EVAL_ACTOR,
-                );
-                const problems = check(golden, response);
-                inputTokens += response.usage.inputTokens;
-                cachedTokens += response.usage.cachedInputTokens;
-                outputTokens += response.usage.outputTokens;
-                micros += costMicros(
-                    response.model,
-                    response.usage,
-                    settings.priceOverride,
-                );
-                corpus = `${response.corpus.documents} approved SOPs, corpus ${response.corpus.hash}`;
+        // How many runs each case passed, so repeated runs show a pass rate per case instead of one lucky or unlucky pass.
+        const passes = new Map<string, number>(cases.map((c) => [c.id, 0]));
+        const quiet = runs > 1;
 
-                console.log(
-                    `${problems.length === 0 ? 'PASS' : 'FAIL'}  ${golden.id}  [${response.mode} ${response.status}${response.toolsUsed.length ? `, ${response.toolsUsed.join('+')}` : ''}, ${response.latencyMs} ms]`,
-                );
-                console.log(`      Q: ${golden.question}`);
-                console.log(
-                    `      A: ${response.answer.replace(/\s+/g, ' ').slice(0, 280)}`,
-                );
-                if (response.notes) {
+        for (let run = 1; run <= runs; run += 1) {
+            let failedThisRun = 0;
+            for (const golden of cases) {
+                try {
+                    const response = await service.ask(
+                        {
+                            question: golden.question,
+                            mode: golden.mode ?? 'procedures',
+                            spotOverrides: golden.spotOverrides,
+                        },
+                        EVAL_ACTOR,
+                    );
+                    const problems = check(golden, response);
+                    inputTokens += response.usage.inputTokens;
+                    cachedTokens += response.usage.cachedInputTokens;
+                    outputTokens += response.usage.outputTokens;
+                    micros += costMicros(
+                        response.model,
+                        response.usage,
+                        settings.priceOverride,
+                    );
+                    corpus = `${response.corpus.documents} approved SOPs, corpus ${response.corpus.hash}`;
+
+                    if (problems.length === 0) {
+                        passes.set(golden.id, (passes.get(golden.id) ?? 0) + 1);
+                    } else {
+                        failedThisRun += 1;
+                    }
+                    // A repeated run prints only what failed; a single run prints every case.
+                    if (!quiet || problems.length > 0) {
+                        console.log(
+                            `${problems.length === 0 ? 'PASS' : 'FAIL'}  ${golden.id}  [${response.mode} ${response.status}${response.toolsUsed.length ? `, ${response.toolsUsed.join('+')}` : ''}, ${response.latencyMs} ms]${quiet ? `  (run ${run})` : ''}`,
+                        );
+                        console.log(`      Q: ${golden.question}`);
+                        console.log(
+                            `      A: ${response.answer.replace(/\s+/g, ' ').slice(0, 280)}`,
+                        );
+                        if (response.notes) {
+                            console.log(
+                                `      notes: ${response.notes.replace(/\s+/g, ' ').slice(0, 200)}`,
+                            );
+                        }
+                        for (const warning of response.warnings)
+                            console.log(`      ⚠ ${warning}`);
+                        for (const problem of problems)
+                            console.log(`      ✗ ${problem}`);
+                        console.log('');
+                    }
+                } catch (error) {
+                    failedThisRun += 1;
                     console.log(
-                        `      notes: ${response.notes.replace(/\s+/g, ' ').slice(0, 200)}`,
+                        `FAIL  ${golden.id}  threw: ${error instanceof Error ? error.message : String(error)}${quiet ? `  (run ${run})` : ''}\n`,
                     );
                 }
-                for (const warning of response.warnings)
-                    console.log(`      ⚠ ${warning}`);
-                for (const problem of problems)
-                    console.log(`      ✗ ${problem}`);
-                console.log('');
-                if (problems.length > 0) failed += 1;
-            } catch (error) {
-                failed += 1;
+            }
+            failed += failedThisRun;
+            if (quiet) {
                 console.log(
-                    `FAIL  ${golden.id}  threw: ${error instanceof Error ? error.message : String(error)}\n`,
+                    `--- run ${run}/${runs}: ${cases.length - failedThisRun}/${cases.length} passed\n`,
                 );
             }
         }
 
+        if (quiet) {
+            console.log('Pass rate per case:');
+            for (const golden of cases) {
+                const rate = (passes.get(golden.id) ?? 0) / runs;
+                console.log(
+                    `  ${rate < minRate ? 'BELOW' : 'ok   '}  ${golden.id}  ${passes.get(golden.id)}/${runs}`,
+                );
+            }
+        }
+        const below = cases.filter(
+            (golden) => (passes.get(golden.id) ?? 0) / runs < minRate,
+        );
         console.log(
-            `${cases.length - failed}/${cases.length} passed - ${corpus}`,
+            quiet
+                ? `${cases.length - below.length}/${cases.length} cases at or above a ${Math.round(minRate * 100)}% pass rate over ${runs} runs - ${corpus}`
+                : `${cases.length - failed}/${cases.length} passed - ${corpus}`,
         );
         console.log(
             `Tokens: ${inputTokens} in (${cachedTokens} cached), ${outputTokens} out - about $${(micros / 1_000_000).toFixed(4)}`,
         );
-        process.exitCode = failed === 0 ? 0 : 1;
+        process.exitCode = below.length === 0 ? 0 : 1;
     } finally {
         await prisma?.$disconnect();
     }
