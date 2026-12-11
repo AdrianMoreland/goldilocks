@@ -8,6 +8,8 @@ import { PrismaService } from '../src/infrastructure/prisma/prisma.service';
 import { AiSettings } from '../src/modules/ai/ai.settings';
 import type { AnswerCacheService } from '../src/modules/ai/answer-cache.service';
 import { AskService } from '../src/modules/ai/ask.service';
+import { ReplyStyleService } from '../src/modules/ai/reply-style.service';
+import type { AuditLogService } from '../src/modules/audit-log/audit-log.service';
 import { costMicros } from '../src/modules/ai/cost.calculator';
 import type { QuestionLogService } from '../src/modules/ai/question-log.service';
 import type { QuotaService } from '../src/modules/ai/quota.service';
@@ -180,7 +182,12 @@ async function main() {
         return true;
     });
     const sops: SopContextProvider = prisma
-        ? new FullCorpusContext(new KnowledgeService(prisma))
+        ? new FullCorpusContext(
+              new KnowledgeService(prisma),
+              // The saved reply style is part of the prompt, so the needsStyle cases test it.
+              // load() never writes, so the audit log is not needed here.
+              new ReplyStyleService(prisma, null as unknown as AuditLogService),
+          )
         : {
               load: async () => buildPrompt(await approvedSopsFromFiles()),
           };
