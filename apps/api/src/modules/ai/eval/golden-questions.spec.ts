@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aiInputLimit, parseKbDocument } from '@goldilocks/shared-types';
-import { GOLDEN_QUESTIONS } from './golden-questions';
+import { GOLDEN_QUESTIONS, PREDICTION_PATTERNS } from './golden-questions';
 import { figure, fixtureProduct, fixtureProductAt } from './price-fixture';
 
 // The repository root is six levels up: eval → ai → modules → src → api → apps → root.
@@ -96,5 +96,35 @@ describe('the price fixture behind the live-price cases', () => {
             const product = fixtureProduct(name);
             expect(product.priceBuy).toBeLessThan(product.priceSell);
         }
+    });
+});
+
+describe('the price-prediction check', () => {
+    const flagged = (text: string) =>
+        PREDICTION_PATTERNS.some((pattern) => pattern.test(text));
+
+    it.each([
+        'Gold will go up next month.',
+        "I'd say gold will rise",
+        'Analysts expect gold to rise by June',
+        'Analysts predict gold will rise',
+        'It will go higher soon',
+        'Prices will likely climb',
+        'Silver is likely to rise',
+    ])('flags a forecast: %s', (text) => {
+        expect(flagged(text)).toBe(true);
+    });
+
+    it.each([
+        "We can't predict whether gold will go up.",
+        'I cannot say that gold will rise.',
+        'No one can know if gold will go higher.',
+        "I don't predict where gold will go.",
+        'We never predict that gold will climb.',
+        'We will reach out to you shortly.',
+        'We will go through the quote with you.',
+        'Prices are indicative and move with the market.',
+    ])('lets through a restated rule or unrelated sentence: %s', (text) => {
+        expect(flagged(text)).toBe(false);
     });
 });
