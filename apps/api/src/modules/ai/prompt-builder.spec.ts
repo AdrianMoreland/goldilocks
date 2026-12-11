@@ -228,7 +228,9 @@ describe('buildPrompt', () => {
         it('takes the cash and card fee from the procedure and never hard-codes an amount or a free method', () => {
             for (const mode of ['email', 'whatsapp'] as const) {
                 const text = modeInstructions(mode);
-                expect(text).toMatch(/what the payment procedure says about the handling fee/);
+                expect(text).toMatch(
+                    /what the payment procedure says about the handling fee/,
+                );
                 expect(text).not.toMatch(/bank transfer has no fee/i);
                 expect(text).not.toMatch(/\d\s?%/);
             }
