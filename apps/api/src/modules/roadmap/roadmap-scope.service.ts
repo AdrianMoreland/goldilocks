@@ -19,6 +19,11 @@ import {
     type GithubFile,
     type GithubPort,
 } from '../../infrastructure/github/github.port';
+import {
+    readRoadmapState,
+    roadmapStateTarget,
+    type RoadmapStateRead,
+} from './roadmap-state.reader';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 
@@ -43,8 +48,13 @@ export class RoadmapScopeService {
         @Inject(GITHUB) private readonly github: GithubPort,
     ) {}
 
+    /** Reading from the private state repository: on while its read token (`ROADMAP_STATE_TOKEN`) is set. */
+    private stateMode(): boolean {
+        return roadmapStateTarget() !== null;
+    }
+
     enabled(): boolean {
-        return process.env.ROADMAP_SOURCE === 'scope';
+        return process.env.ROADMAP_SOURCE === 'scope' || this.stateMode();
     }
 
     private target() {
@@ -55,6 +65,7 @@ export class RoadmapScopeService {
     }
 
     private configured(): boolean {
+        if (this.stateMode()) return true;
         return this.github.isConfigured() && !!this.target().repo;
     }
 
@@ -62,9 +73,12 @@ export class RoadmapScopeService {
         const row = await this.prisma.roadmapDocument.findUnique({
             where: { id: ROW_ID },
         });
-        const { repo, branch } = this.target();
+        const state = roadmapStateTarget();
+        const { repo, branch } = state ?? this.target();
+        // With the state repository as the source and nothing stored yet (first read failed, or not pulled),
+        // the page keeps showing the docs/ROADMAP.md copy exactly as before.
         const base = {
-            enabled: this.enabled(),
+            enabled: this.enabled() && !(state && !row),
             configured: this.configured(),
         };
         if (!row) {
@@ -96,8 +110,9 @@ export class RoadmapScopeService {
 
     /** The button. Throws readable errors; nothing is written unless every required file was read. */
     async refresh(actor: string): Promise<RoadmapScopeRefresh> {
-        const { repo, branch } = this.target();
-        if (!this.github.isConfigured()) {
+        const state = roadmapStateTarget();
+        const { repo, branch } = state ?? this.target();
+        if (!state && !this.github.isConfigured()) {
             throw new BadRequestException(
                 'Sync is not set up: GITHUB_SYNC_TOKEN is missing on the API.',
             );
@@ -108,6 +123,37 @@ export class RoadmapScopeService {
             );
         }
 
+        const { commit, body } = state
+            ? await this.readState(state)
+            : await this.readScopeRepo(repo, branch);
+        const view = parseScopeBundle(body);
+        if (view.items.length === 0) {
+            throw new BadGatewayException(
+                'The scope files held no roadmap items; nothing was stored.',
+            );
+        }
+        const markdown = `<!--roadmap-scope repo=${repo} branch=${branch} commit=${commit}-->\n${body}`;
+        return this.store(actor, repo, commit, markdown, view);
+    }
+
+    private async readState(
+        state: NonNullable<ReturnType<typeof roadmapStateTarget>>,
+    ): Promise<{ commit: string; body: string }> {
+        let read: RoadmapStateRead;
+        try {
+            read = await readRoadmapState(state);
+        } catch (e) {
+            throw new BadGatewayException(
+                `The state repository could not be read: ${e instanceof Error ? e.message : 'unknown error'}`,
+            );
+        }
+        return { commit: read.commit, body: bundleScopeFiles(read.files) };
+    }
+
+    private async readScopeRepo(
+        repo: string,
+        branch: string,
+    ): Promise<{ commit: string; body: string }> {
         const read = await Promise.all(
             ROADMAP_SCOPE_FILES.map(async (f) => {
                 try {
@@ -138,14 +184,16 @@ export class RoadmapScopeService {
         const body = bundleScopeFiles(
             found.map((r) => ({ path: r.path, content: r.file.content })),
         );
-        const view = parseScopeBundle(body);
-        if (view.items.length === 0) {
-            throw new BadGatewayException(
-                'The scope files held no roadmap items; nothing was stored.',
-            );
-        }
-        const markdown = `<!--roadmap-scope repo=${repo} branch=${branch} commit=${commit}-->\n${body}`;
+        return { commit, body };
+    }
 
+    private async store(
+        actor: string,
+        repo: string,
+        commit: string,
+        markdown: string,
+        view: ReturnType<typeof parseScopeBundle>,
+    ): Promise<RoadmapScopeRefresh> {
         const current = await this.prisma.roadmapDocument.findUnique({
             where: { id: ROW_ID },
         });
