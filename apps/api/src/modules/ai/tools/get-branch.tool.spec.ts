@@ -48,7 +48,13 @@ describe('GetBranchTool', () => {
 
     it('passes nulls through without inventing values', async () => {
         const result = (await tool([
-            row({ name: 'Cork', phone: null, openingHours: null, email: null, whatsapp: null }),
+            row({
+                name: 'Cork',
+                phone: null,
+                openingHours: null,
+                email: null,
+                whatsapp: null,
+            }),
         ]).run({ query: 'Cork' })) as {
             branches: {
                 phone: unknown;
