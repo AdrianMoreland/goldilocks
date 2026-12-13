@@ -9,6 +9,8 @@ const row = (over: Record<string, unknown>) => ({
     currency: 'EUR',
     phone: '+353 1 000 0000',
     openingHours: 'Mon-Fri 9:30-17:30',
+    email: 'info@example.ie',
+    whatsapp: '085 000 0000',
     createdAt: new Date(),
     ...over,
 });
@@ -30,6 +32,8 @@ describe('GetBranchTool', () => {
             region: 'IE',
             phone: '+353 1 000 0000',
             openingHours: 'Mon-Fri 9:30-17:30',
+            email: 'info@example.ie',
+            whatsapp: '085 000 0000',
         });
     });
 
@@ -44,12 +48,20 @@ describe('GetBranchTool', () => {
 
     it('passes nulls through without inventing values', async () => {
         const result = (await tool([
-            row({ name: 'Cork', phone: null, openingHours: null }),
+            row({ name: 'Cork', phone: null, openingHours: null, email: null, whatsapp: null }),
         ]).run({ query: 'Cork' })) as {
-            branches: { phone: unknown; openingHours: unknown; note: string }[];
+            branches: {
+                phone: unknown;
+                openingHours: unknown;
+                email: unknown;
+                whatsapp: unknown;
+                note: string;
+            }[];
         };
         expect(result.branches[0].phone).toBeNull();
         expect(result.branches[0].openingHours).toBeNull();
+        expect(result.branches[0].email).toBeNull();
+        expect(result.branches[0].whatsapp).toBeNull();
         expect(result.branches[0].note).toMatch(/null/);
     });
 });
