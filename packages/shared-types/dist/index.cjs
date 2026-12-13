@@ -26,6 +26,7 @@ __export(index_exports, {
   ADMIN_ONLY_PAGES: () => ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH: () => AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH: () => AI_QUESTION_MAX_LENGTH,
+  AI_UNANSWERED_WEEKS: () => AI_UNANSWERED_WEEKS,
   ALIAS_USAGE_SOURCES: () => ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS: () => ALIAS_VIEWS,
   ANALYTICS_PRESETS: () => ANALYTICS_PRESETS,
@@ -48,6 +49,11 @@ __export(index_exports, {
   AiModeEnum: () => AiModeEnum,
   AiSpotNoteSchema: () => AiSpotNoteSchema,
   AiStatusSchema: () => AiStatusSchema,
+  AiUnansweredItemSchema: () => AiUnansweredItemSchema,
+  AiUnansweredQuerySchema: () => AiUnansweredQuerySchema,
+  AiUnansweredReportSchema: () => AiUnansweredReportSchema,
+  AiUnansweredStatusEnum: () => AiUnansweredStatusEnum,
+  AiUnansweredWeekSchema: () => AiUnansweredWeekSchema,
   AiUsageSchema: () => AiUsageSchema,
   AliasCountsSchema: () => AliasCountsSchema,
   AliasRowSchema: () => AliasRowSchema,
@@ -108,6 +114,7 @@ __export(index_exports, {
   COLLECTED_FLAGS: () => COLLECTED_FLAGS,
   COLLECTED_TASK: () => COLLECTED_TASK,
   CPTY_KINDS: () => CPTY_KINDS,
+  CUSTOMER_ORDERS_MAX_ROWS: () => CUSTOMER_ORDERS_MAX_ROWS,
   CUSTOMER_ORDER_STATUSES: () => CUSTOMER_ORDER_STATUSES,
   CUSTOMER_ORDER_STATUS_LABELS: () => CUSTOMER_ORDER_STATUS_LABELS,
   CarryForwardRequestSchema: () => CarryForwardRequestSchema,
@@ -308,6 +315,7 @@ __export(index_exports, {
   PERMISSION_KEYS: () => PERMISSION_KEYS,
   PERMISSION_LABELS: () => PERMISSION_LABELS,
   PLAN_ROW_STATUSES: () => PLAN_ROW_STATUSES,
+  PORTFOLIO_MAX_BUDGET: () => PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY: () => PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT: () => PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_NORM_EXAMPLES: () => PRODUCT_NORM_EXAMPLES,
@@ -357,6 +365,8 @@ __export(index_exports, {
   REFINERIES: () => REFINERIES,
   REGISTER_EXPORT_HEADERS: () => REGISTER_EXPORT_HEADERS,
   RELINK_TABLES: () => RELINK_TABLES,
+  REPLY_STYLE_MAX_LENGTH: () => REPLY_STYLE_MAX_LENGTH,
+  REPLY_STYLE_SETTING_KEY: () => REPLY_STYLE_SETTING_KEY,
   ROADMAP_QUEUE_MAX_TEXT: () => ROADMAP_QUEUE_MAX_TEXT,
   ROADMAP_SCOPE_FILES: () => ROADMAP_SCOPE_FILES,
   RawProductSchema: () => RawProductSchema,
@@ -371,6 +381,8 @@ __export(index_exports, {
   RelinkRequestSchema: () => RelinkRequestSchema,
   RelinkResultSchema: () => RelinkResultSchema,
   RelinkTableResultSchema: () => RelinkTableResultSchema,
+  ReplyStyleResponseSchema: () => ReplyStyleResponseSchema,
+  ReplyStyleSchema: () => ReplyStyleSchema,
   ResolveSheetApplicationRequestSchema: () => ResolveSheetApplicationRequestSchema,
   ReviewLinkRowSchema: () => ReviewLinkRowSchema,
   ReviewLinkTypeSchema: () => ReviewLinkTypeSchema,
@@ -484,6 +496,7 @@ __export(index_exports, {
   UnresolvedLotRowSchema: () => UnresolvedLotRowSchema,
   UnresolvedLotsResponseSchema: () => UnresolvedLotsResponseSchema,
   UpdateBarRequestSchema: () => UpdateBarRequestSchema,
+  UpdateBranchRequestSchema: () => UpdateBranchRequestSchema,
   UpdateCoinRequestSchema: () => UpdateCoinRequestSchema,
   UpdateCustomerOrderRequestSchema: () => UpdateCustomerOrderRequestSchema,
   UpdateDiscrepancyRequestSchema: () => UpdateDiscrepancyRequestSchema,
@@ -1123,14 +1136,15 @@ var ProfitAnalysisResponseSchema = import_zod7.z.object({
 });
 var PortfolioProductTypeFilterEnum = import_zod7.z.enum(["either", "bar", "coin"]);
 var PriorityStrengthEnum = import_zod7.z.enum(["none", "low", "medium", "high"]);
+var PORTFOLIO_MAX_BUDGET = 1e7;
 var PortfolioBuildRequestSchema = import_zod7.z.object({
   metalType: MetalTypeEnum,
-  budget: import_zod7.z.coerce.number().positive(),
+  budget: import_zod7.z.coerce.number().positive().max(PORTFOLIO_MAX_BUDGET),
   productType: PortfolioProductTypeFilterEnum,
   priorityProductId: import_zod7.z.number().optional(),
   priorityStrength: PriorityStrengthEnum,
   /** The spot the user is quoting from (a card override) - omitted means the server's latest market spot. */
-  customSpot: import_zod7.z.number().positive().optional()
+  customSpot: import_zod7.z.number().min(1).optional()
 });
 var PortfolioLineItemSchema = import_zod7.z.object({
   product: import_zod7.z.string(),
@@ -1670,7 +1684,7 @@ function buildBalanced(normalProducts, allAffordable, budget, priorityId, priori
   const candidates = [];
   const oneOz = findPreferredOneOzProduct(normalProducts);
   if (oneOz) {
-    const maxOz = Math.floor(budget / oneOz.sellPrice);
+    const maxOz = Math.min(Math.floor(budget / oneOz.sellPrice), PORTFOLIO_MAX_QTY);
     for (let q = Math.max(0, maxOz - 8); q <= maxOz; q++) {
       candidates.push(createBalancedCandidate([oneOz], [q], allAffordable, budget, priorityId));
     }
@@ -1738,6 +1752,7 @@ function buildPortfolioStrategies(allProducts, budget, productType, priorityProd
     throw new Error("Please enter a valid investment budget.");
   }
   const products = allProducts.filter((p) => {
+    if (!(Number.isFinite(p.sellPrice) && p.sellPrice > 0)) return false;
     if (productType === "bar") return p.type === "bar";
     if (productType === "coin") return p.type === "coin";
     return true;
@@ -1821,14 +1836,32 @@ var BranchSchema = import_zod9.z.object({
   name: import_zod9.z.string(),
   region: BranchRegionEnum,
   address: import_zod9.z.string().nullable(),
+  phone: import_zod9.z.string().nullable(),
+  openingHours: import_zod9.z.string().nullable(),
+  email: import_zod9.z.string().nullable(),
+  whatsapp: import_zod9.z.string().nullable(),
   currency: CurrencyEnum,
   createdAt: import_zod9.z.iso.datetime()
 });
 var CreateBranchRequestSchema = import_zod9.z.object({
   name: import_zod9.z.string().min(1, "Name is required"),
   address: import_zod9.z.string().optional(),
+  phone: import_zod9.z.string().trim().max(40).optional(),
+  openingHours: import_zod9.z.string().trim().max(500).optional(),
+  email: import_zod9.z.string().trim().max(120).optional(),
+  whatsapp: import_zod9.z.string().trim().max(40).optional(),
   region: BranchRegionEnum.default("IE"),
   currency: CurrencyEnum.default("EUR")
+});
+var clearableText = (max) => import_zod9.z.string().trim().max(max).nullable().transform((v) => v === "" ? null : v);
+var UpdateBranchRequestSchema = import_zod9.z.object({
+  name: import_zod9.z.string().trim().min(1, "Name is required").optional(),
+  address: clearableText(500).optional(),
+  phone: clearableText(40).optional(),
+  openingHours: clearableText(500).optional(),
+  email: clearableText(120).optional(),
+  whatsapp: clearableText(40).optional(),
+  region: BranchRegionEnum.optional()
 });
 
 // src/session.schema.ts
@@ -3462,7 +3495,7 @@ var AskResponseSchema = import_zod17.z.object({
   warnings: import_zod17.z.array(import_zod17.z.string()),
   /** Present only when the answer used a price lookup. Shown to staff beside the answer, never written into it. */
   spotNote: AiSpotNoteSchema.nullable(),
-  /** Which live lookups the answer used (getSpot, findProductPrices). Empty for a pure SOP answer. */
+  /** Which live lookups the answer used (getSpot, findProductPrices, getBranch). Empty for a pure SOP answer. */
   toolsUsed: import_zod17.z.array(import_zod17.z.string())
 });
 var AiStatusSchema = import_zod17.z.object({
@@ -3475,6 +3508,51 @@ var AskStreamEventSchema = import_zod17.z.discriminatedUnion("type", [
   import_zod17.z.object({ type: import_zod17.z.literal("done"), response: AskResponseSchema }),
   import_zod17.z.object({ type: import_zod17.z.literal("error"), status: import_zod17.z.number().int(), message: import_zod17.z.string() })
 ]);
+var REPLY_STYLE_SETTING_KEY = "ai.replyStyle";
+var REPLY_STYLE_MAX_LENGTH = 4e4;
+var ReplyStyleSchema = import_zod17.z.object({
+  guide: import_zod17.z.string().max(REPLY_STYLE_MAX_LENGTH),
+  examples: import_zod17.z.string().max(REPLY_STYLE_MAX_LENGTH)
+});
+var ReplyStyleResponseSchema = ReplyStyleSchema.extend({
+  updatedAt: import_zod17.z.string().nullable(),
+  updatedBy: import_zod17.z.string().nullable()
+});
+var AiUnansweredStatusEnum = import_zod17.z.enum(["refused", "uncited"]);
+var AI_UNANSWERED_WEEKS = 8;
+var AiUnansweredQuerySchema = import_zod17.z.object({
+  /** Leave out for both statuses. */
+  status: AiUnansweredStatusEnum.optional(),
+  page: import_zod17.z.coerce.number().int().min(1).default(1),
+  pageSize: import_zod17.z.coerce.number().int().min(1).max(100).default(20)
+});
+var AiUnansweredItemSchema = import_zod17.z.object({
+  id: import_zod17.z.number().int(),
+  createdAt: import_zod17.z.iso.datetime(),
+  status: AiUnansweredStatusEnum,
+  mode: AiModeEnum,
+  /** The scrubbed question. Null for email and WhatsApp, whatever was stored. */
+  question: import_zod17.z.string().nullable(),
+  /** Length of the pasted customer message. Email and WhatsApp only; null when unknown. */
+  length: import_zod17.z.number().int().nullable()
+});
+var AiUnansweredWeekSchema = import_zod17.z.object({
+  /** ISO week, e.g. "2026-W50". */
+  week: import_zod17.z.string(),
+  /** The Monday the week starts on, YYYY-MM-DD. */
+  weekStart: import_zod17.z.string(),
+  refused: import_zod17.z.number().int(),
+  uncited: import_zod17.z.number().int()
+});
+var AiUnansweredReportSchema = import_zod17.z.object({
+  items: import_zod17.z.array(AiUnansweredItemSchema),
+  page: import_zod17.z.number().int(),
+  pageSize: import_zod17.z.number().int(),
+  /** Rows matching the status filter. */
+  total: import_zod17.z.number().int(),
+  /** The last 8 ISO weeks, oldest first, both statuses always counted (the filter does not apply). */
+  weeks: import_zod17.z.array(AiUnansweredWeekSchema)
+});
 
 // src/roadmap.schema.ts
 var import_zod18 = require("zod");
@@ -5150,7 +5228,13 @@ function customerOrderChanges(stored, row, options = {}) {
 function planCustomerOrderImport(existing, incoming, options = {}) {
   const key = (r) => [r.locationCode.toUpperCase(), normalizeClient(r.client), normalizeReference(r.reference), r.product.trim().toLowerCase(), r.quantity].join("|");
   const have = /* @__PURE__ */ new Map();
-  for (const e of existing) have.set(key(e), [...have.get(key(e)) ?? [], e]);
+  const push = (map, k, e) => {
+    const bucket = map.get(k);
+    if (bucket) bucket.push(e);
+    else map.set(k, [e]);
+  };
+  for (const e of existing) push(have, key(e), e);
+  const next = /* @__PURE__ */ new Map();
   const toAdd = [];
   const toUpdate = [];
   const used = /* @__PURE__ */ new Set();
@@ -5163,13 +5247,27 @@ function planCustomerOrderImport(existing, incoming, options = {}) {
   };
   const leftover = [];
   for (const row of incoming) {
-    const stored = have.get(key(row))?.shift();
+    const k = key(row);
+    const at = next.get(k) ?? 0;
+    const stored = have.get(k)?.[at];
+    if (stored) next.set(k, at + 1);
     if (stored) apply(stored, row);
     else leftover.push(row);
   }
   const loose = (r) => [r.locationCode.toUpperCase(), normalizeReference(r.reference), r.product.trim().toLowerCase(), r.quantity].join("|");
+  const byLoose = /* @__PURE__ */ new Map();
+  if (options.fields === "statusOnly") for (const e of existing) push(byLoose, loose(e), e);
+  const looseNext = /* @__PURE__ */ new Map();
   for (const row of leftover) {
-    const stored = options.fields === "statusOnly" && normalizeReference(row.reference) ? existing.find((e) => !used.has(e.id) && loose(e) === loose(row)) : void 0;
+    let stored;
+    if (options.fields === "statusOnly" && normalizeReference(row.reference)) {
+      const k = loose(row);
+      const bucket = byLoose.get(k) ?? [];
+      let at = looseNext.get(k) ?? 0;
+      while (at < bucket.length && used.has(bucket[at].id)) at++;
+      stored = bucket[at];
+      looseNext.set(k, at);
+    }
     if (stored) apply(stored, row);
     else toAdd.push(row);
   }
@@ -5324,11 +5422,14 @@ var AddEvidenceRequestSchema = import_zod24.z.object({
   note: text(2e3).nullable().optional(),
   observedOn: dateOnly2.nullable().optional()
 });
+var CUSTOMER_ORDERS_MAX_ROWS = 2e4;
 var ImportCustomerOrdersRequestSchema = import_zod24.z.object({
   metal: StockMetalEnum,
   /** Used for rows that carry no status of their own (for example the Not bagged sheet). */
   fallbackStatus: CustomerOrderStatusEnum.nullable().optional(),
-  text: import_zod24.z.string().min(1).max(2e6)
+  text: import_zod24.z.string().min(1).max(2e6).refine((t) => t.trimEnd().split("\n").length <= CUSTOMER_ORDERS_MAX_ROWS, {
+    message: "This paste has more than 20,000 rows. Split it into smaller pastes."
+  })
 });
 var ImportCustomerOrdersResultSchema = import_zod24.z.object({
   added: import_zod24.z.number(),
@@ -10163,6 +10264,7 @@ function parseViewAs(raw) {
   ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH,
+  AI_UNANSWERED_WEEKS,
   ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
@@ -10185,6 +10287,11 @@ function parseViewAs(raw) {
   AiModeEnum,
   AiSpotNoteSchema,
   AiStatusSchema,
+  AiUnansweredItemSchema,
+  AiUnansweredQuerySchema,
+  AiUnansweredReportSchema,
+  AiUnansweredStatusEnum,
+  AiUnansweredWeekSchema,
   AiUsageSchema,
   AliasCountsSchema,
   AliasRowSchema,
@@ -10245,6 +10352,7 @@ function parseViewAs(raw) {
   COLLECTED_FLAGS,
   COLLECTED_TASK,
   CPTY_KINDS,
+  CUSTOMER_ORDERS_MAX_ROWS,
   CUSTOMER_ORDER_STATUSES,
   CUSTOMER_ORDER_STATUS_LABELS,
   CarryForwardRequestSchema,
@@ -10445,6 +10553,7 @@ function parseViewAs(raw) {
   PERMISSION_KEYS,
   PERMISSION_LABELS,
   PLAN_ROW_STATUSES,
+  PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_NORM_EXAMPLES,
@@ -10494,6 +10603,8 @@ function parseViewAs(raw) {
   REFINERIES,
   REGISTER_EXPORT_HEADERS,
   RELINK_TABLES,
+  REPLY_STYLE_MAX_LENGTH,
+  REPLY_STYLE_SETTING_KEY,
   ROADMAP_QUEUE_MAX_TEXT,
   ROADMAP_SCOPE_FILES,
   RawProductSchema,
@@ -10508,6 +10619,8 @@ function parseViewAs(raw) {
   RelinkRequestSchema,
   RelinkResultSchema,
   RelinkTableResultSchema,
+  ReplyStyleResponseSchema,
+  ReplyStyleSchema,
   ResolveSheetApplicationRequestSchema,
   ReviewLinkRowSchema,
   ReviewLinkTypeSchema,
@@ -10621,6 +10734,7 @@ function parseViewAs(raw) {
   UnresolvedLotRowSchema,
   UnresolvedLotsResponseSchema,
   UpdateBarRequestSchema,
+  UpdateBranchRequestSchema,
   UpdateCoinRequestSchema,
   UpdateCustomerOrderRequestSchema,
   UpdateDiscrepancyRequestSchema,

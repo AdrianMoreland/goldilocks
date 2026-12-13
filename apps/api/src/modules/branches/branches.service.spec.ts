@@ -77,6 +77,8 @@ describe('BranchesService.update', () => {
         address: null,
         phone: '01 555 0100',
         openingHours: 'Mon-Sat 10-5',
+        email: 'info@example.ie',
+        whatsapp: '085 000 0000',
         region: 'IE',
         currency: 'EUR',
         createdAt: new Date('2026-10-25T10:00:00Z'),
@@ -99,6 +101,22 @@ describe('BranchesService.update', () => {
         );
         return { tx, audit, service };
     }
+
+    it('updates email and whatsapp and clears them with null', async () => {
+        const { tx, service } = build(row);
+
+        const branch = await service.update(
+            2,
+            { email: 'info@example.ie', whatsapp: null },
+            'admin@merrion.ie',
+        );
+
+        expect(tx.branch.update).toHaveBeenCalledWith({
+            where: { id: 2 },
+            data: { email: 'info@example.ie', whatsapp: null },
+        });
+        expect(branch.email).toBe('info@example.ie');
+    });
 
     it('updates only the fields sent and records an audit entry', async () => {
         const { tx, audit, service } = build(row);

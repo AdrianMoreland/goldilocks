@@ -395,14 +395,15 @@ var ProfitAnalysisResponseSchema = z7.object({
 });
 var PortfolioProductTypeFilterEnum = z7.enum(["either", "bar", "coin"]);
 var PriorityStrengthEnum = z7.enum(["none", "low", "medium", "high"]);
+var PORTFOLIO_MAX_BUDGET = 1e7;
 var PortfolioBuildRequestSchema = z7.object({
   metalType: MetalTypeEnum,
-  budget: z7.coerce.number().positive(),
+  budget: z7.coerce.number().positive().max(PORTFOLIO_MAX_BUDGET),
   productType: PortfolioProductTypeFilterEnum,
   priorityProductId: z7.number().optional(),
   priorityStrength: PriorityStrengthEnum,
   /** The spot the user is quoting from (a card override) - omitted means the server's latest market spot. */
-  customSpot: z7.number().positive().optional()
+  customSpot: z7.number().min(1).optional()
 });
 var PortfolioLineItemSchema = z7.object({
   product: z7.string(),
@@ -942,7 +943,7 @@ function buildBalanced(normalProducts, allAffordable, budget, priorityId, priori
   const candidates = [];
   const oneOz = findPreferredOneOzProduct(normalProducts);
   if (oneOz) {
-    const maxOz = Math.floor(budget / oneOz.sellPrice);
+    const maxOz = Math.min(Math.floor(budget / oneOz.sellPrice), PORTFOLIO_MAX_QTY);
     for (let q = Math.max(0, maxOz - 8); q <= maxOz; q++) {
       candidates.push(createBalancedCandidate([oneOz], [q], allAffordable, budget, priorityId));
     }
@@ -1010,6 +1011,7 @@ function buildPortfolioStrategies(allProducts, budget, productType, priorityProd
     throw new Error("Please enter a valid investment budget.");
   }
   const products = allProducts.filter((p) => {
+    if (!(Number.isFinite(p.sellPrice) && p.sellPrice > 0)) return false;
     if (productType === "bar") return p.type === "bar";
     if (productType === "coin") return p.type === "coin";
     return true;
@@ -1093,14 +1095,32 @@ var BranchSchema = z9.object({
   name: z9.string(),
   region: BranchRegionEnum,
   address: z9.string().nullable(),
+  phone: z9.string().nullable(),
+  openingHours: z9.string().nullable(),
+  email: z9.string().nullable(),
+  whatsapp: z9.string().nullable(),
   currency: CurrencyEnum,
   createdAt: z9.iso.datetime()
 });
 var CreateBranchRequestSchema = z9.object({
   name: z9.string().min(1, "Name is required"),
   address: z9.string().optional(),
+  phone: z9.string().trim().max(40).optional(),
+  openingHours: z9.string().trim().max(500).optional(),
+  email: z9.string().trim().max(120).optional(),
+  whatsapp: z9.string().trim().max(40).optional(),
   region: BranchRegionEnum.default("IE"),
   currency: CurrencyEnum.default("EUR")
+});
+var clearableText = (max) => z9.string().trim().max(max).nullable().transform((v) => v === "" ? null : v);
+var UpdateBranchRequestSchema = z9.object({
+  name: z9.string().trim().min(1, "Name is required").optional(),
+  address: clearableText(500).optional(),
+  phone: clearableText(40).optional(),
+  openingHours: clearableText(500).optional(),
+  email: clearableText(120).optional(),
+  whatsapp: clearableText(40).optional(),
+  region: BranchRegionEnum.optional()
 });
 
 // src/session.schema.ts
@@ -2734,7 +2754,7 @@ var AskResponseSchema = z17.object({
   warnings: z17.array(z17.string()),
   /** Present only when the answer used a price lookup. Shown to staff beside the answer, never written into it. */
   spotNote: AiSpotNoteSchema.nullable(),
-  /** Which live lookups the answer used (getSpot, findProductPrices). Empty for a pure SOP answer. */
+  /** Which live lookups the answer used (getSpot, findProductPrices, getBranch). Empty for a pure SOP answer. */
   toolsUsed: z17.array(z17.string())
 });
 var AiStatusSchema = z17.object({
@@ -2747,6 +2767,51 @@ var AskStreamEventSchema = z17.discriminatedUnion("type", [
   z17.object({ type: z17.literal("done"), response: AskResponseSchema }),
   z17.object({ type: z17.literal("error"), status: z17.number().int(), message: z17.string() })
 ]);
+var REPLY_STYLE_SETTING_KEY = "ai.replyStyle";
+var REPLY_STYLE_MAX_LENGTH = 4e4;
+var ReplyStyleSchema = z17.object({
+  guide: z17.string().max(REPLY_STYLE_MAX_LENGTH),
+  examples: z17.string().max(REPLY_STYLE_MAX_LENGTH)
+});
+var ReplyStyleResponseSchema = ReplyStyleSchema.extend({
+  updatedAt: z17.string().nullable(),
+  updatedBy: z17.string().nullable()
+});
+var AiUnansweredStatusEnum = z17.enum(["refused", "uncited"]);
+var AI_UNANSWERED_WEEKS = 8;
+var AiUnansweredQuerySchema = z17.object({
+  /** Leave out for both statuses. */
+  status: AiUnansweredStatusEnum.optional(),
+  page: z17.coerce.number().int().min(1).default(1),
+  pageSize: z17.coerce.number().int().min(1).max(100).default(20)
+});
+var AiUnansweredItemSchema = z17.object({
+  id: z17.number().int(),
+  createdAt: z17.iso.datetime(),
+  status: AiUnansweredStatusEnum,
+  mode: AiModeEnum,
+  /** The scrubbed question. Null for email and WhatsApp, whatever was stored. */
+  question: z17.string().nullable(),
+  /** Length of the pasted customer message. Email and WhatsApp only; null when unknown. */
+  length: z17.number().int().nullable()
+});
+var AiUnansweredWeekSchema = z17.object({
+  /** ISO week, e.g. "2026-W50". */
+  week: z17.string(),
+  /** The Monday the week starts on, YYYY-MM-DD. */
+  weekStart: z17.string(),
+  refused: z17.number().int(),
+  uncited: z17.number().int()
+});
+var AiUnansweredReportSchema = z17.object({
+  items: z17.array(AiUnansweredItemSchema),
+  page: z17.number().int(),
+  pageSize: z17.number().int(),
+  /** Rows matching the status filter. */
+  total: z17.number().int(),
+  /** The last 8 ISO weeks, oldest first, both statuses always counted (the filter does not apply). */
+  weeks: z17.array(AiUnansweredWeekSchema)
+});
 
 // src/roadmap.schema.ts
 import { z as z18 } from "zod";
@@ -4422,7 +4487,13 @@ function customerOrderChanges(stored, row, options = {}) {
 function planCustomerOrderImport(existing, incoming, options = {}) {
   const key = (r) => [r.locationCode.toUpperCase(), normalizeClient(r.client), normalizeReference(r.reference), r.product.trim().toLowerCase(), r.quantity].join("|");
   const have = /* @__PURE__ */ new Map();
-  for (const e of existing) have.set(key(e), [...have.get(key(e)) ?? [], e]);
+  const push = (map, k, e) => {
+    const bucket = map.get(k);
+    if (bucket) bucket.push(e);
+    else map.set(k, [e]);
+  };
+  for (const e of existing) push(have, key(e), e);
+  const next = /* @__PURE__ */ new Map();
   const toAdd = [];
   const toUpdate = [];
   const used = /* @__PURE__ */ new Set();
@@ -4435,13 +4506,27 @@ function planCustomerOrderImport(existing, incoming, options = {}) {
   };
   const leftover = [];
   for (const row of incoming) {
-    const stored = have.get(key(row))?.shift();
+    const k = key(row);
+    const at = next.get(k) ?? 0;
+    const stored = have.get(k)?.[at];
+    if (stored) next.set(k, at + 1);
     if (stored) apply(stored, row);
     else leftover.push(row);
   }
   const loose = (r) => [r.locationCode.toUpperCase(), normalizeReference(r.reference), r.product.trim().toLowerCase(), r.quantity].join("|");
+  const byLoose = /* @__PURE__ */ new Map();
+  if (options.fields === "statusOnly") for (const e of existing) push(byLoose, loose(e), e);
+  const looseNext = /* @__PURE__ */ new Map();
   for (const row of leftover) {
-    const stored = options.fields === "statusOnly" && normalizeReference(row.reference) ? existing.find((e) => !used.has(e.id) && loose(e) === loose(row)) : void 0;
+    let stored;
+    if (options.fields === "statusOnly" && normalizeReference(row.reference)) {
+      const k = loose(row);
+      const bucket = byLoose.get(k) ?? [];
+      let at = looseNext.get(k) ?? 0;
+      while (at < bucket.length && used.has(bucket[at].id)) at++;
+      stored = bucket[at];
+      looseNext.set(k, at);
+    }
     if (stored) apply(stored, row);
     else toAdd.push(row);
   }
@@ -4596,11 +4681,14 @@ var AddEvidenceRequestSchema = z24.object({
   note: text(2e3).nullable().optional(),
   observedOn: dateOnly2.nullable().optional()
 });
+var CUSTOMER_ORDERS_MAX_ROWS = 2e4;
 var ImportCustomerOrdersRequestSchema = z24.object({
   metal: StockMetalEnum,
   /** Used for rows that carry no status of their own (for example the Not bagged sheet). */
   fallbackStatus: CustomerOrderStatusEnum.nullable().optional(),
-  text: z24.string().min(1).max(2e6)
+  text: z24.string().min(1).max(2e6).refine((t) => t.trimEnd().split("\n").length <= CUSTOMER_ORDERS_MAX_ROWS, {
+    message: "This paste has more than 20,000 rows. Split it into smaller pastes."
+  })
 });
 var ImportCustomerOrdersResultSchema = z24.object({
   added: z24.number(),
@@ -9434,6 +9522,7 @@ export {
   ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH,
+  AI_UNANSWERED_WEEKS,
   ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
@@ -9456,6 +9545,11 @@ export {
   AiModeEnum,
   AiSpotNoteSchema,
   AiStatusSchema,
+  AiUnansweredItemSchema,
+  AiUnansweredQuerySchema,
+  AiUnansweredReportSchema,
+  AiUnansweredStatusEnum,
+  AiUnansweredWeekSchema,
   AiUsageSchema,
   AliasCountsSchema,
   AliasRowSchema,
@@ -9516,6 +9610,7 @@ export {
   COLLECTED_FLAGS,
   COLLECTED_TASK,
   CPTY_KINDS,
+  CUSTOMER_ORDERS_MAX_ROWS,
   CUSTOMER_ORDER_STATUSES,
   CUSTOMER_ORDER_STATUS_LABELS,
   CarryForwardRequestSchema,
@@ -9716,6 +9811,7 @@ export {
   PERMISSION_KEYS,
   PERMISSION_LABELS,
   PLAN_ROW_STATUSES,
+  PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_NORM_EXAMPLES,
@@ -9765,6 +9861,8 @@ export {
   REFINERIES,
   REGISTER_EXPORT_HEADERS,
   RELINK_TABLES,
+  REPLY_STYLE_MAX_LENGTH,
+  REPLY_STYLE_SETTING_KEY,
   ROADMAP_QUEUE_MAX_TEXT,
   ROADMAP_SCOPE_FILES,
   RawProductSchema,
@@ -9779,6 +9877,8 @@ export {
   RelinkRequestSchema,
   RelinkResultSchema,
   RelinkTableResultSchema,
+  ReplyStyleResponseSchema,
+  ReplyStyleSchema,
   ResolveSheetApplicationRequestSchema,
   ReviewLinkRowSchema,
   ReviewLinkTypeSchema,
@@ -9892,6 +9992,7 @@ export {
   UnresolvedLotRowSchema,
   UnresolvedLotsResponseSchema,
   UpdateBarRequestSchema,
+  UpdateBranchRequestSchema,
   UpdateCoinRequestSchema,
   UpdateCustomerOrderRequestSchema,
   UpdateDiscrepancyRequestSchema,

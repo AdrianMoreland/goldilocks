@@ -61,7 +61,13 @@ export class GetBranchTool implements AiTool<z.infer<typeof schema>> {
                 region: b.region,
                 phone: b.phone,
                 openingHours: b.openingHours,
-                ...(b.address && b.phone && b.openingHours
+                email: b.email,
+                whatsapp: b.whatsapp,
+                ...(b.address &&
+                b.phone &&
+                b.openingHours &&
+                b.email &&
+                b.whatsapp
                     ? {}
                     : {
                           note: `Any field that is null is ${NOT_ON_RECORD}; say so.`,

@@ -27,6 +27,8 @@ const EMPTY_FORM = {
     address: "",
     phone: "",
     openingHours: "",
+    email: "",
+    whatsapp: "",
     currency: "EUR" as Currency,
     region: "IE" as BranchRegion,
 }
@@ -38,6 +40,8 @@ function formFor(branch?: Branch) {
         address: branch.address ?? "",
         phone: branch.phone ?? "",
         openingHours: branch.openingHours ?? "",
+        email: branch.email ?? "",
+        whatsapp: branch.whatsapp ?? "",
         currency: branch.currency,
         region: branch.region,
     }
@@ -70,6 +74,8 @@ export function AddBranchDialog({ open, onOpenChange, branch }: AddBranchDialogP
                     address: form.address.trim() || null,
                     phone: form.phone.trim() || null,
                     openingHours: form.openingHours.trim() || null,
+                    email: form.email.trim() || null,
+                    whatsapp: form.whatsapp.trim() || null,
                     region: form.region,
                 })
             } else {
@@ -78,6 +84,8 @@ export function AddBranchDialog({ open, onOpenChange, branch }: AddBranchDialogP
                     address: form.address.trim() || undefined,
                     phone: form.phone.trim() || undefined,
                     openingHours: form.openingHours.trim() || undefined,
+                    email: form.email.trim() || undefined,
+                    whatsapp: form.whatsapp.trim() || undefined,
                     currency: form.currency,
                     region: form.region,
                 })
@@ -114,6 +122,14 @@ export function AddBranchDialog({ open, onOpenChange, branch }: AddBranchDialogP
                     <div className="col-span-2 flex flex-col gap-1">
                         <Label className="text-xs">Phone</Label>
                         <Input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+                    </div>
+                    <div className="col-span-2 flex flex-col gap-1">
+                        <Label className="text-xs">Email</Label>
+                        <Input value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} />
+                    </div>
+                    <div className="col-span-2 flex flex-col gap-1">
+                        <Label className="text-xs">WhatsApp</Label>
+                        <Input value={form.whatsapp} onChange={(e) => setForm((f) => ({ ...f, whatsapp: e.target.value }))} />
                     </div>
                     <div className="col-span-2 flex flex-col gap-1">
                         <Label className="text-xs">Opening hours</Label>

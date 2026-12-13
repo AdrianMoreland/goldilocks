@@ -13,6 +13,13 @@ describe('UpdateBranchRequestSchema', () => {
     });
   });
 
+  it('trims email and whatsapp and clears them when empty', () => {
+    expect(UpdateBranchRequestSchema.parse({ email: ' info@example.ie ', whatsapp: '' })).toEqual({
+      email: 'info@example.ie',
+      whatsapp: null,
+    });
+  });
+
   it('rejects a blank name and an unknown region', () => {
     expect(UpdateBranchRequestSchema.safeParse({ name: '  ' }).success).toBe(false);
     expect(UpdateBranchRequestSchema.safeParse({ region: 'FR' }).success).toBe(false);

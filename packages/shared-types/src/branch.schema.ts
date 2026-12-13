@@ -21,6 +21,8 @@ export const BranchSchema = z.object({
   address: z.string().nullable(),
   phone: z.string().nullable(),
   openingHours: z.string().nullable(),
+  email: z.string().nullable(),
+  whatsapp: z.string().nullable(),
   currency: CurrencyEnum,
   createdAt: z.iso.datetime(),
 });
@@ -30,6 +32,8 @@ export const CreateBranchRequestSchema = z.object({
   address: z.string().optional(),
   phone: z.string().trim().max(40).optional(),
   openingHours: z.string().trim().max(500).optional(),
+  email: z.string().trim().max(120).optional(),
+  whatsapp: z.string().trim().max(40).optional(),
   region: BranchRegionEnum.default('IE'),
   currency: CurrencyEnum.default('EUR'),
 });
@@ -48,6 +52,8 @@ export const UpdateBranchRequestSchema = z.object({
   address: clearableText(500).optional(),
   phone: clearableText(40).optional(),
   openingHours: clearableText(500).optional(),
+  email: clearableText(120).optional(),
+  whatsapp: clearableText(40).optional(),
   region: BranchRegionEnum.optional(),
 });
 
