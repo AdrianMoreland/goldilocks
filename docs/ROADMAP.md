@@ -190,7 +190,7 @@ Foundation for 1.6 (templates / inquiry hub). Build the renderer once and reuse 
 
 ## 0.8 Multi-branch data model 🟠
 
-- [ ] `Branch` table: address, phone, opening hours - S *(partly there: the table has `name`, `address`, `currency` and, since migration `20261018120000_add_branch_access`, `region` (IE / UK); phone and opening hours are still missing, and no `getBranch` AI tool exists)*
+- [x] `Branch` table: address, phone, opening hours, email, WhatsApp - S *(done 2026-12-13: phone and opening hours (applied earlier), then nullable `email` and `whatsapp` columns (#252, migration `20261213140000_branch_email_whatsapp`); the `getBranch` AI tool returns all of them and says "not on record" for an empty field; the five branches are filled in the database and checked through the live assistant)*
 - [ ] `branchId` + `currency` on products, prices, orders - M
 - [ ] VAT rules table (per country and metal) instead of hardcoded logic - M
 - [ ] Spot per currency (EUR, GBP) - M
