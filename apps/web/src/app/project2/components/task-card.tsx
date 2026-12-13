@@ -9,6 +9,7 @@ import { InlineMarkdown } from "../../project/components/roadmap-markdown"
 import { taskDone, type Priority } from "../roadmap-state"
 import { parseTaskMeta, type Effort } from "../task-meta"
 import { PriorityGlyph } from "./priority-glyph"
+import { useSectionMode } from "./section-mode"
 import { TextEntry } from "./text-entry"
 
 export type EditHandler = (edit: RoadmapEdit) => void
@@ -22,6 +23,7 @@ const EFFORT: Record<Effort, { label: string; dot: string }> = {
 /** One checklist item (a subtask) with its own subtasks beneath: a checkbox, the text, and edit and delete on hover. */
 function ChecklistItem({ task, sectionLine, busy, onEdit, depth }: { task: RoadmapTask; sectionLine: number; busy: boolean; onEdit: EditHandler; depth: number }) {
     const [mode, setMode] = useState<"view" | "edit" | "delete">("view")
+    const { readOnly } = useSectionMode()
     const done = task.children.length ? taskDone(task) : task.checked
 
     return (
@@ -29,8 +31,15 @@ function ChecklistItem({ task, sectionLine, busy, onEdit, depth }: { task: Roadm
             <div className="group/item hover:bg-background/70 flex items-start gap-2 rounded-lg px-1.5 py-1" style={{ marginLeft: depth * 14 }}>
                 <Checkbox
                     checked={task.checked}
-                    disabled={busy}
-                    onCheckedChange={(value) => onEdit({ type: "toggle", line: task.line, text: task.text, checked: value === true })}
+                    disabled={busy || readOnly}
+                    onCheckedChange={(value) =>
+                        onEdit({
+                            type: "toggle",
+                            line: task.line,
+                            text: task.text,
+                            checked: value === true,
+                        })
+                    }
                     className="mt-0.5 size-3.5 cursor-pointer"
                     aria-label={task.checked ? "Mark not done" : "Mark done"}
                 />
@@ -42,7 +51,13 @@ function ChecklistItem({ task, sectionLine, busy, onEdit, depth }: { task: Roadm
                         onCancel={() => setMode("view")}
                         onSubmit={(newText) => {
                             setMode("view")
-                            if (newText !== task.text) onEdit({ type: "edit", line: task.line, text: task.text, newText })
+                            if (newText !== task.text)
+                                onEdit({
+                                    type: "edit",
+                                    line: task.line,
+                                    text: task.text,
+                                    newText,
+                                })
                         }}
                     />
                 ) : (
@@ -60,7 +75,8 @@ function ChecklistItem({ task, sectionLine, busy, onEdit, depth }: { task: Roadm
                         </Button>
                     </span>
                 ) : (
-                    mode === "view" && (
+                    mode === "view" &&
+                    !readOnly && (
                         <span className="flex shrink-0 opacity-0 transition-opacity group-focus-within/item:opacity-100 group-hover/item:opacity-100 [@media(hover:none)]:opacity-100">
                             <Button size="icon" variant="ghost" className="size-6 cursor-pointer" onClick={() => setMode("edit")} aria-label="Edit item">
                                 <Pencil className="size-3" />
@@ -103,6 +119,7 @@ function ChecklistPanel({
     onToggle: () => void
 }) {
     const { done, total } = countTasks(task.children)
+    const { readOnly } = useSectionMode()
 
     return (
         <div className="bg-muted/60 rounded-xl">
@@ -115,7 +132,10 @@ function ChecklistPanel({
                 <ProgressRing value={done} total={total} label="Checklist" size="sm" />
                 <span className="text-xs font-medium">Checklist</span>
                 <span aria-hidden className="bg-foreground/10 h-1 flex-1 overflow-hidden rounded-full">
-                    <span className={cn("block h-full transition-[width] duration-300 motion-reduce:transition-none", total > 0 && done === total ? "bg-emerald-500" : "bg-foreground/70")} style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+                    <span
+                        className={cn("block h-full transition-[width] duration-300 motion-reduce:transition-none", total > 0 && done === total ? "bg-emerald-500" : "bg-foreground/70")}
+                        style={{ width: `${total ? (done / total) * 100 : 0}%` }}
+                    />
                 </span>
                 <span className="text-muted-foreground font-mono text-xs tabular-nums">
                     {done}/{total}
@@ -129,7 +149,20 @@ function ChecklistPanel({
                             <ChecklistItem key={child.line} task={child} sectionLine={sectionLine} busy={busy} onEdit={onEdit} depth={0} />
                         ))}
                     </ul>
-                    <TextEntry className="px-1" placeholder="Add a checklist item" onSubmit={(text) => onEdit({ type: "add", sectionLine, parentLine: task.line, text })} />
+                    {!readOnly && (
+                        <TextEntry
+                            className="px-1"
+                            placeholder="Add a checklist item"
+                            onSubmit={(text) =>
+                                onEdit({
+                                    type: "add",
+                                    sectionLine,
+                                    parentLine: task.line,
+                                    text,
+                                })
+                            }
+                        />
+                    )}
                 </div>
             )}
         </div>
@@ -158,6 +191,7 @@ export function TaskCard({
 }) {
     const [mode, setMode] = useState<"view" | "edit" | "delete">("view")
     const [expanded, setExpanded] = useState(false)
+    const { readOnly } = useSectionMode()
     const meta = parseTaskMeta(task.text)
     const priority = meta.priority ?? sectionPriority
     const hasChecklist = task.children.length > 0
@@ -177,16 +211,9 @@ export function TaskCard({
                 <span className="text-muted-foreground font-mono text-xs whitespace-nowrap tabular-nums">{id}</span>
             </header>
 
-            {mode === "view" && (
+            {mode === "view" && !readOnly && (
                 <div className="bg-popover absolute top-2.5 right-2.5 flex rounded-lg border p-0.5 opacity-0 shadow-xs/5 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-6 cursor-pointer"
-                        onClick={() => setExpanded(true)}
-                        aria-label="Add a checklist item"
-                        title="Add a checklist item"
-                    >
+                    <Button size="icon" variant="ghost" className="size-6 cursor-pointer" onClick={() => setExpanded(true)} aria-label="Add a checklist item" title="Add a checklist item">
                         <Plus className="size-3.5" />
                     </Button>
                     <Button size="icon" variant="ghost" className="size-6 cursor-pointer" onClick={() => setMode("edit")} aria-label="Edit task" title="Edit task">
@@ -205,7 +232,13 @@ export function TaskCard({
                     onCancel={() => setMode("view")}
                     onSubmit={(newText) => {
                         setMode("view")
-                        if (newText !== task.text) onEdit({ type: "edit", line: task.line, text: task.text, newText })
+                        if (newText !== task.text)
+                            onEdit({
+                                type: "edit",
+                                line: task.line,
+                                text: task.text,
+                                newText,
+                            })
                     }}
                 />
             ) : (
@@ -229,9 +262,7 @@ export function TaskCard({
                 </p>
             )}
 
-            {(hasChecklist || expanded) && (
-                <ChecklistPanel task={task} sectionLine={sectionLine} busy={busy} onEdit={onEdit} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />
-            )}
+            {(hasChecklist || expanded) && <ChecklistPanel task={task} sectionLine={sectionLine} busy={busy} onEdit={onEdit} expanded={expanded} onToggle={() => setExpanded((open) => !open)} />}
 
             <footer className="flex items-center gap-2">
                 {mode === "delete" ? (
@@ -248,8 +279,15 @@ export function TaskCard({
                     <>
                         <button
                             type="button"
-                            disabled={busy}
-                            onClick={() => onEdit({ type: "toggle", line: task.line, text: task.text, checked: !task.checked })}
+                            disabled={busy || readOnly}
+                            onClick={() =>
+                                onEdit({
+                                    type: "toggle",
+                                    line: task.line,
+                                    text: task.text,
+                                    checked: !task.checked,
+                                })
+                            }
                             aria-pressed={task.checked}
                             className={cn(
                                 "focus-visible:ring-ring inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none active:scale-[0.97] disabled:cursor-default",
@@ -260,7 +298,10 @@ export function TaskCard({
                             {done ? "Done" : "Open"}
                         </button>
                         {notes.length > 0 && (
-                            <span className="text-muted-foreground ml-auto inline-flex items-center gap-1 font-mono text-xs tabular-nums" title={`${notes.length} note${notes.length === 1 ? "" : "s"}`}>
+                            <span
+                                className="text-muted-foreground ml-auto inline-flex items-center gap-1 font-mono text-xs tabular-nums"
+                                title={`${notes.length} note${notes.length === 1 ? "" : "s"}`}
+                            >
                                 <MessageSquare className="size-3" aria-hidden />
                                 {notes.length}
                             </span>
