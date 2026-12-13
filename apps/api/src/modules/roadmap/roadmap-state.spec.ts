@@ -188,6 +188,26 @@ describe('RoadmapScopeService with the state repository', () => {
         expect((await service.get()).enabled).toBe(false);
     });
 
+    it('pulls once when the API starts, only while the state token is set', async () => {
+        const nodeEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+        try {
+            const spy = jest.spyOn(global, 'fetch');
+            service.onApplicationBootstrap();
+            await Promise.resolve();
+            expect(spy).not.toHaveBeenCalled(); // token unset: nothing is fetched
+            process.env.ROADMAP_STATE_TOKEN = 'secret';
+            spy.mockImplementation(fakeGithub());
+            const pull = jest.spyOn(service, 'autoRefresh');
+            service.onApplicationBootstrap();
+            expect(pull).toHaveBeenCalledWith('startup');
+            await pull.mock.results[0].value;
+            expect((await service.get()).enabled).toBe(true);
+        } finally {
+            process.env.NODE_ENV = nodeEnv;
+        }
+    });
+
     it('serves the state copy with the same counts as the old file once pulled', async () => {
         process.env.ROADMAP_STATE_TOKEN = 'secret';
         jest.spyOn(global, 'fetch').mockImplementation(fakeGithub());

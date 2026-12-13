@@ -5,6 +5,7 @@ import {
     Inject,
     Injectable,
     Logger,
+    OnApplicationBootstrap,
 } from '@nestjs/common';
 import {
     bundleScopeFiles,
@@ -39,7 +40,7 @@ const HEADER = /^<!--roadmap-scope repo=(\S+) branch=(\S+) commit=(\S+)-->\n/;
  * edits of its own on this path. Off unless `ROADMAP_SOURCE=scope`; the old row 1 flow is untouched.
  */
 @Injectable()
-export class RoadmapScopeService {
+export class RoadmapScopeService implements OnApplicationBootstrap {
     private readonly logger = new Logger(RoadmapScopeService.name);
 
     constructor(
@@ -47,6 +48,16 @@ export class RoadmapScopeService {
         private readonly audit: AuditLogService,
         @Inject(GITHUB) private readonly github: GithubPort,
     ) {}
+
+    /**
+     * Pull once when the API starts, in the background, when reading from the state repository: the page
+     * shows docs/ROADMAP.md until something is stored, and the daily pull alone would leave a new setup
+     * waiting until the next morning.
+     */
+    onApplicationBootstrap() {
+        if (process.env.NODE_ENV === 'test' || !this.stateMode()) return;
+        void this.autoRefresh('startup');
+    }
 
     /** Reading from the private state repository: on while its read token (`ROADMAP_STATE_TOKEN`) is set. */
     private stateMode(): boolean {
