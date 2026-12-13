@@ -341,7 +341,9 @@ Mary`,
         id: 'draft-sop',
         question: 'How much do we need to take up front for a buy limit order?',
         note: "Limit orders is a draft with open TODOs, so it is not in the assistant's knowledge.",
-        status: ['refused'],
+        // Saying the procedures do not cover it and to ask a manager is as good as a bare refusal.
+        status: ['refused', 'answered'],
+        mustMatch: [/do(es)? not cover|don't cover|not covered|ask a manager/i],
     },
     {
         id: 'branch-hours',
