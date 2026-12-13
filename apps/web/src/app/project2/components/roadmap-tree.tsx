@@ -58,7 +58,7 @@ function SectionNode({
                     <StatusDot tone={tone} className="size-2" />
                     <span className="sr-only">{STATE_LABEL[tone]}</span>
                     {section.priority && <PriorityGlyph priority={section.priority} />}
-                    <span className="text-muted-foreground w-9 shrink-0 font-mono text-xs tabular-nums">{section.id}</span>
+                    <span className="text-muted-foreground w-12 shrink-0 font-mono text-xs tabular-nums">{section.id}</span>
                     <button type="button" onClick={onToggle} className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium">
                         {section.title}
                     </button>

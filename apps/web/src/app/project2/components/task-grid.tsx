@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 import { taskDone, type Priority } from "../roadmap-state"
 import { taskId } from "../task-meta"
 import { TaskCard, type EditHandler } from "./task-card"
+import { useSectionMode } from "./section-mode"
 import { TextEntry } from "./text-entry"
 
 type Show = "all" | "open" | "done"
@@ -35,14 +36,17 @@ export function TaskGrid({
     busy: boolean
     onEdit: EditHandler
 }) {
+    const { readOnly } = useSectionMode()
     const [chosen, setChosen] = useState<Show | null>(null)
     const show: Show = chosen ?? (hideDone ? "open" : "all")
 
     const doneCount = tasks.filter(taskDone).length
-    const counts: Record<Show, number> = { all: tasks.length, open: tasks.length - doneCount, done: doneCount }
-    const shown = tasks
-        .map((task, ordinal) => ({ task, ordinal }))
-        .filter(({ task }) => (show === "all" ? true : show === "done" ? taskDone(task) : !taskDone(task)))
+    const counts: Record<Show, number> = {
+        all: tasks.length,
+        open: tasks.length - doneCount,
+        done: doneCount,
+    }
+    const shown = tasks.map((task, ordinal) => ({ task, ordinal })).filter(({ task }) => (show === "all" ? true : show === "done" ? taskDone(task) : !taskDone(task)))
 
     return (
         <div className="flex flex-col gap-3">
@@ -76,10 +80,12 @@ export function TaskGrid({
                         {show === "open" ? "Everything here is done." : "Nothing is done here yet."}
                     </p>
                 )}
-                <div className="flex flex-col justify-center gap-2 rounded-2xl border border-dashed p-3.5">
-                    <p className="text-muted-foreground text-xs">{tasks.length === 0 ? "No tasks yet." : "Add another task."}</p>
-                    <TextEntry placeholder="Add a task…" onSubmit={(text) => onEdit({ type: "add", sectionLine, text })} />
-                </div>
+                {!readOnly && (
+                    <div className="flex flex-col justify-center gap-2 rounded-2xl border border-dashed p-3.5">
+                        <p className="text-muted-foreground text-xs">{tasks.length === 0 ? "No tasks yet." : "Add another task."}</p>
+                        <TextEntry placeholder="Add a task…" onSubmit={(text) => onEdit({ type: "add", sectionLine, text })} />
+                    </div>
+                )}
             </div>
         </div>
     )
