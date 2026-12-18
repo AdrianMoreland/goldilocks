@@ -7,6 +7,51 @@ const QUOTE_ONLY = "Quote Only"
 /** Columns I to M stay empty on a quote row. */
 const EMPTY_I_TO_M = ["", "", "", "", ""]
 
+/**
+ * Goldilocks gold product names as the IE Gold sheet's Product drop-down spells them. A product not listed here
+ * (a generic coin, Double Sovereign, the 20g CombiBar and PAMP bar) is pasted under its own name, which the sheet
+ * then flags as not in the drop-down, so it is picked by hand.
+ */
+const GOLD_SHEET_NAMES: Readonly<Record<string, string>> = {
+    "1 oz Gold PAMP Bar": "1oz PAMP",
+    "1/10oz US Eagle": "1/10oz eagle",
+    "1/2oz US Eagle": "1/2oz eagle",
+    "1/4oz US Eagle": "1/4oz Eagle",
+    "1oz US Eagle": "1oz Eagle",
+    "10 g Gold PAMP Bar": "10g PAMP",
+    "50 g Gold PAMP Bar": "50g PAMP",
+    "100 g Gold PAMP Bar": "100g PAMP",
+    "5 g Gold PAMP Diwali Bar": "5g Diwali bar",
+    "50 g Gold CombiBar": "50g Combi bar",
+    "100 g Gold CombiBar": "100g CombiBar",
+    "1g Gold Bar": "1g Bar",
+    "2g Gold Bar": "2g Bar",
+    "2.5g Gold Bar": "2.5 g bar",
+    "5g Gold Bar": "5g bar",
+    "10g Gold Bar": "10g bar",
+    "20g Gold Bar": "20g bar",
+    "50g Gold Bar": "50g bar",
+    "100g Gold Bar": "100g bar",
+    "250g Gold Bar": "250g bar",
+    "500g Gold Bar": "500g bar",
+    "1kg Gold Bar": "1KG bar",
+    "1oz Gold Bar": "1oz bar",
+    "1oz Britannia": "1oz Britannia",
+    "1oz Kangaroo": "1oz Kangaroo",
+    "1oz Krugerrand": "1oz Krugerrand",
+    "1oz Maple Leaf": "1oz Maple",
+    "1oz Philharmonic": "1oz Philharmonics",
+    "1oz Tree of Life": "1oz Tree of Life",
+    "Full Sovereign": "Full Sovereign",
+    "Half Sovereign": "Half Sovereign",
+}
+
+/** The name a product goes into column E under: the sheet's drop-down spelling where one is known. */
+export function tradeSheetProductName(product: string, metal: string): string {
+    const name = product.replace(/[\t\r\n]+/g, " ").trim()
+    return (metal === "GOLD" ? GOLD_SHEET_NAMES[name] : undefined) ?? name
+}
+
 /** Today as the trade sheet writes it: dd/mm/yyyy. */
 export function tradeSheetDate(date: Date = new Date()): string {
     const dd = String(date.getDate()).padStart(2, "0")
@@ -24,7 +69,7 @@ function spotCell(spot: number): string {
  * branch, initials, customer (left blank), qty, product, date, spot, "Quote Only", I–M blank, "Quote Only".
  * Pasted into column A of the next free row, it fills that many rows.
  */
-export function buildTradeSheetRows(cart: Pick<TradeCartResponse, "lines" | "spot">, date: Date = new Date()): string {
+export function buildTradeSheetRows(cart: Pick<TradeCartResponse, "lines" | "spot" | "metalType">, date: Date = new Date()): string {
     const day = tradeSheetDate(date)
     const spot = spotCell(cart.spot)
     return cart.lines
@@ -34,7 +79,7 @@ export function buildTradeSheetRows(cart: Pick<TradeCartResponse, "lines" | "spo
                 TRADE_SHEET_DEFAULTS.initials,
                 "",
                 String(line.quantity),
-                line.product.replace(/[\t\r\n]+/g, " "),
+                tradeSheetProductName(line.product, cart.metalType),
                 day,
                 spot,
                 QUOTE_ONLY,
