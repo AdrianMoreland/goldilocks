@@ -264,7 +264,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                 tableDisabled={selectedProductIds.length === 0}
                                 isPrice={trade.transactionType === "buying"}
                                 beforeOpen={staleSpot.guard}
-                                tradeSheetTarget={isPrice ? "sales" : "purchases"}
+                                tradeSheetTarget={trade.transactionType === "buying" ? "sales" : "purchases"}
                                 onCopyTradeSheet={() => {
                                     const cart = trade.cartResult
                                     if (!cart?.lines.length) {
@@ -272,7 +272,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                         return
                                     }
                                     navigator.clipboard
-                                        .writeText(isPrice ? buildTradeSheetRows(cart) : buildTradeSheetPurchaseRows(cart))
+                                        .writeText(trade.transactionType === "buying" ? buildTradeSheetRows(cart) : buildTradeSheetPurchaseRows(cart))
                                         .then(() => toast.success(`Copied ${cart.lines.length} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
                                         .catch(() => toast.error("Couldn't copy to clipboard"))
                                 }}
