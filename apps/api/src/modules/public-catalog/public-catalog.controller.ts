@@ -17,7 +17,10 @@ export class PublicCatalogController {
     })
     @Public()
     @Throttle({ default: { limit: 60, ttl: 60_000 } })
-    @Header('Cache-Control', 'public, max-age=15')
+    @Header(
+        'Cache-Control',
+        'public, max-age=15, s-maxage=45, stale-while-revalidate=60',
+    )
     @Get('catalog')
     getCatalog(): Promise<PublicCatalog> {
         return this.service.getCatalog();
