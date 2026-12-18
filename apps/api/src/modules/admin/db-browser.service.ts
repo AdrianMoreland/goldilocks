@@ -34,6 +34,8 @@ const UPDATED_AT = 'updatedAt';
 // product write must drop so the dashboard doesn't show stale rows.
 const CACHE_KEYS_BY_TABLE: Record<string, string[]> = {
     products: ['products:all'],
+    // An admin edit of the history must not wait out the six-hour cache (the 10-minute in-process copy still applies).
+    historic_spot_prices: ['historic-spot:all'],
 };
 
 const MAX_PAGE_SIZE = 200;
