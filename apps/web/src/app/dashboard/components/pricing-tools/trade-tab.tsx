@@ -11,6 +11,7 @@ import { describeApiError } from "../../utils/describe-error"
 import { CustomerMessageButton } from "./customer-message-button"
 import { copyRowsToClipboard } from "../table/copy-rows-button"
 import { EasyCopyButton } from "./easy-copy-button"
+import { buildTradeSheetRows } from "../../utils/trade-sheet"
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
@@ -259,9 +260,21 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                         {/* A span carries the tooltip because a disabled button swallows hover events. */}
                         <span className="flex">
                             <EasyCopyButton
-                                disabled={selectedProductIds.length === 0}
+                                disabled={selectedProductIds.length === 0 && !trade.cartResult?.lines.length}
+                                tableDisabled={selectedProductIds.length === 0}
                                 isPrice={trade.transactionType === "buying"}
                                 beforeOpen={staleSpot.guard}
+                                onCopyTradeSheet={() => {
+                                    const cart = trade.cartResult
+                                    if (!cart?.lines.length) {
+                                        toast.error("Add products to the trade first")
+                                        return
+                                    }
+                                    navigator.clipboard
+                                        .writeText(buildTradeSheetRows(cart))
+                                        .then(() => toast.success(`Copied ${cart.lines.length} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
+                                        .catch(() => toast.error("Couldn't copy to clipboard"))
+                                }}
                                 onCopy={(scope) => {
                                     const source = tableCopySource.current
                                     if (!source) return
@@ -284,8 +297,8 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     </TooltipTrigger>
                     <TooltipContent side="top">
                         {selectedProductIds.length === 0
-                            ? "Tick rows in the product table first, then copy them as a table to paste into Excel, email or chat"
-                            : "Copy the ticked rows as a table, in the columns the product table shows"}
+                            ? "Add products to the trade to copy trade sheet rows, or tick rows in the product table to copy them as a table"
+                            : "Copy the ticked rows as a table, or the trade as trade sheet rows"}
                     </TooltipContent>
                 </Tooltip>
 
