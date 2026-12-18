@@ -170,6 +170,8 @@ An admin can see the app as another role without signing in again: the web app s
 - Indexes already exist where they matter: `Product` has `@@index([metalType])`, `@@index([metalType, stock])`, `@@index([sku])`. Add an index when a new query filters/sorts by a field at any real scale.
 - Pagination is **not** implemented anywhere and isn't needed yet - the product catalogue is ~150 rows. Revisit if that changes materially.
 - Prefer `Promise.all` for independent reads (see `TradeService.getBootstrap`, which fetches spot price and products in parallel).
+- **Row-level security is on for every public table** (migration `20261218130000_enable_rls_all_tables`, no policies: deny-all for Supabase's `anon`/`authenticated` roles; the API connects as `postgres`, which bypasses it). A new table must `ENABLE ROW LEVEL SECURITY` in its own migration; `src/prisma-rls.guard.spec.ts` fails the build if it does not.
+- Old rows are pruned by `RetentionService` (daily 03:15): `fetch_attempts` 60 days, read `notifications` 90 days after reading; `audit_log` is kept unless `RETENTION_AUDIT_LOG_DAYS` is set.
 - Two connection strings are configured on purpose: `DATABASE_URL` (pooled, port 6543, for normal queries) and `DIRECT_URL` (port 5432, for migrations). Don't collapse them to one.
 
 ---
@@ -187,7 +189,7 @@ export abstract class CacheAsideStore<TKey, TValue> {
 }
 ```
 
-Existing consumers: `ProductCacheStore` (5-minute TTL on the full product list), `SpotPriceCacheStore`. **A write that bypasses the API (a raw Prisma script, a direct DB edit) does not invalidate this cache** - the product list can look stale for up to 5 minutes after such a write. If you ever seed/update products directly against the database, either wait out the TTL or clear the `products:all` Redis key manually.
+Existing consumers: `ProductCacheStore` (5-minute TTL on the full product list), `SpotPriceCacheStore`, `HistoricSpotCacheStore` (6-hour Redis TTL plus a 10-minute in-process copy of the thinned five-year series; every write to `historic_spot_prices` must call `invalidate()`, and the admin DB browser drops `historic-spot:all` on edits). **A write that bypasses the API (a raw Prisma script, a direct DB edit) does not invalidate this cache** - the product list can look stale for up to 5 minutes after such a write. If you ever seed/update products directly against the database, either wait out the TTL or clear the `products:all` Redis key manually.
 
 ---
 
