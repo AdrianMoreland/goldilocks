@@ -18,7 +18,10 @@ type Loader = () => Promise<HistoricSpot[]>;
  * Redis first, then a short process-local copy, then the database loader.
  */
 @Injectable()
-export class HistoricSpotCacheStore extends CacheAsideStore<'all', HistoricSpot[]> {
+export class HistoricSpotCacheStore extends CacheAsideStore<
+    'all',
+    HistoricSpot[]
+> {
     private memory: { value: HistoricSpot[]; expires: number } | null = null;
     private loader: Loader | null = null;
 
@@ -31,7 +34,8 @@ export class HistoricSpotCacheStore extends CacheAsideStore<'all', HistoricSpot[
     }
 
     protected async fetchFromSource(): Promise<HistoricSpot[] | null> {
-        if (!this.loader) throw new Error('HistoricSpotCacheStore: no loader set');
+        if (!this.loader)
+            throw new Error('HistoricSpotCacheStore: no loader set');
         return this.loader();
     }
 
@@ -42,7 +46,8 @@ export class HistoricSpotCacheStore extends CacheAsideStore<'all', HistoricSpot[
 
     /** Returns the cached series, loading it with `load` on a miss. */
     async getOrLoad(load: Loader): Promise<HistoricSpot[]> {
-        if (this.memory && this.memory.expires > Date.now()) return this.memory.value;
+        if (this.memory && this.memory.expires > Date.now())
+            return this.memory.value;
         this.loader = load;
         const value = (await this.get('all')) ?? [];
         if (value.length > 0) {

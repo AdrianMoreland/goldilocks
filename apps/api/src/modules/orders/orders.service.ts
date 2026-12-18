@@ -106,7 +106,9 @@ export class OrdersService {
             hasLot: t.lotId !== null,
             supplierInvoice: t.supplierInvoice,
             cptyRaw: t.cptyRaw,
-            steps: t.events.map((e) => e.step),
+            steps: (
+                t.events as { step: TradeWithSteps['events'][number]['step'] }[]
+            ).map((e) => e.step),
             // Filled in once the BC "Orders Awaiting Collection" report is imported.
             bcOpen: null,
         });

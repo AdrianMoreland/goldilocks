@@ -1,7 +1,12 @@
 import { HistoricSpotCacheStore } from './historic-spot-cache.store';
 import type { RedisService } from '../../infrastructure/redis/redis.service';
 
-const ROW = { metalType: 'GOLD', priceEur: 1, priceGbp: 1, timestamp: '2026-01-01T00:00:00.000Z' };
+const ROW = {
+    metalType: 'GOLD',
+    priceEur: 1,
+    priceGbp: 1,
+    timestamp: '2026-01-01T00:00:00.000Z',
+};
 
 function build(cached: unknown = null) {
     const redis = {
