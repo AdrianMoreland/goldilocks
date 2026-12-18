@@ -3451,7 +3451,7 @@ function parseScopeFile(scope, markdown) {
     for (const l of lines.slice(1)) {
       const t = TASK.exec(l);
       if (t) tasks.push({ checked: t[2] !== " ", text: t[3] ?? "", depth: Math.floor((t[1] ?? "").length / 2) });
-      else if (l !== metaLine && !/^(Evidence|Was|Spec|Deadline|fp):/.test(l)) prose.push(l);
+      else if (l !== metaLine && !/^(Evidence|Was|Spec|Deadline|fp|group):/.test(l)) prose.push(l);
     }
     const line = (name) => lines.find((l) => l.startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? null;
     items.push({

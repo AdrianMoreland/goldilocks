@@ -88,12 +88,12 @@ describe('planBaseline', () => {
     const plan = planBaseline({ bars: [bar({ sold: true }), bar({ row: 3, branch: '' })], coins: [] });
     expect(plan.skippedSold).toBe(1);
     expect(plan.lines).toHaveLength(0);
-    expect(plan.issues[0].row).toBe(3);
+    expect(plan.issues[0]!.row).toBe(3);
   });
   it('loads NOSERIAL bars as a count only', () => {
     const plan = planBaseline({ bars: [bar({ serial: 'NOSERIAL' })], coins: [] });
     expect(plan.bars).toHaveLength(0);
-    expect(plan.lines[0].qty).toBe(1);
+    expect(plan.lines[0]!.qty).toBe(1);
   });
   it('reports a repeated serial and loads neither copy as a serial', () => {
     const plan = planBaseline({

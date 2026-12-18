@@ -78,6 +78,19 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --filter @goldilocks/shared-types build
 
+      # dist stays tracked (consumers and tests read it), so a source change without a rebuilt dist fails here.
+      - name: Check shared-types dist is up to date
+        if: steps.scope.outputs.docs_only != 'true'
+        run: |
+          if ! git diff --exit-code --stat -- packages/shared-types/dist; then
+            echo "::error::packages/shared-types/dist is stale. Run 'pnpm --filter @goldilocks/shared-types build' and commit the result."
+            exit 1
+          fi
+
+      - name: Type-check shared-types
+        if: steps.scope.outputs.docs_only != 'true'
+        run: pnpm --filter @goldilocks/shared-types check-types
+
       - name: Type-check API
         if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --filter api exec tsc --noEmit --pretty false --incremental false

@@ -120,3 +120,71 @@ describe('TradeService.calculateCart product lookup', () => {
         ).rejects.toThrow('Product 9 not found.');
     });
 });
+
+describe('TradeService.calculateCart error cases', () => {
+    const silverBar = {
+        id: 1,
+        sku: 'X1',
+        name: 'Silver Bar',
+        metalType: 'SILVER',
+        weight: GRAMS_PER_TROY_OUNCE,
+        vatRate: 0.23,
+    };
+    const build = (spot: unknown, found: unknown[] = [silverBar]) =>
+        new TradeService(
+            { getLatest: jest.fn().mockResolvedValue(spot) } as never,
+            { findByIds: jest.fn().mockResolvedValue(found) } as never,
+        );
+    const cart = (
+        transactionType: 'buying' | 'selling',
+        percent: number,
+        metalType: 'SILVER' | 'GOLD' = 'SILVER',
+    ) => ({
+        metalType,
+        transactionType,
+        items: [{ productId: 1, percent, quantity: 1 }],
+    });
+
+    it('rejects when no spot price is available', async () => {
+        await expect(
+            build(null).calculateCart(cart('buying', 5)),
+        ).rejects.toThrow('No spot price available for SILVER.');
+    });
+
+    it('rejects a product of another metal', async () => {
+        await expect(
+            build({ priceEur: 50 }).calculateCart(cart('buying', 5, 'GOLD')),
+        ).rejects.toThrow('Silver Bar is not a GOLD product.');
+    });
+
+    it('rejects a negative or non-finite premium on a purchase', async () => {
+        const service = build({ priceEur: 50 });
+        await expect(service.calculateCart(cart('buying', -1))).rejects.toThrow(
+            'Please enter a valid premium.',
+        );
+        await expect(
+            service.calculateCart(cart('buying', Number.NaN)),
+        ).rejects.toThrow('Please enter a valid premium.');
+    });
+
+    it('rejects a buyback discount of 100% or more, or below zero', async () => {
+        const service = build({ priceEur: 50 });
+        await expect(
+            service.calculateCart(cart('selling', 100)),
+        ).rejects.toThrow('Please enter a valid discount');
+        await expect(
+            service.calculateCart(cart('selling', -5)),
+        ).rejects.toThrow('Please enter a valid discount');
+    });
+
+    it('returns an empty cart with zero totals when there are no items', async () => {
+        const result = await build({ priceEur: 50 }, []).calculateCart({
+            metalType: 'SILVER',
+            transactionType: 'buying',
+            items: [],
+        });
+        expect(result.lines).toHaveLength(0);
+        expect(result.totalPrice).toBe(0);
+        expect(result.averagePerGram).toBe(0);
+    });
+});
