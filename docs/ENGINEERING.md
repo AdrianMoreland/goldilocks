@@ -290,6 +290,7 @@ Reach for this shape again anywhere a third-party integration (a metals price AP
 - **After editing `packages/shared-types`**, run `pnpm --filter @goldilocks/shared-types build` - consumers read `dist/`, not `src/`. A running `--watch` API process needs a manual restart to see the new `dist/`.
 - **A raw script against Prisma bypasses the Redis cache** (§8) - the dashboard can show stale data for up to 5 minutes after a direct DB write until the TTL expires, or until the key is cleared manually.
 - **Numeric route params need `ParseIntPipe` explicitly** - the global Zod pipe validates `@Body()`, not `@Param()`. This caused a real, silent 500 on the product-pricing-update endpoint.
+- **Rate limiting is Redis-backed** (`RedisThrottlerStorage`, keys `throttle:*`): limits are shared across API instances and survive restarts. If Redis errors, counting falls back to per-instance memory - requests are never failed with a 500 by the limiter. `REDIS_URL` stays required.
 - **Tailwind's `top-(--css-var)` shorthand has misbehaved** for positional properties in this codebase (resolved to the wrong value for no clear reason) - prefer a plain utility class or a `clamp()`/`min()` expression instead.
 
 ---
