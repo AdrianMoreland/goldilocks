@@ -16,6 +16,7 @@ import { Logger as PinoLogger } from 'nestjs-pino';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { ApiCatalogueService } from './modules/admin/api-catalogue.service';
 import { RequestMetricsService } from './modules/request-metrics/request-metrics.service';
+import { compressionMiddleware } from './common/http/compression';
 import {
     corsDecision,
     originList,
@@ -105,6 +106,9 @@ async function bootstrap() {
     app.set('trust proxy', Number(config.get('TRUST_PROXY_HOPS', 1)));
 
     app.use(app.get(RequestMetricsService).middleware());
+
+    // Shrinks large JSON (trade sheets, catalogue, admin tables); skips the SSE assistant stream.
+    app.use(compressionMiddleware());
 
     // A month of trade-sheet cells (and a pasted Customer Orders sheet) is well over Express's 100kb default.
     // Every route here needs a login, and the schemas cap row and cell counts.
