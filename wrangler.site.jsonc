@@ -4,8 +4,9 @@
   "name": "merriongold-shop",
   "compatibility_date": "2026-11-01",
   // The Worker runs first on every request and enforces the login gate (apps/site/worker/gate.ts).
-  // Set API_URL (Goldilocks API origin) as a Worker variable; SITE_AUTH_GATE=off switches the gate off.
+  // API_URL is the Goldilocks API origin the gate logs in against; SITE_AUTH_GATE=off switches the gate off.
   "main": "apps/site/worker/index.ts",
+  "vars": { "API_URL": "https://api-production-2ac0.up.railway.app" },
   "assets": {
     "binding": "ASSETS",
     "run_worker_first": true,
