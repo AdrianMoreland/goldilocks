@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { DockedPanel, RIGHT_PANEL_WIDTH } from '@/components/docked-panel';
 import { useAssistantDock } from '@/contexts/docks-context';
 import { useAiAssistant, type Exchange } from '@/hooks/use-ai-assistant.hook';
+import { useAssistantAccess } from '@/hooks/use-assistant-access.hook';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { cn } from '@/lib/utils';
 import { useAiApi } from '@/api/ai.api';
@@ -87,11 +88,14 @@ const STATUS_LABEL: Record<AiAnswerStatus, { label: string; icon: typeof BadgeCh
  * The assistant, in a side panel (docs/AI-AGENT-PLAN.md). Three things staff
  * can ask of it: how the desk works (Procedures), or to draft a reply to a
  * customer's pasted Email or WhatsApp message. Prices it quotes are live and
- * match the product table. Admin-only for now.
+ * match the product table. Who sees it and which modes they get follow
+ * useAssistantAccess(), the same rule the API enforces (decision D-24).
  */
 /** The header button: opens and closes the assistant panel. */
 export function AssistantToggle() {
     const { open, toggle } = useAssistantDock();
+    const { ask } = useAssistantAccess();
+    if (!ask) return null;
     return (
         <Button
             variant={open ? 'default' : 'outline'}
@@ -113,6 +117,12 @@ export function AssistantToggle() {
  * survives closing and reopening the panel.
  */
 export function AssistantDock() {
+    const { ask, modes } = useAssistantAccess();
+    if (!ask) return null;
+    return <AssistantDockPanel modes={modes} />;
+}
+
+function AssistantDockPanel({ modes }: { modes: AiMode[] }) {
     const { open, close, context, clearContext } = useAssistantDock();
     const { library } = useKnowledgeLibrary();
     const assistant = useAiAssistant(open);
@@ -173,7 +183,7 @@ export function AssistantDock() {
 
                 {mode && (
                     <div role="tablist" aria-label="What to ask" className="flex gap-1 border-b p-2">
-                        {MODE_ORDER.map((id) => {
+                        {MODE_ORDER.filter((id) => modes.includes(id)).map((id) => {
                             const Icon = MODES[id].icon;
                             return (
                                 <button
@@ -222,7 +232,7 @@ export function AssistantDock() {
                     )}
                     {mode === null && assistant.exchanges.length === 0 ? (
                         <ul className="flex flex-col gap-3">
-                            {MODE_ORDER.map((id) => {
+                            {MODE_ORDER.filter((id) => modes.includes(id)).map((id) => {
                                 const { label, icon: Icon, blurb } = MODES[id];
                                 return (
                                     <li key={id}>

@@ -10,6 +10,7 @@ import { useAiAssistant } from "@/hooks/use-ai-assistant.hook"
 import { useKnowledgeLibrary } from "@/hooks/use-knowledge.hook"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useAuth } from "@/contexts/auth-context"
+import { useAssistantAccess } from "@/hooks/use-assistant-access.hook"
 import { UnansweredReport } from "./unanswered-report"
 import { ReplyStyleEditor } from "@/app/admin/components/assistant/reply-style-editor"
 import { cn } from "@/lib/utils"
@@ -50,7 +51,7 @@ export function AssistantView() {
                         </TabsList>
                     )}
                     <TabsContent value="chat">
-                        <Chat />
+                        <ChatOrNotice />
                     </TabsContent>
                     {canUsage && (
                         <TabsContent value="usage">
@@ -71,7 +72,20 @@ export function AssistantView() {
     )
 }
 
-function Chat() {
+/** The chat, with only the modes this person may use (the API refuses the rest); a short notice when they may not ask at all. */
+export function ChatOrNotice() {
+    const { ask, modes } = useAssistantAccess()
+    if (!ask) {
+        return (
+            <p role="note" className="bg-muted/50 rounded-lg border px-3 py-2 text-sm">
+                You don’t have access to ask the assistant. An admin can turn it on for you in Roles & permissions.
+            </p>
+        )
+    }
+    return <Chat modes={modes} />
+}
+
+function Chat({ modes }: { modes: AiMode[] }) {
     const assistant = useAiAssistant(true)
     const { library } = useKnowledgeLibrary()
     const [mode, setMode] = useState<AiMode>("procedures")
@@ -120,7 +134,7 @@ function Chat() {
                         <p className="text-muted-foreground text-sm">Answers come only from approved procedures. Check figures before sending.</p>
                     </div>
                     <div role="tablist" aria-label="What to ask" className="bg-muted flex gap-1 rounded-lg p-1">
-                        {MODE_ORDER.map((id) => (
+                        {MODE_ORDER.filter((id) => modes.includes(id)).map((id) => (
                             <button
                                 key={id}
                                 type="button"

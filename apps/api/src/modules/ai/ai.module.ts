@@ -1,3 +1,4 @@
+import { PermissionsModule } from '../permissions/permissions.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { LlmModule } from '../../infrastructure/llm/llm.module';
@@ -38,6 +39,7 @@ import { ToolRegistry } from './tools/tool.registry';
         KnowledgeModule,
         LlmModule,
         MarketDataModule,
+        PermissionsModule, // AiController checks drafting access per request
         PrismaModule,
         RedisModule,
     ],

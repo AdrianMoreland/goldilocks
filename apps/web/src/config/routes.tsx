@@ -125,7 +125,8 @@ export const routes: RouteConfig[] = [
   // Analytics: each tab inside checks its own permission; the API refuses the rest.
   { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
   // Assistant: Chat for anyone holding the page; its Usage tab needs assistant.usage as well.
-  { path: "/assistant", element: <RequirePage page="page.assistant"><Assistant /></RequirePage> },
+  // The page needs its page permission and an assistant branch; what can be asked inside follows useAssistantAccess().
+  { path: "/assistant", element: <RequirePage page="page.assistant" capability="assistant"><Assistant /></RequirePage> },
   // The redesign's stock and order pages: admins only for now (the API enforces the same).
   ...(features.redesign
     ? [

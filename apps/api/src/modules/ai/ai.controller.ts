@@ -1,8 +1,10 @@
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
+import { RequiresPermission } from '../../common/decorators/permission.decorator';
 import {
     Body,
     Controller,
+    ForbiddenException,
     Get,
     HttpCode,
     NotFoundException,
@@ -32,7 +34,14 @@ import {
     AskResponseDto,
     ReplyStyleDto,
 } from '../../common/dto/dtos';
-import type { ReplyStyleResponse } from '@goldilocks/shared-types';
+import {
+    assistantAccess,
+    canUseAssistantMode,
+    type AiMode,
+    type ReplyStyleResponse,
+} from '@goldilocks/shared-types';
+import { capabilitiesOf } from '../../common/guards/capability.guard';
+import { PermissionsService } from '../permissions/permissions.service';
 import { ReplyStyleService } from './reply-style.service';
 import { AskService, type Actor } from './ask.service';
 import { QuestionLogService } from './question-log.service';
@@ -52,10 +61,14 @@ function cancelOnClose(response: Response): AbortSignal {
     return cancel.signal;
 }
 
-// Open to every signed-in user. The per-user daily and per-minute limits, the cost log and the
-// company-wide daily spend breaker (docs/AI-AGENT-PLAN.md, phase 2) are what bound the cost.
+// Who may use it (decisions D-24, D-25): an Irish branch (the capability) and the `assistant.use` permission for every
+// route here; drafting a customer reply (Email, WhatsApp) also needs `assistant.draft`, checked per request on the ask
+// routes because the mode is in the body. assistantAccess() in shared-types is the one rule; the web app offers the
+// assistant from the same function. The per-user daily and per-minute limits, the cost log and the company-wide daily
+// spend breaker (docs/AI-AGENT-PLAN.md, phase 2) are what bound the cost.
 @ApiTags('ai')
 @RequiresCapability('assistant')
+@RequiresPermission('assistant.use')
 @Controller('ai')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
@@ -65,7 +78,24 @@ export class AiController {
         private readonly streams: AskStreamResponder,
         private readonly questionLog: QuestionLogService,
         private readonly replyStyle: ReplyStyleService,
+        private readonly permissions: PermissionsService,
     ) {}
+
+    /** Refuses a mode this person may not use (drafting without `assistant.draft`) before anything is sent to the model. */
+    private async assertMayUse(
+        request: RequestWithUser,
+        mode: AiMode,
+    ): Promise<void> {
+        const held = await this.permissions.forUser(request.user);
+        const access = assistantAccess(capabilitiesOf(request.user), (key) =>
+            held.includes(key),
+        );
+        if (!canUseAssistantMode(access, mode)) {
+            throw new ForbiddenException(
+                'You do not have access to drafting customer replies.',
+            );
+        }
+    }
 
     @Get('reply-style')
     @Roles('admin')
@@ -128,6 +158,7 @@ export class AiController {
         @Req() request: RequestWithUser,
         @Res({ passthrough: true }) response: Response,
     ): Promise<AskResponseDto> {
+        await this.assertMayUse(request, body.mode);
         return this.ask.ask(body, actorOf(request), cancelOnClose(response));
     }
 
@@ -143,6 +174,8 @@ export class AiController {
         @Req() request: RequestWithUser,
         @Res() response: Response,
     ): Promise<void> {
+        // Before the stream opens, so a refusal is an ordinary 403 rather than an `error` event.
+        await this.assertMayUse(request, body.mode);
         return this.streams.pipe(
             this.ask.askStream(body, actorOf(request), cancelOnClose(response)),
             response,

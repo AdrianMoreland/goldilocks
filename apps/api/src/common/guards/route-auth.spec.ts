@@ -211,9 +211,42 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             { key: 'analytics.market', granted: true, expiresAt: null },
         ],
     };
+    // Assistant policy (D-24, D-25): Accounting asks about procedures but drafts only with a personal grant; Spain and the
+    // UK get no assistant at all.
+    const accounting = {
+        id: 'u5',
+        email: 'accounts@example.com',
+        admin: false,
+        role: 'ACCOUNTING',
+    };
+    const accountingDrafter = {
+        id: 'u6',
+        email: 'accounts2@example.com',
+        admin: false,
+        role: 'ACCOUNTING',
+        overrides: [{ key: 'assistant.draft', granted: true, expiresAt: null }],
+    };
+    const esStaff = {
+        id: 'u7',
+        email: 'barcelona@example.com',
+        admin: false,
+        role: 'SALES',
+        branch: { id: 12, name: 'Barcelona', region: 'ES' },
+    };
+    const noAssistant = {
+        id: 'u8',
+        email: 'off@example.com',
+        admin: false,
+        role: 'SALES',
+        overrides: [{ key: 'assistant.use', granted: false, expiresAt: null }],
+    };
     const authService = {
         validateToken: jest.fn(async (token: string) => {
             if (token === 'staff') return user;
+            if (token === 'accounting') return accounting;
+            if (token === 'accounting-drafter') return accountingDrafter;
+            if (token === 'es') return esStaff;
+            if (token === 'no-assistant') return noAssistant;
             if (token === 'admin') return admin;
             if (token === 'uk') return ukStaff;
             if (token === 'market') return marketOnly;
@@ -550,19 +583,106 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         });
     });
 
-    // Every question costs tokens, but the per-user quota and spend breaker bound that, so the
-    // assistant is open to all signed-in staff. (No-token and bad-token cases are covered above.)
+    // Who may use the assistant (F-47; decisions D-24, D-25), tested straight against the API as a client that ignores
+    // what the web app shows would call it. Every question costs tokens, but the per-user quota and spend breaker bound
+    // that. (No-token and bad-token cases are covered above.)
     describe('AI assistant', () => {
-        it.each([
-            ['GET', '/ai/status'],
+        const ASK_ROUTES: [string, string][] = [
             ['POST', '/ai/ask'],
             ['POST', '/ai/ask/stream'],
-        ])('%s %s is not blocked for non-admin staff', async (method, url) => {
-            const res = await send({ method, url }, 'staff').send({
+        ];
+        const ALL_ROUTES: [string, string][] = [
+            ['GET', '/ai/status'],
+            ...ASK_ROUTES,
+        ];
+        const ask = (url: string, token: string, mode: string) =>
+            send({ method: 'POST', url }, token).send({
                 question: 'VAT?',
+                mode,
             });
-            // The AskService is a stub here, so the handler may still fail; it must not be an auth refusal.
-            expect([401, 403]).not.toContain(res.status);
+        // The AskService is a stub here, so an allowed call may still fail in the handler; it must not be an auth refusal.
+        const notRefused = (status: number) =>
+            expect([401, 403]).not.toContain(status);
+
+        it.each(ALL_ROUTES)(
+            '%s %s is not blocked for Irish Sales staff',
+            async (method, url) => {
+                const res = await send({ method, url }, 'staff').send({
+                    question: 'VAT?',
+                });
+                notRefused(res.status);
+            },
+        );
+
+        it.each(ASK_ROUTES)(
+            '%s %s lets Sales draft email and WhatsApp replies',
+            async (_m, url) => {
+                notRefused((await ask(url, 'staff', 'email')).status);
+                notRefused((await ask(url, 'staff', 'whatsapp')).status);
+            },
+        );
+
+        it.each(ASK_ROUTES)(
+            '%s %s lets Accounting ask about procedures',
+            async (_m, url) => {
+                notRefused((await ask(url, 'accounting', 'procedures')).status);
+            },
+        );
+
+        it.each(ASK_ROUTES)(
+            '%s %s refuses Accounting a draft mode sent directly to the API',
+            async (_m, url) => {
+                await ask(url, 'accounting', 'email').expect(403);
+                await ask(url, 'accounting', 'whatsapp').expect(403);
+            },
+        );
+
+        it.each(ASK_ROUTES)(
+            '%s %s lets Accounting draft with a personal grant',
+            async (_m, url) => {
+                notRefused(
+                    (await ask(url, 'accounting-drafter', 'email')).status,
+                );
+            },
+        );
+
+        it.each(ASK_ROUTES)(
+            '%s %s rejects an unknown mode instead of guessing',
+            async (_m, url) => {
+                await ask(url, 'accounting', 'EMAIL').expect(400);
+            },
+        );
+
+        it.each(ALL_ROUTES)(
+            '%s %s refuses a Spanish branch',
+            async (method, url) => {
+                await send({ method, url }, 'es')
+                    .send({ question: 'VAT?' })
+                    .expect(403);
+            },
+        );
+
+        it.each(ALL_ROUTES)(
+            '%s %s refuses someone whose assistant.use was removed',
+            async (method, url) => {
+                await send({ method, url }, 'no-assistant')
+                    .send({ question: 'VAT?' })
+                    .expect(403);
+            },
+        );
+
+        it('refuses the X-View-As header as a way round drafting for non-admins', async () => {
+            await send({ method: 'POST', url: '/ai/ask' }, 'accounting')
+                .set('X-View-As', 'SALES')
+                .send({ question: 'VAT?', mode: 'email' })
+                .expect(403);
+        });
+
+        it('applies the same rule to an admin viewing the app as Accounting', async () => {
+            await send({ method: 'POST', url: '/ai/ask' }, 'admin')
+                .set('X-View-As', 'ACCOUNTING')
+                .send({ question: 'VAT?', mode: 'email' })
+                .expect(403);
         });
 
         it.each([

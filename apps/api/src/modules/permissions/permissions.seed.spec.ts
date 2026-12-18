@@ -31,6 +31,16 @@ const addedKeys = () =>
         ),
     ].map((m) => `${m[1]}:${m[2]}`);
 
+const ASSISTANT_ACCESS = '20261218210000_assistant_access_permissions';
+
+/** Rows a plain preset migration inserts: `('ROLE'::"UserRole", 'key', CURRENT_TIMESTAMP)`. */
+const presetRows = (sql: string) =>
+    [
+        ...sql.matchAll(
+            /\('([A-Z]+)'::"UserRole", '([a-z.-]+)', CURRENT_TIMESTAMP\)/g,
+        ),
+    ].map((m) => `${m[1]}:${m[2]}`);
+
 const MERGED_KEYS = new Set([
     'analytics.market',
     'analytics.trade',
@@ -59,11 +69,35 @@ describe('role preset seed', () => {
                     key !== null &&
                     (role === 'ADMIN' || !MERGED_KEYS.has(key as string)),
             )
-            .map(([role, key]) => `${role}:${key}`);
+            .map(([role, key]) => `${role}:${key}`)
+            // Added after the merge, so the rewrite above does not apply to them.
+            .concat(presetRows(migration(ASSISTANT_ACCESS)));
         const expected = Object.entries(DEFAULT_ROLE_PERMISSIONS)
             .flatMap(([role, keys]) => keys.map((k) => `${role}:${k}`))
             .sort();
         expect([...new Set(actual)].sort()).toEqual(expected);
+    });
+
+    // F-47, decision D-24: every role asks about procedures; drafting is preset for ADMIN, MANAGER and SALES only.
+    it('seeds the assistant keys per the agreed policy, additively and idempotently', () => {
+        const sql = migration(ASSISTANT_ACCESS);
+        expect(presetRows(sql).sort()).toEqual(
+            [
+                'ACCOUNTING:assistant.use',
+                'ADMIN:assistant.draft',
+                'ADMIN:assistant.use',
+                'AUDITOR:assistant.use',
+                'MANAGER:assistant.draft',
+                'MANAGER:assistant.use',
+                'SALES:assistant.draft',
+                'SALES:assistant.use',
+            ].sort(),
+        );
+        expect(sql).toContain('ON CONFLICT ("role", "key") DO NOTHING');
+        // Nothing is taken away from anyone.
+        expect(sql.replace(/^--.*$/gm, '')).not.toMatch(
+            /\b(DELETE|UPDATE|DROP|ALTER)\b/i,
+        );
     });
 
     it('adds the Assistant page for ADMIN only, and idempotently', () => {

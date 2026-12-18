@@ -11,6 +11,7 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import type { AskResponse, AskStreamEvent } from '@goldilocks/shared-types';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AuthService } from '../auth/auth.service';
+import { PermissionsService } from '../permissions/permissions.service';
 import { AiController } from './ai.controller';
 import { AskStreamResponder } from './ask-stream.responder';
 import { QuestionLogService } from './question-log.service';
@@ -55,6 +56,16 @@ describe('POST /ai/ask/stream over real HTTP', () => {
                 AskStreamResponder,
                 { provide: QuestionLogService, useValue: {} },
                 { provide: ReplyStyleService, useValue: {} },
+                {
+                    provide: PermissionsService,
+                    useValue: {
+                        forUser: () =>
+                            Promise.resolve([
+                                'assistant.use',
+                                'assistant.draft',
+                            ]),
+                    },
+                },
                 { provide: APP_GUARD, useClass: JwtAuthGuard },
                 { provide: APP_PIPE, useClass: ZodValidationPipe },
                 {

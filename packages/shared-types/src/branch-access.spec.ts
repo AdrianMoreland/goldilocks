@@ -45,8 +45,13 @@ describe('homePathFor', () => {
 });
 
 describe('Spain', () => {
-  it('works like Ireland until it is narrowed on purpose', () => {
-    expect(capabilitiesFor({ branchRegion: 'ES', admin: false })).toEqual(capabilitiesFor({ branchRegion: 'IE', admin: false }));
-    expect(homePathFor(capabilitiesFor({ branchRegion: 'ES', admin: false }))).toBe('/dashboard');
+  it('works like Ireland except for the assistant, which waits for Spanish procedures', () => {
+    const es = capabilitiesFor({ branchRegion: 'ES', admin: false });
+    expect(es).toEqual({ ...capabilitiesFor({ branchRegion: 'IE', admin: false }), assistant: false });
+    expect(homePathFor(es)).toBe('/dashboard');
+  });
+
+  it('gives a Spanish admin the Irish set, assistant included', () => {
+    expect(capabilitiesFor({ branchRegion: 'ES', admin: true }).assistant).toBe(true);
   });
 });
