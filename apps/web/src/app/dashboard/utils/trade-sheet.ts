@@ -89,3 +89,38 @@ export function buildTradeSheetRows(cart: Pick<TradeCartResponse, "lines" | "spo
         )
         .join("\n")
 }
+
+/** A money cell: a plain number, no separator or currency sign, at most two decimals. */
+const moneyCell = spotCell
+
+/**
+ * Price Paid is a formula on the sheet (price per item x qty). Pasted as text it would overwrite that formula with a
+ * number, so the row carries the same formula instead. It reads its own row at paste time, so it lands right on any row.
+ */
+const PRICE_PAID_FORMULA = "=INDEX(D:D,ROW())*INDEX(I:I,ROW())"
+
+/**
+ * One tab-separated row per cart line, columns A to I of the IE Gold / IE Silver PURCHASES tab:
+ * A branch, B initials, C client (blank), D qty, E product, F spot price, G received (blank),
+ * H price paid (the sheet's formula), I price per item.
+ * The row stops at I so the formula columns after it (Gold Oz and the rest) are left as they are.
+ * The tab already says the metal, so the product is not prefixed with it.
+ */
+export function buildTradeSheetPurchaseRows(cart: Pick<TradeCartResponse, "lines" | "spot" | "metalType">): string {
+    const spot = spotCell(cart.spot)
+    return cart.lines
+        .map((line) =>
+            [
+                TRADE_SHEET_DEFAULTS.branch,
+                TRADE_SHEET_DEFAULTS.initials,
+                "",
+                String(line.quantity),
+                tradeSheetProductName(line.product, cart.metalType),
+                spot,
+                "",
+                PRICE_PAID_FORMULA,
+                moneyCell(line.unitPrice),
+            ].join("\t"),
+        )
+        .join("\n")
+}
