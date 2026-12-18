@@ -636,6 +636,7 @@ Plan: [`docs/SITE-PLAN.md`](SITE-PLAN.md) · decision: `docs/adr/0002-public-sit
 - [ ] Admin CMS for product content; AI-drafted descriptions with human review - L
 - [ ] "Request quote" button feeding the inquiry hub (1.6) - S
 - [x] Separate cached public price API + rate limiting - M
+- [x] **Pre-launch login gate**: the unreleased site asks for a Goldilocks login (same accounts and passwords as the staff app) before any page is served; a Worker in front of the static build checks each request against the API, noindex while gated, `SITE_AUTH_GATE=off` removes it at launch - S *(2026-12-18, #265; deployed. At launch: switch the gate off and remove the noindex meta in `apps/site/app/root.tsx`)*
 - [ ] Redirects + SEO migration plan; **retire the WordPress site** - M
 
 ## 2.2 Customer accounts and KYC 🟠 `[LEGAL]`
