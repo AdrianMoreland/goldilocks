@@ -1,4 +1,5 @@
 import { HistoricSpotService } from './historic-spot.service';
+import type { HistoricSpotCacheStore } from './historic-spot-cache.store';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type { MetalPriceApiPort } from '../../infrastructure/metal-price-api/metal-price-api.port';
 
@@ -16,11 +17,16 @@ function build() {
         ohlcPrices: jest.fn(),
         livePrices: jest.fn(),
     };
+    const cache = {
+        getOrLoad: jest.fn((load: () => Promise<unknown>) => load()),
+        invalidate: jest.fn().mockResolvedValue(undefined),
+    };
     const service = new HistoricSpotService(
         prisma as unknown as PrismaService,
         api satisfies MetalPriceApiPort,
+        cache as unknown as HistoricSpotCacheStore,
     );
-    return { service, prisma, api };
+    return { service, prisma, api, cache };
 }
 
 describe('HistoricSpotService.seedHistoricPrices', () => {

@@ -12,6 +12,7 @@ import { CascadeMetricsService } from './cascade-metrics.service';
 import { FetchAttemptService } from './fetch-attempt.service';
 import { HistoricSpotService } from './historic-spot.service';
 import { SpotPriceRetentionService } from './spot-price-retention.service';
+import { HistoricSpotCacheStore } from './historic-spot-cache.store';
 import { PriceRefreshSchedule } from './price-refresh-schedule';
 
 @Module({
@@ -26,6 +27,7 @@ import { PriceRefreshSchedule } from './price-refresh-schedule';
     providers: [
         MetalsProvider,
         HistoricSpotService,
+        HistoricSpotCacheStore,
         MetalsCron,
         SpotPriceCacheStore,
         CascadeMetricsService,

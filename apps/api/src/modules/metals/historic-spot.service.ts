@@ -14,6 +14,7 @@ import {
 } from '../../common/utils/pricing.util';
 import { toNumber } from '../../common/utils/prisma-mappers';
 import { mapTimeframeRecords } from './vendor-rates';
+import { HistoricSpotCacheStore } from './historic-spot-cache.store';
 
 export interface BackfillWindowReport {
     from: string;
@@ -35,6 +36,7 @@ export class HistoricSpotService {
         private readonly prisma: PrismaService,
         @Inject(METAL_PRICE_API)
         private readonly metalPriceApi: MetalPriceApiPort,
+        private readonly cache: HistoricSpotCacheStore,
     ) {}
 
     /**
@@ -42,6 +44,10 @@ export class HistoricSpotService {
      * thinned to one point a week to keep the dashboard payload small).
      */
     async getHistoricSpots(): Promise<HistoricSpot[]> {
+        return this.cache.getOrLoad(() => this.loadHistoricSpots());
+    }
+
+    private async loadHistoricSpots(): Promise<HistoricSpot[]> {
         const rows = thinOldHistory(await this.readFromDb());
 
         if (rows.length === 0) {
@@ -128,6 +134,7 @@ export class HistoricSpotService {
             skipDuplicates: true,
         });
 
+        await this.cache.invalidate();
         this.logger.log(
             `Inserted ${validRecords.length} historic close prices for ${date}`,
         );
@@ -155,6 +162,7 @@ export class HistoricSpotService {
             skipDuplicates: true,
         });
 
+        await this.cache.invalidate();
         this.logger.log(`Inserted ${records.length} historic spot prices`);
     }
 
@@ -200,6 +208,7 @@ export class HistoricSpotService {
                 data: records,
                 skipDuplicates: true,
             });
+            await this.cache.invalidate();
             reports.push({ from, to, status: 'stored', inserted: count });
             this.logger.log(`Backfilled ${count} rows for ${from} to ${to}`);
         }
