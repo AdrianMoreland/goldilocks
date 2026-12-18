@@ -16,11 +16,15 @@ function app() {
 
 describe('compressionMiddleware', () => {
     it('gzips large JSON', async () => {
-        const res = await request(app()).get('/big').set('Accept-Encoding', 'gzip');
+        const res = await request(app())
+            .get('/big')
+            .set('Accept-Encoding', 'gzip');
         expect(res.headers['content-encoding']).toBe('gzip');
     });
     it('leaves small responses alone', async () => {
-        const res = await request(app()).get('/small').set('Accept-Encoding', 'gzip');
+        const res = await request(app())
+            .get('/small')
+            .set('Accept-Encoding', 'gzip');
         expect(res.headers['content-encoding']).toBeUndefined();
     });
     it('never compresses event streams', async () => {

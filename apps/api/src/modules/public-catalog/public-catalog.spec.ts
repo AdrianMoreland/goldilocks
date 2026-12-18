@@ -172,7 +172,7 @@ describe('GET /public/catalog', () => {
     it('sends a weak ETag and answers 304 to a matching If-None-Match', async () => {
         marketData.getPublicQuote.mockResolvedValue(quote());
         const first = await get();
-        const etag = first.headers['etag'] as string;
+        const etag = first.headers['etag'];
         expect(etag).toMatch(/^W\//);
         const second = await get().set('If-None-Match', etag);
         expect(second.status).toBe(304);
