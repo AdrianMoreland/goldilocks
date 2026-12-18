@@ -161,10 +161,23 @@ describe('GET /public/catalog', () => {
             changePct: 1.25,
             history24h: [],
         });
-        expect(res.headers['cache-control']).toBe('public, max-age=15');
+        expect(res.headers['cache-control']).toBe(
+            'public, max-age=15, s-maxage=45, stale-while-revalidate=60',
+        );
         expect(JSON.stringify(res.body)).not.toMatch(
             /spread|priceBuy|"stock"|secret/,
         );
+    });
+
+    it('sends a weak ETag and answers 304 to a matching If-None-Match', async () => {
+        marketData.getPublicQuote.mockResolvedValue(quote());
+        const first = await get();
+        const etag = first.headers['etag'] as string;
+        expect(etag).toMatch(/^W\//);
+        const second = await get().set('If-None-Match', etag);
+        expect(second.status).toBe(304);
+        expect(second.text).toBe('');
+        expect(second.headers['cache-control']).toContain('s-maxage=45');
     });
 
     it('sellPrice equals calculateProductPrice().priceSell', async () => {
