@@ -35,6 +35,28 @@ const tradeInclude = {
 } satisfies Prisma.TradeInclude;
 type TradeWithSteps = Prisma.TradeGetPayload<{ include: typeof tradeInclude }>;
 
+/** The list needs only the columns and the step/status of children that a row shows or derives from. */
+const listSelect = {
+    id: true,
+    reference: true,
+    client: true,
+    branchCode: true,
+    metal: true,
+    qty: true,
+    productText: true,
+    date: true,
+    receipt: true,
+    totalPrice: true,
+    cptyRaw: true,
+    cptyKind: true,
+    collected: true,
+    lotId: true,
+    supplierInvoice: true,
+    events: { select: { step: true }, orderBy: { id: 'asc' } },
+    tasks: { select: { status: true } },
+} satisfies Prisma.TradeSelect;
+type TradeListed = Prisma.TradeGetPayload<{ select: typeof listSelect }>;
+
 const iso = (d: Date) => d.toISOString();
 const dateOnly = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 const num = (v: Prisma.Decimal | null) => (v === null ? null : Number(v));
@@ -77,7 +99,7 @@ export class OrdersService {
         @Optional() private readonly notifications?: NotificationsService,
     ) {}
 
-    private facts(t: TradeWithSteps) {
+    private facts(t: TradeListed | TradeWithSteps) {
         return deriveOrder({
             cptyKind: t.cptyKind,
             collected: t.collected,
@@ -90,7 +112,7 @@ export class OrdersService {
         });
     }
 
-    private toRow(t: TradeWithSteps): OrderRow {
+    private toRow(t: TradeListed | TradeWithSteps): OrderRow {
         const d = this.facts(t);
         return {
             id: t.id,
@@ -123,7 +145,7 @@ export class OrdersService {
                 ],
                 ...(query.branch && { branchCode: query.branch.toUpperCase() }),
             },
-            include: tradeInclude,
+            select: listSelect,
             orderBy: [{ date: 'desc' }, { id: 'desc' }],
             take: 4000,
         });

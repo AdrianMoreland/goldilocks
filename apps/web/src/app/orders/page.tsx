@@ -41,7 +41,7 @@ export default function OrdersPage() {
     const [closeOpen, setCloseOpen] = useState(false)
     const search = useRef<HTMLInputElement>(null)
 
-    const list = useQuery({ queryKey: queryKeys.orders.list(queue, dq), queryFn: () => api.list({ queue, q: dq }), refetchInterval: 60_000 })
+    const list = useQuery({ queryKey: queryKeys.orders.list(queue, dq), queryFn: () => api.list({ queue, q: dq }), refetchInterval: 180_000, staleTime: 30_000 })
     const tasks = useQuery({ queryKey: queryKeys.orders.tasks("OPEN"), queryFn: () => api.tasks("OPEN"), enabled: tab === "tasks" || closeOpen })
     const handover = useQuery({ queryKey: queryKeys.orders.handover, queryFn: api.handover })
     const all = useQuery({ queryKey: queryKeys.orders.list("all", ""), queryFn: () => api.list({ queue: "all" }), enabled: tab === "board" || tab === "suppliers" })
