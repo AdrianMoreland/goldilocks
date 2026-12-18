@@ -33,6 +33,8 @@ import { MarketModeModule } from './modules/market-mode/market-mode.module';
 import { RoadmapModule } from './modules/roadmap/roadmap.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { RedisModule } from './infrastructure/redis/redis.module';
+import { RedisService } from './infrastructure/redis/redis.service';
+import { RedisThrottlerStorage } from './infrastructure/redis/redis-throttler.storage';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ErrorLogModule } from './modules/error-log/error-log.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
@@ -57,9 +59,16 @@ function prettyStream() {
 
 @Module({
     imports: [
-        // In-memory counters: one API instance today. Move to a Redis-backed store when a second replica is added.
+        // Counters live in Redis (shared across instances, survive restarts); falls back to memory if Redis errors.
         // The default is a generous per-user ceiling; sensitive routes tighten it with @Throttle.
-        ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 300 }] }),
+        ThrottlerModule.forRootAsync({
+            imports: [RedisModule],
+            inject: [RedisService],
+            useFactory: (redis: RedisService) => ({
+                throttlers: [{ ttl: 60_000, limit: 300 }],
+                storage: new RedisThrottlerStorage(redis),
+            }),
+        }),
         ConfigModule.forRoot({
             isGlobal: true,
             envFilePath: '.env',

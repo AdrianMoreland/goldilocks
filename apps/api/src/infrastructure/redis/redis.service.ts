@@ -17,6 +17,11 @@ const DECREMENT_SCRIPT = `local count = tonumber(redis.call('GET', KEYS[1]))
 if count and count > 0 then return redis.call('DECR', KEYS[1]) end
 return 0`;
 
+// Fixed window in milliseconds: count the hit and report how long the window has left.
+const WINDOW_HIT_SCRIPT = `local count = redis.call('INCR', KEYS[1])
+if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+return {count, redis.call('PTTL', KEYS[1])}`;
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(RedisService.name);
@@ -77,7 +82,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         }
     }
 
-    async set(key: string, value: any, ttl = 3600): Promise<void> {
+    async set(key: string, value: unknown, ttl = 3600): Promise<void> {
         if (!this.client || !this.isConnected) return;
 
         try {
@@ -111,6 +116,30 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
             );
         } catch (err) {
             this.logger.warn(`Redis INCR failed: ${key}`);
+            return null;
+        }
+    }
+
+    /**
+     * Counts one hit in a fixed window of `ttlMs`. Returns the new count and the
+     * milliseconds left in the window, or null when Redis is unavailable.
+     */
+    async hitWindow(
+        key: string,
+        ttlMs: number,
+    ): Promise<{ count: number; ttlMs: number } | null> {
+        if (!this.client || !this.isConnected) return null;
+
+        try {
+            const [count, pttl] = (await this.client.eval(
+                WINDOW_HIT_SCRIPT,
+                1,
+                key,
+                ttlMs,
+            )) as [number, number];
+            return { count: Number(count), ttlMs: Math.max(Number(pttl), 0) };
+        } catch {
+            this.logger.warn(`Redis window hit failed: ${key}`);
             return null;
         }
     }
