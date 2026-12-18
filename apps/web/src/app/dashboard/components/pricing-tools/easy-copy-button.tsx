@@ -12,12 +12,14 @@ interface EasyCopyButtonProps {
     tableDisabled?: boolean
     /** Copies the Trade tool's cart as trade sheet rows; the choice is left out when not given. */
     onCopyTradeSheet?: () => void
+    /** Which tab the trade sheet rows are for: sales in Price mode, purchases in Buyback mode. */
+    tradeSheetTarget?: "sales" | "purchases"
     /** Runs before the choices open (the stale-spot check); it calls `open` to carry on. */
     beforeOpen?: (open: () => void) => void
 }
 
 /** Easy Copy: asks which prices the copied table should show, then hands the choice to `onCopy`. */
-export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDisabled, onCopyTradeSheet }: EasyCopyButtonProps) {
+export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDisabled, onCopyTradeSheet, tradeSheetTarget = "sales" }: EasyCopyButtonProps) {
     const [open, setOpen] = useState(false)
     const selected = isPrice ? "Price" : "Buyback"
     const other = isPrice ? "Buyback" : "Price"
@@ -65,7 +67,7 @@ export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDis
                         <Choice
                             icon={<FileSpreadsheet className="size-4" />}
                             label="Trade sheet"
-                            hint="One row per product, to paste in column A of IE Gold / IE Silver"
+                            hint={tradeSheetTarget === "purchases" ? "One row per product, to paste in column A of the IE Gold / IE Silver purchases tab" : "One row per product, to paste in column A of IE Gold / IE Silver"}
                             onClick={() => {
                                 setOpen(false)
                                 onCopyTradeSheet()

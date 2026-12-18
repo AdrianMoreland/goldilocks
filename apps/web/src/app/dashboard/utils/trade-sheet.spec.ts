@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest"
-import { buildTradeSheetRows, tradeSheetDate, tradeSheetProductName } from "./trade-sheet"
+import { buildTradeSheetPurchaseRows, buildTradeSheetRows, tradeSheetDate, tradeSheetProductName } from "./trade-sheet"
 
-const line = (quantity: number, product: string) =>
-    ({ productId: 1, product, sku: "", weight: 0, quantity, percent: 0, unitPrice: 0, lineTotal: 0 })
+const line = (quantity: number, product: string, unitPrice = 0) =>
+    ({ productId: 1, product, sku: "", weight: 0, quantity, percent: 0, unitPrice, lineTotal: unitPrice * quantity })
 
 describe("buildTradeSheetRows", () => {
     const date = new Date(2026, 11, 18)
@@ -35,5 +35,22 @@ describe("buildTradeSheetRows", () => {
 
     it("pads the date", () => {
         expect(tradeSheetDate(new Date(2026, 0, 5))).toBe("05/01/2026")
+    })
+})
+
+describe("buildTradeSheetPurchaseRows", () => {
+    it("writes columns A to I, with the price paid formula and the price per item", () => {
+        const text = buildTradeSheetPurchaseRows({ metalType: "GOLD", spot: 3404.126, lines: [line(3, "1oz Gold Bar", 3250.456), line(2, "Double Sovereign", 900)] })
+        const rows = text.split("\n").map((r) => r.split("\t"))
+        expect(rows).toHaveLength(2)
+        expect(rows[0]).toEqual(["DU", "AM", "", "3", "1oz bar", "3404.13", "", "=INDEX(D:D,ROW())*INDEX(I:I,ROW())", "3250.46"])
+        expect(rows[1][4]).toBe("Double Sovereign")
+        expect(rows[1][8]).toBe("900")
+    })
+
+    it("has no quote markers and stops before the sheet's other formula columns", () => {
+        const text = buildTradeSheetPurchaseRows({ metalType: "SILVER", spot: 30, lines: [line(1, "1oz Maple Leaf", 31)] })
+        expect(text).not.toMatch(/Quote/i)
+        expect(text.split("\t")).toHaveLength(9)
     })
 })

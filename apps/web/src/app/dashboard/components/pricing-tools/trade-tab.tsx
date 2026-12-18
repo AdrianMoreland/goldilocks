@@ -11,7 +11,7 @@ import { describeApiError } from "../../utils/describe-error"
 import { CustomerMessageButton } from "./customer-message-button"
 import { copyRowsToClipboard } from "../table/copy-rows-button"
 import { EasyCopyButton } from "./easy-copy-button"
-import { buildTradeSheetRows } from "../../utils/trade-sheet"
+import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/trade-sheet"
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
@@ -264,6 +264,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                 tableDisabled={selectedProductIds.length === 0}
                                 isPrice={trade.transactionType === "buying"}
                                 beforeOpen={staleSpot.guard}
+                                tradeSheetTarget={isPrice ? "sales" : "purchases"}
                                 onCopyTradeSheet={() => {
                                     const cart = trade.cartResult
                                     if (!cart?.lines.length) {
@@ -271,7 +272,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                         return
                                     }
                                     navigator.clipboard
-                                        .writeText(buildTradeSheetRows(cart))
+                                        .writeText(isPrice ? buildTradeSheetRows(cart) : buildTradeSheetPurchaseRows(cart))
                                         .then(() => toast.success(`Copied ${cart.lines.length} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
                                         .catch(() => toast.error("Couldn't copy to clipboard"))
                                 }}
