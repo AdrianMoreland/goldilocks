@@ -146,6 +146,13 @@ describe('MetalsCron schedule', () => {
 });
 
 describe('MetalsCron.updateMetals', () => {
+    // These tests are about what a tick does, so pin the clock to an open weekday; otherwise they fail
+    // whenever CI runs inside the closed window (Friday 22:00 to Sunday 23:00 London).
+    beforeEach(() => {
+        jest.useFakeTimers().setSystemTime(new Date('2026-12-16T12:00:00Z'));
+    });
+    afterEach(() => jest.useRealTimers());
+
     it('refreshes with the CRON trigger', async () => {
         const { cron, provider } = build();
         await cron.updateMetals();
