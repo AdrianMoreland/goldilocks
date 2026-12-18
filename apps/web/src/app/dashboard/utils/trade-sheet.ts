@@ -21,7 +21,7 @@ function spotCell(spot: number): string {
 
 /**
  * One tab-separated row per cart line, columns A to N of the IE Gold / IE Silver trade sheet:
- * initials, branch, customer (left blank), qty, product, date, spot, "Quote Only", I–M blank, "Quote Only".
+ * branch, initials, customer (left blank), qty, product, date, spot, "Quote Only", I–M blank, "Quote Only".
  * Pasted into column A of the next free row, it fills that many rows.
  */
 export function buildTradeSheetRows(cart: Pick<TradeCartResponse, "lines" | "spot">, date: Date = new Date()): string {
@@ -30,8 +30,8 @@ export function buildTradeSheetRows(cart: Pick<TradeCartResponse, "lines" | "spo
     return cart.lines
         .map((line) =>
             [
-                TRADE_SHEET_DEFAULTS.initials,
                 TRADE_SHEET_DEFAULTS.branch,
+                TRADE_SHEET_DEFAULTS.initials,
                 "",
                 String(line.quantity),
                 line.product.replace(/[\t\r\n]+/g, " "),

@@ -11,7 +11,7 @@ describe("buildTradeSheetRows", () => {
         const text = buildTradeSheetRows({ spot: 3404, lines: [line(3, "1oz Bar"), line(2, "20g Bar")] }, date)
         const rows = text.split("\n").map((r) => r.split("\t"))
         expect(rows).toHaveLength(2)
-        expect(rows[0]).toEqual(["AM", "DU", "", "3", "1oz Bar", "18/12/2026", "3404", "Quote Only", "", "", "", "", "", "Quote Only"])
+        expect(rows[0]).toEqual(["DU", "AM", "", "3", "1oz Bar", "18/12/2026", "3404", "Quote Only", "", "", "", "", "", "Quote Only"])
         expect(rows[1][3]).toBe("2")
         expect(rows[1][4]).toBe("20g Bar")
         expect(rows[0]).toHaveLength(14)
