@@ -3,6 +3,7 @@ import { Cron, CronExpression, SchedulerRegistry } from '@nestjs/schedule';
 import { MetalsProvider } from './metals.provider';
 import { HistoricSpotService } from './historic-spot.service';
 import { getYesterday } from '../../common/utils/date.utils';
+import { isSpotMarketClosed } from '@goldilocks/shared-types';
 import { PRICE_REFRESH_JOB } from './price-refresh-schedule';
 
 const STALE_THRESHOLD_DAYS = 1;
@@ -82,6 +83,16 @@ export class MetalsCron implements OnModuleInit {
         disabled: true,
     })
     async updateMetals() {
+        // Spot metals don't trade Fri 22:00 - Sun 23:00 London, so a vendor
+        // call would only buy the same closing price. Skip it (and the DB
+        // writes). The manual Refresh button calls refreshAll directly and is
+        // unaffected; the first tick at Sun 23:00 fetches as usual.
+        if (isSpotMarketClosed(new Date())) {
+            this.logger.debug(
+                'Market closed - skipping scheduled price refresh',
+            );
+            return;
+        }
         try {
             const { degradedMetals } =
                 await this.metalsProvider.refreshAll('CRON');

@@ -161,3 +161,42 @@ describe('MetalsCron.updateMetals', () => {
         await expect(cron.updateMetals()).resolves.toBeUndefined();
     });
 });
+
+describe('MetalsCron.updateMetals market-closed gate', () => {
+    afterEach(() => jest.useRealTimers());
+
+    // Dec 2026 is GMT, so London time equals UTC (no DST ambiguity).
+    const run = async (iso: string) => {
+        jest.useFakeTimers().setSystemTime(new Date(iso));
+        const { cron, provider } = build();
+        await cron.updateMetals();
+        return provider.refreshAll;
+    };
+
+    it('fetches on an open weekday', async () => {
+        const refresh = await run('2026-12-16T12:00:00Z');
+        expect(refresh).toHaveBeenCalledWith('CRON');
+    });
+
+    it('fetches on the last tick before Friday close', async () => {
+        expect(await run('2026-12-18T21:55:00Z')).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips from the Friday 22:00 close', async () => {
+        expect(await run('2026-12-18T22:00:00Z')).not.toHaveBeenCalled();
+    });
+
+    it('skips on Saturday', async () => {
+        expect(await run('2026-12-19T12:00:00Z')).not.toHaveBeenCalled();
+    });
+
+    it('skips just before Sunday 23:00 and fetches at the reopen tick', async () => {
+        expect(await run('2026-12-20T22:55:00Z')).not.toHaveBeenCalled();
+        expect(await run('2026-12-20T23:00:00Z')).toHaveBeenCalledTimes(1);
+    });
+
+    it('uses London time in summer (Fri 21:00 UTC = 22:00 BST is closed)', async () => {
+        expect(await run('2026-07-10T20:55:00Z')).toHaveBeenCalledTimes(1);
+        expect(await run('2026-07-10T21:00:00Z')).not.toHaveBeenCalled();
+    });
+});
