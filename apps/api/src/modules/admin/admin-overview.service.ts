@@ -11,6 +11,8 @@ import { RequestMetricsService } from '../request-metrics/request-metrics.servic
 import { SystemHealthService } from './system-health.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// The page polls; one build per minute is plenty and keeps the catalogue/count queries off every request.
+const CACHE_MS = 60_000;
 
 /** Assembles the Overview tab's one payload, so the page makes a single request and every panel shows the same moment. */
 @Injectable()
@@ -41,7 +43,23 @@ export class AdminOverviewService {
         }
     }
 
-    async build(): Promise<AdminOverview> {
+    private cached: { at: number; value: Promise<AdminOverview> } | null = null;
+
+    build(): Promise<AdminOverview> {
+        const now = Date.now();
+        if (this.cached && now - this.cached.at < CACHE_MS) {
+            return this.cached.value;
+        }
+        const value = this.compute();
+        this.cached = { at: now, value };
+        // Never cache a failure.
+        value.catch(() => {
+            if (this.cached?.value === value) this.cached = null;
+        });
+        return value;
+    }
+
+    private async compute(): Promise<AdminOverview> {
         const since = new Date(Date.now() - DAY_MS);
         const [
             health,

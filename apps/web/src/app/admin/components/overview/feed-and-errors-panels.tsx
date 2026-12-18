@@ -19,8 +19,8 @@ const TRIGGER_LABEL: Record<FetchTrigger, string> = {
 
 export function PriceFeedPanel() {
     const api = useAdminApi()
-    const metrics = useQuery({ queryKey: queryKeys.admin.fetchMetrics, queryFn: api.getFetchMetrics, refetchInterval: 30_000 })
-    const log = useQuery({ queryKey: queryKeys.admin.fetchLog, queryFn: () => api.getFetchLog(6), refetchInterval: 30_000 })
+    const metrics = useQuery({ queryKey: queryKeys.admin.fetchMetrics, queryFn: api.getFetchMetrics, refetchInterval: 180_000, refetchIntervalInBackground: false })
+    const log = useQuery({ queryKey: queryKeys.admin.fetchLog, queryFn: () => api.getFetchLog(6), refetchInterval: 180_000, refetchIntervalInBackground: false })
     const m = metrics.data
 
     return (

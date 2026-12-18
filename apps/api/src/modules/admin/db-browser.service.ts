@@ -40,6 +40,9 @@ const CACHE_KEYS_BY_TABLE: Record<string, string[]> = {
 
 const MAX_PAGE_SIZE = 200;
 
+// Tables the planner thinks hold fewer rows than this get an exact count; bigger ones show the estimate.
+const EXACT_COUNT_BELOW = 10_000;
+
 type Key = Record<string, string | number>;
 type Json = Record<string, unknown>;
 
@@ -79,29 +82,45 @@ export class DbBrowserService {
         private readonly audit: AuditLogService,
     ) {}
 
+    /**
+     * Two round trips however many tables there are: one catalogue read (size + planner estimate), then one
+     * UNION ALL of exact counts for the tables the estimate says are small. Large tables keep the estimate
+     * (reltuples), which avoids a full scan per table on every poll; -1 means never analysed, so it counts as small.
+     */
     async listTables(): Promise<DbTableSummary[]> {
         const tables = await this.prisma.$queryRawUnsafe<
-            { name: string; bytes: number }[]
+            { name: string; bytes: number; estimate: number }[]
         >(
-            `SELECT c.relname AS name, pg_total_relation_size(c.oid)::float8 AS bytes
+            `SELECT c.relname AS name, pg_total_relation_size(c.oid)::float8 AS bytes,
+                    c.reltuples::float8 AS estimate
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
              WHERE n.nspname = 'public' AND c.relkind = 'r'
              ORDER BY c.relname`,
         );
 
-        return Promise.all(
-            tables.map(async (t) => {
-                const [{ count }] = await this.prisma.$queryRawUnsafe<
-                    { count: number }[]
-                >(`SELECT count(*)::int AS count FROM ${quote(t.name)}`);
-                return {
-                    name: t.name,
-                    rows: count,
-                    bytes: Number(t.bytes),
-                    writable: WRITABLE_TABLES.has(t.name),
-                };
-            }),
-        );
+        // Names come from the catalogue above and are quoted; the literal is bound-free but only ever a catalogue name.
+        const small = tables.filter((t) => t.estimate < EXACT_COUNT_BELOW);
+        const exact = new Map<string, number>();
+        if (small.length > 0) {
+            const rows = await this.prisma.$queryRawUnsafe<
+                { name: string; count: number }[]
+            >(
+                small
+                    .map(
+                        (t) =>
+                            `SELECT '${t.name.replace(/'/g, "''")}' AS name, count(*)::int AS count FROM ${quote(t.name)}`,
+                    )
+                    .join(' UNION ALL '),
+            );
+            for (const r of rows) exact.set(r.name, Number(r.count));
+        }
+
+        return tables.map((t) => ({
+            name: t.name,
+            rows: exact.get(t.name) ?? Math.max(0, Math.round(t.estimate)),
+            bytes: Number(t.bytes),
+            writable: WRITABLE_TABLES.has(t.name),
+        }));
     }
 
     async databaseBytes(): Promise<number> {
