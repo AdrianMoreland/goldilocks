@@ -88,7 +88,9 @@ export class MetalsCron implements OnModuleInit {
         // writes). The manual Refresh button calls refreshAll directly and is
         // unaffected; the first tick at Sun 23:00 fetches as usual.
         if (isSpotMarketClosed(new Date())) {
-            this.logger.debug('Market closed - skipping scheduled price refresh');
+            this.logger.debug(
+                'Market closed - skipping scheduled price refresh',
+            );
             return;
         }
         try {

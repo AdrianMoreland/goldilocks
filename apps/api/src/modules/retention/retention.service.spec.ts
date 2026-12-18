@@ -41,10 +41,10 @@ describe('RetentionService.purge', () => {
     it('prunes fetch attempts (60d) and only read notifications (90d); leaves audit_log alone by default', async () => {
         const { service, fa, n, a } = build();
         await service.purge(NOW);
-        expect(fa.findMany.mock.calls[0]![0]!.where).toEqual({
+        expect(fa.findMany.mock.calls[0][0]!.where).toEqual({
             attemptedAt: { lt: new Date(NOW.getTime() - 60 * DAY) },
         });
-        expect(n.findMany.mock.calls[0]![0]!.where).toEqual({
+        expect(n.findMany.mock.calls[0][0]!.where).toEqual({
             readAt: { not: null, lt: new Date(NOW.getTime() - 90 * DAY) },
         });
         expect(fa.deleteMany).toHaveBeenCalledWith({
@@ -57,7 +57,7 @@ describe('RetentionService.purge', () => {
         process.env.RETENTION_AUDIT_LOG_DAYS = '400';
         const { service, a } = build();
         await service.purge(NOW);
-        expect(a.findMany.mock.calls[0]![0]!.where).toEqual({
+        expect(a.findMany.mock.calls[0][0]!.where).toEqual({
             at: { lt: new Date(NOW.getTime() - 400 * DAY) },
         });
     });
