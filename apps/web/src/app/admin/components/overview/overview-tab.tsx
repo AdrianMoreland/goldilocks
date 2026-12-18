@@ -15,7 +15,8 @@ export function OverviewTab({ onOpenLogs }: { onOpenLogs: () => void }) {
     const overview = useQuery({
         queryKey: queryKeys.admin.overview,
         queryFn: api.getOverview,
-        refetchInterval: 30_000,
+        refetchInterval: 180_000,
+        refetchIntervalInBackground: false,
     })
 
     return (

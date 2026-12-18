@@ -403,10 +403,13 @@ describe('DbBrowserService', () => {
             query.mockReset();
             query
                 .mockResolvedValueOnce([
-                    { name: 'products', bytes: 10 },
-                    { name: 'users', bytes: 20 },
+                    { name: 'products', bytes: 10, estimate: 3 },
+                    { name: 'users', bytes: 20, estimate: -1 },
                 ])
-                .mockResolvedValue([{ count: 3 }]);
+                .mockResolvedValueOnce([
+                    { name: 'products', count: 3 },
+                    { name: 'users', count: 3 },
+                ]);
 
             const tables = await service.listTables();
 
@@ -414,6 +417,26 @@ describe('DbBrowserService', () => {
                 { name: 'products', rows: 3, bytes: 10, writable: true },
                 { name: 'users', rows: 3, bytes: 20, writable: false },
             ]);
+        });
+
+        it('uses one catalogue read plus one UNION of exact counts for small tables, and the estimate for large ones', async () => {
+            const { service, prisma } = build();
+            const query = prisma.$queryRawUnsafe as jest.Mock;
+            query.mockReset();
+            query
+                .mockResolvedValueOnce([
+                    { name: 'small', bytes: 1, estimate: 12 },
+                    { name: 'big"t', bytes: 2, estimate: 2_500_000.4 },
+                ])
+                .mockResolvedValueOnce([{ name: 'small', count: 14 }]);
+
+            const tables = await service.listTables();
+
+            expect(query).toHaveBeenCalledTimes(2);
+            const sql = query.mock.calls[1][0] as string;
+            expect(sql).toContain('FROM "small"');
+            expect(sql).not.toContain('big');
+            expect(tables.map((t) => t.rows)).toEqual([14, 2_500_000]);
         });
     });
 });
