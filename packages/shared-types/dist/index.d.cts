@@ -36,8 +36,8 @@ declare const ProductSchema: z.ZodObject<{
     priceBuy: z.ZodNumber;
     stock: z.ZodNumber;
     isActive: z.ZodBoolean;
-    updatedAt: z.ZodPreprocess<z.ZodISODateTime>;
-    createdAt: z.ZodPreprocess<z.ZodISODateTime>;
+    updatedAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
+    createdAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
 }, z.core.$strip>;
 declare const RawProductSchema: z.ZodObject<{
     id: z.ZodNumber;
@@ -60,8 +60,8 @@ declare const RawProductSchema: z.ZodObject<{
         COIN: "COIN";
     }>>>;
     description: z.ZodOptional<z.ZodNullable<z.ZodString>>;
-    createdAt: z.ZodPreprocess<z.ZodISODateTime>;
-    updatedAt: z.ZodPreprocess<z.ZodISODateTime>;
+    createdAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
+    updatedAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
 }, z.core.$strip>;
 declare const CreateProductDtoSchema: z.ZodObject<{
     sku: z.ZodString;
@@ -140,8 +140,8 @@ declare const ProductsSchema: z.ZodArray<z.ZodObject<{
     priceBuy: z.ZodNumber;
     stock: z.ZodNumber;
     isActive: z.ZodBoolean;
-    updatedAt: z.ZodPreprocess<z.ZodISODateTime>;
-    createdAt: z.ZodPreprocess<z.ZodISODateTime>;
+    updatedAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
+    createdAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
 }, z.core.$strip>>;
 declare const ProductArraySchema: z.ZodArray<z.ZodObject<{
     id: z.ZodNumber;
@@ -169,8 +169,8 @@ declare const ProductArraySchema: z.ZodArray<z.ZodObject<{
     priceBuy: z.ZodNumber;
     stock: z.ZodNumber;
     isActive: z.ZodBoolean;
-    updatedAt: z.ZodPreprocess<z.ZodISODateTime>;
-    createdAt: z.ZodPreprocess<z.ZodISODateTime>;
+    updatedAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
+    createdAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
 }, z.core.$strip>>;
 declare const ProductMapSchema: z.ZodRecord<z.ZodEnum<{
     GOLD: "GOLD";
@@ -203,8 +203,8 @@ declare const ProductMapSchema: z.ZodRecord<z.ZodEnum<{
     priceBuy: z.ZodNumber;
     stock: z.ZodNumber;
     isActive: z.ZodBoolean;
-    updatedAt: z.ZodPreprocess<z.ZodISODateTime>;
-    createdAt: z.ZodPreprocess<z.ZodISODateTime>;
+    updatedAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
+    createdAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
 }, z.core.$strip>>;
 type Product = z.infer<typeof ProductSchema>;
 type Products = z.infer<typeof ProductsSchema>;
@@ -564,8 +564,8 @@ declare const MarketDataResponseSchema: z.ZodObject<{
         priceBuy: z.ZodNumber;
         stock: z.ZodNumber;
         isActive: z.ZodBoolean;
-        updatedAt: z.ZodPreprocess<z.ZodISODateTime>;
-        createdAt: z.ZodPreprocess<z.ZodISODateTime>;
+        updatedAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
+        createdAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
     }, z.core.$strip>>;
     snapshotAt: z.ZodNullable<z.ZodISODateTime>;
     lastFetchAt: z.ZodNullable<z.ZodISODateTime>;
@@ -641,8 +641,8 @@ declare const RefreshResponseSchema: z.ZodObject<{
         priceBuy: z.ZodNumber;
         stock: z.ZodNumber;
         isActive: z.ZodBoolean;
-        updatedAt: z.ZodPreprocess<z.ZodISODateTime>;
-        createdAt: z.ZodPreprocess<z.ZodISODateTime>;
+        updatedAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
+        createdAt: z.ZodPreprocess<z.ZodISODateTime, unknown>;
     }, z.core.$strip>>;
     snapshotAt: z.ZodNullable<z.ZodISODateTime>;
 }, z.core.$strip>;

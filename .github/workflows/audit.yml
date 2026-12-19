@@ -11,9 +11,9 @@ permissions:
   contents: read
 
 jobs:
-  # Report-only: `pnpm audit --prod --audit-level high` currently reports 200+ findings (6 critical), so this
-  # never fails the job; findings go to the run summary. Make it blocking by dropping `|| true` once the
-  # backlog is cleared (checked 2026-12-18: still red).
+  # Report-only: `pnpm audit --prod --audit-level high` still reports 24 high/critical findings (36 in total) that
+  # need major-version upgrades, so this never fails the job; findings go to the run summary. Make it blocking by
+  # dropping `|| true` once they are cleared (checked 2026-12-19: still red).
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
