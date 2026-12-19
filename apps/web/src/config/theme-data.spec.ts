@@ -40,22 +40,10 @@ describe("Sonar theme", () => {
     }
   })
 
-  it("is hidden, and not the default, when the build does not turn it on", async () => {
-    const { names, defaults } = await loadWith({ VITE_PREVIEW_FEATURES: "", VITE_DEFAULT_THEME: "sonar" })
-    expect(names).not.toContain("sonar")
-    expect(names).toContain("merrion-gold")
-    expect(defaults.value).toBe("merrion-gold")
-    expect(defaults.radius).toBe("0.5rem")
-  })
-
-  it("is listed but not the default when only the preview features are on", async () => {
-    const { names, defaults } = await loadWith({ VITE_PREVIEW_FEATURES: "true", VITE_DEFAULT_THEME: "" })
+  it("is listed and is the default, with its own radius", async () => {
+    const { names, defaults } = await loadWith({})
     expect(names).toContain("sonar")
-    expect(defaults.value).toBe("merrion-gold")
-  })
-
-  it("is the default, with its own radius, when the build asks for it", async () => {
-    const { defaults } = await loadWith({ VITE_PREVIEW_FEATURES: "true", VITE_DEFAULT_THEME: "sonar" })
+    expect(names).toContain("merrion-gold")
     expect(defaults.value).toBe("sonar")
     expect(defaults.radius).toBe("0.75rem")
   })

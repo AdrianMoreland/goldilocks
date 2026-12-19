@@ -349,7 +349,7 @@ The area chart ("Spot price history") draws each metal in its own metal colour (
 
 ## Sonar look
 
-**An opt-in theme, not a replacement.** Sonar is a second preset in the theme editor. It is offered only on deployments that turn on `VITE_PREVIEW_FEATURES`, and it is the default only where `VITE_DEFAULT_THEME=sonar`. Merrion Gold stays the default everywhere else, and every rule above still holds for it. Sonar uses the same variable names, so nothing is hard-coded to either theme: write `bg-primary`, `text-primary-text`, `border` and `rounded-lg`, never a hex or a pixel radius.
+**The default theme.** Sonar is the default on every deployment, and Merrion Gold stays in the theme editor as a second preset. Every rule above still holds for both. `config/features.ts` is where the next major redesign is gated until it is accepted. Sonar uses the same variable names, so nothing is hard-coded to either theme: write `bg-primary`, `text-primary-text`, `border` and `rounded-lg`, never a hex or a pixel radius.
 
 **What stays the same.** The grid is the hero and the page fills one viewport. The spacing unit is 0.18rem, so a table row is 37px and the Pricing Workbook shows the same number of products on opening (a looser unit showed 5 where Merrion Gold shows 8, which is why Sonar matches it). One Inter family, tabular figures, the 11px floor. Price is teal and Buyback is raspberry. The Stale Is Loud, Dark Ink On Accents and Gold Means Here rules apply, with "gold" read as "the theme's accent".
 
