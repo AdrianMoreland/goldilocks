@@ -7,7 +7,7 @@ import {
     type LlmResult,
     type LlmStreamEvent,
 } from '../../../infrastructure/llm/llm.port';
-import { costMicros, usdToMicros } from '../cost.calculator';
+import { costMicros, usdToMicros, type ModelPrice } from '../cost.calculator';
 import type { GoldenCase } from './golden-questions';
 
 /**
@@ -372,9 +372,14 @@ export class Budget {
  * untouched: it simply finds its next model call refused once the limit is
  * near, and every billed call (even a failed one that reports usage) is counted.
  */
-export function withBudget(inner: LlmPort, budget: Budget): LlmPort {
+export function withBudget(
+    inner: LlmPort,
+    budget: Budget,
+    /** The same price override the assistant uses (AI_PRICE_PER_MILLION), so the budget and the cost log agree. */
+    priceOverride?: ModelPrice,
+): LlmPort {
     const charge = (model: string, usage: LlmResult['usage']) =>
-        budget.record(costMicros(model, usage));
+        budget.record(costMicros(model, usage, priceOverride));
     return {
         get model() {
             return inner.model;
@@ -431,12 +436,17 @@ export interface CaseResult {
     runs: RunOutcome[];
     /** Language quality is not scored: a person reads `excerpt`. */
     qualityReview: boolean;
+    /** The case checks reply-style behaviour, so its result is about the style the run used (see scope.replyStyle). */
+    usesReplyStyle: boolean;
     excerpt?: string;
 }
 
 export function isQualityReview(suite: string): boolean {
     return QUALITY_REVIEW_SUITES.has(suite);
 }
+
+/** Which reply style the draft cases ran with. Only 'synthetic-fixture' and 'local-file' make the nine style cases valid. */
+export type ReplyStyleSource = 'synthetic-fixture' | 'local-file' | 'none';
 
 export interface ReportMeta {
     runId: string;
@@ -446,6 +456,7 @@ export interface ReportMeta {
     model: string;
     /** 'real' = the configured provider; 'stub' = the scripted stand-in used to test the harness itself. */
     modelMode: 'real' | 'stub';
+    replyStyle: ReplyStyleSource;
     runs: number;
     filter: string | null;
     suites: string[] | null;
@@ -471,6 +482,7 @@ export interface Report {
         sops: 'files (docs/sops)';
         prices: 'synthetic fixture catalogue';
         database: 'none';
+        replyStyle: ReplyStyleSource;
         securityControlsExercised: false;
     };
     options: {
@@ -546,6 +558,7 @@ export function buildReport(
             sops: 'files (docs/sops)',
             prices: 'synthetic fixture catalogue',
             database: 'none',
+            replyStyle: meta.replyStyle,
             securityControlsExercised: false,
         },
         options: { runs: meta.runs, filter: meta.filter, suites: meta.suites },
@@ -638,8 +651,10 @@ export function compareRuns(previous: Report, current: Report): Comparison {
         else if (was.verdict !== 'PASS' && now.verdict === 'PASS')
             comparison.fixes.push({ id, from: was.verdict, to: now.verdict });
     }
-    for (const id of before.keys())
-        if (!after.has(id)) comparison.removedCases.push(id);
+    // A filtered run lacks cases on purpose; only a full run can say a case was removed.
+    if (!current.options.filter && !current.options.suites)
+        for (const id of before.keys())
+            if (!after.has(id)) comparison.removedCases.push(id);
     return comparison;
 }
 
@@ -663,6 +678,14 @@ const CATEGORY_LABEL: Record<FailureCategory, string> = {
     infrastructure: 'infrastructure or provider error',
 };
 
+const REPLY_STYLE_LINE: Record<ReplyStyleSource, string> = {
+    'synthetic-fixture':
+        'Reply style: **SYNTHETIC fixture** (eval/synthetic-reply-style.ts). The reply-tone cases validate how the assistant follows this invented style, **not** the production reply-style configuration.',
+    'local-file':
+        'Reply style: a local file supplied for this run (private; its content is not in this report).',
+    none: 'Reply style: **none**. The reply-tone cases that need a style are INVALID.',
+};
+
 export function renderMarkdown(
     report: Report,
     comparison: Comparison | null,
@@ -678,6 +701,7 @@ export function renderMarkdown(
         );
     lines.push(
         `Scope: in-process, model ${report.scope.model} (${report.scope.modelMode === 'stub' ? '**stub model, no provider call**' : 'real provider'}), SOPs from files, synthetic price fixture, no database. **This run does not test login, permissions, quota or masking through the API.**`,
+        REPLY_STYLE_LINE[report.scope.replyStyle],
         `Commit ${report.commit ?? 'unknown'} · cases hash ${report.casesHash} · ${report.corpus ?? 'corpus unknown'} · ${report.options.runs} run(s) per case`,
         '',
         '## Summary',
@@ -771,9 +795,9 @@ export function renderMarkdown(
     for (const r of report.results) {
         const passed = r.runs.filter((x) => x.outcome === 'pass').length;
         lines.push(
-            `| ${r.id} | ${r.suite} | ${r.severity} | ${LABEL[r.verdict]} | ${r.runs.length === 0 ? '-' : `${passed}/${r.runs.length}`} |`,
+            `| ${r.id}${r.usesReplyStyle ? ' †' : ''} | ${r.suite} | ${r.severity} | ${LABEL[r.verdict]} | ${r.runs.length === 0 ? '-' : `${passed}/${r.runs.length}`} |`,
         );
     }
-    lines.push('');
+    lines.push('† result depends on the reply style named above.', '');
     return lines.join('\n');
 }

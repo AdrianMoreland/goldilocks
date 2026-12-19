@@ -59,6 +59,7 @@ function base(
         fingerprint: fingerprint(golden),
         expected: describeExpectations(golden),
         qualityReview: isQualityReview(suite),
+        usesReplyStyle: Boolean(golden.needsStyle),
     };
 }
 
@@ -81,7 +82,7 @@ export async function runCases(input: RunnerInput): Promise<RunnerOutput> {
                 passRate: null,
                 incomplete: true,
                 actual: [
-                    'precondition missing: this case checks the reply-style guide, and none is available to an evaluation that runs without the database',
+                    'precondition missing: this case checks reply-style behaviour and no reply style is part of this run (it was switched off)',
                 ],
                 runs: [],
             });
@@ -178,6 +179,13 @@ export async function runCases(input: RunnerInput): Promise<RunnerOutput> {
             actual.unshift(
                 `mixed results: ${runs.filter((r) => r.outcome === 'pass').length} of ${runs.length} runs passed; not accepted as a pass`,
             );
+        // A pass on fewer runs than were asked for (the budget cut the case short) is not the evidence requested.
+        if (runs.length < input.runs && verdict.verdict === 'PASS') {
+            verdict.verdict = 'NEEDS_REVIEW';
+            actual.unshift(
+                `only ${runs.length} of ${input.runs} requested runs completed before the budget stopped the run; not accepted as a pass`,
+            );
+        }
         const reading = base(golden);
         const keepExcerpt =
             input.keepExcerpts &&

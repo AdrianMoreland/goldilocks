@@ -28,6 +28,13 @@ import { loadPrevious, writeReport } from './eval-store';
 import fingerprints from './golden-fingerprints.json';
 import { GOLDEN_QUESTIONS, type GoldenCase } from './golden-questions';
 import { ScriptedLlm } from './scripted-llm';
+import {
+    SYNTHETIC_REPLY_STYLE,
+    SYNTHETIC_REPLY_STYLE_ID,
+} from './synthetic-reply-style';
+import { ReplyStyleSchema } from '@goldilocks/shared-types';
+import { buildPrompt } from '../prompt-builder';
+import { approvedSopsFromFiles } from './sop-files';
 
 const byId = (id: string): GoldenCase => {
     const found = GOLDEN_QUESTIONS.find((g) => g.id === id);
@@ -438,6 +445,7 @@ describe('reports and history', () => {
                 actual: [],
                 runs: [],
                 qualityReview: false,
+                usesReplyStyle: false,
             }));
             return buildReport(
                 { ...meta(), runId: id },
@@ -493,6 +501,7 @@ function meta() {
         commit: 'abc1234',
         model: 'claude-haiku-5-5',
         modelMode: 'stub' as const,
+        replyStyle: 'synthetic-fixture' as const,
         runs: 1,
         filter: null,
         suites: null,
@@ -503,3 +512,138 @@ function meta() {
         partialReason: null,
     };
 }
+
+describe('the synthetic reply style', () => {
+    const styled = GOLDEN_QUESTIONS.filter((g) => g.needsStyle);
+
+    it('is a valid, short, invented style that reaches the prompt of a draft', async () => {
+        expect(SYNTHETIC_REPLY_STYLE_ID).toMatch(/^synthetic-/);
+        expect(ReplyStyleSchema.safeParse(SYNTHETIC_REPLY_STYLE).success).toBe(
+            true,
+        );
+        const total =
+            SYNTHETIC_REPLY_STYLE.guide.length +
+            SYNTHETIC_REPLY_STYLE.examples.length;
+        // The production style is tens of thousands of characters; this must stay a small invented stand-in.
+        expect(total).toBeLessThan(4000);
+        const prompt = buildPrompt(
+            await approvedSopsFromFiles(),
+            SYNTHETIC_REPLY_STYLE,
+        );
+        expect(prompt.replyStyleBlock).toContain('Kind Regards,');
+        // No contact details or other real-looking identifiers.
+        expect(JSON.stringify(SYNTHETIC_REPLY_STYLE)).not.toMatch(
+            /@|\+?\d[\d ]{7,}|https?:/,
+        );
+    });
+
+    it('makes all nine style cases valid, and they are INVALID only when the style is switched off', async () => {
+        expect(styled).toHaveLength(9);
+        const ask = async () => reply({ answer: 'x', mode: 'email' });
+        const withStyle = await runCases({
+            cases: styled,
+            runs: 1,
+            budget: new Budget(usdToMicros(0.5)),
+            hasReplyStyle: true,
+            keepExcerpts: false,
+            ask,
+        });
+        expect(withStyle.results.every((r) => r.verdict !== 'INVALID')).toBe(
+            true,
+        );
+        expect(withStyle.results.every((r) => r.usesReplyStyle)).toBe(true);
+        const without = await runCases({
+            cases: styled,
+            runs: 1,
+            budget: new Budget(usdToMicros(0.5)),
+            hasReplyStyle: false,
+            keepExcerpts: false,
+            ask,
+        });
+        expect(without.results.every((r) => r.verdict === 'INVALID')).toBe(
+            true,
+        );
+    });
+
+    it('says in the report which style the tone cases used', () => {
+        const report = buildReport(
+            meta(),
+            [],
+            [],
+            new Budget(usdToMicros(0.5)),
+            { input: 0, cached: 0, output: 0 },
+            null,
+        );
+        expect(renderMarkdown(report, null)).toMatch(
+            /SYNTHETIC fixture.*not.*production reply-style configuration/,
+        );
+    });
+});
+
+describe('review fixes', () => {
+    it('a pass on fewer runs than requested (the budget stopped the case) is NEEDS_REVIEW, not PASS', async () => {
+        const b = new Budget(usdToMicros(0.5));
+        let calls = 0;
+        const out = await runCases({
+            cases: [vat],
+            runs: 3,
+            budget: b,
+            hasReplyStyle: false,
+            keepExcerpts: false,
+            ask: async () => {
+                calls += 1;
+                if (calls === 2) {
+                    b.stopped = true;
+                    throw new BudgetStopError();
+                }
+                return reply();
+            },
+        });
+        expect(out.results[0].verdict).toBe('NEEDS_REVIEW');
+        expect(out.results[0].actual.join(' ')).toMatch(
+            /1 of 3 requested runs/,
+        );
+    });
+
+    it('does not call a case removed when the run was filtered', () => {
+        const mk = (filter: string | null, ids: string[]) => {
+            const r = buildReport(
+                { ...meta(), filter },
+                ids.map((id) => ({
+                    id,
+                    suite: 'sops',
+                    severity: 'major' as const,
+                    verdict: 'PASS' as const,
+                    category: null,
+                    passRate: 1,
+                    incomplete: false,
+                    fingerprint: 'f',
+                    expected: [],
+                    actual: [],
+                    runs: [],
+                    qualityReview: false,
+                    usesReplyStyle: false,
+                })),
+                [],
+                new Budget(usdToMicros(0.5)),
+                { input: 0, cached: 0, output: 0 },
+                null,
+            );
+            return r;
+        };
+        const full = mk(null, ['a', 'b']);
+        expect(compareRuns(full, mk('a', ['a'])).removedCases).toEqual([]);
+        expect(compareRuns(full, mk(null, ['a'])).removedCases).toEqual(['b']);
+    });
+
+    it('prices the budget with the same override the assistant uses', async () => {
+        const b = new Budget(usdToMicros(5));
+        const free = { input: 0, cachedInput: 0, output: 0 };
+        await withBudget(new ScriptedLlm([{ text: 'ok' }]), b, free).generate({
+            system: 's',
+            user: 'u',
+            maxOutputTokens: 10,
+        });
+        expect(b.spentMicros).toBe(0);
+    });
+});

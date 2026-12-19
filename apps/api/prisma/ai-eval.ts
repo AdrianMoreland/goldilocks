@@ -15,6 +15,7 @@ import {
 import {
     Budget,
     buildReport,
+    type ReplyStyleSource,
     casesHash,
     suiteFor,
     withBudget,
@@ -25,6 +26,8 @@ import { runCases } from '../src/modules/ai/eval/eval-runner';
 import { loadPrevious, writeReport } from '../src/modules/ai/eval/eval-store';
 import { GOLDEN_QUESTIONS } from '../src/modules/ai/eval/golden-questions';
 import { ScriptedLlm } from '../src/modules/ai/eval/scripted-llm';
+import { SYNTHETIC_REPLY_STYLE } from '../src/modules/ai/eval/synthetic-reply-style';
+import { AiSettings } from '../src/modules/ai/ai.settings';
 
 /**
  * Runs the golden questions through the REAL assistant code (AskService, prompt, tools, figure check) and the
@@ -41,8 +44,8 @@ import { ScriptedLlm } from '../src/modules/ai/eval/scripted-llm';
  * --out DIR (reports; default the private repository's docs/agents/eval-runs), --no-excerpts (no reply text in
  * files or output), --stub-input-tokens N (token usage each stub call is charged, to exercise the budget),
  * --orchestration-usd N (what the work session cost, recorded apart from the model spend),
- * --reply-style-file FILE (JSON {guide, examples}: the private reply style, from a local file; without it the nine
- * cases that check the style are INVALID, not failed), --stub-model (a scripted stand-in that tests the harness itself; no provider call, labelled in the report).
+ * --reply-style-file FILE (JSON {guide, examples}: a private reply style from a local file, instead of the
+ * synthetic fixture), --no-reply-style (the nine style cases become INVALID), --stub-model (a scripted stand-in that tests the harness itself; no provider call, labelled in the report).
  *
  * Exit code: 0 every case passed, 1 any FAIL, 2 anything else not passed (needs review, invalid, error, skipped).
  * Quota, answer cache and question log are switched off: a test run must not use anyone's allowance or write rows.
@@ -121,7 +124,10 @@ async function main() {
         fail('--orchestration-usd needs a number of 0 or more.');
     const stub = args.includes('--stub-model');
     const styleFile = flag(args, '--reply-style-file');
-    let style: ReplyStyle | null = null;
+    // The nine reply-tone cases need a reply style. Default: the synthetic, version-controlled fixture, so a run
+    // needs no database. A local file overrides it; --no-reply-style leaves those cases INVALID.
+    let style: ReplyStyle | null = SYNTHETIC_REPLY_STYLE;
+    let replyStyle: ReplyStyleSource = 'synthetic-fixture';
     if (styleFile) {
         const parsed = ReplyStyleSchema.safeParse(
             JSON.parse(readFileSync(styleFile, 'utf8')),
@@ -129,6 +135,10 @@ async function main() {
         if (!parsed.success)
             fail('--reply-style-file is not a valid reply style.');
         style = parsed.data;
+        replyStyle = 'local-file';
+    } else if (args.includes('--no-reply-style')) {
+        style = null;
+        replyStyle = 'none';
     }
     const keepExcerpts = !args.includes('--no-excerpts');
 
@@ -188,7 +198,7 @@ async function main() {
         );
     });
     const { service } = buildEvalAssistant(
-        withBudget(llm, budget),
+        withBudget(llm, budget, new AiSettings(config).priceOverride),
         config,
         style,
     );
@@ -201,7 +211,7 @@ async function main() {
     const modelMode = stub ? 'stub' : 'real';
     const previous = await loadPrevious(out, modelMode, runId);
     console.log(
-        `Model: ${llm.model}${stub ? ' (STUB: scripted, no provider call)' : ''}; SOPs from docs/sops, synthetic price fixture, no database.\n`,
+        `Model: ${llm.model}${stub ? ' (STUB: scripted, no provider call)' : ''}; SOPs from docs/sops, synthetic price fixture, reply style: ${replyStyle}, no database.\n`,
     );
 
     let corpus: string | null = null;
@@ -219,6 +229,7 @@ async function main() {
                 commit: commit(),
                 model: llm.model,
                 modelMode,
+                replyStyle,
                 runs,
                 filter: filter ?? null,
                 suites: suites ?? null,
