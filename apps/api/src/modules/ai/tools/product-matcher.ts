@@ -77,16 +77,23 @@ const SIZE_WORDS = ['half', 'quarter'];
 
 /** "hand made", "hand-made" and "handmade" are one word. */
 const normalise = (text: string): string =>
-    text.toLowerCase().replace(/\bhand[\s-]+made\b/g, 'handmade');
+    text
+        .toLowerCase()
+        .replace(/½/g, '1/2')
+        .replace(/¼/g, '1/4')
+        .replace(/\bhand[\s-]+made\b/g, 'handmade')
+        // A fraction in front of "sovereign" is the coin size, not an ounce weight.
+        .replace(/\b1\/2\s*(?:oz|ounce)?\s+(?=sovereign)/g, 'half ')
+        .replace(/\b1\/4\s*(?:oz|ounce)?\s+(?=sovereign)/g, 'quarter ');
 
 /**
  * Identity, price and stock are separate questions. A row can be named only if
- * it is live (active, not deleted) and priced (some spread is set); stock is
- * global and never decides whether a row is found.
+ * it is live (active) and priced (some spread is set); stock is global and
+ * never decides whether a row is found. Deleted rows never get here: the
+ * products service filters them out before the catalogue is priced.
  */
 export function isMatchable(product: Product): boolean {
     if (!product.isActive) return false;
-    if ((product as { deletedAt?: unknown }).deletedAt) return false;
     if (product.spreadSell === 0 && product.spreadBuy === 0) return false;
     return true;
 }

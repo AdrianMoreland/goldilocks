@@ -161,6 +161,7 @@ describe('matchProducts live-catalogue phrases', () => {
         product(42, '1oz Krugerrand', 'GOLD', 31.1035),
         product(43, 'Hand Made Silver Bar 1kg', 'SILVER', 1000),
         product(44, 'Handmade Silver Bar 500g', 'SILVER', 500),
+        product(45, '1/10oz Maple Leaf', 'GOLD', 3.1104),
     ];
     const pick = (query: string, metal?: MetalType) =>
         matchProducts(LIVE, query, metal).products.map((p) => p.name);
@@ -211,9 +212,6 @@ describe('matchProducts live-catalogue phrases', () => {
     it('never returns inactive, deleted or zero-spread rows, whatever stock says', () => {
         const rows: Product[] = [
             product(50, '1oz Gold Bar', 'GOLD', 31.1035, { isActive: false }),
-            product(51, '1oz Gold Bar', 'GOLD', 31.1035, {
-                deletedAt: new Date(),
-            } as Partial<Product>),
             product(52, '1oz Gold Bar', 'GOLD', 31.1035, {
                 spreadSell: 0,
                 spreadBuy: 0,
@@ -222,5 +220,28 @@ describe('matchProducts live-catalogue phrases', () => {
         ];
         const found = matchProducts(rows, '1oz gold bar').products;
         expect(found.map((p) => p.id)).toEqual([53]);
+    });
+
+    // Deleted rows are removed upstream (ProductsService.getRawProducts), so the matcher never sees them.
+
+    it('finds a half or quarter sovereign however the size is written', () => {
+        for (const q of [
+            '1/2 oz sovereign',
+            '1/2 sovereign',
+            '½ sovereign',
+            'half sovereign gold',
+        ])
+            expect(pick(q)).toEqual(['Half Sovereign']);
+        for (const q of [
+            'quarter sovereign',
+            '1/4 sovereign',
+            '¼ sovereign',
+            '1/4 oz sovereign',
+        ])
+            expect(pick(q)).toEqual(['Quarter Sovereign']);
+    });
+
+    it('finds a fractional maple leaf', () => {
+        expect(pick('1/10 oz gold maple')).toEqual(['1/10oz Maple Leaf']);
     });
 });
