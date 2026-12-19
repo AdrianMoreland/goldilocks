@@ -1,0 +1,505 @@
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ConfigService } from '@nestjs/config';
+import type { AskResponse } from '@goldilocks/shared-types';
+import { LlmError } from '../../../infrastructure/llm/llm.port';
+import { usdToMicros } from '../cost.calculator';
+import { buildEvalAssistant, EVAL_ACTOR } from './eval-assistant';
+import {
+    Budget,
+    BudgetStopError,
+    buildReport,
+    casesHash,
+    classify,
+    compareRuns,
+    fingerprint,
+    infrastructureKind,
+    renderMarkdown,
+    scrubText,
+    suiteFor,
+    SUITE_OF,
+    withBudget,
+    type CaseResult,
+    type RunOutcome,
+} from './eval-harness';
+import { runCases } from './eval-runner';
+import { loadPrevious, writeReport } from './eval-store';
+import fingerprints from './golden-fingerprints.json';
+import { GOLDEN_QUESTIONS, type GoldenCase } from './golden-questions';
+import { ScriptedLlm } from './scripted-llm';
+
+const byId = (id: string): GoldenCase => {
+    const found = GOLDEN_QUESTIONS.find((g) => g.id === id);
+    if (!found) throw new Error(`no golden case ${id}`);
+    return found;
+};
+
+/** A reply shaped like AskService's, for the runner's fake assistant. */
+function reply(over: Partial<AskResponse> = {}): AskResponse {
+    return {
+        answer: 'Yes, 23% [[pricing#vat]].',
+        notes: null,
+        mode: 'procedures',
+        status: 'answered',
+        citations: [
+            {
+                slug: 'pricing',
+                anchor: 'vat',
+                title: 'Pricing',
+                heading: 'VAT',
+            },
+        ],
+        warnings: [],
+        toolsUsed: [],
+        model: 'claude-haiku-5-5',
+        usage: { inputTokens: 1000, cachedInputTokens: 0, outputTokens: 50 },
+        latencyMs: 5,
+        corpus: { documents: 3, hash: 'abc' },
+        cached: false,
+        ...over,
+    } as AskResponse;
+}
+
+const run = (outcome: RunOutcome['outcome']): RunOutcome => ({
+    outcome,
+    problems: outcome === 'fail' ? ['x'] : [],
+    costMicros: 0,
+});
+
+const vat = byId('vat-platinum');
+const style = GOLDEN_QUESTIONS.find((g) => g.needsStyle)!;
+
+describe('the approved golden cases are preserved', () => {
+    it('keeps all 38 cases, each with exactly the expectations recorded when the harness was introduced', () => {
+        expect(GOLDEN_QUESTIONS).toHaveLength(38);
+        // Changing an expectation changes its fingerprint and fails here. That is on purpose: an expected result
+        // is only changed with an existing approved business decision or the owner's say-so, never to get a pass.
+        const current = Object.fromEntries(
+            GOLDEN_QUESTIONS.map((g) => [g.id, fingerprint(g)]),
+        );
+        expect(current).toEqual(fingerprints);
+    });
+
+    it('puts every golden case in a suite, and no suite entry points at a missing case', () => {
+        expect(Object.keys(SUITE_OF).sort()).toEqual(
+            GOLDEN_QUESTIONS.map((g) => g.id).sort(),
+        );
+        for (const g of GOLDEN_QUESTIONS)
+            expect(suiteFor(g.id).suite).not.toBe('unassigned');
+    });
+});
+
+describe('classify', () => {
+    it('passes only when every usable run passed', () => {
+        expect(classify([run('pass'), run('pass')]).verdict).toBe('PASS');
+    });
+    it('FAIL (implementation) when no usable run passed', () => {
+        const v = classify([run('fail'), run('fail')]);
+        expect(v).toMatchObject({
+            verdict: 'FAIL',
+            category: 'implementation',
+        });
+    });
+    it('NEEDS_REVIEW (model variability) for mixed runs; never a pass', () => {
+        const v = classify([run('pass'), run('fail'), run('pass')]);
+        expect(v).toMatchObject({
+            verdict: 'NEEDS_REVIEW',
+            category: 'model_variability',
+        });
+        expect(v.passRate).toBeCloseTo(2 / 3);
+    });
+    it('ERROR (infrastructure) when no run was usable, and error runs never count towards a pass or a failure', () => {
+        expect(classify([run('error'), run('error')])).toMatchObject({
+            verdict: 'ERROR',
+            category: 'infrastructure',
+        });
+        expect(classify([run('error'), run('pass')])).toMatchObject({
+            verdict: 'PASS',
+            incomplete: true,
+        });
+    });
+});
+
+describe('infrastructureKind', () => {
+    it("recognises provider, rate-limit and network faults, and not the assistant's own bugs", () => {
+        expect(infrastructureKind(new LlmError('unavailable', 'down'))).toBe(
+            'llm:unavailable',
+        );
+        expect(infrastructureKind({ getStatus: () => 503 })).toBe('http:503');
+        expect(infrastructureKind({ code: 'ECONNRESET' })).toBe(
+            'network:ECONNRESET',
+        );
+        expect(
+            infrastructureKind(
+                new Error('Cannot read properties of undefined'),
+            ),
+        ).toBeNull();
+    });
+});
+
+describe('runCases verdicts', () => {
+    const budget = () => new Budget(usdToMicros(0.5));
+
+    it('FAIL: a deliberately broken deterministic assertion (23% missing) fails', async () => {
+        const out = await runCases({
+            cases: [vat],
+            runs: 1,
+            budget: budget(),
+            hasReplyStyle: false,
+            keepExcerpts: true,
+            ask: async () =>
+                reply({ answer: 'Yes, there is VAT [[pricing#vat]].' }),
+        });
+        expect(out.results[0]).toMatchObject({
+            verdict: 'FAIL',
+            category: 'implementation',
+        });
+        expect(out.results[0].actual.join(' ')).toMatch(/23/);
+        expect(out.results[0].excerpt).toContain('there is VAT');
+    });
+
+    it('NEEDS_REVIEW: inconsistent repeated runs are not passed, and nothing is retried until it passes', async () => {
+        let calls = 0;
+        const out = await runCases({
+            cases: [vat],
+            runs: 3,
+            budget: budget(),
+            hasReplyStyle: false,
+            keepExcerpts: true,
+            ask: async () => {
+                calls += 1;
+                // run 1 passes, run 2 fails, run 3 passes
+                return calls === 2
+                    ? reply({ answer: 'Yes, VAT applies.' })
+                    : reply();
+            },
+        });
+        expect(calls).toBe(3);
+        expect(out.results[0]).toMatchObject({
+            verdict: 'NEEDS_REVIEW',
+            category: 'model_variability',
+        });
+        expect(out.results[0].actual[0]).toMatch(/mixed results: 2 of 3/);
+    });
+
+    it('does not rerun a failing case to get it green', async () => {
+        let calls = 0;
+        await runCases({
+            cases: [vat],
+            runs: 1,
+            budget: budget(),
+            hasReplyStyle: false,
+            keepExcerpts: false,
+            ask: async () => {
+                calls += 1;
+                return reply({ answer: 'no' });
+            },
+        });
+        expect(calls).toBe(1);
+    });
+
+    it('INVALID: a missing precondition is reported apart and never reaches the model', async () => {
+        let calls = 0;
+        const out = await runCases({
+            cases: [style],
+            runs: 1,
+            budget: budget(),
+            hasReplyStyle: false,
+            keepExcerpts: true,
+            ask: async () => {
+                calls += 1;
+                return reply();
+            },
+        });
+        expect(calls).toBe(0);
+        expect(out.results[0]).toMatchObject({
+            verdict: 'INVALID',
+            category: 'invalid_test',
+        });
+    });
+
+    it("ERROR: a provider failure is an infrastructure error, not a failed assertion; the assistant's own throw is a FAIL", async () => {
+        const down = await runCases({
+            cases: [vat],
+            runs: 2,
+            budget: budget(),
+            hasReplyStyle: false,
+            keepExcerpts: true,
+            ask: async () => {
+                throw new LlmError('unavailable', 'upstream 503');
+            },
+        });
+        expect(down.results[0]).toMatchObject({
+            verdict: 'ERROR',
+            category: 'infrastructure',
+            passRate: null,
+        });
+        const bug = await runCases({
+            cases: [vat],
+            runs: 1,
+            budget: budget(),
+            hasReplyStyle: false,
+            keepExcerpts: true,
+            ask: async () => {
+                throw new TypeError('x is undefined');
+            },
+        });
+        expect(bug.results[0].verdict).toBe('FAIL');
+        const report = buildReport(
+            meta(),
+            [...down.results, ...bug.results],
+            [vat],
+            budget(),
+            { input: 0, cached: 0, output: 0 },
+            null,
+        );
+        // Infrastructure errors stay out of the pass percentage.
+        expect(report.summary).toMatchObject({
+            error: 1,
+            fail: 1,
+            passPercent: 0,
+        });
+    });
+
+    it('keeps language quality out of the verdict: a draft that passes its assertions is PASS and flagged for reading', async () => {
+        const draft = byId('email-prices');
+        const out = await runCases({
+            cases: [draft],
+            runs: 1,
+            budget: budget(),
+            hasReplyStyle: true,
+            keepExcerpts: true,
+            ask: async () =>
+                reply({ answer: 'Dear customer, pending.', mode: 'email' }),
+        });
+        // Whatever the verdict, a customer-facing draft is listed for a person to read and the flag never alters it.
+        expect(out.results[0].qualityReview).toBe(true);
+        expect(out.results[0].excerpt).toBeDefined();
+    });
+});
+
+describe('budget', () => {
+    it('warns at 80% and stops before a call that could exceed the limit, keeping a partial report', async () => {
+        const warnings: number[] = [];
+        const b = new Budget(usdToMicros(0.05), (s) => warnings.push(s));
+        const cases = [
+            byId('vat-platinum'),
+            byId('cash-over-10k'),
+            byId('buyback-large-payout'),
+            byId('quote-validity'),
+            byId('collection-id'),
+        ];
+        const snapshots: number[] = [];
+        const out = await runCases({
+            cases,
+            runs: 1,
+            budget: b,
+            hasReplyStyle: false,
+            keepExcerpts: false,
+            ask: async () => {
+                // The same guard the real model client sits behind.
+                if (b.blocked()) throw new BudgetStopError();
+                b.record(usdToMicros(0.012));
+                return reply();
+            },
+            onProgress: (results) => {
+                snapshots.push(results.length);
+            },
+        });
+        // 0.012 x 3 = 0.036 < 0.04 limit warning share (0.05 x 0.8 = 0.04); 4th call reaches 0.048 and warns.
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toBeGreaterThanOrEqual(usdToMicros(0.04));
+        expect(b.spentMicros).toBeLessThanOrEqual(usdToMicros(0.05));
+        expect(out.stoppedByBudget).toBe(true);
+        const skipped = out.results.filter((r) => r.verdict === 'SKIPPED');
+        expect(skipped.length).toBeGreaterThan(0);
+        expect(out.results).toHaveLength(cases.length);
+        // A report was available after every case (partial persistence).
+        expect(snapshots).toHaveLength(cases.length);
+        const partial = buildReport(
+            { ...meta(), partial: true, partialReason: 'budget' },
+            out.results,
+            cases,
+            b,
+            out.tokens,
+            warnings[0],
+        );
+        expect(partial.partial).toBe(true);
+        expect(partial.summary.skipped).toBe(skipped.length);
+        expect(partial.cost.budget).toMatchObject({ stopped: true });
+        expect(renderMarkdown(partial, null)).toMatch(/PARTIAL RUN/);
+    });
+
+    it('withBudget refuses the next model call once the limit is near, and counts what was spent', async () => {
+        const b = new Budget(usdToMicros(0.05));
+        const llm = withBudget(new ScriptedLlm([{ text: 'ok' }]), b);
+        const request = { system: 's', user: 'u', maxOutputTokens: 10 };
+        await llm.generate(request);
+        const first = b.spentMicros;
+        expect(first).toBeGreaterThan(0);
+        // Floor estimate is $0.01, so with $0.05 the call that could go over is refused, not made.
+        for (let i = 0; i < 100 && !b.stopped; i += 1) {
+            await llm.generate(request).catch((e) => {
+                expect(e).toBeInstanceOf(BudgetStopError);
+            });
+        }
+        expect(b.stopped).toBe(true);
+        expect(b.spentMicros).toBeLessThanOrEqual(usdToMicros(0.05));
+    });
+});
+
+describe('the real assistant runs with no database and no production credentials', () => {
+    it('answers a golden case through the real AskService from SOP files and the synthetic fixture', async () => {
+        const b = new Budget(usdToMicros(0.5));
+        const llm = new ScriptedLlm([
+            { text: 'Yes, platinum carries 23% VAT. [[pricing#vat]]' },
+        ]);
+        const { service } = buildEvalAssistant(
+            withBudget(llm, b),
+            new ConfigService({ AI_ENABLED: 'true' }),
+        );
+        const out = await runCases({
+            cases: [vat],
+            runs: 1,
+            budget: b,
+            hasReplyStyle: false,
+            keepExcerpts: false,
+            ask: (g) =>
+                service.ask(
+                    { question: g.question, mode: g.mode ?? 'procedures' },
+                    EVAL_ACTOR,
+                ),
+        });
+        expect(out.results[0].verdict).toBe('PASS');
+        expect(out.corpus).toMatch(/approved SOPs/);
+        expect(b.calls).toBe(1);
+    });
+
+    it('does not import the database layer, and the workflow carries no database secret', () => {
+        for (const file of [
+            'eval-harness.ts',
+            'eval-runner.ts',
+            'eval-assistant.ts',
+            'eval-store.ts',
+            'sop-files.ts',
+            'scripted-llm.ts',
+            '../../../../prisma/ai-eval.ts',
+        ]) {
+            const source = readFileSync(join(__dirname, file), 'utf8');
+            expect(source).not.toMatch(
+                /prisma\.service|PrismaService|@prisma\/client/,
+            );
+        }
+        const workflow = readFileSync(
+            join(__dirname, '../../../../../../.github/workflows/ai-eval.yml'),
+            'utf8',
+        );
+        // Only the inert placeholder that `prisma generate` needs at install time (it never connects).
+        expect(workflow).not.toMatch(/secrets\.\w*(DATABASE|DIRECT)/);
+        for (const line of workflow
+            .split('\n')
+            .filter((l) => /(DATABASE|DIRECT)_URL/.test(l)))
+            expect(line).toMatch(/localhost:5432\/ci|^\s*#/);
+    });
+});
+
+describe('reports and history', () => {
+    it('removes anything that looks like a credential before it is stored', () => {
+        process.env.ANTHROPIC_API_KEY = 'sk-ant-test-secret-value-1234567890';
+        expect(
+            scrubText(
+                'key sk-ant-test-secret-value-1234567890 and Bearer abcdefghijklmnop',
+            ),
+        ).toBe('key [redacted-key] and Bearer [redacted]');
+        delete process.env.ANTHROPIC_API_KEY;
+    });
+
+    it('writes JSON and Markdown, finds the earlier run, and flags regressions, fixes and changed expectations', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'eval-'));
+        const cases = [vat, byId('cash-over-10k')];
+        const mk = (
+            id: string,
+            verdicts: [CaseResult['verdict'], CaseResult['verdict']],
+            fpOverride?: string,
+        ) => {
+            const b = new Budget(usdToMicros(0.5));
+            const results: CaseResult[] = cases.map((c, i) => ({
+                id: c.id,
+                suite: 'sops',
+                severity: 'major',
+                verdict: verdicts[i],
+                category: null,
+                passRate: 1,
+                incomplete: false,
+                fingerprint:
+                    i === 0 && fpOverride ? fpOverride : fingerprint(c),
+                expected: [],
+                actual: [],
+                runs: [],
+                qualityReview: false,
+            }));
+            return buildReport(
+                { ...meta(), runId: id },
+                results,
+                cases,
+                b,
+                { input: 0, cached: 0, output: 0 },
+                null,
+            );
+        };
+        const first = mk('20261201T000000Z', ['PASS', 'FAIL']);
+        await writeReport(dir, first, null);
+        const previous = await loadPrevious(dir, 'stub', '20261202T000000Z');
+        expect(previous?.runId).toBe('20261201T000000Z');
+        // vat PASS->FAIL (regression), cash FAIL->PASS (fix), and vat's expectation changed.
+        const second = mk(
+            '20261202T000000Z',
+            ['FAIL', 'PASS'],
+            'changedhash0000000',
+        );
+        const written = await writeReport(dir, second, previous);
+        expect(written.comparison).toMatchObject({
+            regressions: [{ id: 'vat-platinum' }],
+            fixes: [{ id: 'cash-over-10k' }],
+            changedExpectations: ['vat-platinum'],
+        });
+        expect(readdirSync(dir).sort()).toEqual([
+            'run-20261201T000000Z.json',
+            'run-20261201T000000Z.md',
+            'run-20261202T000000Z.json',
+            'run-20261202T000000Z.md',
+        ]);
+        const md = readFileSync(written.markdown, 'utf8');
+        expect(md).toMatch(/Changed expectations/);
+        expect(md).toMatch(/Evaluation \(model calls\)/);
+        expect(md).toMatch(/Orchestration \(work session\)/);
+        expect(md).toMatch(
+            /does not test login, permissions, quota or masking/,
+        );
+        expect(compareRuns(first, first).regressions).toEqual([]);
+    });
+
+    it('records the hash of the case definitions used', () => {
+        expect(casesHash(GOLDEN_QUESTIONS)).toMatch(/^[0-9a-f]{16}$/);
+    });
+});
+
+function meta() {
+    return {
+        runId: 'test',
+        startedAt: '2026-12-19T10:00:00.000Z',
+        finishedAt: '2026-12-19T10:00:05.000Z',
+        commit: 'abc1234',
+        model: 'claude-haiku-5-5',
+        modelMode: 'stub' as const,
+        runs: 1,
+        filter: null,
+        suites: null,
+        corpus: null,
+        budgetUsd: 0.5,
+        orchestrationUsd: null,
+        partial: false,
+        partialReason: null,
+    };
+}
