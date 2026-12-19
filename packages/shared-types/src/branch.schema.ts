@@ -28,8 +28,8 @@ export const BranchSchema = z.object({
 });
 
 export const CreateBranchRequestSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  address: z.string().optional(),
+  name: z.string().max(200).min(1, 'Name is required'),
+  address: z.string().max(500).optional(),
   phone: z.string().trim().max(40).optional(),
   openingHours: z.string().trim().max(500).optional(),
   email: z.string().trim().max(120).optional(),
@@ -48,7 +48,7 @@ const clearableText = (max: number) =>
     .transform((v) => (v === '' ? null : v));
 
 export const UpdateBranchRequestSchema = z.object({
-  name: z.string().trim().min(1, 'Name is required').optional(),
+  name: z.string().max(200).trim().min(1, 'Name is required').optional(),
   address: clearableText(500).optional(),
   phone: clearableText(40).optional(),
   openingHours: clearableText(500).optional(),

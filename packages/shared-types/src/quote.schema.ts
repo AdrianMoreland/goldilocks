@@ -45,7 +45,7 @@ export const QuoteSchema = InvoiceSchema.extend({
 });
 
 export const CreateQuoteDtoSchema = CreateInvoiceDtoFromInvoice.extend({
-  title: z.string().optional(),
+  title: z.string().max(200).optional(),
   validUntil: isoDateString.optional(),
   discountRate: z.number().optional(),
 });
