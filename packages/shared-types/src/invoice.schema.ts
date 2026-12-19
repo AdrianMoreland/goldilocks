@@ -19,8 +19,8 @@ const isoDateString = z.preprocess((val) => {
 
 /* invoice line / product-in-invoice */
 export const InvoiceItemCreateSchema = z.object({
-  productId: z.string(), // reference to product
-  description: z.string().optional(),
+  productId: z.string().max(128), // reference to product
+  description: z.string().max(500).optional(),
   quantity: z.number().positive(),
   unitPrice: z.number(),
   vatRate: z.number(), // percentage, e.g. 20
@@ -66,14 +66,14 @@ export const InvoiceSchema = z.object({
 
 /* DTOs for create/update */
 export const CreateInvoiceDtoSchema = z.object({
-  clientId: z.string(),
-  companyId: z.string().optional(),
-  quoteId: z.string().optional(),
+  clientId: z.string().max(128),
+  companyId: z.string().max(128).optional(),
+  quoteId: z.string().max(128).optional(),
   currency: CurrencyEnum,
   products: z.array(InvoiceItemCreateSchema),
   dueDate: isoDateString.optional(),
-  paymentMethod: z.string().optional(),
-  notes: z.string().optional(),
+  paymentMethod: z.string().max(64).optional(),
+  notes: z.string().max(20000).optional(),
 });
 
 export const UpdateInvoiceDtoSchema = CreateInvoiceDtoSchema.partial();

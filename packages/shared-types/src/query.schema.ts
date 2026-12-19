@@ -15,7 +15,7 @@ export const limitQuery = (defaultValue: number, max: number) =>
 export const AdminLogsQuerySchema = z.object({
   limit: boundedInt(200, 1000),
   level: LogLevelEnum.default('info'),
-  q: z.string().optional(),
+  q: z.string().max(200).optional(),
 });
 export type AdminLogsQuery = z.infer<typeof AdminLogsQuerySchema>;
 
@@ -26,9 +26,9 @@ export const FetchLogQuerySchema = limitQuery(20, 100);
 export const DbRowsQuerySchema = z.object({
   page: boundedInt(1, 1_000_000),
   pageSize: boundedInt(50, 200),
-  sort: z.string().optional(),
+  sort: z.string().max(64).optional(),
   dir: z.enum(['asc', 'desc']).default('desc'),
-  q: z.string().optional(),
+  q: z.string().max(200).optional(),
 });
 export type DbRowsQuery = z.infer<typeof DbRowsQuerySchema>;
 

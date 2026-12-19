@@ -156,6 +156,12 @@ Each page an admin can hand to a role has a `page.*` key in `PERMISSION_KEYS` (`
 
 An admin can see the app as another role without signing in again: the web app sends `X-View-As` (see `view-as.ts` in shared-types) and `JwtAuthGuard` honours it only for a real admin, treating that request as a non-admin of that role and region. Every guard then applies for real, so admin-only writes are refused while viewing as someone else.
 
+### Input bounds
+
+- **Body size.** Every route takes at most 1mb of JSON. Only the spreadsheet import routes (tradesheet, workbook, BC, customer orders, stock sheet baseline, stocktake paste imports) take up to 10mb; they are listed in `IMPORT_BODY_ROUTES` in `apps/api/src/common/http/body-limits.ts`. A bigger body gets a 413. Add a route to that list only when a legitimate request is larger than 1mb, and keep a row or length cap in its schema.
+- **String length.** Every `z.string()` in a request schema in `packages/shared-types` needs a `.max()`: ids and keys 64-128, names and titles 200, short text 500-2000, long text 20000, email 254, password 128 (the login password keeps its minimum). Pick the smallest cap real data fits. Response-only schemas are left uncapped so existing data never fails to parse in the browser.
+- After changing a schema, rebuild `packages/shared-types/dist` (`pnpm --filter @goldilocks/shared-types build`) and commit it.
+
 ### Secrets
 
 - Never expose `password` on a `User` - it's stored as an empty string anyway (Supabase owns the real credential); select it out of any response that isn't strictly internal.

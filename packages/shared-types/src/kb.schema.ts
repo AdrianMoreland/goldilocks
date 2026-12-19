@@ -37,7 +37,7 @@ export const SetKbVisibilityRequestSchema = z.object({ visibility: KbVisibilityE
 export type SetKbVisibilityRequest = z.infer<typeof SetKbVisibilityRequestSchema>;
 
 /** Matches the README's slug rule. Never changes after approval - links depend on it. */
-export const KbSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be lowercase, hyphenated');
+export const KbSlugSchema = z.string().max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'slug must be lowercase, hyphenated');
 
 const isoDay = z.iso.date();
 

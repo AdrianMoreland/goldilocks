@@ -77,8 +77,8 @@ export const RawProductSchema = z.object({
 
 // Create Product DTO schema
 export const CreateProductDtoSchema = z.object({
-  sku: z.string(),
-  name: z.string(),
+  sku: z.string().max(64),
+  name: z.string().max(200),
   metalType: MetalTypeEnum,
   weight: z.number(),
   spreadBuy: z.number(),
@@ -86,7 +86,7 @@ export const CreateProductDtoSchema = z.object({
   vatRate: z.number(),
   stock: z.number(),
   category: ProductCategoryEnum.nullable().optional(),
-  description: z.string().optional(),
+  description: z.string().max(2000).optional(),
 });
 
 export const UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true, updatedAt: true }).partial().extend({

@@ -20,7 +20,7 @@ export const TradesheetTabSchema = z.object({
         row: z.number().int().min(1),
         cells: z.array(CellValueSchema).max(80),
         /** Background colour (ARGB) by column index, only for cells whose colour means something. */
-        fills: z.record(z.string(), z.string().max(12)).optional(),
+        fills: z.record(z.string().max(4), z.string().max(12)).optional(),
       }),
     )
     .max(6000),
@@ -30,7 +30,7 @@ export type TradesheetTab = z.infer<typeof TradesheetTabSchema>;
 export const TradesheetImportRequestSchema = z.object({
   fileName: z.string().min(1).max(300),
   /** The month the file covers, "2026-10". */
-  sheetMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use the form 2026-10'),
+  sheetMonth: z.string().max(7).regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use the form 2026-10'),
   source: z.enum(['TRADESHEET', 'BACKFILL']).default('TRADESHEET'),
   // The July copy has 25 tabs, most of them scratch tabs sent empty so the preview can name them as skipped.
   tabs: z.array(TradesheetTabSchema).min(1).max(60),

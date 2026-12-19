@@ -782,13 +782,13 @@ var HistoricSpotSchema = import_zod.z.object({
 });
 var CreateSpotPriceDtoSchema = import_zod.z.object({
   title: import_zod.z.string().min(1, "Title is required").max(200, "Title must be less than 200 characters"),
-  description: import_zod.z.string().optional().default("")
+  description: import_zod.z.string().max(500).optional().default("")
 });
 var SpotPriceArraySchema = import_zod.z.array(SpotPriceSchema);
 var SpotPriceMapSchema = import_zod.z.record(MetalTypeEnum, SpotPriceSchema);
 var TaskQueryParamsSchema = import_zod.z.object({
   status: TaskStatusSchema.optional(),
-  search: import_zod.z.string().optional()
+  search: import_zod.z.string().max(200).optional()
 });
 
 // src/product.schema.ts
@@ -842,8 +842,8 @@ var RawProductSchema = import_zod2.z.object({
   updatedAt: isoDateString
 });
 var CreateProductDtoSchema = import_zod2.z.object({
-  sku: import_zod2.z.string(),
-  name: import_zod2.z.string(),
+  sku: import_zod2.z.string().max(64),
+  name: import_zod2.z.string().max(200),
   metalType: MetalTypeEnum,
   weight: import_zod2.z.number(),
   spreadBuy: import_zod2.z.number(),
@@ -851,7 +851,7 @@ var CreateProductDtoSchema = import_zod2.z.object({
   vatRate: import_zod2.z.number(),
   stock: import_zod2.z.number(),
   category: ProductCategoryEnum.nullable().optional(),
-  description: import_zod2.z.string().optional()
+  description: import_zod2.z.string().max(2e3).optional()
 });
 var UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true, updatedAt: true }).partial().extend({
   // still allow explicit optional overrides for calculated/update-only fields
@@ -1844,8 +1844,8 @@ var BranchSchema = import_zod9.z.object({
   createdAt: import_zod9.z.iso.datetime()
 });
 var CreateBranchRequestSchema = import_zod9.z.object({
-  name: import_zod9.z.string().min(1, "Name is required"),
-  address: import_zod9.z.string().optional(),
+  name: import_zod9.z.string().max(200).min(1, "Name is required"),
+  address: import_zod9.z.string().max(500).optional(),
   phone: import_zod9.z.string().trim().max(40).optional(),
   openingHours: import_zod9.z.string().trim().max(500).optional(),
   email: import_zod9.z.string().trim().max(120).optional(),
@@ -1855,7 +1855,7 @@ var CreateBranchRequestSchema = import_zod9.z.object({
 });
 var clearableText = (max) => import_zod9.z.string().trim().max(max).nullable().transform((v) => v === "" ? null : v);
 var UpdateBranchRequestSchema = import_zod9.z.object({
-  name: import_zod9.z.string().trim().min(1, "Name is required").optional(),
+  name: import_zod9.z.string().max(200).trim().min(1, "Name is required").optional(),
   address: clearableText(500).optional(),
   phone: clearableText(40).optional(),
   openingHours: clearableText(500).optional(),
@@ -1870,7 +1870,7 @@ var UI_SETTINGS_MAX_BYTES = 16e3;
 var ColorModeEnum = import_zod10.z.enum(["dark", "light"]);
 var UiSettingsSchema = import_zod10.z.object({
   mode: ColorModeEnum,
-  look: import_zod10.z.record(import_zod10.z.string(), import_zod10.z.unknown()).nullable()
+  look: import_zod10.z.record(import_zod10.z.string().max(64), import_zod10.z.unknown()).nullable()
 }).refine((v) => JSON.stringify(v).length <= UI_SETTINGS_MAX_BYTES, {
   message: "Those display settings are too large to save."
 });
@@ -1891,8 +1891,8 @@ var SessionUserSchema = import_zod10.z.object({
   viewAs: import_zod10.z.string().nullable().default(null)
 });
 var LoginRequestSchema = import_zod10.z.object({
-  email: import_zod10.z.string().email(),
-  password: import_zod10.z.string().min(1)
+  email: import_zod10.z.string().max(254).email(),
+  password: import_zod10.z.string().max(128).min(1)
 });
 var LoginResponseSchema = import_zod10.z.object({
   accessToken: import_zod10.z.string(),
@@ -1900,13 +1900,13 @@ var LoginResponseSchema = import_zod10.z.object({
   user: SessionUserSchema
 });
 var RefreshRequestSchema = import_zod10.z.object({
-  refreshToken: import_zod10.z.string().min(1)
+  refreshToken: import_zod10.z.string().max(4096).min(1)
 });
 var CreateUserRequestSchema = import_zod10.z.object({
-  email: import_zod10.z.string().email(),
-  password: import_zod10.z.string().min(10, "Password must be at least 10 characters"),
-  firstName: import_zod10.z.string().min(1, "First name is required"),
-  lastName: import_zod10.z.string().min(1, "Last name is required"),
+  email: import_zod10.z.string().max(254).email(),
+  password: import_zod10.z.string().max(128).min(10, "Password must be at least 10 characters"),
+  firstName: import_zod10.z.string().max(200).min(1, "First name is required"),
+  lastName: import_zod10.z.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
   admin: import_zod10.z.boolean().default(false),
   branchId: import_zod10.z.number().int().positive().nullable().default(null)
@@ -2047,17 +2047,17 @@ var DbRowsResponseSchema = import_zod11.z.object({
   page: import_zod11.z.number(),
   pageSize: import_zod11.z.number()
 });
-var DbValueSchema = import_zod11.z.union([import_zod11.z.string(), import_zod11.z.number(), import_zod11.z.boolean(), import_zod11.z.null(), import_zod11.z.record(import_zod11.z.string(), import_zod11.z.unknown()), import_zod11.z.array(import_zod11.z.unknown())]);
+var DbValueSchema = import_zod11.z.union([import_zod11.z.string().max(2e5), import_zod11.z.number(), import_zod11.z.boolean(), import_zod11.z.null(), import_zod11.z.record(import_zod11.z.string().max(128), import_zod11.z.unknown()), import_zod11.z.array(import_zod11.z.unknown())]);
 var DbInsertRequestSchema = import_zod11.z.object({
-  values: import_zod11.z.record(import_zod11.z.string(), DbValueSchema)
+  values: import_zod11.z.record(import_zod11.z.string().max(128), DbValueSchema)
 });
 var DbUpdateRequestSchema = import_zod11.z.object({
   /** The row's primary-key column(s) and current value(s). */
-  key: import_zod11.z.record(import_zod11.z.string(), import_zod11.z.union([import_zod11.z.string(), import_zod11.z.number()])),
-  values: import_zod11.z.record(import_zod11.z.string(), DbValueSchema)
+  key: import_zod11.z.record(import_zod11.z.string().max(128), import_zod11.z.union([import_zod11.z.string().max(128), import_zod11.z.number()])),
+  values: import_zod11.z.record(import_zod11.z.string().max(128), DbValueSchema)
 });
 var DbDeleteRequestSchema = import_zod11.z.object({
-  key: import_zod11.z.record(import_zod11.z.string(), import_zod11.z.union([import_zod11.z.string(), import_zod11.z.number()]))
+  key: import_zod11.z.record(import_zod11.z.string().max(128), import_zod11.z.union([import_zod11.z.string().max(128), import_zod11.z.number()]))
 });
 var DbRowResponseSchema = import_zod11.z.object({
   row: import_zod11.z.record(import_zod11.z.string(), import_zod11.z.unknown())
@@ -2069,7 +2069,7 @@ var limitQuery = (defaultValue, max) => import_zod12.z.object({ limit: boundedIn
 var AdminLogsQuerySchema = import_zod12.z.object({
   limit: boundedInt(200, 1e3),
   level: LogLevelEnum.default("info"),
-  q: import_zod12.z.string().optional()
+  q: import_zod12.z.string().max(200).optional()
 });
 var AuditQuerySchema = limitQuery(100, 500);
 var ErrorLogQuerySchema = limitQuery(100, 500);
@@ -2077,9 +2077,9 @@ var FetchLogQuerySchema = limitQuery(20, 100);
 var DbRowsQuerySchema = import_zod12.z.object({
   page: boundedInt(1, 1e6),
   pageSize: boundedInt(50, 200),
-  sort: import_zod12.z.string().optional(),
+  sort: import_zod12.z.string().max(64).optional(),
   dir: import_zod12.z.enum(["asc", "desc"]).default("desc"),
-  q: import_zod12.z.string().optional()
+  q: import_zod12.z.string().max(200).optional()
 });
 var BackfillHistoryQuerySchema = import_zod12.z.object({
   years: boundedInt(5, 10)
@@ -2204,7 +2204,7 @@ var KbJurisdictionEnum = import_zod16.z.enum(["all", "IE", "UK", "ES"]);
 var KbStatusEnum = import_zod16.z.enum(["draft", "approved", "retired"]);
 var KbVisibilityEnum = import_zod16.z.enum(["all", "ie_only"]);
 var SetKbVisibilityRequestSchema = import_zod16.z.object({ visibility: KbVisibilityEnum });
-var KbSlugSchema = import_zod16.z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase, hyphenated");
+var KbSlugSchema = import_zod16.z.string().max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase, hyphenated");
 var isoDay = import_zod16.z.iso.date();
 var KbFrontmatterSchema = import_zod16.z.object({
   slug: KbSlugSchema,
@@ -3565,10 +3565,10 @@ var RoadmapDocumentSchema = import_zod18.z.object({
 var TaskText = import_zod18.z.string().trim().min(1, "Task text is required").max(500).refine((t) => !/[\r\n]/.test(t), "Task text must be one line");
 var Line = import_zod18.z.number().int().nonnegative();
 var RoadmapEditSchema = import_zod18.z.discriminatedUnion("type", [
-  import_zod18.z.object({ type: import_zod18.z.literal("toggle"), line: Line, text: import_zod18.z.string(), checked: import_zod18.z.boolean() }),
+  import_zod18.z.object({ type: import_zod18.z.literal("toggle"), line: Line, text: import_zod18.z.string().max(2e3), checked: import_zod18.z.boolean() }),
   import_zod18.z.object({ type: import_zod18.z.literal("add"), sectionLine: Line, parentLine: Line.optional(), text: TaskText }),
-  import_zod18.z.object({ type: import_zod18.z.literal("delete"), line: Line, text: import_zod18.z.string() }),
-  import_zod18.z.object({ type: import_zod18.z.literal("edit"), line: Line, text: import_zod18.z.string(), newText: TaskText })
+  import_zod18.z.object({ type: import_zod18.z.literal("delete"), line: Line, text: import_zod18.z.string().max(2e3) }),
+  import_zod18.z.object({ type: import_zod18.z.literal("edit"), line: Line, text: import_zod18.z.string().max(2e3), newText: TaskText })
 ]);
 var RoadmapEditRequestSchema = import_zod18.z.object({
   /** The document version the edit was made against. */
@@ -6135,14 +6135,14 @@ var TradesheetTabSchema = import_zod26.z.object({
       row: import_zod26.z.number().int().min(1),
       cells: import_zod26.z.array(CellValueSchema).max(80),
       /** Background colour (ARGB) by column index, only for cells whose colour means something. */
-      fills: import_zod26.z.record(import_zod26.z.string(), import_zod26.z.string().max(12)).optional()
+      fills: import_zod26.z.record(import_zod26.z.string().max(4), import_zod26.z.string().max(12)).optional()
     })
   ).max(6e3)
 });
 var TradesheetImportRequestSchema = import_zod26.z.object({
   fileName: import_zod26.z.string().min(1).max(300),
   /** The month the file covers, "2026-10". */
-  sheetMonth: import_zod26.z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form 2026-10"),
+  sheetMonth: import_zod26.z.string().max(7).regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form 2026-10"),
   source: import_zod26.z.enum(["TRADESHEET", "BACKFILL"]).default("TRADESHEET"),
   // The July copy has 25 tabs, most of them scratch tabs sent empty so the preview can name them as skipped.
   tabs: import_zod26.z.array(TradesheetTabSchema).min(1).max(60)
@@ -8301,7 +8301,7 @@ var WorkbookChunkRequestSchema = import_zod28.z.object({
   schemaVersion: import_zod28.z.literal(IMPORT_SCHEMA_VERSION),
   table: import_zod28.z.enum(WORKBOOK_LOAD_ORDER),
   /** Rows exactly as the reader produces them (customers and vendors also carry `name`). Validated per table on the server. */
-  rows: import_zod28.z.array(import_zod28.z.record(import_zod28.z.string(), import_zod28.z.unknown())).max(WORKBOOK_CHUNK_MAX_ROWS),
+  rows: import_zod28.z.array(import_zod28.z.record(import_zod28.z.string().max(200), import_zod28.z.unknown())).max(WORKBOOK_CHUNK_MAX_ROWS),
   /** True on the last chunk of this table: rows of the table not seen in this batch are then flagged missing. */
   lastOfTable: import_zod28.z.boolean().default(false),
   /** True on the very last request: the batch is marked complete. */
@@ -8326,7 +8326,7 @@ var WorkbookChunkResultSchema = import_zod28.z.object({
 var BcAwaitingRequestSchema = import_zod28.z.object({
   fileName: import_zod28.z.string().min(1).max(200),
   schemaVersion: import_zod28.z.literal(IMPORT_SCHEMA_VERSION),
-  rows: import_zod28.z.array(import_zod28.z.record(import_zod28.z.string(), import_zod28.z.unknown())).min(1).max(WORKBOOK_CHUNK_MAX_ROWS)
+  rows: import_zod28.z.array(import_zod28.z.record(import_zod28.z.string().max(200), import_zod28.z.unknown())).min(1).max(WORKBOOK_CHUNK_MAX_ROWS)
 });
 var BcAwaitingResultSchema = import_zod28.z.object({
   batchId: import_zod28.z.number().int(),
@@ -9284,20 +9284,20 @@ var LinkLiveStockBranchRequestSchema = import_zod32.z.object({
 var BaselineBarRowSchema = import_zod32.z.object({
   metal: LiveMetalSchema,
   row: import_zod32.z.number().int(),
-  branch: import_zod32.z.string(),
-  weight: import_zod32.z.string(),
-  refinery: import_zod32.z.string().nullable(),
-  serial: import_zod32.z.string().nullable(),
+  branch: import_zod32.z.string().max(64),
+  weight: import_zod32.z.string().max(64),
+  refinery: import_zod32.z.string().max(200).nullable(),
+  serial: import_zod32.z.string().max(200).nullable(),
   grams: import_zod32.z.number().nullable(),
-  details: import_zod32.z.string().nullable(),
+  details: import_zod32.z.string().max(1e3).nullable(),
   sold: import_zod32.z.boolean()
 });
 var BaselineCoinRowSchema = import_zod32.z.object({
   metal: LiveMetalSchema,
   row: import_zod32.z.number().int(),
-  item: import_zod32.z.string(),
-  counts: import_zod32.z.record(import_zod32.z.string(), import_zod32.z.number().nullable()),
-  details: import_zod32.z.record(import_zod32.z.string(), import_zod32.z.string().nullable())
+  item: import_zod32.z.string().max(200),
+  counts: import_zod32.z.record(import_zod32.z.string().max(64), import_zod32.z.number().nullable()),
+  details: import_zod32.z.record(import_zod32.z.string().max(64), import_zod32.z.string().max(1e3).nullable())
 });
 var LiveBaselineRequestSchema = import_zod32.z.object({
   bars: import_zod32.z.array(BaselineBarRowSchema).max(5e3),
@@ -9532,9 +9532,9 @@ function bcItemNoFromSku(sku) {
 // src/bc-history.ts
 var import_zod34 = require("zod");
 var BC_HISTORY_KINDS = ["shipments", "shipment_lines", "receipts", "ledger"];
-var isoDate = import_zod34.z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var isoDate = import_zod34.z.string().max(10).regex(/^\d{4}-\d{2}-\d{2}$/);
 var text3 = (max) => import_zod34.z.string().max(max).nullable();
-var customerCode = import_zod34.z.string().regex(/^C\d{6}$/).nullable();
+var customerCode = import_zod34.z.string().max(7).regex(/^C\d{6}$/).nullable();
 var BcShipmentRowSchema = import_zod34.z.strictObject({
   no: import_zod34.z.string().min(1).max(40),
   customerNo: text3(40),
@@ -10024,7 +10024,7 @@ var PermissionOverrideSchema = import_zod37.z.object({
   key: PermissionKeySchema,
   granted: import_zod37.z.boolean(),
   /** ISO date-time; null means no end date. */
-  expiresAt: import_zod37.z.string().datetime().nullable()
+  expiresAt: import_zod37.z.string().max(64).datetime().nullable()
 });
 var AdminUserSchema = import_zod37.z.object({
   id: import_zod37.z.string(),
@@ -10067,9 +10067,9 @@ var UpdatePermissionMatrixRequestSchema = import_zod37.z.object({
   reason: Reason2
 });
 var InviteUserRequestSchema = import_zod37.z.object({
-  email: import_zod37.z.string().trim().toLowerCase().email(),
-  firstName: import_zod37.z.string().min(1, "First name is required"),
-  lastName: import_zod37.z.string().min(1, "Last name is required"),
+  email: import_zod37.z.string().max(254).trim().toLowerCase().email(),
+  firstName: import_zod37.z.string().max(200).min(1, "First name is required"),
+  lastName: import_zod37.z.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
   admin: import_zod37.z.boolean().default(false),
   branchId: import_zod37.z.number().int().positive().nullable().default(null)
@@ -10167,7 +10167,7 @@ var ActivityEventSchema = import_zod38.z.object({
   action: import_zod38.z.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
   detail: import_zod38.z.string().trim().max(120).optional(),
   /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
-  at: import_zod38.z.string().datetime().optional()
+  at: import_zod38.z.string().max(64).datetime().optional()
 });
 var ActivityBatchSchema = import_zod38.z.object({
   events: import_zod38.z.array(ActivityEventSchema).max(50).default([]),
