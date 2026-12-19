@@ -118,7 +118,10 @@ export async function runCases(input: RunnerInput): Promise<RunnerOutput> {
                 });
             } catch (error) {
                 // The budget refusing a call is a stop, not a failure of this case.
-                if (error instanceof BudgetStopError || input.budget.stopped)
+                if (
+                    error instanceof BudgetStopError ||
+                    input.budget.refusedCall
+                )
                     break;
                 const kind = infrastructureKind(error);
                 const message = scrubText(
@@ -153,7 +156,7 @@ export async function runCases(input: RunnerInput): Promise<RunnerOutput> {
                 passRate: null,
                 incomplete: true,
                 actual: [
-                    'not run: the evaluation budget would have been exceeded',
+                    `not run: ${input.budget.stopReason ?? 'the evaluation budget was reached'}`,
                 ],
                 runs: [],
             });

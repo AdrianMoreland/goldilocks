@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import type { AskResponse } from '@goldilocks/shared-types';
 import { LlmError } from '../../../infrastructure/llm/llm.port';
-import { usdToMicros } from '../cost.calculator';
+import { costMicros, usdToMicros } from '../cost.calculator';
 import { buildEvalAssistant, EVAL_ACTOR } from './eval-assistant';
 import {
     Budget,
@@ -16,6 +16,9 @@ import {
     compareRuns,
     fingerprint,
     infrastructureKind,
+    MAX_BUDGET_USD,
+    parseBudgetUsd,
+    worstCaseCallMicros,
     renderMarkdown,
     scrubText,
     suiteFor,
@@ -650,7 +653,7 @@ describe('review fixes', () => {
     });
 
     it('prices the budget with the same override the assistant uses', async () => {
-        const b = new Budget(usdToMicros(5));
+        const b = new Budget(usdToMicros(0.5));
         const free = { input: 0, cachedInput: 0, output: 0 };
         await withBudget(new ScriptedLlm([{ text: 'ok' }]), b, free).generate({
             system: 's',
@@ -729,5 +732,330 @@ describe('tone-out-of-stock-order: ordering language, not one literal word', () 
                 around('It is not in stock and not available to buy.'),
             ).join(' '),
         ).toMatch(/must not match/);
+    });
+});
+
+describe('budget correction: ceiling, worst-case bound, over budget, unknown usage', () => {
+    const big = (chars: number, maxOutputTokens = 4000) => ({
+        system: 'x'.repeat(chars),
+        user: 'q',
+        maxOutputTokens,
+    });
+    const asked = (llm: ReturnType<typeof withBudget>, chars = 100_000) =>
+        llm.generate(big(chars));
+
+    describe('the $0.50 ceiling', () => {
+        it('accepts a lower budget and the ceiling itself, and refuses anything above', () => {
+            expect(MAX_BUDGET_USD).toBe(0.5);
+            expect(parseBudgetUsd(0.5)).toBe(0.5);
+            expect(parseBudgetUsd(0.2)).toBe(0.2);
+            for (const value of [0.51, 1, 5])
+                expect(() => parseBudgetUsd(value)).toThrow(
+                    /cannot be above the agreed \$0\.50 ceiling/,
+                );
+            for (const value of [0, -1, Number.NaN])
+                expect(() => parseBudgetUsd(value)).toThrow(/above 0/);
+        });
+
+        it('cannot be built with a limit above the ceiling, whatever calls it', () => {
+            expect(() => new Budget(usdToMicros(5))).toThrow(/at most \$0\.50/);
+            expect(() => new Budget(usdToMicros(0.51))).toThrow();
+        });
+
+        it('keeps the workflow input from raising it: the description says so and the default is the ceiling', () => {
+            const workflow = readFileSync(
+                join(
+                    __dirname,
+                    '../../../../../../.github/workflows/ai-eval.yml',
+                ),
+                'utf8',
+            );
+            expect(workflow).toMatch(
+                /budget_usd:[\s\S]*?at most 0\.50[\s\S]*?default: "0\.50"/,
+            );
+        });
+    });
+
+    describe('worst-case bound per call', () => {
+        it('is the request at 1 token per 2 characters, all at the cache-write rate, plus the full output cap', () => {
+            const request = big(100_000);
+            const chars = 100_000 + 1 + 2 + 2; // system + user + "[]" tools + "[]" turns
+            const expected = costMicros('claude-haiku-5-5', {
+                inputTokens: Math.ceil(chars / 2),
+                cachedInputTokens: 0,
+                cacheWriteInputTokens: Math.ceil(chars / 2),
+                outputTokens: 4000,
+            });
+            expect(worstCaseCallMicros('claude-haiku-5-5', request)).toBe(
+                expected,
+            );
+            // Haiku with the real corpus size (about 93k characters) stays near a cent, so the $0.01 floor covers it.
+            expect(
+                worstCaseCallMicros('claude-haiku-5-5', big(93_000)),
+            ).toBeLessThan(10_000);
+        });
+
+        it('applies long-context pricing when the input bound passes the threshold', () => {
+            const short = worstCaseCallMicros('claude-haiku-5-5', big(150_000));
+            const long = worstCaseCallMicros('claude-haiku-5-5', big(250_000));
+            // 250k characters is over 100k tokens (the long-context tier); 150k is under it.
+            expect(long).toBeGreaterThan(short * 5);
+        });
+
+        it('counts tool definitions and earlier turns, not just the prompt', () => {
+            const plain = worstCaseCallMicros('claude-haiku-5-5', big(1000));
+            const withTurns = worstCaseCallMicros('claude-haiku-5-5', {
+                ...big(1000),
+                turns: [
+                    {
+                        role: 'tool',
+                        toolCallId: 't',
+                        content: 'y'.repeat(200_000),
+                    },
+                ],
+            });
+            expect(withTurns).toBeGreaterThan(plain);
+        });
+
+        it('a call that could exceed the limit is refused before it is made (an expensive model)', async () => {
+            // Opus: 50k tokens x $5 + 4000 x $20 per million is about $0.33 worst case.
+            const llm = new ScriptedLlm(
+                [{ text: 'ok', inputTokens: 60_000 }],
+                'claude-opus-5-5',
+            );
+            const tight = new Budget(usdToMicros(0.2));
+            await expect(asked(withBudget(llm, tight))).rejects.toBeInstanceOf(
+                BudgetStopError,
+            );
+            expect(llm.calls).toBe(0);
+            expect(tight.refusedCall).toBe(true);
+        });
+
+        it('lets an expensive model make one call that fits and then stops, never passing $0.50', async () => {
+            const llm = new ScriptedLlm(
+                [{ text: 'ok', inputTokens: 60_000 }],
+                'claude-opus-5-5',
+            );
+            const b = new Budget(usdToMicros(0.5));
+            const guarded = withBudget(llm, b);
+            await asked(guarded);
+            expect(b.spentMicros).toBeGreaterThan(usdToMicros(0.2));
+            await expect(asked(guarded)).rejects.toBeInstanceOf(
+                BudgetStopError,
+            );
+            expect(llm.calls).toBe(1);
+            expect(b.spentMicros).toBeLessThanOrEqual(usdToMicros(0.5));
+            expect(b.overBudget).toBe(false);
+        });
+    });
+
+    describe('unknown model pricing fails closed', () => {
+        it('refuses every call for a model with no known price, before any call', async () => {
+            const llm = new ScriptedLlm([{ text: 'ok' }], 'mystery-model-9');
+            const b = new Budget(usdToMicros(0.5));
+            await expect(asked(withBudget(llm, b))).rejects.toThrow(
+                /No price is known for model "mystery-model-9"/,
+            );
+            expect(llm.calls).toBe(0);
+            expect(b.stopped).toBe(true);
+        });
+
+        it('is allowed when a price override is given', async () => {
+            const llm = new ScriptedLlm([{ text: 'ok' }], 'mystery-model-9');
+            const b = new Budget(usdToMicros(0.5));
+            await withBudget(llm, b, {
+                input: 1,
+                cachedInput: 0.1,
+                output: 5,
+            }).generate(big(100));
+            expect(llm.calls).toBe(1);
+        });
+
+        it('a reply from an unpriced model stops the run (it was costed at the dearest rate, but cannot be trusted)', async () => {
+            const odd = {
+                model: 'claude-haiku-5-5',
+                generate: async () => ({
+                    text: 'ok',
+                    model: 'mystery-model-9',
+                    usage: {
+                        inputTokens: 10,
+                        cachedInputTokens: 0,
+                        outputTokens: 1,
+                    },
+                    truncated: false,
+                }),
+                // eslint-disable-next-line require-yield
+                stream: async function* () {
+                    throw new Error('not used');
+                },
+            };
+            const b = new Budget(usdToMicros(0.5));
+            await withBudget(odd, b).generate(big(100));
+            expect(b.usageUnknown).toBe(true);
+            expect(b.stopped).toBe(true);
+        });
+    });
+
+    describe('over budget after a call', () => {
+        it('stops at once, records the amount, and is reported as OVER BUDGET', async () => {
+            const b = new Budget(usdToMicros(0.05));
+            const cases = [
+                byId('vat-platinum'),
+                byId('cash-over-10k'),
+                byId('quote-validity'),
+            ];
+            const out = await runCases({
+                cases,
+                runs: 1,
+                budget: b,
+                hasReplyStyle: false,
+                keepExcerpts: false,
+                // The first call turns out far dearer than any estimate: $0.06 against a $0.05 limit.
+                ask: async () => {
+                    b.record(usdToMicros(0.06));
+                    return reply();
+                },
+            });
+            expect(b.overBudget).toBe(true);
+            expect(b.overByMicros).toBe(usdToMicros(0.01));
+            expect(out.results.map((r) => r.verdict)).toEqual([
+                'PASS',
+                'SKIPPED',
+                'SKIPPED',
+            ]);
+            expect(out.results[1].actual.join(' ')).toMatch(/OVER BUDGET/);
+            const report = buildReport(
+                meta(),
+                out.results,
+                cases,
+                b,
+                out.tokens,
+                null,
+            );
+            expect(report.cost.budget).toMatchObject({
+                overBudget: true,
+                overByUsd: 0.01,
+                stopped: true,
+            });
+            expect(renderMarkdown(report, null)).toMatch(
+                /\*\*OVER BUDGET\.\*\*/,
+            );
+        });
+    });
+
+    describe('usage that cannot be established', () => {
+        const stopped = async (llm: ScriptedLlm) => {
+            const b = new Budget(usdToMicros(0.5));
+            const guarded = withBudget(llm, b);
+            await guarded.generate(big(100)).catch(() => undefined);
+            return { b, guarded, llm };
+        };
+
+        it('stops the run when a call fails without reporting usage (it may have been billed)', async () => {
+            const { b, guarded, llm } = await stopped(
+                new ScriptedLlm([{ fail: 'unavailable' }, { text: 'ok' }]),
+            );
+            expect(b.usageUnknown).toBe(true);
+            expect(b.stopReason).toMatch(/Usage unknown/);
+            await expect(guarded.generate(big(100))).rejects.toBeInstanceOf(
+                BudgetStopError,
+            );
+            expect(llm.calls).toBe(1);
+        });
+
+        it('does not treat a rate limit or a setup error as possible spend', async () => {
+            const { b } = await stopped(
+                new ScriptedLlm([{ fail: 'rate_limited' }]),
+            );
+            expect(b.usageUnknown).toBe(false);
+            expect(b.stopped).toBe(false);
+        });
+
+        it('counts a failed call that reports its usage, and does not call it unknown', async () => {
+            const failing = {
+                model: 'claude-haiku-5-5',
+                generate: async () => {
+                    throw new LlmError('unavailable', 'cut off', {
+                        usage: {
+                            inputTokens: 1000,
+                            cachedInputTokens: 0,
+                            outputTokens: 20,
+                        },
+                        model: 'claude-haiku-5-5',
+                    });
+                },
+                stream: async function* () {
+                    yield* [];
+                },
+            };
+            const b = new Budget(usdToMicros(0.5));
+            await withBudget(failing, b)
+                .generate(big(100))
+                .catch(() => undefined);
+            expect(b.spentMicros).toBeGreaterThan(0);
+            expect(b.usageUnknown).toBe(false);
+        });
+
+        it('stops on an unexpected error from the provider call (network, SDK)', async () => {
+            const broken = {
+                model: 'claude-haiku-5-5',
+                generate: async () => {
+                    throw new Error('socket hang up');
+                },
+                stream: async function* () {
+                    yield* [];
+                },
+            };
+            const b = new Budget(usdToMicros(0.5));
+            await withBudget(broken, b)
+                .generate(big(100))
+                .catch(() => undefined);
+            expect(b.usageUnknown).toBe(true);
+        });
+
+        it('stops when a stream is abandoned before it reports usage', async () => {
+            const b = new Budget(usdToMicros(0.5));
+            const guarded = withBudget(new ScriptedLlm([{ text: 'ok' }]), b);
+            for await (const event of guarded.stream(big(100))) {
+                if (event.type === 'delta') break;
+            }
+            expect(b.usageUnknown).toBe(true);
+        });
+
+        it('records the case as ERROR, skips the rest with the reason, and reports usage unknown', async () => {
+            const b = new Budget(usdToMicros(0.5));
+            const cases = [byId('vat-platinum'), byId('cash-over-10k')];
+            const out = await runCases({
+                cases,
+                runs: 1,
+                budget: b,
+                hasReplyStyle: false,
+                keepExcerpts: false,
+                ask: async () => {
+                    // What the guarded model client does when a call fails without usage.
+                    b.markUnknown(
+                        'a provider call failed without reporting usage',
+                    );
+                    throw new LlmError('unavailable', 'upstream cut off');
+                },
+            });
+            expect(out.results.map((r) => r.verdict)).toEqual([
+                'ERROR',
+                'SKIPPED',
+            ]);
+            expect(out.results[1].actual.join(' ')).toMatch(/Usage unknown/);
+            const report = buildReport(
+                meta(),
+                out.results,
+                cases,
+                b,
+                out.tokens,
+                null,
+            );
+            expect(report.cost.budget.usageUnknown).toBe(true);
+            expect(renderMarkdown(report, null)).toMatch(
+                /\*\*USAGE UNKNOWN\.\*\*/,
+            );
+        });
     });
 });

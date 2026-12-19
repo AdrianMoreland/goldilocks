@@ -7,7 +7,12 @@ import {
     type LlmResult,
     type LlmStreamEvent,
 } from '../../../infrastructure/llm/llm.port';
-import { costMicros, usdToMicros, type ModelPrice } from '../cost.calculator';
+import {
+    costMicros,
+    isKnownModel,
+    usdToMicros,
+    type ModelPrice,
+} from '../cost.calculator';
 import type { GoldenCase } from './golden-questions';
 
 /**
@@ -316,23 +321,52 @@ export function scrubText(text: string): string {
 // Budget
 // ---------------------------------------------------------------------------
 
+/** The agreed ceiling for any run (decision F-55). A run may use a lower budget, never a higher one: raising this is a code change that needs the owner's approval. */
+export const MAX_BUDGET_USD = 0.5;
+
+/** Validates a requested budget: above 0 and at most the ceiling. Used by the command, so the workflow input cannot raise it either. */
+export function parseBudgetUsd(value: number): number {
+    if (!Number.isFinite(value) || value <= 0)
+        throw new Error('The evaluation budget must be a number above 0.');
+    if (value > MAX_BUDGET_USD)
+        throw new Error(
+            `The evaluation budget cannot be above the agreed $${MAX_BUDGET_USD.toFixed(2)} ceiling (asked for $${value}). Use a lower value.`,
+        );
+    return value;
+}
+
+const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(4)}`;
+
 export class BudgetStopError extends Error {
-    constructor() {
-        super('The evaluation budget would be exceeded by another model call.');
+    constructor(
+        readonly reason = 'The evaluation budget would be exceeded by another model call.',
+    ) {
+        super(reason);
         this.name = 'BudgetStopError';
     }
 }
 
 /**
- * The per-run spend limit. A warning at 80%; a hard stop before a model call
- * that could take the total over the limit (the estimate is the dearest call
- * seen so far, never less than a floor). Calls already paid for are kept.
+ * The per-run spend limit (never above MAX_BUDGET_USD). A warning at 80%. A hard stop before any model call whose
+ * WORST-CASE cost (see worstCaseCallMicros) could take the total over the limit. After a call, the recorded usage is
+ * checked again: going over stops the run at once and is reported as OVER BUDGET. If a call may have been billed but its
+ * usage cannot be established, the budget is no longer reliable: the run stops and the usage is reported as unknown.
+ * Calls already paid for are kept.
  */
 export class Budget {
     spentMicros = 0;
     calls = 0;
     warned = false;
     stopped = false;
+    /** Why the run stopped (shown in the report). */
+    stopReason: string | null = null;
+    /** A model call was refused before it was made. */
+    refusedCall = false;
+    /** Recorded usage went above the limit. */
+    overBudget = false;
+    overByMicros = 0;
+    /** A call may have incurred charges that could not be measured. */
+    usageUnknown = false;
     private maxCallMicros = 0;
 
     constructor(
@@ -340,16 +374,34 @@ export class Budget {
         private readonly onWarn?: (spentMicros: number) => void,
         private readonly warnShare = 0.8,
         private readonly floorMicros = usdToMicros(0.01),
-    ) {}
+    ) {
+        if (!(limitMicros > 0) || limitMicros > usdToMicros(MAX_BUDGET_USD))
+            throw new Error(
+                `A budget must be above 0 and at most $${MAX_BUDGET_USD.toFixed(2)}.`,
+            );
+    }
 
+    /** The dearest call seen so far, never below a floor: the lower bound for what the next call may cost. */
     estimateMicros(): number {
         return Math.max(this.maxCallMicros, this.floorMicros);
     }
 
-    /** True (and the budget is marked stopped) when another call could exceed the limit. */
-    blocked(): boolean {
-        if (this.spentMicros + this.estimateMicros() > this.limitMicros)
-            this.stopped = true;
+    stopNow(reason: string): void {
+        this.stopped = true;
+        this.stopReason ??= reason;
+    }
+
+    /**
+     * True (and the run is marked stopped) when the next call could exceed the limit: the call's worst-case cost, or
+     * the observed estimate if that is higher, is added to what is already spent.
+     */
+    blocked(worstCaseMicros = 0): boolean {
+        if (this.stopped) return true;
+        const need = Math.max(worstCaseMicros, this.estimateMicros());
+        if (this.spentMicros + need > this.limitMicros)
+            this.stopNow(
+                `The ${dollars(this.limitMicros)} budget would be exceeded by the next model call (spent ${dollars(this.spentMicros)}, worst case for that call ${dollars(need)}).`,
+            );
         return this.stopped;
     }
 
@@ -364,13 +416,75 @@ export class Budget {
             this.warned = true;
             this.onWarn?.(this.spentMicros);
         }
+        if (this.spentMicros > this.limitMicros) {
+            this.overBudget = true;
+            this.overByMicros = this.spentMicros - this.limitMicros;
+            this.stopNow(
+                `OVER BUDGET: spent ${dollars(this.spentMicros)} against a ${dollars(this.limitMicros)} limit (over by ${dollars(this.overByMicros)}).`,
+            );
+        }
+    }
+
+    /** A call may have been billed but its usage is unknown: nothing after this can be trusted to stay inside the limit. */
+    markUnknown(reason: string): void {
+        this.usageUnknown = true;
+        this.stopNow(
+            `Usage unknown: ${reason}. The budget is no longer reliable, so the run stopped.`,
+        );
     }
 }
 
+/** Characters assumed per token when bounding a request's input. The measured figure for the SOP corpus is about 2.5; 2 leaves a margin. */
+const CHARS_PER_TOKEN_BOUND = 2;
+
 /**
- * Puts the budget in front of the real model client. The assistant code is
- * untouched: it simply finds its next model call refused once the limit is
- * near, and every billed call (even a failed one that reports usage) is counted.
+ * The most one model call could cost, worked out from the call itself and the price of the model:
+ *  - input: every character of the request (system prompt, question, tool definitions, earlier turns) at
+ *    1 token per 2 characters, all billed at the cache-write rate (the dearest input rate);
+ *  - output: the full output cap sent with the request (thinking counts inside it);
+ *  - long-context pricing: applied by costMicros when that input bound is over the model's threshold.
+ * An unknown model has no price: the caller refuses the call (see withBudget) instead of guessing.
+ */
+export function worstCaseCallMicros(
+    model: string,
+    request: LlmRequest,
+    priceOverride?: ModelPrice,
+): number {
+    const chars =
+        request.system.length +
+        request.user.length +
+        JSON.stringify(request.tools ?? []).length +
+        JSON.stringify(request.turns ?? []).length;
+    const inputTokens = Math.ceil(chars / CHARS_PER_TOKEN_BOUND);
+    return costMicros(
+        model,
+        {
+            inputTokens,
+            cachedInputTokens: 0,
+            cacheWriteInputTokens: inputTokens,
+            outputTokens: request.maxOutputTokens,
+        },
+        priceOverride,
+    );
+}
+
+/** Failures the provider reports before doing any billable work. Anything else without usage may have been charged. */
+const NO_CHARGE_KINDS = new Set([
+    'misconfigured',
+    'rate_limited',
+    'out_of_credit',
+]);
+
+function chargesUncertain(error: unknown): boolean {
+    if (error instanceof LlmError)
+        return !error.usage && !NO_CHARGE_KINDS.has(error.kind);
+    return true;
+}
+
+/**
+ * Puts the budget in front of the real model client. The assistant code is untouched: it simply finds a model call
+ * refused when its worst-case cost could take the run over the limit, or when the model has no known price (it fails
+ * closed rather than guessing). Every billed call is counted, and a call whose usage cannot be established stops the run.
  */
 export function withBudget(
     inner: LlmPort,
@@ -378,8 +492,41 @@ export function withBudget(
     /** The same price override the assistant uses (AI_PRICE_PER_MILLION), so the budget and the cost log agree. */
     priceOverride?: ModelPrice,
 ): LlmPort {
-    const charge = (model: string, usage: LlmResult['usage']) =>
+    const refuse = (reason: string): never => {
+        budget.refusedCall = true;
+        budget.stopNow(reason);
+        throw new BudgetStopError(reason);
+    };
+    /** Checks before a call; throws BudgetStopError when it must not be made. */
+    const beforeCall = (request: LlmRequest) => {
+        if (budget.stopped) refuse(budget.stopReason ?? 'The run has stopped.');
+        if (!priceOverride && !isKnownModel(inner.model))
+            refuse(
+                `No price is known for model "${inner.model}", so its cost cannot be bounded and the run is stopped before any call.`,
+            );
+        if (
+            budget.blocked(
+                worstCaseCallMicros(inner.model, request, priceOverride),
+            )
+        )
+            refuse(budget.stopReason ?? 'The budget would be exceeded.');
+    };
+    const charge = (model: string, usage: LlmResult['usage']) => {
         budget.record(costMicros(model, usage, priceOverride));
+        // A reply from a model with no known price was costed at the dearest known rate; no later call can be trusted.
+        if (!priceOverride && !isKnownModel(model))
+            budget.markUnknown(
+                `the provider answered with an unpriced model "${model}"`,
+            );
+    };
+    const failed = (error: unknown) => {
+        if (error instanceof LlmError && error.usage)
+            charge(error.model ?? inner.model, error.usage);
+        else if (chargesUncertain(error))
+            budget.markUnknown(
+                `a provider call failed without reporting usage (${error instanceof LlmError ? error.kind : 'unexpected error'}), so charges cannot be ruled out`,
+            );
+    };
     return {
         get model() {
             return inner.model;
@@ -388,29 +535,37 @@ export function withBudget(
             return inner.effort;
         },
         async generate(request: LlmRequest): Promise<LlmResult> {
-            if (budget.blocked()) throw new BudgetStopError();
+            beforeCall(request);
             try {
                 const result = await inner.generate(request);
                 charge(result.model, result.usage);
                 return result;
             } catch (error) {
-                if (error instanceof LlmError && error.usage)
-                    charge(error.model ?? inner.model, error.usage);
+                failed(error);
                 throw error;
             }
         },
         async *stream(request: LlmRequest): AsyncIterable<LlmStreamEvent> {
-            if (budget.blocked()) throw new BudgetStopError();
+            beforeCall(request);
+            let settled = false;
             try {
                 for await (const event of inner.stream(request)) {
-                    if (event.type === 'done')
+                    if (event.type === 'done') {
                         charge(event.result.model, event.result.usage);
+                        settled = true;
+                    }
                     yield event;
                 }
             } catch (error) {
-                if (error instanceof LlmError && error.usage)
-                    charge(error.model ?? inner.model, error.usage);
+                settled = true;
+                failed(error);
                 throw error;
+            } finally {
+                // The consumer walked away (or the stream ended) before usage was reported: it may have been billed.
+                if (!settled)
+                    budget.markUnknown(
+                        'a streamed provider call ended before it reported usage',
+                    );
             }
         },
     };
@@ -518,8 +673,15 @@ export interface Report {
         orchestration: { usd: number | null; note: string };
         budget: {
             limitUsd: number;
+            /** The most any run may use; limitUsd can be lower, never higher. */
+            ceilingUsd: number;
             warnedAtUsd: number | null;
             stopped: boolean;
+            stopReason: string | null;
+            overBudget: boolean;
+            overByUsd: number | null;
+            /** A call may have been billed without usage being established; the spend above is then a minimum. */
+            usageUnknown: boolean;
         };
     };
     results: CaseResult[];
@@ -593,11 +755,18 @@ export function buildReport(
             },
             budget: {
                 limitUsd: meta.budgetUsd,
+                ceilingUsd: MAX_BUDGET_USD,
                 warnedAtUsd:
                     warnedAtMicros === null
                         ? null
                         : round(warnedAtMicros / 1_000_000, 4),
                 stopped: budget.stopped,
+                stopReason: budget.stopReason,
+                overBudget: budget.overBudget,
+                overByUsd: budget.overBudget
+                    ? round(budget.overByMicros / 1_000_000, 4)
+                    : null,
+                usageUnknown: budget.usageUnknown,
             },
         },
         results,
@@ -694,6 +863,16 @@ export function renderMarkdown(
     const lines: string[] = [];
     lines.push(`# Assistant evaluation ${report.runId}`);
     lines.push('');
+    if (report.cost.budget.overBudget)
+        lines.push(
+            `> **OVER BUDGET.** Recorded usage was $${report.cost.evaluation.usd.toFixed(4)} against a $${report.cost.budget.limitUsd.toFixed(2)} limit (over by $${(report.cost.budget.overByUsd ?? 0).toFixed(4)}). The run stopped at once.`,
+            '',
+        );
+    if (report.cost.budget.usageUnknown)
+        lines.push(
+            `> **USAGE UNKNOWN.** A provider call may have been billed without its usage being reported, so the cost below is a minimum and the budget could not be relied on. ${report.cost.budget.stopReason ?? ''}`,
+            '',
+        );
     if (report.partial)
         lines.push(
             `> **PARTIAL RUN.** ${report.partialReason ?? 'Stopped early.'} Cases not run are listed as SKIPPED.`,
@@ -716,7 +895,7 @@ export function renderMarkdown(
         '',
         `- Evaluation (model calls): **$${report.cost.evaluation.usd.toFixed(4)}** over ${report.cost.evaluation.calls} call(s); ${report.cost.evaluation.inputTokens} input tokens (${report.cost.evaluation.cachedInputTokens} cached), ${report.cost.evaluation.outputTokens} output.`,
         `- Orchestration (work session): ${report.cost.orchestration.usd === null ? 'not reported' : `$${report.cost.orchestration.usd.toFixed(2)}`}. ${report.cost.orchestration.note}`,
-        `- Budget: limit $${report.cost.budget.limitUsd.toFixed(2)}${report.cost.budget.warnedAtUsd === null ? '' : `; warning at $${report.cost.budget.warnedAtUsd.toFixed(4)}`}${report.cost.budget.stopped ? '; **hard stop reached**' : ''}.`,
+        `- Budget: limit $${report.cost.budget.limitUsd.toFixed(2)}${report.cost.budget.warnedAtUsd === null ? '' : `; warning at $${report.cost.budget.warnedAtUsd.toFixed(4)}`}${report.cost.budget.stopped ? '; **hard stop reached**' : ''}${report.cost.budget.usageUnknown ? '; **usage unknown**' : ''}. Ceiling $${report.cost.budget.ceilingUsd.toFixed(2)}.`,
         `- Duration: ${(report.durationMs / 1000).toFixed(1)} s.`,
         '',
     );

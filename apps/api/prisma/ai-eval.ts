@@ -7,7 +7,7 @@ import { ConfigService } from '@nestjs/config';
 import { ReplyStyleSchema, type ReplyStyle } from '@goldilocks/shared-types';
 import type { LlmPort } from '../src/infrastructure/llm/llm.port';
 import { createLlmClient } from '../src/infrastructure/llm/llm.module';
-import { usdToMicros } from '../src/modules/ai/cost.calculator';
+import { isKnownModel, usdToMicros } from '../src/modules/ai/cost.calculator';
 import {
     buildEvalAssistant,
     EVAL_ACTOR,
@@ -17,6 +17,7 @@ import {
     buildReport,
     type ReplyStyleSource,
     casesHash,
+    parseBudgetUsd,
     suiteFor,
     withBudget,
     type CaseResult,
@@ -40,14 +41,16 @@ import { AiSettings } from '../src/modules/ai/ai.settings';
  *   pnpm --filter api ai:eval -- --dry-run          # cases and destination; no model call
  *
  * Options: --ids a,b,c (exactly these cases), --runs N (each case asked N times; every run counts, nothing is retried until it passes),
- * --budget USD (default 0.50: warns at 80%, stops before a call that could exceed it, keeps a partial report),
+ * --budget USD (default and ceiling 0.50: warns at 80%; stops before a call whose worst-case cost could exceed it; keeps
+ * a partial report; a higher value is refused),
  * --out DIR (reports; default the private repository's docs/agents/eval-runs), --no-excerpts (no reply text in
  * files or output), --stub-input-tokens N (token usage each stub call is charged, to exercise the budget),
  * --orchestration-usd N (what the work session cost, recorded apart from the model spend),
  * --reply-style-file FILE (JSON {guide, examples}: a private reply style from a local file, instead of the
  * synthetic fixture), --no-reply-style (the nine style cases become INVALID), --stub-model (a scripted stand-in that tests the harness itself; no provider call, labelled in the report).
  *
- * Exit code: 0 every case passed, 1 any FAIL, 2 anything else not passed (needs review, invalid, error, skipped).
+ * Exit code: 0 every case passed, 1 any FAIL, 2 anything else not passed (needs review, invalid, error, skipped),
+ * 3 the budget could not be kept or relied on (over budget, or a call's usage unknown).
  * Quota, answer cache and question log are switched off: a test run must not use anyone's allowance or write rows.
  * This is the in-process evaluation: it does not exercise login, permissions or quota (that needs a staging environment).
  */
@@ -114,7 +117,15 @@ async function main() {
     const runs = positiveNumber(args, '--runs', 1);
     if (!Number.isInteger(runs))
         fail('--runs needs a whole number of at least 1.');
-    const budgetUsd = positiveNumber(args, '--budget', DEFAULT_BUDGET_USD);
+    let budgetUsd = DEFAULT_BUDGET_USD;
+    try {
+        // Lower than the agreed $0.50 ceiling is fine; higher is refused, here and so in the workflow too.
+        budgetUsd = parseBudgetUsd(
+            positiveNumber(args, '--budget', DEFAULT_BUDGET_USD),
+        );
+    } catch (error) {
+        fail(error instanceof Error ? error.message : String(error));
+    }
     const suites = flag(args, '--suite')
         ?.split(',')
         .map((s) => s.trim());
@@ -202,6 +213,12 @@ async function main() {
         );
     }
 
+    const priceOverride = new AiSettings(config).priceOverride;
+    if (!priceOverride && !isKnownModel(llm.model))
+        fail(
+            `No price is known for model "${llm.model}", so the budget cannot be enforced. Nothing was called.`,
+        );
+
     let warnedAt: number | null = null;
     const budget = new Budget(usdToMicros(budgetUsd), (spent) => {
         warnedAt = spent;
@@ -210,7 +227,7 @@ async function main() {
         );
     });
     const { service } = buildEvalAssistant(
-        withBudget(llm, budget, new AiSettings(config).priceOverride),
+        withBudget(llm, budget, priceOverride),
         config,
         style,
     );
@@ -301,9 +318,7 @@ async function main() {
     const report = snapshot(
         outcome.results,
         outcome.stoppedByBudget,
-        outcome.stoppedByBudget
-            ? `The $${budgetUsd.toFixed(2)} budget would have been exceeded by the next model call.`
-            : null,
+        outcome.stoppedByBudget ? budget.stopReason : null,
     );
     const written = await writeReport(out, report, previous);
 
@@ -322,6 +337,16 @@ async function main() {
         );
     }
     console.log(`Report: ${written.markdown}`);
+    // 3: the budget could not be kept or relied on (over the limit, or usage unknown). It outranks the case results.
+    if (budget.overBudget || budget.usageUnknown) {
+        console.error(
+            budget.overBudget
+                ? 'OVER BUDGET: see the report.'
+                : 'USAGE UNKNOWN: a provider call may have been billed without usage; see the report.',
+        );
+        process.exitCode = 3;
+        return;
+    }
     process.exitCode =
         s.fail > 0
             ? 1

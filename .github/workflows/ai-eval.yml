@@ -15,7 +15,7 @@ on:
         description: Optional comma-separated suites (sops, pricing, safety, privacy, branches, email-draft, whatsapp-draft, draft-quality)
         default: ""
       budget_usd:
-        description: Spend limit for the run, in USD (warns at 80%, stops before exceeding it)
+        description: Spend limit for the run in USD, at most 0.50 (the ceiling; a higher value is refused). Warns at 80% and stops before a call that could exceed it.
         default: "0.50"
 
 permissions:
