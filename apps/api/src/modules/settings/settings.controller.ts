@@ -19,7 +19,10 @@ import type {
     SignedInSession,
     UserPreferences,
 } from '@goldilocks/shared-types';
-import { Roles } from '../../common/decorators/roles.decorator';
+import {
+    AnySignedInUser,
+    Roles,
+} from '../../common/decorators/roles.decorator';
 import {
     CompanyQuoteTemplateDto,
     MarkNotificationsReadDto,
@@ -41,6 +44,7 @@ export class SettingsController {
         private readonly notifications: NotificationsService,
     ) {}
 
+    @AnySignedInUser()
     @Get('settings/me')
     @ApiOperation({
         summary: 'My settings (defaults for anything never saved)',
@@ -49,6 +53,7 @@ export class SettingsController {
         return this.settings.preferences(req.user.id);
     }
 
+    @AnySignedInUser()
     @Put('settings/me')
     @ApiOperation({ summary: 'Save my settings' })
     savePreferences(
@@ -58,6 +63,7 @@ export class SettingsController {
         return this.settings.savePreferences(req.user.id, body);
     }
 
+    @AnySignedInUser()
     @Get('settings/quote-template')
     @ApiOperation({ summary: 'The company wording around quoted prices' })
     quoteTemplate(): Promise<CompanyQuoteTemplate> {
@@ -74,6 +80,7 @@ export class SettingsController {
         return this.settings.saveQuoteTemplate(body, req.user.email);
     }
 
+    @AnySignedInUser()
     @Get('settings/sessions')
     @ApiOperation({ summary: 'My signed-in devices' })
     listSessions(@Req() req: RequestWithUser): Promise<SignedInSession[]> {
@@ -83,6 +90,7 @@ export class SettingsController {
         );
     }
 
+    @AnySignedInUser()
     @Delete('settings/sessions/:id')
     @HttpCode(204)
     @ApiOperation({ summary: 'Sign out one of my devices' })
@@ -95,6 +103,7 @@ export class SettingsController {
         }
     }
 
+    @AnySignedInUser()
     @Post('settings/sessions/sign-out-others')
     @HttpCode(204)
     @ApiOperation({ summary: 'Sign out everywhere except this device' })
@@ -109,6 +118,7 @@ export class SettingsController {
         await this.sessions.signOutOthers(req.user.id, current);
     }
 
+    @AnySignedInUser()
     @Get('notifications')
     @ApiOperation({ summary: 'My latest notifications and the unread count' })
     listNotifications(
@@ -117,6 +127,7 @@ export class SettingsController {
         return this.notifications.list(req.user.id);
     }
 
+    @AnySignedInUser()
     @Post('notifications/read')
     @HttpCode(204)
     @ApiOperation({ summary: 'Mark my notifications read (all when no ids)' })

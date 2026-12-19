@@ -1,6 +1,8 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Roles } from '../decorators/roles.decorator';
+import { AnySignedInUser, Roles } from '../decorators/roles.decorator';
+import { Public } from '../decorators/public.decorator';
+import { RequiresPermission } from '../decorators/permission.decorator';
 import { RolesGuard } from './roles.guard';
 
 @Roles('admin')
@@ -19,7 +21,22 @@ class AdminOrManagerController {
 }
 
 class MixedController {
+    @AnySignedInUser()
     open() {
+        return [];
+    }
+
+    undeclared() {
+        return [];
+    }
+
+    @Public()
+    anyone() {
+        return [];
+    }
+
+    @RequiresPermission('page.stocktake')
+    byPermission() {
         return [];
     }
 
@@ -98,6 +115,33 @@ describe('RolesGuard', () => {
                 }),
             ),
         ).toThrow(ForbiddenException);
+    });
+
+    it('refuses a signed-in user on a route that declares nothing (deny by default)', () => {
+        expect(() =>
+            guard.canActivate(
+                contextFor(MixedController, 'undeclared', {
+                    admin: true,
+                    role: 'ADMIN',
+                }),
+            ),
+        ).toThrow(ForbiddenException);
+    });
+
+    it('lets public and permission-gated routes through to the other guards', () => {
+        expect(
+            guard.canActivate(contextFor(MixedController, 'anyone', undefined)),
+        ).toBe(true);
+        expect(
+            guard.canActivate(
+                contextFor(MixedController, 'byPermission', { admin: false }),
+            ),
+        ).toBe(true);
+    });
+
+    it('refuses to load a controller that names an unknown role', () => {
+        expect(() => Roles('sales')).toThrow(/unknown role 'sales'/);
+        expect(() => Roles('admin', 'Manager')).toThrow(/unknown role/);
     });
 
     it('refuses when there is no user on the request', () => {

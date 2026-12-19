@@ -18,7 +18,10 @@ import { AuthService } from './auth.service';
 import { RequestMetricsService } from '../request-metrics/request-metrics.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
+import {
+    AnySignedInUser,
+    Roles,
+} from '../../common/decorators/roles.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import {
     CreateUserRequestDto,
@@ -70,6 +73,7 @@ export class AuthController {
         return this.authService.refresh(body.refreshToken);
     }
 
+    @AnySignedInUser()
     @Get('me')
     @UseGuards(JwtAuthGuard)
     @ApiBearerAuth()
@@ -88,6 +92,7 @@ export class AuthController {
         };
     }
 
+    @AnySignedInUser()
     @Put('me/ui-settings')
     @HttpCode(204)
     @UseGuards(JwtAuthGuard)

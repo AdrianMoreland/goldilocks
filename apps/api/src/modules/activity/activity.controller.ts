@@ -20,7 +20,10 @@ import {
     type RequestWithUser,
 } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
-import { Roles } from '../../common/decorators/roles.decorator';
+import {
+    AnySignedInUser,
+    Roles,
+} from '../../common/decorators/roles.decorator';
 import { ActivityBatchDto, AnalyticsQueryDto } from '../../common/dto/dtos';
 import { ActivityService, type ActivityViewer } from './activity.service';
 
@@ -34,6 +37,7 @@ export const actorOf = (req: RequestWithUser) => req.realUser ?? req.user;
 export class ActivityController {
     constructor(private readonly activity: ActivityService) {}
 
+    @AnySignedInUser()
     @Post()
     @HttpCode(204)
     @ApiOperation({
