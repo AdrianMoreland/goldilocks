@@ -1,7 +1,11 @@
 {
   "name": "goldilocks",
   "compatibility_date": "2026-11-01",
+  // Redirects the old workers.dev staff links to app.merrion.gold (apps/web/worker/index.ts).
+  "main": "apps/web/worker/index.ts",
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": true,
     "directory": "apps/web/dist",
     "not_found_handling": "single-page-application"
   }
