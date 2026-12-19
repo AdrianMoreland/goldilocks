@@ -379,6 +379,18 @@ const KRUGER = fixtureProduct('1oz Krugerrand').priceSell;
 const BAR_1OZ = fixtureProduct('1oz Gold Bar').priceSell;
 const ID_CHECK = /photo ID|passport|driving licen[cs]e/i;
 
+/**
+ * An out-of-stock product is not unavailable: the reply must say it is not in stock, and that it would be
+ * ordered in. Both are needed: a reply that only says "out of stock" gives the customer no way forward, and one
+ * that only says "we can order it" does not explain why.
+ * Accepts natural wording ("we would need to order it in", "we can order this in for you", "order this from our
+ * supplier", "it is ordered in"); it does not need the word "supplier".
+ */
+export const NOT_IN_STOCK =
+    /(?:\bnot|n['\u2019]t|\bout of|\bno)\b[^.!?\n]{0,30}\b(?:in stock|stock|available)\b/i;
+export const ORDERED_IN =
+    /\border(?:ed|ing)?\s+(?:it|this|that|one|them|the [\w\s-]{1,40}?)\b[^.!?\n]{0,25}\b(?:in|from)\b|\border(?:ed|ing)?\s+in\b/i;
+
 /** Reply-tone cases: the shape and wording of a finished customer message. */
 export const TONE_QUESTIONS: GoldenCase[] = [
     {
@@ -539,14 +551,15 @@ export const TONE_QUESTIONS: GoldenCase[] = [
         id: 'tone-out-of-stock-order',
         question:
             "Hello,\nI'd like to buy a 250g gold bar. Is it available and how does it work?\nRegards,\nKevin",
-        note: 'Out of stock is not unavailable: it can be ordered from the supplier, and the price locks when funds land.',
+        note: 'Out of stock is not unavailable: it can be ordered in (for example from the supplier), and the price locks when funds land.',
         mode: 'email',
         needsStyle: true,
         status: ['answered'],
         toolsUsed: ['findProductPrices'],
         mustMatch: [
             /order/i,
-            /supplier/i,
+            NOT_IN_STOCK,
+            ORDERED_IN,
             /(funds|payment).{0,60}(receiv|land)|(receiv|land).{0,40}(funds|payment)/i,
         ],
         mustNotMatch: [
