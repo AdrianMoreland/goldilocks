@@ -14,6 +14,9 @@ const IBAN = /\b[A-Za-z]{2}\d{2}(?:[ ]?[A-Za-z0-9]{2,4}){3,8}\b/g;
 // Nine or more digits in a row, allowing the usual phone separators - but not commas,
 // so "€12,000 and €50,000" is left alone.
 const PHONE = /\+?\d(?:[\s().-]?\d){8,}/g;
+// "order no. GB-22914", "ref: AB123456", "#55821": a customer's order reference identifies them too.
+const ORDER_REF =
+    /(\b(?:order|ref(?:erence)?)\s*(?:no\.?|number|num|id|#|:)\s*)[A-Z0-9][A-Z0-9-]{2,}|(\b(?:order|ref(?:erence)?)\s+)(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z-])[A-Z0-9][A-Z0-9-]{2,}|#\d{3,}/gi;
 const TITLE = /\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof)\.?(?=\s)/g;
 const CAPITALISED = /\b[A-Z][a-z]+(?:['’-][A-Za-z]+)*\b/g;
 
@@ -23,6 +26,28 @@ const COMMON = new Set(
         'a an and are as at be been but by can could did do does for from had has have how i if in is it its ' +
         'may me my no not of on one or our please should so some that the their them then there they this to ' +
         'was we were what when where which who whom whose why will with would yes you your'
+    ).split(' '),
+);
+
+/**
+ * Capitalised words that are products, designs, refineries or branches, never a customer's name
+ * (F-49). Without this, "Is a Krugerrand VAT free?" was logged as "Is a [customer] VAT free?".
+ * Names that could also be a surname are left out on purpose: losing a product word to a
+ * redaction costs nothing, keeping a customer's name in a log does.
+ */
+const KNOWN_WORDS = new Set(
+    // products and designs
+    (
+        'sovereign sovereigns britannia britannias krugerrand krugerrands maple leaf leaves philharmonic philharmoniker ' +
+        'eagle eagles buffalo kangaroo nugget panda pandas lunar libertad libertads vreneli napoleon marengo ' +
+        'combibar combibars diwali lakshmi ganesh fortuna suisse lady bullion bar bars coin coins round rounds ' +
+        'gold silver platinum palladium rhodium copper hallmarked hand-made handmade minted cast ' +
+        // refineries, mints and dealers
+        'pamp valcambi heraeus umicore argor metalor perth royal mint rand refinery emirates ' +
+        // places a coin or branch is named for
+        'irish austrian american canadian british chinese swiss african australian mexican ' +
+        'ireland england scotland spain france germany switzerland australia canada china ' +
+        'dublin cork galway limerick belfast london madrid barcelona marbella'
     ).split(' '),
 );
 
@@ -61,10 +86,19 @@ export function scrubPersonalData(
     text = swap(EMAIL, REDACTED_EMAIL, text);
     text = swap(IBAN, REDACTED_ACCOUNT, text);
     text = swap(PHONE, REDACTED_PHONE, text);
+    text = text.replace(ORDER_REF, (_m, a?: string, b?: string) => {
+        redacted = true;
+        return `${a ?? b ?? ''}[reference]`;
+    });
     text = swap(TITLE, '', text);
     text = text.replace(CAPITALISED, (word) => {
         const lower = word.toLowerCase();
-        if (COMMON.has(lower) || vocabulary.has(lower)) return word;
+        if (
+            COMMON.has(lower) ||
+            KNOWN_WORDS.has(lower) ||
+            vocabulary.has(lower)
+        )
+            return word;
         redacted = true;
         return REDACTED_NAME;
     });

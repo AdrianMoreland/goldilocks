@@ -26,6 +26,7 @@ import { AiSettings } from './ai.settings';
 import { findUnverifiedAmounts, numbersIn } from './amount-check';
 import { AnswerCacheService } from './answer-cache.service';
 import { interpretAnswer } from './answer-interpreter';
+import { maskText } from './correspondence-mask';
 import { costMicros, usdToMicros } from './cost.calculator';
 import { interpretDraft } from './draft-interpreter';
 import { dublinDate, startOfDublinDay } from './dublin-day';
@@ -41,6 +42,10 @@ import { ToolRegistry } from './tools/tool.registry';
 
 const NO_PROCEDURES =
     'No procedures are approved yet, so there is nothing to answer from. Ask a manager.';
+/** Added after the text sent to the model when something in it was masked (F-49). */
+export const MASK_INSTRUCTION =
+    'Some customer details in the text above are replaced by tokens that look like ⟦abc:NAME:1⟧. Each token stands for the real detail. Copy a token exactly as written, character for character, wherever that detail belongs in your reply (for example greet the customer with the name token: "Dear ⟦abc:NAME:1⟧"). Never change, shorten, explain or leave out a token that belongs in the reply.';
+
 const NO_DRAFT =
     'The assistant could not draft a reply to that. Try again, or write the reply yourself.';
 
@@ -193,8 +198,15 @@ export class AskService {
                 : scrubbed.text;
             // Never cached: a draft (it is for one customer and carries live prices), and a question with anything
             // redacted ("Is [customer] VAT free?" could stand for two different products).
+            // Identifiers are masked with per-request placeholders before the provider call (F-49): a pasted
+            // customer message fully, a staff question lightly. Restored only by exact lookup on the final reply.
+            const mask = maskText(question, isDraft ? 'full' : 'light');
+            const modelQuestion =
+                mask.count > 0
+                    ? `${mask.masked}\n\n${MASK_INSTRUCTION}`
+                    : mask.masked;
             const cacheKey =
-                isDraft || scrubbed.redacted
+                isDraft || scrubbed.redacted || mask.count > 0
                     ? null
                     : normaliseQuestion(question);
 
@@ -330,7 +342,7 @@ export class AskService {
                 modelCalls += 1;
                 for await (const event of this.llm.stream({
                     system,
-                    user: question,
+                    user: modelQuestion,
                     maxOutputTokens,
                     tools: toolSpecs,
                     toolChoice: lastRound ? 'none' : 'auto',
@@ -341,7 +353,10 @@ export class AskService {
                         const visible = gate
                             ? gate.push(event.text)
                             : event.text;
-                        if (visible) yield { type: 'delta', text: visible };
+                        // With anything masked, streamed text would show placeholders: the final answer replaces it at done.
+                        if (visible && mask.count === 0) {
+                            yield { type: 'delta', text: visible };
+                        }
                     } else {
                         step = event.result;
                     }
@@ -381,7 +396,7 @@ export class AskService {
                 }
             }
             const tail = gate?.flush();
-            if (tail) yield { type: 'delta', text: tail };
+            if (tail && mask.count === 0) yield { type: 'delta', text: tail };
 
             // What the answer is allowed to say about money: figures a lookup returned, plus those already in the
             // question or the procedures. Anything else is flagged for the staff member to check.
@@ -406,16 +421,25 @@ export class AskService {
 
             if (isDraft) {
                 const draft = interpretDraft(result.text, prompt);
+                const message = mask.restore(draft.message);
+                const notes = draft.notes ? mask.restore(draft.notes) : null;
+                const maskWarning = mask.warningFor({
+                    text: '',
+                    unknown: [...message.unknown, ...(notes?.unknown ?? [])],
+                });
                 const response = await finish({
                     status: draft.message ? 'answered' : 'refused',
-                    answer: draft.message || NO_DRAFT,
+                    answer: message.text || NO_DRAFT,
                     citations: draft.citations,
                     model: result.model,
                     usage: result.usage,
-                    notes: draft.notes,
-                    warnings: checkFigures(
-                        `${draft.message}\n${draft.notes ?? ''}`,
-                    ),
+                    notes: notes ? notes.text : null,
+                    warnings: [
+                        ...checkFigures(
+                            `${message.text}\n${notes?.text ?? ''}`,
+                        ),
+                        ...(maskWarning ? [maskWarning] : []),
+                    ],
                     toolsUsed,
                     spotNote,
                 });
@@ -439,7 +463,7 @@ export class AskService {
                 modelCalls += 1;
                 const second = await this.llm.generate({
                     system,
-                    user: `${question}\n\n${CITATION_REMINDER}`,
+                    user: `${modelQuestion}\n\n${CITATION_REMINDER}`,
                     maxOutputTokens,
                     // Declared but not callable: the same prefix as the first call, so it is read from the cache.
                     tools: toolSpecs,
@@ -453,10 +477,15 @@ export class AskService {
                 if (again.status !== 'uncited') interpreted = again;
             }
 
-            const warnings = checkFigures(interpreted.answer);
+            const restored = mask.restore(interpreted.answer);
+            const maskWarning = mask.warningFor(restored);
+            const warnings = [
+                ...checkFigures(restored.text),
+                ...(maskWarning ? [maskWarning] : []),
+            ];
             const response = await finish({
                 status: interpreted.status,
-                answer: interpreted.answer,
+                answer: restored.text,
                 citations: interpreted.citations,
                 model: result.model,
                 usage: result.usage,
