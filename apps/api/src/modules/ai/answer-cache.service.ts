@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/utils/safe-log';
 import { Injectable, Logger } from '@nestjs/common';
 import type { AiAnswerStatus, AiCitation } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
@@ -84,7 +85,7 @@ export class AnswerCacheService {
 
     private warn(action: string, error: unknown) {
         this.logger.warn(
-            `Answer cache ${action} failed: ${error instanceof Error ? error.message : String(error)}`,
+            `Answer cache ${action} failed: ${safeErrorText(error)}`,
         );
     }
 }

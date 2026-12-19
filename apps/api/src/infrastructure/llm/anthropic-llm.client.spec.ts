@@ -421,6 +421,30 @@ describe('AnthropicLlmClient error translation', () => {
     });
 });
 
+// O-08: the vendor's error text can quote the request; the log keeps only a redacted first line.
+describe('AnthropicLlmClient error logging', () => {
+    it('does not write customer text or contact details from a vendor error to the log', async () => {
+        const warned: string[] = [];
+        jest.spyOn(Logger.prototype, 'warn').mockImplementation(
+            (m: unknown) => void warned.push(String(m)),
+        );
+        const { client } = build(
+            undefined,
+            apiError(Anthropic.BadRequestError, 400, {
+                type: 'invalid_request_error',
+                message:
+                    'messages.0.content: "Hi, this is Jane Doe, jane@example.ie, I want two kilos of gold bars"\nmore detail on a second line',
+            }),
+        );
+
+        await expect(client.generate(request)).rejects.toBeInstanceOf(LlmError);
+
+        const log = warned.join('\n');
+        expect(log).toContain('Anthropic call failed (status 400)');
+        expect(log).not.toMatch(/Jane|jane@example\.ie|kilos|second line/);
+    });
+});
+
 describe('AnthropicLlmClient.stream', () => {
     it('yields each piece of text, then one final event with the whole answer and usage', async () => {
         const { client, stream } = build();

@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/utils/safe-log';
 import {
     Inject,
     Injectable,
@@ -163,7 +164,10 @@ export class AskService {
         // call, never to the sum), so a failure part-way through is still charged to the daily budget.
         let spentUsage: LlmResult['usage'] = NO_USAGE;
         let spentMicros = 0;
+        // Each charge is one billed model call (a failed call that was billed included).
+        let spentCalls = 0;
         const charge = (model: string, usage: LlmResult['usage']) => {
+            spentCalls += 1;
             spentUsage = addUsage(spentUsage, usage);
             spentMicros += costMicros(
                 model,
@@ -224,12 +228,18 @@ export class AskService {
                     inputTokens: result.usage.inputTokens,
                     cachedInputTokens: result.usage.cachedInputTokens,
                     outputTokens: result.usage.outputTokens,
+                    cacheWriteInputTokens: cached
+                        ? 0
+                        : (result.usage.cacheWriteInputTokens ?? 0),
+                    modelCalls: cached ? 0 : spentCalls,
+                    effort: this.llm.effort ?? null,
                     costMicros: cost,
                     latencyMs,
                 });
-                // The question text is deliberately not logged: staff may type a customer's name into it.
+                // Neither the question nor the staff member's email is logged: staff may type a customer's name into a question, and
+                // the user id is enough to follow one person's requests.
                 this.logger.log(
-                    `[ai] ${actor.email}: ${mode} ${result.status}${cached ? ' (cached)' : ''}${retried ? ' (after retry)' : ''}${toolsUsed.length ? ` tools=${toolsUsed.join(',')}` : ''}, ${result.citations.length} citation(s), tokens in/cached/written/out ${result.usage.inputTokens}/${result.usage.cachedInputTokens}/${result.usage.cacheWriteInputTokens ?? 0}/${result.usage.outputTokens}, ${latencyMs} ms, corpus ${corpusHash}`,
+                    `[ai] user ${actor.id}: ${mode} ${result.status}${cached ? ' (cached)' : ''}${retried ? ' (after retry)' : ''}${toolsUsed.length ? ` tools=${toolsUsed.join(',')}` : ''}, ${result.citations.length} citation(s), tokens in/cached/written/out ${result.usage.inputTokens}/${result.usage.cachedInputTokens}/${result.usage.cacheWriteInputTokens ?? 0}/${result.usage.outputTokens}, ${latencyMs} ms, corpus ${corpusHash}`,
                 );
                 return {
                     questionId,
@@ -487,7 +497,7 @@ export class AskService {
                 corpusHash,
                 started,
                 error,
-                { usage: spentUsage, micros: spentMicros },
+                { usage: spentUsage, micros: spentMicros, calls: spentCalls },
                 signal,
             );
             throw this.toHttpError(error);
@@ -506,7 +516,7 @@ export class AskService {
         } catch (error) {
             // A breaker that cannot count must not guess "zero": refuse, as the per-user limits do without Redis.
             this.logger.error(
-                `Today's assistant spend could not be read, so the assistant refused: ${error instanceof Error ? error.message : String(error)}`,
+                `Today's assistant spend could not be read, so the assistant refused: ${safeErrorText(error)}`,
             );
             throw new ServiceUnavailableException(
                 "The assistant is unavailable right now: its spending limit can't be checked. Try again shortly.",
@@ -542,7 +552,7 @@ export class AskService {
         corpusHash: string,
         started: number,
         error: unknown,
-        spent: { usage: LlmResult['usage']; micros: number },
+        spent: { usage: LlmResult['usage']; micros: number; calls: number },
         signal?: AbortSignal,
     ): Promise<void> {
         // Refusals by the budget breaker and the like are already HTTP answers, not faults to record.
@@ -563,6 +573,9 @@ export class AskService {
             inputTokens: spent.usage.inputTokens,
             cachedInputTokens: spent.usage.cachedInputTokens,
             outputTokens: spent.usage.outputTokens,
+            cacheWriteInputTokens: spent.usage.cacheWriteInputTokens ?? 0,
+            modelCalls: spent.calls,
+            effort: this.llm.effort ?? null,
             costMicros: spent.micros,
             latencyMs: Date.now() - started,
             error: signal?.aborted

@@ -280,6 +280,13 @@ model AiQuestionLog {
   inputTokens       Int
   cachedInputTokens Int
   outputTokens      Int
+  /// Part of inputTokens written to the vendor's prompt cache (billed above the normal input rate). Null on rows
+  /// written before this column existed (2026-12).
+  cacheWriteInputTokens Int?
+  /// Billed model calls for this message: a tool round or a citation retry each add one; 0 for an answer-cache hit.
+  modelCalls        Int?
+  /// The reasoning effort the calls were made with (AI_EFFORT, Anthropic only); null for a vendor without one.
+  effort            String?
   /// Whole micro-dollars (1 USD = 1,000,000): exact integers, so the daily spend sum never drifts.
   costMicros        Int
   latencyMs         Int

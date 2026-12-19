@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/utils/safe-log';
 import { Injectable, Logger } from '@nestjs/common';
 import {
     AI_UNANSWERED_WEEKS,
@@ -24,6 +25,12 @@ export interface QuestionLogEntry {
     inputTokens: number;
     cachedInputTokens: number;
     outputTokens: number;
+    /** Part of inputTokens written to the vendor's prompt cache. */
+    cacheWriteInputTokens?: number;
+    /** Billed model calls for this message (0 for an answer-cache hit). */
+    modelCalls?: number;
+    /** The reasoning effort the calls were made with, when the vendor has one. */
+    effort?: string | null;
     costMicros: number;
     latencyMs: number;
     error?: string;
@@ -51,7 +58,7 @@ export class QuestionLogService {
             return row.id;
         } catch (error) {
             this.logger.warn(
-                `Could not write the question log: ${error instanceof Error ? error.message : String(error)}`,
+                `Could not write the question log: ${safeErrorText(error)}`,
             );
             return null;
         }
