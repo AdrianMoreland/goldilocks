@@ -105,7 +105,12 @@ describe('AiController.askQuestionStream', () => {
 
         expect(askStream).toHaveBeenCalledWith(
             { question: 'VAT?', mode: 'procedures' },
-            { id: 'user-1', email: 'boss@example.com' },
+            {
+                id: 'user-1',
+                email: 'boss@example.com',
+                branchRegion: null,
+                admin: undefined,
+            },
             expect.any(AbortSignal),
         );
         expect(raw.set).toHaveBeenCalledWith(

@@ -1,5 +1,5 @@
 import type { BranchRegion } from './branch.schema';
-import type { KbVisibility } from './kb.schema';
+import type { KbJurisdiction, KbVisibility } from './kb.schema';
 
 /**
  * What a signed-in person may use, decided in ONE place from their branch. The API guard and the web app
@@ -48,4 +48,22 @@ export function canSeeKbVisibility(capabilities: Capabilities, visibility: KbVis
 /** Where a person lands after sign-in, and where a blocked page sends them. */
 export function homePathFor(capabilities: Capabilities): string {
   return capabilities.pricingWorkbook ? '/dashboard' : '/knowledge';
+}
+
+/**
+ * Which approved SOPs the assistant may be built from for one person (decisions D-25, D-30). Ireland, and a person with
+ * no branch (treated as Ireland), get the Irish and all-jurisdiction SOPs; any other region gets only its own and
+ * all-jurisdiction SOPs that are classified `all`, so no region inherits an Irish-only document.
+ */
+export interface SopScope {
+  region: BranchRegion;
+  jurisdictions: KbJurisdiction[];
+  visibilities: KbVisibility[];
+}
+
+export function sopScopeFor(subject: CapabilitySubject): SopScope {
+  // Same rule as capabilitiesFor: an admin works with the Irish set wherever their desk is.
+  const region: BranchRegion = subject.admin ? 'IE' : (subject.branchRegion ?? 'IE');
+  if (region === 'IE') return { region, jurisdictions: ['IE', 'all'], visibilities: ['all', 'ie_only'] };
+  return { region, jurisdictions: [region, 'all'], visibilities: ['all'] };
 }

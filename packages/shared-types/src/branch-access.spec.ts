@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canSeeKbVisibility, capabilitiesFor, homePathFor } from './branch-access';
+import { canSeeKbVisibility, capabilitiesFor, homePathFor, sopScopeFor } from './branch-access';
+import { BranchRegionEnum } from './branch.schema';
 
 describe('capabilitiesFor', () => {
   it('gives Irish branches everything', () => {
@@ -53,5 +54,44 @@ describe('Spain', () => {
 
   it('gives a Spanish admin the Irish set, assistant included', () => {
     expect(capabilitiesFor({ branchRegion: 'ES', admin: true }).assistant).toBe(true);
+  });
+});
+
+describe('sopScopeFor', () => {
+  it('gives Ireland, and a person with no branch, the Irish and all-jurisdiction SOPs', () => {
+    for (const branchRegion of ['IE', null] as const) {
+      expect(sopScopeFor({ branchRegion, admin: false })).toEqual({
+        region: 'IE',
+        jurisdictions: ['IE', 'all'],
+        visibilities: ['all', 'ie_only'],
+      });
+    }
+  });
+
+  it('gives every other region only its own jurisdiction plus all, and only SOPs classified all', () => {
+    expect(sopScopeFor({ branchRegion: 'UK', admin: false })).toEqual({
+      region: 'UK',
+      jurisdictions: ['UK', 'all'],
+      visibilities: ['all'],
+    });
+    const es = sopScopeFor({ branchRegion: 'ES', admin: false });
+    expect(es.jurisdictions).toEqual(['ES', 'all']);
+    expect(es.jurisdictions).not.toContain('IE');
+    expect(es.visibilities).toEqual(['all']);
+  });
+
+  it('scopes an admin like Ireland', () => {
+    expect(sopScopeFor({ branchRegion: 'UK', admin: true }).region).toBe('IE');
+  });
+
+  it('invariant: a region cannot have the assistant without a defined SOP scope', () => {
+    for (const region of BranchRegionEnum.options) {
+      if (!capabilitiesFor({ branchRegion: region, admin: false }).assistant) continue;
+      const scope = sopScopeFor({ branchRegion: region, admin: false });
+      expect(scope.region).toBe(region);
+      expect(scope.jurisdictions.length).toBeGreaterThan(0);
+      expect(scope.visibilities.length).toBeGreaterThan(0);
+      if (region !== 'IE') expect(scope.jurisdictions).not.toContain('IE');
+    }
   });
 });

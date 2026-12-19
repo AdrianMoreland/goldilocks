@@ -12,6 +12,7 @@ import type {
     AiMode,
     AiStatus,
     AskResponse,
+    BranchRegion,
     RecalculateOverrides,
 } from '@goldilocks/shared-types';
 import {
@@ -79,6 +80,9 @@ function addUsage(
 export interface Actor {
     id: string;
     email: string;
+    /** The caller's branch region (null: no branch, treated as Ireland) and admin flag: they decide which SOPs the prompt holds. */
+    branchRegion?: BranchRegion | null;
+    admin?: boolean;
 }
 
 /** What a staff member asked for. */
@@ -177,7 +181,7 @@ export class AskService {
         };
 
         try {
-            const prompt = await this.context.load(question);
+            const prompt = await this.context.load(actor);
             corpusHash = prompt.corpusHash;
             const corpus = { documents: prompt.documents, hash: corpusHash };
 

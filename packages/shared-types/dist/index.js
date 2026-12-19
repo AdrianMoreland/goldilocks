@@ -1370,6 +1370,11 @@ function canSeeKbVisibility(capabilities, visibility) {
 function homePathFor(capabilities) {
   return capabilities.pricingWorkbook ? "/dashboard" : "/knowledge";
 }
+function sopScopeFor(subject) {
+  const region = subject.admin ? "IE" : subject.branchRegion ?? "IE";
+  if (region === "IE") return { region, jurisdictions: ["IE", "all"], visibilities: ["all", "ie_only"] };
+  return { region, jurisdictions: [region, "all"], visibilities: ["all"] };
+}
 
 // src/assistant-access.ts
 var ASSISTANT_DRAFT_MODES = ["email", "whatsapp"];
@@ -10251,6 +10256,7 @@ export {
   shareTermsAcrossBlocks,
   sheetTasksForStep,
   solveMissingPurchaseField,
+  sopScopeFor,
   sortBranchCodes,
   splitDocSections,
   splitFrontmatter,
