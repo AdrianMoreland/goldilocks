@@ -3,6 +3,10 @@ name: Smoke test
 # After CI finishes on a push to main, wait for Railway to deploy, then call the API's /health and the web
 # root. Report only: a failure opens (or comments on) one `deploy-failed` issue and never blocks anything.
 #
+# The web link (Railway `web` service) redirects every request to the staff app (STAFF_URL below). The staff app is
+# behind Cloudflare Bot Fight Mode, which challenges a GitHub runner with a 403, so the check does not follow the
+# redirect: it passes on a 200, or on a redirect to STAFF_URL, and fails on anything else.
+#
 # Why this is its own workflow: Railway's "Wait for CI" waits for every workflow triggered by the push. A
 # smoke test inside the push workflow waits for the deploy, so the deploy would wait for the smoke test.
 # Triggered by the CI run instead, it starts only once the deploy is free to begin.
@@ -31,6 +35,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       API_URL: ${{ vars.API_URL }}
       WEB_URL: ${{ vars.WEB_URL }}
+      # Where the web link redirects to (the Railway web service sends every request here).
+      STAFF_URL: https://app.merrion.gold
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       REPO: ${{ github.repository }}
     steps:
@@ -53,15 +59,29 @@ jobs:
             sleep 240
           fi
           fail=""
+          # The variable may hold a bare host; the web check needs a scheme because it does not follow redirects.
+          web_base="${WEB_URL%/}"
+          case "$web_base" in http://*|https://*) ;; *) web_base="https://$web_base" ;; esac
           for i in $(seq 1 10); do
             api="$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "${API_URL%/}/health" || true)"
-            web="$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "${WEB_URL%/}/" || true)"
-            if [ "$api" = "200" ] && [ "$web" = "200" ]; then fail=""; break; fi
-            fail="API /health: $api, web /: $web"
+            # The web link is a redirect to the staff app. The staff app sits behind Cloudflare Bot Fight Mode, which
+            # challenges (403) a GitHub runner, so the redirect is not followed: the link is healthy when it answers
+            # 200, or redirects to the staff app (STAFF_URL). A link that answers anything else, or redirects
+            # elsewhere, fails the check.
+            web_raw="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 "$web_base/" || true)"
+            web="${web_raw%% *}"
+            web_to="${web_raw#* }"
+            web_ok=""
+            case "$web" in
+              200) web_ok=1 ;;
+              301|302|307|308) case "$web_to" in "$STAFF_URL"|"$STAFF_URL"/*) web_ok=1 ;; esac ;;
+            esac
+            if [ "$api" = "200" ] && [ -n "$web_ok" ]; then fail=""; break; fi
+            fail="API /health: $api, web /: $web${web_to:+ -> $web_to}"
             sleep 30
           done
           if [ -z "$fail" ]; then
-            echo "Smoke test passed: API /health 200, web / 200." >> "$GITHUB_STEP_SUMMARY"; exit 0
+            echo "Smoke test passed: API /health 200, web / $web${web_to:+ -> $web_to}." >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
           echo "Smoke test FAILED ($fail)" >> "$GITHUB_STEP_SUMMARY"
           gh label create deploy-failed --repo "$REPO" --color d93f0b --description "Post-deploy smoke test failed" >/dev/null 2>&1 || true
