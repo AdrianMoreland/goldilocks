@@ -616,14 +616,15 @@ describe('AskService privacy', () => {
         jest.restoreAllMocks();
     });
 
-    it('stores the question scrubbed of names, emails and phone numbers, but sends the model the real one', async () => {
+    it('stores the question scrubbed of names, emails and phone numbers, and sends the model placeholders, not the identifiers', async () => {
         const { service, rows, requests } = build();
         const raw =
             'Customer John Murphy (john.murphy@example.ie, 087 123 4567) wants to collect. What do I check?';
 
         await service.ask(input(raw), ACTOR);
 
-        expect(requests[0].request.user).toBe(raw);
+        expect(requests[0].request.user).not.toMatch(/example\.ie|4567/);
+        expect(requests[0].request.user).toMatch(/⟦[0-9a-f]{12}:EMAIL:1⟧/);
         expect(rows[0].question).not.toMatch(/murphy|john|example\.ie|4567/i);
         expect(rows[0].question).toContain('[customer]');
     });
@@ -631,10 +632,97 @@ describe('AskService privacy', () => {
     it('never caches a question that had anything to scrub', async () => {
         const { service, cacheGet, cachePut } = build();
 
-        await service.ask(input('Is Krugerrand VAT free?'), ACTOR);
+        await service.ask(input('Is Murphy VAT free?'), ACTOR);
 
         expect(cacheGet).not.toHaveBeenCalled();
         expect(cachePut).not.toHaveBeenCalled();
+    });
+});
+
+const CUSTOMER_MESSAGE =
+    'From: Mary Byrne <mary.byrne@example.ie>\nDear Mary Byrne,\nOrder no. GB-22914 to IE29 AIBK 9311 5212 3456 78, call +353 87 123 4567.\nKind regards\nMary Byrne';
+const draftEcho = (reply: string) => result(reply);
+
+describe('AskService correspondence masking (F-49)', () => {
+    it('sends the model no identifier from a customer message, and restores them in the draft', async () => {
+        const seen: string[] = [];
+        const { service, requests } = build({
+            replies: [draftEcho('Hi')],
+        });
+        // Echo back whatever placeholders the model was shown.
+        const original = service as unknown as { llm: LlmPort };
+        const stream = original.llm.stream.bind(original.llm);
+        original.llm.stream = async function* (request) {
+            seen.push(request.user);
+            const placeholders = request.user.match(/⟦[^⟧]+⟧/g) ?? [];
+            const echoed = result(`Dear ${placeholders.join(' ')}`);
+            yield { type: 'done' as const, result: echoed };
+            void stream;
+        };
+        const response = await service.ask(
+            input(CUSTOMER_MESSAGE, 'email'),
+            ACTOR,
+        );
+        void requests;
+
+        for (const secret of [
+            'mary.byrne@example.ie',
+            'Mary Byrne',
+            'GB-22914',
+            'AIBK',
+            '87 123 4567',
+        ]) {
+            expect(seen[0]).not.toContain(secret);
+            expect(response.answer).toContain(secret);
+        }
+        expect(response.answer).not.toMatch(/⟦|⟧/);
+        expect(response.warnings).toEqual([]);
+    });
+
+    it('flags an altered or invented placeholder instead of guessing', async () => {
+        const { service } = build({
+            replies: [result('Dear ⟦deadbeef0000:NAME:1⟧, thanks.')],
+        });
+        const response = await service.ask(
+            input(CUSTOMER_MESSAGE, 'email'),
+            ACTOR,
+        );
+
+        expect(response.answer).toContain('⟦deadbeef0000:NAME:1⟧');
+        expect(response.warnings.join(' ')).toMatch(/could not be restored/);
+    });
+
+    it('keeps every original identifier out of the log, the cache and the stored question', async () => {
+        const logged: string[] = [];
+        jest.spyOn(Logger.prototype, 'log').mockImplementation(
+            (m: unknown) => void logged.push(String(m)),
+        );
+        const { service, rows, cacheGet, cachePut } = build();
+        await service.ask(
+            input(
+                'Customer mary.byrne@example.ie asked about order no. GB-22914',
+            ),
+            ACTOR,
+        );
+        jest.restoreAllMocks();
+
+        const everything = JSON.stringify([
+            logged,
+            rows,
+            cacheGet.mock.calls,
+            cachePut.mock.calls,
+        ]);
+        expect(everything).not.toMatch(/byrne|GB-22914|example\.ie/i);
+        expect(cachePut).not.toHaveBeenCalled();
+    });
+
+    it('does not stream a masked reply, only the restored final answer', async () => {
+        const { service } = build({ replies: [result('Dear ⟦a:NAME:1⟧')] });
+        const events = await collect(
+            service.askStream(input(CUSTOMER_MESSAGE, 'email'), ACTOR),
+        );
+        expect(events.filter((e) => e.type === 'delta')).toEqual([]);
+        expect(events.at(-1)?.type).toBe('done');
     });
 });
 
@@ -1252,7 +1340,10 @@ describe('AskService reply drafts', () => {
         const { service } = build({ replies: [result(DRAFT)] });
 
         const events = await collect(
-            service.askStream(input(EMAIL, 'email'), ACTOR),
+            service.askStream(
+                input('How much is a 100g gold bar?', 'email'),
+                ACTOR,
+            ),
         );
 
         const streamed = events

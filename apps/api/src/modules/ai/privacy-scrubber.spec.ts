@@ -57,7 +57,7 @@ describe('scrubPersonalData', () => {
     });
 
     it('over-scrubs a capitalised word it does not know', () => {
-        expect(scrub('Is a Krugerrand taxed?').text).toBe(
+        expect(scrub('Is a Zygmunt taxed?').text).toBe(
             'Is a [customer] taxed?',
         );
     });
@@ -88,6 +88,28 @@ describe('normaliseQuestion', () => {
     it('keeps the digits and currency signs that change the answer', () => {
         expect(normaliseQuestion('Payout over €50,000?')).not.toBe(
             normaliseQuestion('Payout over €5,000?'),
+        );
+    });
+});
+
+describe('scrubPersonalData allow-list', () => {
+    it.each([
+        'Krugerrand',
+        'Sovereign',
+        'PAMP',
+        'Diwali',
+        'Valcambi',
+        'Dublin',
+        'Britannia',
+    ])('keeps the product, refinery or branch word %s', (word) => {
+        const result = scrub(`Is ${word} VAT free?`);
+        expect(result.text).toContain(word);
+        expect(result.redacted).toBe(false);
+    });
+
+    it('still redacts a customer name', () => {
+        expect(scrub('Is Murphy VAT free?').text).toBe(
+            'Is [customer] VAT free?',
         );
     });
 });
