@@ -51,9 +51,10 @@ export function homePathFor(capabilities: Capabilities): string {
 }
 
 /**
- * Which approved SOPs the assistant may be built from for one person (decisions D-25, D-30). Ireland, and a person with
- * no branch (treated as Ireland), get the Irish and all-jurisdiction SOPs; any other region gets only its own and
- * all-jurisdiction SOPs that are classified `all`, so no region inherits an Irish-only document.
+ * Which approved SOPs the assistant may be built from for one person (decisions D-25, D-30), as an explicit table: a region
+ * only gets the assistant's SOPs once someone writes its entry here. Ireland gets the Irish and all-jurisdiction SOPs of
+ * any visibility. UK and ES have no entry: they have no assistant yet, and a new entry must name only its own
+ * jurisdiction plus `all` and `visibility: all`, so no region inherits an Irish-only document.
  */
 export interface SopScope {
   region: BranchRegion;
@@ -61,9 +62,17 @@ export interface SopScope {
   visibilities: KbVisibility[];
 }
 
-export function sopScopeFor(subject: CapabilitySubject): SopScope {
-  // Same rule as capabilitiesFor: an admin works with the Irish set wherever their desk is.
+export type SopScopeTable = Partial<Record<BranchRegion, SopScope>>;
+
+export const SOP_SCOPE_BY_REGION: SopScopeTable = {
+  IE: { region: 'IE', jurisdictions: ['IE', 'all'], visibilities: ['all', 'ie_only'] },
+};
+
+/**
+ * The SOP scope for a person. Fails closed: a region with no table entry gets an empty scope, which matches no document.
+ * Same region rule as capabilitiesFor: no branch counts as Ireland, and an admin works with the Irish set.
+ */
+export function sopScopeFor(subject: CapabilitySubject, table: SopScopeTable = SOP_SCOPE_BY_REGION): SopScope {
   const region: BranchRegion = subject.admin ? 'IE' : (subject.branchRegion ?? 'IE');
-  if (region === 'IE') return { region, jurisdictions: ['IE', 'all'], visibilities: ['all', 'ie_only'] };
-  return { region, jurisdictions: [region, 'all'], visibilities: ['all'] };
+  return table[region] ?? { region, jurisdictions: [], visibilities: [] };
 }

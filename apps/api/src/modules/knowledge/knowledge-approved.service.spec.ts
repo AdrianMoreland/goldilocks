@@ -45,28 +45,20 @@ describe('KnowledgeService.listApproved', () => {
         });
     });
 
-    it.each([
-        ['UK', ['UK', 'all'], ['all']],
-        ['ES', ['ES', 'all'], ['all']],
-    ] as const)(
-        'gives %s only its own jurisdiction and all, and only visibility all: never an Irish-only document',
-        async (region, jurisdictions, visibilities) => {
-            const findMany = jest.fn().mockResolvedValue([]);
-            const service = new KnowledgeService(
-                { kbDocument: { findMany } } as unknown as PrismaService,
-                {} as never,
-            );
+    it('matches no document for a scope with no entries (fails closed)', async () => {
+        const findMany = jest.fn().mockResolvedValue([]);
+        const service = new KnowledgeService(
+            { kbDocument: { findMany } } as unknown as PrismaService,
+            {} as never,
+        );
 
-            await service.listApproved(
-                sopScopeFor({ branchRegion: region, admin: false }),
-            );
+        await service.listApproved(
+            sopScopeFor({ branchRegion: 'UK', admin: false }),
+        );
 
-            const where = findMany.mock.calls[0][0].where;
-            expect(where.jurisdiction.in).toEqual(jurisdictions);
-            expect(where.jurisdiction.in).not.toContain('IE');
-            expect(where.visibility.in).toEqual(visibilities);
-            expect(where.visibility.in).not.toContain('ie_only');
-            expect(where.category).toEqual({ not: 'meta' });
-        },
-    );
+        const where = findMany.mock.calls[0][0].where;
+        expect(where.jurisdiction.in).toEqual([]);
+        expect(where.visibility.in).toEqual([]);
+        expect(where.category).toEqual({ not: 'meta' });
+    });
 });

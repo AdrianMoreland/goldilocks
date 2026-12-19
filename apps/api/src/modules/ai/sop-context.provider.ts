@@ -1,5 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { sopScopeFor, type BranchRegion } from '@goldilocks/shared-types';
+import {
+    sopScopeFor,
+    type BranchRegion,
+    type SopScopeTable,
+} from '@goldilocks/shared-types';
 import { KnowledgeService } from '../knowledge/knowledge.service';
 import { buildPrompt, type BuiltPrompt } from './prompt-builder';
 import { ReplyStyleService } from './reply-style.service';
@@ -30,13 +34,19 @@ export class FullCorpusContext implements SopContextProvider {
         @Optional() private readonly replyStyle?: ReplyStyleService,
     ) {}
 
+    /** Test seam only: the region table defaults to SOP_SCOPE_BY_REGION. */
+    scopes?: SopScopeTable;
+
     async load(actor: SopActor): Promise<BuiltPrompt> {
         const [docs, style] = await Promise.all([
             this.knowledge.listApproved(
-                sopScopeFor({
-                    branchRegion: actor.branchRegion ?? null,
-                    admin: actor.admin ?? false,
-                }),
+                sopScopeFor(
+                    {
+                        branchRegion: actor.branchRegion ?? null,
+                        admin: actor.admin ?? false,
+                    },
+                    this.scopes,
+                ),
             ),
             this.replyStyle?.load() ?? null,
         ]);

@@ -4,7 +4,12 @@ import {
     ServiceUnavailableException,
     UnprocessableEntityException,
 } from '@nestjs/common';
-import type { KbDocument } from '@goldilocks/shared-types';
+import type { KbDocument, SopScope } from '@goldilocks/shared-types';
+import type { KnowledgeService } from '../knowledge/knowledge.service';
+import {
+    FullCorpusContext,
+    type SopContextProvider,
+} from './sop-context.provider';
 import {
     LlmError,
     type LlmPort,
@@ -71,6 +76,8 @@ function build(
         toolData?: Record<string, unknown>;
         /** Replaces the default quota (always lets the question through). */
         quota?: QuotaService;
+        /** Replaces the default SOP context (the stub that builds one fixed prompt). */
+        context?: SopContextProvider;
         /** Replaces the default question log. */
         questionLog?: QuestionLogService;
     } = {},
@@ -104,7 +111,7 @@ function build(
     };
 
     const load = jest.fn(async () => buildPrompt(options.docs ?? [PRICING]));
-    const context = { load };
+    const context = options.context ?? { load };
     const settings = {
         enabled: options.enabled ?? true,
         maxOutputTokens: 321,
@@ -1347,5 +1354,63 @@ describe('AskService usage detail', () => {
         expect(second.system).toBe(first.system);
         expect(JSON.stringify(second.tools)).toBe(JSON.stringify(first.tools));
         expect(second.user).not.toBe(first.user);
+    });
+});
+
+describe('AskService answer cache is scoped', () => {
+    it("looks up and stores answers under the corpus hash of the caller's own scope, never another scope's", async () => {
+        const shared = {
+            ...PRICING,
+            slug: 'shared',
+            jurisdiction: 'all' as const,
+            visibility: 'all' as const,
+        };
+        const knowledge = {
+            listApproved: jest.fn(async (scope: SopScope) =>
+                [PRICING, shared].filter(
+                    (d) =>
+                        scope.jurisdictions.includes(d.jurisdiction) &&
+                        scope.visibilities.includes(d.visibility),
+                ),
+            ),
+        } as unknown as KnowledgeService;
+        const provider = new FullCorpusContext(knowledge);
+        provider.scopes = {
+            IE: {
+                region: 'IE',
+                jurisdictions: ['IE', 'all'],
+                visibilities: ['all', 'ie_only'],
+            },
+            UK: {
+                region: 'UK',
+                jurisdictions: ['UK', 'all'],
+                visibilities: ['all'],
+            },
+        };
+        const { service, cacheGet, cachePut } = build({
+            context: provider,
+            replies: [result('Silver has 23% VAT [[shared#vat]].')],
+        });
+
+        const ie = await service.ask(input(QUESTION), {
+            ...ACTOR,
+            branchRegion: 'IE',
+        });
+        const uk = await service.ask(input(QUESTION), {
+            ...ACTOR,
+            branchRegion: 'UK',
+        });
+
+        expect(ie.corpus.hash).not.toBe(uk.corpus.hash);
+        expect(cacheGet.mock.calls.map((call) => call[1])).toEqual([
+            ie.corpus.hash,
+            uk.corpus.hash,
+        ]);
+        expect(cachePut.mock.calls.map((call) => call[1])).toEqual([
+            ie.corpus.hash,
+            uk.corpus.hash,
+        ]);
+        // The UK question was not served from the Irish answer.
+        expect(uk.cached).toBe(false);
     });
 });

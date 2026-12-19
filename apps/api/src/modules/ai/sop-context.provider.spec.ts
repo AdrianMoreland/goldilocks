@@ -1,4 +1,4 @@
-import type { KbDocument } from '@goldilocks/shared-types';
+import { type KbDocument, type SopScopeTable } from '@goldilocks/shared-types';
 import type { KnowledgeService } from '../knowledge/knowledge.service';
 import { FullCorpusContext } from './sop-context.provider';
 
@@ -40,7 +40,20 @@ const knowledge = {
     ),
 } as unknown as KnowledgeService;
 
+/** UK and ES have no table entry today; these entries are what a future approved region would be given. */
+const FUTURE: SopScopeTable = {
+    IE: {
+        region: 'IE',
+        jurisdictions: ['IE', 'all'],
+        visibilities: ['all', 'ie_only'],
+    },
+    UK: { region: 'UK', jurisdictions: ['UK', 'all'], visibilities: ['all'] },
+    ES: { region: 'ES', jurisdictions: ['ES', 'all'], visibilities: ['all'] },
+};
+
 const provider = new FullCorpusContext(knowledge);
+const withEntries = new FullCorpusContext(knowledge);
+withEntries.scopes = FUTURE;
 
 describe('FullCorpusContext scope', () => {
     it('gives Ireland and no-branch users the same prompt: IE and shared SOPs, no UK/ES-only SOP', async () => {
@@ -53,9 +66,17 @@ describe('FullCorpusContext scope', () => {
     });
 
     it.each(['UK', 'ES'] as const)(
-        'never gives %s an Irish-only or Irish-jurisdiction SOP',
+        'gives %s no SOP at all while it has no scope entry (fails closed)',
         async (region) => {
             const built = await provider.load({ branchRegion: region });
+            expect(built.documents).toBe(0);
+        },
+    );
+
+    it.each(['UK', 'ES'] as const)(
+        'never gives %s an Irish-only or Irish-jurisdiction SOP once it has an entry',
+        async (region) => {
+            const built = await withEntries.load({ branchRegion: region });
             expect([...built.titles.keys()]).toEqual(
                 ['shared', region === 'UK' ? 'uk-sop' : 'es-sop'].sort(),
             );
@@ -65,7 +86,7 @@ describe('FullCorpusContext scope', () => {
 
     it('never puts a meta document in the prompt', async () => {
         for (const branchRegion of ['IE', 'UK', 'ES', null] as const) {
-            const built = await provider.load({ branchRegion });
+            const built = await withEntries.load({ branchRegion });
             expect(built.titles.has('readme')).toBe(false);
             expect(built.systemPrompt).not.toContain('readme text');
         }
@@ -75,7 +96,7 @@ describe('FullCorpusContext scope', () => {
         const hashes = await Promise.all(
             (['IE', 'UK', 'ES'] as const).map(
                 async (branchRegion) =>
-                    (await provider.load({ branchRegion })).corpusHash,
+                    (await withEntries.load({ branchRegion })).corpusHash,
             ),
         );
         expect(new Set(hashes).size).toBe(3);
