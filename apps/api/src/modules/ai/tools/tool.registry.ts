@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../../common/utils/safe-log';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import type {
@@ -93,7 +94,7 @@ export class ToolRegistry {
             };
         } catch (error) {
             this.logger.warn(
-                `Tool ${call.name} failed: ${error instanceof Error ? error.message : String(error)}`,
+                `Tool ${call.name} failed: ${safeErrorText(error)}`,
             );
             return this.failure(
                 call.name,

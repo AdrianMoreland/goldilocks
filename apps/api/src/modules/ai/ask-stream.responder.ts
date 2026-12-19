@@ -1,3 +1,4 @@
+import { safeErrorText, stackFrames } from '../../common/utils/safe-log';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AskStreamEvent } from '@goldilocks/shared-types';
@@ -51,7 +52,7 @@ export class AskStreamResponder {
             };
         }
         this.logger.error(
-            `Streaming answer failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+            `Streaming answer failed: ${safeErrorText(error)}${stackFrames(error)}`,
         );
         return {
             type: 'error',

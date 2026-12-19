@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/utils/safe-log';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { AiSettings } from './ai.settings';
@@ -36,9 +37,7 @@ export class AiRetentionService {
                 );
             }
         } catch (error) {
-            this.logger.warn(
-                `Purge failed: ${error instanceof Error ? error.message : String(error)}`,
-            );
+            this.logger.warn(`Purge failed: ${safeErrorText(error)}`);
         }
     }
 }

@@ -124,6 +124,8 @@ export class LlmError extends Error {
 export interface LlmPort {
     /** The model calls are made with - shown in the admin UI and recorded with every answer. */
     readonly model: string;
+    /** The reasoning effort calls are made with (Anthropic's AI_EFFORT); absent for a vendor without the setting. Recorded with every answer. */
+    readonly effort?: string;
     generate(request: LlmRequest): Promise<LlmResult>;
     /** Like generate(), but yields the text as it is written so a screen can show it early. Failures throw LlmError, as generate() does. */
     stream(request: LlmRequest): AsyncIterable<LlmStreamEvent>;

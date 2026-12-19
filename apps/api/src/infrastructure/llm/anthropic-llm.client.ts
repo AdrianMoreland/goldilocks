@@ -1,3 +1,4 @@
+import { safeErrorText } from '../../common/utils/safe-log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
@@ -72,7 +73,7 @@ export class AnthropicLlmClient implements LlmPort {
         return this.config.get<string>('AI_MODEL') || DEFAULT_ANTHROPIC_MODEL;
     }
 
-    private get effort(): Effort {
+    get effort(): Effort {
         const configured = this.config.get<string>('AI_EFFORT');
         return EFFORTS.find((level) => level === configured) ?? DEFAULT_EFFORT;
     }
@@ -309,7 +310,8 @@ export class AnthropicLlmClient implements LlmPort {
                 : undefined;
         const rootCause = this.rootCause(error);
         const detail =
-            (error instanceof Error ? error.message : String(error)) +
+            // The vendor's message can quote part of the request (the customer's text), so only a redacted first line is kept.
+            safeErrorText(error) +
             (rootCause ? ` [${rootCause}]` : '') +
             (rootCause && TLS_INTERCEPTION_CODES.has(rootCause)
                 ? ' - something on this machine or network is re-signing HTTPS traffic (antivirus HTTPS scanning or a proxy). Trust its root certificate with NODE_EXTRA_CA_CERTS, or exclude api.anthropic.com from scanning. Never disable certificate checks: that exposes the API key.'

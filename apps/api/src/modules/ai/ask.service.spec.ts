@@ -606,9 +606,11 @@ describe('AskService privacy', () => {
             ACTOR,
         );
 
+        // The user id identifies whose request it was; the staff member's email is not written (O-08).
         expect(logged.join('\n')).toContain(
-            '[ai] boss@example.com: procedures answered',
+            '[ai] user user-1: procedures answered',
         );
+        expect(logged.join('\n')).not.toContain('boss@example.com');
         expect(logged.join('\n')).not.toContain('Murphy');
         jest.restoreAllMocks();
     });
@@ -1271,5 +1273,78 @@ describe('AskService reply drafts', () => {
 
         expect(response.status).toBe('refused');
         expect(response.answer).toMatch(/could not draft/i);
+    });
+});
+
+// O-08: each row records how many model calls the message took, what went into the prompt cache, and the effort used,
+// so a cost question can be answered from the database instead of the server logs.
+describe('AskService usage detail', () => {
+    const setEffort = (service: unknown, effort: string | undefined) => {
+        (service as { llm: { effort?: string } }).llm.effort = effort;
+    };
+
+    it('records two model calls, the summed cache writes and the effort for a question with one lookup', async () => {
+        const { service, rows } = build({
+            replies: [
+                toolRound(CALL_PRICE),
+                result('A 100g gold bar is €10,120 [[pricing#vat]].', {
+                    usage: {
+                        inputTokens: 7000,
+                        cachedInputTokens: 0,
+                        cacheWriteInputTokens: 6500,
+                        outputTokens: 30,
+                    },
+                }),
+            ],
+            toolData: { findProductPrices: PRICE_DATA },
+        });
+        setEffort(service, 'low');
+
+        await service.ask(input('100g gold bar?'), ACTOR);
+
+        expect(rows[0]).toMatchObject({
+            modelCalls: 2,
+            cacheWriteInputTokens: 6500,
+            effort: 'low',
+        });
+    });
+
+    it('records one call and no effort for a vendor without the setting', async () => {
+        const { service, rows } = build();
+        setEffort(service, undefined);
+
+        await service.ask(input(QUESTION), ACTOR);
+
+        expect(rows[0]).toMatchObject({ modelCalls: 1, effort: null });
+    });
+
+    it('records the calls that were billed before a failure', async () => {
+        const { service, rows } = build({
+            replies: [
+                toolRound(CALL_PRICE),
+                new LlmError('unavailable', 'down'),
+            ],
+            toolData: { findProductPrices: PRICE_DATA },
+        });
+
+        await service
+            .ask(input('100g gold bar?'), ACTOR)
+            .catch(() => undefined);
+
+        expect(rows[0]).toMatchObject({ status: 'error', modelCalls: 1 });
+    });
+
+    // The prompt cache only pays when the long prefix (rules, procedures, tools) is byte-identical between messages:
+    // the question must only ever be in the user message.
+    it('sends the same system prompt and tools for two different questions in the same mode', async () => {
+        const { service, requests } = build({ replies: [CITED, CITED] });
+
+        await service.ask(input('Do we charge VAT on silver?'), ACTOR);
+        await service.ask(input('What ID do we need for cash?'), ACTOR);
+
+        const [first, second] = requests.map((r) => r.request);
+        expect(second.system).toBe(first.system);
+        expect(JSON.stringify(second.tools)).toBe(JSON.stringify(first.tools));
+        expect(second.user).not.toBe(first.user);
     });
 });
