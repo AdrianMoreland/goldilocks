@@ -132,3 +132,29 @@ describe('hasPlaceholder', () => {
         expect(hasPlaceholder('plain')).toBe(false);
     });
 });
+
+describe('maskText tags', () => {
+    it('never re-masks its own placeholders, whatever the random tag is', () => {
+        const text =
+            'a@b.ie IE29 AIBK 9311 5212 3456 78 +353 87 123 4567 order no. GB-22914 Dear Mary Byrne,';
+        for (let i = 0; i < 300; i++) {
+            const mask = maskText(text, 'full');
+            expect(mask.masked).not.toMatch(/⟦[^⟧]*⟦/);
+            expect(mask.restore(mask.masked).text).toBe(text);
+        }
+    });
+});
+
+describe('maskText with a digit-heavy tag', () => {
+    it.each(['ee322e57757f', '1234567890123', 'IE29AIBK9311', '353871234567'])(
+        'does not mask inside its own placeholder (tag %s)',
+        (tag) => {
+            const text =
+                'a@b.ie IE29 AIBK 9311 5212 3456 78 +353 87 123 4567 order no. GB-22914 Dear Mary Byrne,';
+            const mask = maskText(text, 'full', tag);
+            expect(mask.masked).not.toMatch(/⟦[^⟧]*⟦/);
+            expect(mask.restore(mask.masked).text).toBe(text);
+            expect(mask.count).toBe(5);
+        },
+    );
+});

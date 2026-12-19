@@ -624,7 +624,7 @@ describe('AskService privacy', () => {
         await service.ask(input(raw), ACTOR);
 
         expect(requests[0].request.user).not.toMatch(/example\.ie|4567/);
-        expect(requests[0].request.user).toMatch(/⟦[0-9a-f]{12}:EMAIL:1⟧/);
+        expect(requests[0].request.user).toMatch(/⟦[a-z]{12}:EMAIL:1⟧/);
         expect(rows[0].question).not.toMatch(/murphy|john|example\.ie|4567/i);
         expect(rows[0].question).toContain('[customer]');
     });

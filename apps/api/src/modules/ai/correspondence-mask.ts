@@ -57,10 +57,28 @@ const UNIT_TOKEN =
 
 type Kind = 'EMAIL' | 'PHONE' | 'IBAN' | 'ORDER' | 'HEADER' | 'NAME';
 
+/**
+ * Twelve random letters. Letters only, so a tag can never look like the start of an IBAN or a phone number
+ * and be masked again by a later pass over the same text.
+ */
+function randomTag(): string {
+    return Array.from(randomBytes(12), (b) =>
+        String.fromCharCode(97 + (b % 26)),
+    ).join('');
+}
+
+/** Applies a pass to the text between existing placeholders only, so a placeholder is never masked again. */
+function inGaps(text: string, pass: (gap: string) => string): string {
+    return text
+        .split(/(⟦[^⟧\n]*⟧)/)
+        .map((part, i) => (i % 2 === 1 ? part : pass(part)))
+        .join('');
+}
+
 export function maskText(
     input: string,
     level: MaskLevel,
-    tag: string = randomBytes(6).toString('hex'),
+    tag: string = randomTag(),
 ): Masker {
     const originals = new Map<string, string>();
     const counters = new Map<Kind, number>();
@@ -83,40 +101,40 @@ export function maskText(
         c === PLACEHOLDER_OPEN ? '[' : ']',
     );
 
+    const pass = (pattern: RegExp, replacer: (...args: string[]) => string) => {
+        text = inGaps(text, (gap) => gap.replace(pattern, replacer));
+    };
     if (level === 'full') {
         // Headers first: they hold an address and a display name together.
-        text = text.replace(
+        pass(
             HEADER,
             (_m, label: string, value: string) =>
                 `${label}${placeholderFor('HEADER', value.trim())}`,
         );
     }
-    text = text.replace(EMAIL, (m) => placeholderFor('EMAIL', m));
-    text = text.replace(IBAN, (m) => placeholderFor('IBAN', m));
-    text = text.replace(PHONE, (m) => placeholderFor('PHONE', m));
-    text = text.replace(
-        ORDER_REF,
-        (m, label: string, sep: string, ref: string) => {
-            if (UNIT_TOKEN.test(ref)) return m;
-            const looksLikeRef =
-                /\d/.test(ref) && (sep !== '' || /[A-Za-z-]/.test(ref));
-            return looksLikeRef
-                ? `${label}${sep}${placeholderFor('ORDER', ref)}`
-                : m;
-        },
-    );
-    text = text.replace(
+    pass(EMAIL, (m) => placeholderFor('EMAIL', m));
+    pass(IBAN, (m) => placeholderFor('IBAN', m));
+    pass(PHONE, (m) => placeholderFor('PHONE', m));
+    pass(ORDER_REF, (m, label: string, sep: string, ref: string) => {
+        if (UNIT_TOKEN.test(ref)) return m;
+        const looksLikeRef =
+            /\d/.test(ref) && (sep !== '' || /[A-Za-z-]/.test(ref));
+        return looksLikeRef
+            ? `${label}${sep}${placeholderFor('ORDER', ref)}`
+            : m;
+    });
+    pass(
         HASH_REF,
         (_m, lead: string, ref: string) =>
             `${lead}${placeholderFor('ORDER', ref)}`,
     );
     if (level === 'full') {
-        text = text.replace(
+        pass(
             GREETING,
             (_m, lead: string, name: string) =>
                 `${lead}${placeholderFor('NAME', name)}`,
         );
-        text = text.replace(
+        pass(
             SIGN_OFF,
             (_m, lead: string, name: string) =>
                 `${lead}${placeholderFor('NAME', name)}`,
