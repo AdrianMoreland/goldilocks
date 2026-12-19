@@ -11,6 +11,7 @@ import {
     BudgetStopError,
     buildReport,
     casesHash,
+    checkCase,
     classify,
     compareRuns,
     fingerprint,
@@ -26,7 +27,12 @@ import {
 import { runCases } from './eval-runner';
 import { loadPrevious, writeReport } from './eval-store';
 import fingerprints from './golden-fingerprints.json';
-import { GOLDEN_QUESTIONS, type GoldenCase } from './golden-questions';
+import {
+    GOLDEN_QUESTIONS,
+    NOT_IN_STOCK,
+    ORDERED_IN,
+    type GoldenCase,
+} from './golden-questions';
 import { ScriptedLlm } from './scripted-llm';
 import {
     SYNTHETIC_REPLY_STYLE,
@@ -86,6 +92,13 @@ describe('the approved golden cases are preserved', () => {
             GOLDEN_QUESTIONS.map((g) => [g.id, fingerprint(g)]),
         );
         expect(current).toEqual(fingerprints);
+    });
+
+    it('records the one approved change to an expectation: tone-out-of-stock-order no longer needs the literal word "supplier" (owner approval, 2026-12-19)', () => {
+        // Its previous fingerprint was f79cba6622e58180. Every other case is still exactly as first recorded.
+        expect(fingerprints['tone-out-of-stock-order']).not.toBe(
+            'f79cba6622e58180',
+        );
     });
 
     it('puts every golden case in a suite, and no suite entry points at a missing case', () => {
@@ -645,5 +658,76 @@ describe('review fixes', () => {
             maxOutputTokens: 10,
         });
         expect(b.spentMicros).toBe(0);
+    });
+});
+
+describe('tone-out-of-stock-order: ordering language, not one literal word', () => {
+    const golden = byId('tone-out-of-stock-order');
+    // Everything the case needs except the sentence under test, so only that sentence decides the result.
+    const around = (middle: string) =>
+        reply({
+            mode: 'email',
+            toolsUsed: ['findProductPrices'],
+            answer: `Subject: 250g gold bar\n\nHello Kevin,\n\n${middle} The price is locked only once your funds have landed.\n\nKind Regards,`,
+        });
+    const problems = (middle: string) =>
+        checkCase(golden, around(middle)).filter((p) => /should match/.test(p));
+
+    it.each([
+        'The 250g Gold Bar is not in stock at the moment, so we would need to order it in.',
+        'The 250g Gold Bar is out of stock, but we can order this in for you.',
+        'It is not in stock right now, and we would need to order this from our supplier.',
+        "It isn't in stock, so it would be ordered in for you.",
+        'We do not have the 250g bar in stock at present; it can be ordered in from the supplier.',
+    ])('accepts: %s', (middle) => {
+        expect(problems(middle)).toEqual([]);
+    });
+
+    it('accepts the three replies the real model gave (run 1 had no word "supplier")', () => {
+        for (const excerpt of [
+            'The 250g Gold Bar is not in stock at the moment, so we would need to order it in. Items we order in are usually ready within 4 weeks, and often sooner.',
+            'The 250g Gold Bar is not in stock at the moment, so we would need to order it from our supplier.',
+            'The bar is not in stock, so we order it in from our supplier.',
+        ])
+            expect(NOT_IN_STOCK.test(excerpt) && ORDERED_IN.test(excerpt)).toBe(
+                true,
+            );
+    });
+
+    it.each([
+        [
+            'it is out of stock but nothing about ordering',
+            'The 250g Gold Bar is out of stock at the moment.',
+        ],
+        [
+            'ordering in with no mention that it is not in stock',
+            'We can order it in from our supplier for you.',
+        ],
+        [
+            'a generic order with no ordering-in explanation',
+            'You can place an order with us online or in person.',
+        ],
+        [
+            'says it cannot be had',
+            'The 250g Gold Bar is not in stock and cannot be purchased.',
+        ],
+    ])('rejects: %s', (_label, middle) => {
+        const found = checkCase(golden, around(middle));
+        expect(found.length).toBeGreaterThan(0);
+    });
+
+    it('still requires the funds-landed price lock and still forbids "not available to buy"', () => {
+        const noLock = reply({
+            mode: 'email',
+            toolsUsed: ['findProductPrices'],
+            answer: 'Hello Kevin, it is not in stock, so we would need to order it in. Kind Regards,',
+        });
+        expect(checkCase(golden, noLock).join(' ')).toMatch(/funds|payment/);
+        expect(
+            checkCase(
+                golden,
+                around('It is not in stock and not available to buy.'),
+            ).join(' '),
+        ).toMatch(/must not match/);
     });
 });
