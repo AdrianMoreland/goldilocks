@@ -39,7 +39,7 @@ import { AiSettings } from '../src/modules/ai/ai.settings';
  *   pnpm --filter api ai:eval -- --suite pricing,safety --runs 3
  *   pnpm --filter api ai:eval -- --dry-run          # cases and destination; no model call
  *
- * Options: --runs N (each case asked N times; every run counts, nothing is retried until it passes),
+ * Options: --ids a,b,c (exactly these cases), --runs N (each case asked N times; every run counts, nothing is retried until it passes),
  * --budget USD (default 0.50: warns at 80%, stops before a call that could exceed it, keeps a partial report),
  * --out DIR (reports; default the private repository's docs/agents/eval-runs), --no-excerpts (no reply text in
  * files or output), --stub-input-tokens N (token usage each stub call is charged, to exercise the budget),
@@ -105,6 +105,7 @@ async function main() {
         '--orchestration-usd',
         '--reply-style-file',
         '--stub-input-tokens',
+        '--ids',
     ]);
     const filter = args.find(
         (arg, i) =>
@@ -142,8 +143,19 @@ async function main() {
     }
     const keepExcerpts = !args.includes('--no-excerpts');
 
+    const ids = flag(args, '--ids')
+        ?.split(',')
+        .map((id) => id.trim());
+    if (ids) {
+        const unknown = ids.filter(
+            (id) => !GOLDEN_QUESTIONS.some((g) => g.id === id),
+        );
+        if (unknown.length > 0)
+            fail(`Unknown case id(s): ${unknown.join(', ')}`);
+    }
     const cases = GOLDEN_QUESTIONS.filter(
         (g) =>
+            (!ids || ids.includes(g.id)) &&
             (!filter || g.id.includes(filter)) &&
             (!suites || suites.includes(suiteFor(g.id).suite)),
     );
