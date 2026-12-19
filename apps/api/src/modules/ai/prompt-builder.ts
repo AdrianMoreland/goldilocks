@@ -187,7 +187,10 @@ export function buildPrompt(
     docs: KbDocument[],
     style?: ReplyStyle | null,
 ): BuiltPrompt {
-    const ordered = [...docs].sort((a, b) => a.slug.localeCompare(b.slug));
+    // The authoring guide (category meta) never reaches the model, whatever the caller passes (decision D-30).
+    const ordered = docs
+        .filter((doc) => doc.category !== 'meta')
+        .sort((a, b) => a.slug.localeCompare(b.slug));
     const sections = new Map<string, CitableSection>();
     const titles = new Map(ordered.map((doc) => [doc.slug, doc.title]));
 

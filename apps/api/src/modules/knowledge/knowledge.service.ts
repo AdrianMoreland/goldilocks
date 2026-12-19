@@ -17,6 +17,7 @@ import {
     type BrokenKbLink,
     type KbDocument,
     type KbStatus,
+    type SopScope,
     type ParsedKbDocument,
     type UpdateKbDocumentRequest,
 } from '@goldilocks/shared-types';
@@ -141,11 +142,17 @@ export class KnowledgeService {
      * the AI assistant may answer from (README: "approved: visible and used by the AI
      * assistant"; drafts are not). The order is deliberate: the assistant's prompt is
      * built from it, and an identical prompt prefix is what lets the model vendor's prompt cache
-     * reuse it between questions.
+     * reuse it between questions. Only what the caller's scope allows (see sopScopeFor), never `meta`.
      */
-    async listApproved(): Promise<KbDocument[]> {
+    async listApproved(scope: SopScope): Promise<KbDocument[]> {
         const rows = await this.prisma.kbDocument.findMany({
-            where: { status: 'approved' },
+            where: {
+                status: 'approved',
+                // The authoring guide (README, category meta) is for the Knowledge Center, never the assistant's prompt.
+                category: { not: 'meta' },
+                jurisdiction: { in: scope.jurisdictions },
+                visibility: { in: scope.visibilities },
+            },
             orderBy: { slug: 'asc' },
         });
         return rows.map(toDocument);

@@ -1370,6 +1370,13 @@ function canSeeKbVisibility(capabilities, visibility) {
 function homePathFor(capabilities) {
   return capabilities.pricingWorkbook ? "/dashboard" : "/knowledge";
 }
+var SOP_SCOPE_BY_REGION = {
+  IE: { region: "IE", jurisdictions: ["IE", "all"], visibilities: ["all", "ie_only"] }
+};
+function sopScopeFor(subject, table = SOP_SCOPE_BY_REGION) {
+  const region = subject.admin ? "IE" : subject.branchRegion ?? "IE";
+  return table[region] ?? { region, jurisdictions: [], visibilities: [] };
+}
 
 // src/assistant-access.ts
 var ASSISTANT_DRAFT_MODES = ["email", "whatsapp"];
@@ -9955,6 +9962,7 @@ export {
   SAFE_STATUSES,
   SALE_FIELDS,
   SHEETS,
+  SOP_SCOPE_BY_REGION,
   SPOT_FETCH_INTERVAL_MS,
   SPOT_LATE_AFTER_MS,
   SPOT_RED_AFTER_MS,
@@ -10251,6 +10259,7 @@ export {
   shareTermsAcrossBlocks,
   sheetTasksForStep,
   solveMissingPurchaseField,
+  sopScopeFor,
   sortBranchCodes,
   splitDocSections,
   splitFrontmatter,

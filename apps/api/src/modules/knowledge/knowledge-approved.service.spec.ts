@@ -1,3 +1,4 @@
+import { sopScopeFor } from '@goldilocks/shared-types';
 import { KnowledgeService } from './knowledge.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 
@@ -24,10 +25,17 @@ describe('KnowledgeService.listApproved', () => {
             {} as never,
         );
 
-        const docs = await service.listApproved();
+        const docs = await service.listApproved(
+            sopScopeFor({ branchRegion: 'IE', admin: false }),
+        );
 
         expect(findMany).toHaveBeenCalledWith({
-            where: { status: 'approved' },
+            where: {
+                status: 'approved',
+                category: { not: 'meta' },
+                jurisdiction: { in: ['IE', 'all'] },
+                visibility: { in: ['all', 'ie_only'] },
+            },
             orderBy: { slug: 'asc' },
         });
         expect(docs.map((doc) => doc.slug)).toEqual(['a', 'b']);
@@ -35,5 +43,22 @@ describe('KnowledgeService.listApproved', () => {
             status: 'approved',
             contentUpdatedOn: '2026-09-30',
         });
+    });
+
+    it('matches no document for a scope with no entries (fails closed)', async () => {
+        const findMany = jest.fn().mockResolvedValue([]);
+        const service = new KnowledgeService(
+            { kbDocument: { findMany } } as unknown as PrismaService,
+            {} as never,
+        );
+
+        await service.listApproved(
+            sopScopeFor({ branchRegion: 'UK', admin: false }),
+        );
+
+        const where = findMany.mock.calls[0][0].where;
+        expect(where.jurisdiction.in).toEqual([]);
+        expect(where.visibility.in).toEqual([]);
+        expect(where.category).toEqual({ not: 'meta' });
     });
 });

@@ -53,6 +53,8 @@ import { AskStreamResponder } from './ask-stream.responder';
 const actorOf = (request: RequestWithUser): Actor => ({
     id: request.user.id,
     email: request.user.email,
+    branchRegion: request.user.branch?.region ?? null,
+    admin: request.user.admin,
 });
 
 /** If the browser goes away before the answer is ready, stop the model call: it still bills tokens. */

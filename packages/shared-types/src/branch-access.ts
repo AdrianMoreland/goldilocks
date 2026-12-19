@@ -1,5 +1,5 @@
 import type { BranchRegion } from './branch.schema';
-import type { KbVisibility } from './kb.schema';
+import type { KbJurisdiction, KbVisibility } from './kb.schema';
 
 /**
  * What a signed-in person may use, decided in ONE place from their branch. The API guard and the web app
@@ -48,4 +48,31 @@ export function canSeeKbVisibility(capabilities: Capabilities, visibility: KbVis
 /** Where a person lands after sign-in, and where a blocked page sends them. */
 export function homePathFor(capabilities: Capabilities): string {
   return capabilities.pricingWorkbook ? '/dashboard' : '/knowledge';
+}
+
+/**
+ * Which approved SOPs the assistant may be built from for one person (decisions D-25, D-30), as an explicit table: a region
+ * only gets the assistant's SOPs once someone writes its entry here. Ireland gets the Irish and all-jurisdiction SOPs of
+ * any visibility. UK and ES have no entry: they have no assistant yet, and a new entry must name only its own
+ * jurisdiction plus `all` and `visibility: all`, so no region inherits an Irish-only document.
+ */
+export interface SopScope {
+  region: BranchRegion;
+  jurisdictions: KbJurisdiction[];
+  visibilities: KbVisibility[];
+}
+
+export type SopScopeTable = Partial<Record<BranchRegion, SopScope>>;
+
+export const SOP_SCOPE_BY_REGION: SopScopeTable = {
+  IE: { region: 'IE', jurisdictions: ['IE', 'all'], visibilities: ['all', 'ie_only'] },
+};
+
+/**
+ * The SOP scope for a person. Fails closed: a region with no table entry gets an empty scope, which matches no document.
+ * Same region rule as capabilitiesFor: no branch counts as Ireland, and an admin works with the Irish set.
+ */
+export function sopScopeFor(subject: CapabilitySubject, table: SopScopeTable = SOP_SCOPE_BY_REGION): SopScope {
+  const region: BranchRegion = subject.admin ? 'IE' : (subject.branchRegion ?? 'IE');
+  return table[region] ?? { region, jurisdictions: [], visibilities: [] };
 }

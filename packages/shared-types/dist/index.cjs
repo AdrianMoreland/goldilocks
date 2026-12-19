@@ -423,6 +423,7 @@ __export(index_exports, {
   SAFE_STATUSES: () => SAFE_STATUSES,
   SALE_FIELDS: () => SALE_FIELDS,
   SHEETS: () => SHEETS,
+  SOP_SCOPE_BY_REGION: () => SOP_SCOPE_BY_REGION,
   SPOT_FETCH_INTERVAL_MS: () => SPOT_FETCH_INTERVAL_MS,
   SPOT_LATE_AFTER_MS: () => SPOT_LATE_AFTER_MS,
   SPOT_RED_AFTER_MS: () => SPOT_RED_AFTER_MS,
@@ -719,6 +720,7 @@ __export(index_exports, {
   shareTermsAcrossBlocks: () => shareTermsAcrossBlocks,
   sheetTasksForStep: () => sheetTasksForStep,
   solveMissingPurchaseField: () => solveMissingPurchaseField,
+  sopScopeFor: () => sopScopeFor,
   sortBranchCodes: () => sortBranchCodes,
   splitDocSections: () => splitDocSections,
   splitFrontmatter: () => splitFrontmatter,
@@ -2114,6 +2116,13 @@ function canSeeKbVisibility(capabilities, visibility) {
 }
 function homePathFor(capabilities) {
   return capabilities.pricingWorkbook ? "/dashboard" : "/knowledge";
+}
+var SOP_SCOPE_BY_REGION = {
+  IE: { region: "IE", jurisdictions: ["IE", "all"], visibilities: ["all", "ie_only"] }
+};
+function sopScopeFor(subject, table = SOP_SCOPE_BY_REGION) {
+  const region = subject.admin ? "IE" : subject.branchRegion ?? "IE";
+  return table[region] ?? { region, jurisdictions: [], visibilities: [] };
 }
 
 // src/assistant-access.ts
@@ -10701,6 +10710,7 @@ function parseViewAs(raw) {
   SAFE_STATUSES,
   SALE_FIELDS,
   SHEETS,
+  SOP_SCOPE_BY_REGION,
   SPOT_FETCH_INTERVAL_MS,
   SPOT_LATE_AFTER_MS,
   SPOT_RED_AFTER_MS,
@@ -10997,6 +11007,7 @@ function parseViewAs(raw) {
   shareTermsAcrossBlocks,
   sheetTasksForStep,
   solveMissingPurchaseField,
+  sopScopeFor,
   sortBranchCodes,
   splitDocSections,
   splitFrontmatter,

@@ -32,6 +32,18 @@ const pricing = doc(
 );
 const collection = doc('customer-collection', '## Steps\n1. Check ID.');
 
+describe('buildPrompt meta documents', () => {
+    it('drops the authoring guide even if it is passed in, and hashes without it', () => {
+        const readme = doc('readme', '## How\nWrite SOPs.', {
+            category: 'meta',
+        });
+        const withReadme = buildPrompt([pricing, readme]);
+        const without = buildPrompt([pricing]);
+        expect(withReadme.systemPrompt).not.toContain('Write SOPs.');
+        expect(withReadme.corpusHash).toBe(without.corpusHash);
+    });
+});
+
 describe('buildPrompt', () => {
     it('states the rules, including the no-answer form and the citation requirement', () => {
         const { systemPrompt } = buildPrompt([pricing]);
