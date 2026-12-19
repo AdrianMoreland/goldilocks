@@ -103,6 +103,18 @@ describe('findProductPrices', () => {
         ]);
     });
 
+    it('names the metal on every product and asks which metal when a design fits two', async () => {
+        const { service } = marketData();
+        const tool = new FindProductPricesTool(service);
+
+        const result = (await tool.run(
+            tool.schema.parse({ query: '100g gold bar' }),
+            CONTEXT,
+        )) as { products: { label: string; metal: string }[] };
+        expect(result.products[0].label).toBe('gold 100g Gold Bar');
+        expect(result.products.every((p) => p.metal && p.label)).toBe(true);
+    });
+
     it('works out totals itself for a quantity, so the model never multiplies', async () => {
         const { service } = marketData();
         const tool = new FindProductPricesTool(service);

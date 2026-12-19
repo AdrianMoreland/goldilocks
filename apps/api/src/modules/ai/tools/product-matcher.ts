@@ -45,6 +45,50 @@ export interface ProductMatch {
     products: Product[];
     /** More than one product fits; the reader should list them or ask which. */
     ambiguous: boolean;
+    /**
+     * The request named no metal and the matches span more than one (a design
+     * struck in gold and silver). Ask which metal; never pick one.
+     */
+    needsMetal: boolean;
+}
+
+const NO_MATCH: ProductMatch = {
+    products: [],
+    ambiguous: false,
+    needsMetal: false,
+};
+
+/** Short or plural ways staff say a design; only used when a row's name has the target word. */
+const DESIGN_SYNONYMS: Record<string, string> = {
+    kruger: 'krugerrand',
+    krugers: 'krugerrand',
+    krugerrands: 'krugerrand',
+    maple: 'maple',
+    maples: 'maple',
+    sov: 'sovereign',
+    sovs: 'sovereign',
+    sovereigns: 'sovereign',
+    philharmoniker: 'philharmonic',
+    britannias: 'britannia',
+};
+
+/** A size word in a product name only counts when the request uses it too ("sovereign" is the full coin). */
+const SIZE_WORDS = ['half', 'quarter'];
+
+/** "hand made", "hand-made" and "handmade" are one word. */
+const normalise = (text: string): string =>
+    text.toLowerCase().replace(/\bhand[\s-]+made\b/g, 'handmade');
+
+/**
+ * Identity, price and stock are separate questions. A row can be named only if
+ * it is live (active, not deleted) and priced (some spread is set); stock is
+ * global and never decides whether a row is found.
+ */
+export function isMatchable(product: Product): boolean {
+    if (!product.isActive) return false;
+    if ((product as { deletedAt?: unknown }).deletedAt) return false;
+    if (product.spreadSell === 0 && product.spreadBuy === 0) return false;
+    return true;
 }
 
 function fractionOrNumber(raw: string): number {
@@ -80,7 +124,7 @@ export function matchProducts(
 ): ProductMatch {
     // "non bonded" must not be read as the word "bonded"; the two are
     // different products with different VAT, so it is a filter, not a keyword.
-    const rawText = query.toLowerCase();
+    const rawText = normalise(query);
     const NON_BONDED = /\b(?:non|un|not)[\s-]?bonded\b/g;
     const wantsNonBonded = NON_BONDED.test(rawText);
     const text = rawText.replace(NON_BONDED, ' ');
@@ -99,21 +143,22 @@ export function matchProducts(
         .filter(
             (word) =>
                 word.length > 1 && !FILLER.has(word) && !(word in METAL_WORDS),
-        );
+        )
+        .map((word) => DESIGN_SYNONYMS[word] ?? word);
     const wantsBar = /\bbars?\b/.test(text);
     const wantsCoin = /\bcoins?\b/.test(text);
 
     if (!wantedMetal && weights.length === 0 && words.length === 0) {
-        return { products: [], ambiguous: false };
+        return NO_MATCH;
     }
     // A metal on its own is too broad to be a lookup.
     if (weights.length === 0 && words.length === 0 && !wantsBar && !wantsCoin) {
-        return { products: [], ambiguous: false };
+        return NO_MATCH;
     }
 
     const scored: { product: Product; score: number }[] = [];
     for (const product of products) {
-        if (!product.isActive) continue;
+        if (!isMatchable(product)) continue;
         if (wantedMetal && product.metalType !== wantedMetal) continue;
         if (
             weights.length > 0 &&
@@ -130,7 +175,14 @@ export function matchProducts(
         if (wantsNonBonded && isBonded) continue;
         if (wantsBonded && !isBonded) continue;
 
-        const label = `${product.name} ${product.sku}`.toLowerCase();
+        const label = normalise(`${product.name} ${product.sku}`);
+        if (
+            SIZE_WORDS.some(
+                (size) => label.includes(size) !== words.includes(size),
+            )
+        ) {
+            continue;
+        }
         const isBar = /\bbar\b/.test(product.name.toLowerCase());
         let score = 0;
         for (const word of words) if (label.includes(word)) score += 2;
@@ -150,5 +202,7 @@ export function matchProducts(
             a.product.name.localeCompare(b.product.name),
     );
     const matches = scored.slice(0, MAX_MATCHES).map((s) => s.product);
-    return { products: matches, ambiguous: matches.length > 1 };
+    const needsMetal =
+        !wantedMetal && new Set(matches.map((p) => p.metalType)).size > 1;
+    return { products: matches, ambiguous: matches.length > 1, needsMetal };
 }
