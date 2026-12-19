@@ -2,7 +2,7 @@ name: AI assistant eval
 
 # Manual only. Spends a few cents against the real model. It reads the approved SOPs from docs/sops and uses a
 # synthetic price catalogue, so it needs no database and no database credentials: only the model's API key
-# (repository secret ANTHROPIC_API_KEY). The run stops by itself at the budget below and keeps a partial report.
+# (repository secret ANTHROPIC_API_KEY). The run tries to stay within the budget below (best effort, not a billing guarantee) and keeps a partial report. Only the approved model (claude-haiku-5-5, the default) is accepted.
 # Reports are written to the runner's temporary folder and printed to the log without reply text; none is stored
 # in this repository.
 on:
@@ -15,7 +15,7 @@ on:
         description: Optional comma-separated suites (sops, pricing, safety, privacy, branches, email-draft, whatsapp-draft, draft-quality)
         default: ""
       budget_usd:
-        description: Spend limit for the run in USD, at most 0.50 (the ceiling; a higher value is refused). Warns at 80% and stops before a call that could exceed it.
+        description: Spend limit for the run in USD, at most 0.50 (the ceiling; a higher value is refused). Best-effort, not a billing guarantee - it warns at 80% and stops before a call whose estimated cost would pass it.
         default: "0.50"
 
 permissions:

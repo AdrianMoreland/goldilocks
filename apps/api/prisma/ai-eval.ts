@@ -17,7 +17,9 @@ import {
     buildReport,
     type ReplyStyleSource,
     casesHash,
+    isApprovedModel,
     parseBudgetUsd,
+    unapprovedModelReason,
     suiteFor,
     withBudget,
     type CaseResult,
@@ -41,9 +43,13 @@ import { AiSettings } from '../src/modules/ai/ai.settings';
  *   pnpm --filter api ai:eval -- --dry-run          # cases and destination; no model call
  *
  * Options: --ids a,b,c (exactly these cases), --runs N (each case asked N times; every run counts, nothing is retried until it passes),
- * --budget USD (default and ceiling 0.50: warns at 80%; stops before a call whose worst-case cost could exceed it; keeps
- * a partial report; a higher value is refused),
- * --out DIR (reports; default the private repository's docs/agents/eval-runs), --no-excerpts (no reply text in
+ * --budget USD (default and ceiling 0.50; a higher value is refused). The budget is BEST-EFFORT protection, not a billing
+ * guarantee: it warns at 80%, stops before a call whose conservative estimated cost would pass the limit, reports
+ * any overspend afterwards (exit code 3), and keeps a partial report. Only usage the provider reported is counted:
+ * the adapter retries failed requests (up to 3 times) and a failed attempt may be billed without being recorded.
+ * Only the approved model (claude-haiku-5-5, the default) can be used; any other model, however it is configured
+ * (AI_MODEL, AI_PROVIDER), is refused before any request. For a hard cap, give the key its own provider-side spend limit.
+ * Other options: --out DIR (reports; default the private repository's docs/agents/eval-runs), --no-excerpts (no reply text in
  * files or output), --stub-input-tokens N (token usage each stub call is charged, to exercise the budget),
  * --orchestration-usd N (what the work session cost, recorded apart from the model spend),
  * --reply-style-file FILE (JSON {guide, examples}: a private reply style from a local file, instead of the
@@ -213,17 +219,19 @@ async function main() {
         );
     }
 
+    // Before any request, whatever configured the model (AI_MODEL, AI_PROVIDER or the default).
+    if (!isApprovedModel(llm.model)) fail(unapprovedModelReason(llm.model));
     const priceOverride = new AiSettings(config).priceOverride;
     if (!priceOverride && !isKnownModel(llm.model))
         fail(
-            `No price is known for model "${llm.model}", so the budget cannot be enforced. Nothing was called.`,
+            `No price is known for model "${llm.model}", so the budget cannot be estimated. Nothing was called.`,
         );
 
     let warnedAt: number | null = null;
     const budget = new Budget(usdToMicros(budgetUsd), (spent) => {
         warnedAt = spent;
         console.warn(
-            `BUDGET WARNING: $${(spent / 1_000_000).toFixed(4)} spent, over 80% of the $${budgetUsd.toFixed(2)} limit. The run stops before a call that could exceed it.`,
+            `BUDGET WARNING: $${(spent / 1_000_000).toFixed(4)} spent, over 80% of the $${budgetUsd.toFixed(2)} limit. The run stops before a call whose estimated cost would pass it (best effort, not a billing guarantee).`,
         );
     });
     const { service } = buildEvalAssistant(

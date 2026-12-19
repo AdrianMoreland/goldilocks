@@ -5,8 +5,10 @@ import { ConfigService } from '@nestjs/config';
 import type { AskResponse } from '@goldilocks/shared-types';
 import { LlmError } from '../../../infrastructure/llm/llm.port';
 import { costMicros, usdToMicros } from '../cost.calculator';
+import { createLlmClient } from '../../../infrastructure/llm/llm.module';
 import { buildEvalAssistant, EVAL_ACTOR } from './eval-assistant';
 import {
+    APPROVED_EVAL_MODELS,
     Budget,
     BudgetStopError,
     buildReport,
@@ -16,9 +18,10 @@ import {
     compareRuns,
     fingerprint,
     infrastructureKind,
+    isApprovedModel,
     MAX_BUDGET_USD,
     parseBudgetUsd,
-    worstCaseCallMicros,
+    estimateCallMicros,
     renderMarkdown,
     scrubText,
     suiteFor,
@@ -735,7 +738,7 @@ describe('tone-out-of-stock-order: ordering language, not one literal word', () 
     });
 });
 
-describe('budget correction: ceiling, worst-case bound, over budget, unknown usage', () => {
+describe('budget (best-effort): ceiling, conservative estimate, model allowlist, over budget, unknown usage', () => {
     const big = (chars: number, maxOutputTokens = 4000) => ({
         system: 'x'.repeat(chars),
         user: 'q',
@@ -776,7 +779,7 @@ describe('budget correction: ceiling, worst-case bound, over budget, unknown usa
         });
     });
 
-    describe('worst-case bound per call', () => {
+    describe('conservative estimate per call', () => {
         it('is the request at 1 token per 2 characters, all at the cache-write rate, plus the full output cap', () => {
             const request = big(100_000);
             const chars = 100_000 + 1 + 2 + 2; // system + user + "[]" tools + "[]" turns
@@ -786,25 +789,25 @@ describe('budget correction: ceiling, worst-case bound, over budget, unknown usa
                 cacheWriteInputTokens: Math.ceil(chars / 2),
                 outputTokens: 4000,
             });
-            expect(worstCaseCallMicros('claude-haiku-5-5', request)).toBe(
+            expect(estimateCallMicros('claude-haiku-5-5', request)).toBe(
                 expected,
             );
             // Haiku with the real corpus size (about 93k characters) stays near a cent, so the $0.01 floor covers it.
             expect(
-                worstCaseCallMicros('claude-haiku-5-5', big(93_000)),
+                estimateCallMicros('claude-haiku-5-5', big(93_000)),
             ).toBeLessThan(10_000);
         });
 
-        it('applies long-context pricing when the input bound passes the threshold', () => {
-            const short = worstCaseCallMicros('claude-haiku-5-5', big(150_000));
-            const long = worstCaseCallMicros('claude-haiku-5-5', big(250_000));
+        it('applies long-context pricing when the input estimate passes the threshold', () => {
+            const short = estimateCallMicros('claude-haiku-5-5', big(150_000));
+            const long = estimateCallMicros('claude-haiku-5-5', big(250_000));
             // 250k characters is over 100k tokens (the long-context tier); 150k is under it.
             expect(long).toBeGreaterThan(short * 5);
         });
 
         it('counts tool definitions and earlier turns, not just the prompt', () => {
-            const plain = worstCaseCallMicros('claude-haiku-5-5', big(1000));
-            const withTurns = worstCaseCallMicros('claude-haiku-5-5', {
+            const plain = estimateCallMicros('claude-haiku-5-5', big(1000));
+            const withTurns = estimateCallMicros('claude-haiku-5-5', {
                 ...big(1000),
                 turns: [
                     {
@@ -817,27 +820,26 @@ describe('budget correction: ceiling, worst-case bound, over budget, unknown usa
             expect(withTurns).toBeGreaterThan(plain);
         });
 
-        it('a call that could exceed the limit is refused before it is made (an expensive model)', async () => {
-            // Opus: 50k tokens x $5 + 4000 x $20 per million is about $0.33 worst case.
-            const llm = new ScriptedLlm(
-                [{ text: 'ok', inputTokens: 60_000 }],
-                'claude-opus-5-5',
-            );
+        // A Haiku-named model priced like an expensive one (the price override the assistant also honours), so these
+        // show how the estimate behaves when a call is dear, without calling a model that is not approved.
+        const dear = { input: 4, cachedInput: 0.2, cacheWrite: 5, output: 20 };
+
+        it('a call whose estimated cost would pass the limit is refused before it is made', async () => {
+            // 50k tokens x $5 + 4000 x $20 per million is about $0.33 estimated.
+            const llm = new ScriptedLlm([{ text: 'ok', inputTokens: 60_000 }]);
             const tight = new Budget(usdToMicros(0.2));
-            await expect(asked(withBudget(llm, tight))).rejects.toBeInstanceOf(
-                BudgetStopError,
-            );
+            await expect(
+                asked(withBudget(llm, tight, dear)),
+            ).rejects.toBeInstanceOf(BudgetStopError);
             expect(llm.calls).toBe(0);
             expect(tight.refusedCall).toBe(true);
+            expect(tight.stopReason).toMatch(/estimated cost/);
         });
 
-        it('lets an expensive model make one call that fits and then stops, never passing $0.50', async () => {
-            const llm = new ScriptedLlm(
-                [{ text: 'ok', inputTokens: 60_000 }],
-                'claude-opus-5-5',
-            );
+        it('lets a dear call that fits go ahead, then stops before the next, staying under $0.50', async () => {
+            const llm = new ScriptedLlm([{ text: 'ok', inputTokens: 60_000 }]);
             const b = new Budget(usdToMicros(0.5));
-            const guarded = withBudget(llm, b);
+            const guarded = withBudget(llm, b, dear);
             await asked(guarded);
             expect(b.spentMicros).toBeGreaterThan(usdToMicros(0.2));
             await expect(asked(guarded)).rejects.toBeInstanceOf(
@@ -847,21 +849,102 @@ describe('budget correction: ceiling, worst-case bound, over budget, unknown usa
             expect(b.spentMicros).toBeLessThanOrEqual(usdToMicros(0.5));
             expect(b.overBudget).toBe(false);
         });
-    });
 
-    describe('unknown model pricing fails closed', () => {
-        it('refuses every call for a model with no known price, before any call', async () => {
-            const llm = new ScriptedLlm([{ text: 'ok' }], 'mystery-model-9');
+        it('is best-effort: a call dearer than its estimate can pass the limit, and is then reported as OVER BUDGET', async () => {
+            // The estimate for this request is small, but the provider reports far more tokens than estimated.
+            const llm = new ScriptedLlm([
+                { text: 'ok', inputTokens: 5_000_000 },
+            ]);
             const b = new Budget(usdToMicros(0.5));
-            await expect(asked(withBudget(llm, b))).rejects.toThrow(
-                /No price is known for model "mystery-model-9"/,
-            );
-            expect(llm.calls).toBe(0);
+            await withBudget(llm, b).generate(big(100, 10));
+            expect(b.overBudget).toBe(true);
             expect(b.stopped).toBe(true);
         });
+    });
 
-        it('is allowed when a price override is given', async () => {
-            const llm = new ScriptedLlm([{ text: 'ok' }], 'mystery-model-9');
+    describe('only the approved model can be used', () => {
+        it('approves claude-haiku-5-5 and its dated versions, and nothing else', () => {
+            expect(APPROVED_EVAL_MODELS).toEqual(['claude-haiku-5-5']);
+            for (const ok of ['claude-haiku-5-5', 'claude-haiku-5-5-20261101'])
+                expect(isApprovedModel(ok)).toBe(true);
+            for (const no of [
+                'claude-opus-5-5',
+                'claude-sonnet-5-5',
+                'claude-haiku-5',
+                'claude-haiku-5-50',
+                'gpt-4o-mini',
+                'mystery-model-9',
+                '',
+            ])
+                expect(isApprovedModel(no)).toBe(false);
+        });
+
+        it.each([
+            'claude-opus-5-5',
+            'claude-sonnet-5-5',
+            'gpt-4o-mini',
+            'mystery-model-9',
+        ])(
+            'refuses %s before any request, even with a price override',
+            async (model) => {
+                const llm = new ScriptedLlm([{ text: 'ok' }], model);
+                const b = new Budget(usdToMicros(0.5));
+                const override = { input: 1, cachedInput: 0.1, output: 5 };
+                await expect(
+                    asked(withBudget(llm, b, override)),
+                ).rejects.toThrow(/is not approved for the evaluation/);
+                await expect(
+                    withBudget(llm, new Budget(usdToMicros(0.5))).generate(
+                        big(10),
+                    ),
+                ).rejects.toThrow(/not approved/);
+                expect(llm.calls).toBe(0);
+                expect(b.stopped).toBe(true);
+                expect(b.refusedCall).toBe(true);
+            },
+        );
+
+        it('refuses a streamed call to an unapproved model before any request', async () => {
+            const llm = new ScriptedLlm([{ text: 'ok' }], 'claude-opus-5-5');
+            const guarded = withBudget(llm, new Budget(usdToMicros(0.5)));
+            await expect(async () => {
+                for await (const _ of guarded.stream(big(10))) void _;
+            }).rejects.toBeInstanceOf(BudgetStopError);
+            expect(llm.calls).toBe(0);
+        });
+
+        it('rejects a model chosen through environment configuration, before the real client makes any request', async () => {
+            // The real adapters, built from configuration the way the command builds them. Nothing is sent: the guard refuses first.
+            for (const config of [
+                {
+                    AI_MODEL: 'claude-opus-5-5',
+                    ANTHROPIC_API_KEY: 'placeholder-unused',
+                },
+                {
+                    AI_MODEL: 'claude-sonnet-5-5',
+                    ANTHROPIC_API_KEY: 'placeholder-unused',
+                },
+                { AI_PROVIDER: 'openai', OPENAI_API_KEY: 'placeholder-unused' },
+            ]) {
+                const client = createLlmClient(new ConfigService(config));
+                const b = new Budget(usdToMicros(0.5));
+                await expect(
+                    withBudget(client, b).generate(big(10)),
+                ).rejects.toBeInstanceOf(BudgetStopError);
+                expect(b.refusedCall).toBe(true);
+                expect(b.calls).toBe(0);
+            }
+        });
+
+        it('the default configuration (no AI_MODEL) is the approved model', () => {
+            const client = createLlmClient(
+                new ConfigService({ ANTHROPIC_API_KEY: 'placeholder-unused' }),
+            );
+            expect(isApprovedModel(client.model)).toBe(true);
+        });
+
+        it('an approved model with a price override is allowed and priced by the override', async () => {
+            const llm = new ScriptedLlm([{ text: 'ok' }]);
             const b = new Budget(usdToMicros(0.5));
             await withBudget(llm, b, {
                 input: 1,
@@ -871,12 +954,12 @@ describe('budget correction: ceiling, worst-case bound, over budget, unknown usa
             expect(llm.calls).toBe(1);
         });
 
-        it('a reply from an unpriced model stops the run (it was costed at the dearest rate, but cannot be trusted)', async () => {
+        it('a reply from a model that is not approved stops the run', async () => {
             const odd = {
                 model: 'claude-haiku-5-5',
                 generate: async () => ({
                     text: 'ok',
-                    model: 'mystery-model-9',
+                    model: 'claude-opus-5-5',
                     usage: {
                         inputTokens: 10,
                         cachedInputTokens: 0,
@@ -893,6 +976,54 @@ describe('budget correction: ceiling, worst-case bound, over budget, unknown usa
             await withBudget(odd, b).generate(big(100));
             expect(b.usageUnknown).toBe(true);
             expect(b.stopped).toBe(true);
+        });
+
+        it('a model with no known price is also refused when an override is absent (defence in depth)', async () => {
+            // Approved by name but unpriced cannot happen with the current table; this checks the guard order: allowlist first.
+            const llm = new ScriptedLlm([{ text: 'ok' }], 'mystery-model-9');
+            await expect(
+                asked(withBudget(llm, new Budget(usdToMicros(0.5)))),
+            ).rejects.toThrow(/not approved/);
+        });
+    });
+
+    describe('wording: best-effort, not a guarantee', () => {
+        it('every report says so and names the retry limitation', () => {
+            const b = new Budget(usdToMicros(0.5));
+            const report = buildReport(
+                meta(),
+                [],
+                [],
+                b,
+                { input: 0, cached: 0, output: 0 },
+                null,
+            );
+            expect(report.cost.budget.caveat).toMatch(
+                /not a billing guarantee/,
+            );
+            expect(report.cost.budget.caveat).toMatch(
+                /retries failed requests \(up to 3 times\)/,
+            );
+            const md = renderMarkdown(report, null);
+            expect(md).toMatch(
+                /Budget note: Best-effort protection, not a billing guarantee/,
+            );
+            expect(md).not.toMatch(/hard stop|worst[- ]case/i);
+        });
+
+        it('no budget text in the harness, command or workflow promises a guaranteed cap', () => {
+            const files = [
+                'eval-harness.ts',
+                'eval-runner.ts',
+                '../../../../prisma/ai-eval.ts',
+                '../../../../../../.github/workflows/ai-eval.yml',
+            ];
+            for (const file of files) {
+                const text = readFileSync(join(__dirname, file), 'utf8');
+                expect(text).not.toMatch(
+                    /hard stop|worst[- ]case|guaranteed (cap|maximum)|cannot exceed/i,
+                );
+            }
         });
     });
 
