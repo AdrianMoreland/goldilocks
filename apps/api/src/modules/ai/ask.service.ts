@@ -41,6 +41,10 @@ import { ToolRegistry } from './tools/tool.registry';
 
 const NO_PROCEDURES =
     'No procedures are approved yet, so there is nothing to answer from. Ask a manager.';
+/** Added after the text sent to the model when something in it was masked (F-49). */
+export const MASK_INSTRUCTION =
+    'Some customer details in the text above are replaced by tokens that look like ⟦abc:NAME:1⟧. Each token stands for the real detail. Copy a token exactly as written, character for character, wherever that detail belongs in your reply (for example greet the customer with the name token: "Dear ⟦abc:NAME:1⟧"). Never change, shorten, explain or leave out a token that belongs in the reply.';
+
 const NO_DRAFT =
     'The assistant could not draft a reply to that. Try again, or write the reply yourself.';
 
@@ -193,7 +197,10 @@ export class AskService {
             // Identifiers are masked with per-request placeholders before the provider call (F-49): a pasted
             // customer message fully, a staff question lightly. Restored only by exact lookup on the final reply.
             const mask = maskText(question, isDraft ? 'full' : 'light');
-            const modelQuestion = mask.masked;
+            const modelQuestion =
+                mask.count > 0
+                    ? `${mask.masked}\n\n${MASK_INSTRUCTION}`
+                    : mask.masked;
             const cacheKey =
                 isDraft || scrubbed.redacted || mask.count > 0
                     ? null

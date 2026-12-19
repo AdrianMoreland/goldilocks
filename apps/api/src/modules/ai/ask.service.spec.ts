@@ -13,7 +13,12 @@ import {
 } from '../../infrastructure/llm/llm.port';
 import { AiSettings } from './ai.settings';
 import type { AnswerCacheService, CachedAnswer } from './answer-cache.service';
-import { AskService, MAX_MODEL_CALLS, type AskEvent } from './ask.service';
+import {
+    AskService,
+    MASK_INSTRUCTION,
+    MAX_MODEL_CALLS,
+    type AskEvent,
+} from './ask.service';
 import type { ToolOutcome, ToolRegistry } from './tools/tool.registry';
 import type { AiMode } from '@goldilocks/shared-types';
 import { buildPrompt } from './prompt-builder';
@@ -654,7 +659,9 @@ describe('AskService correspondence masking (F-49)', () => {
         const stream = original.llm.stream.bind(original.llm);
         original.llm.stream = async function* (request) {
             seen.push(request.user);
-            const placeholders = request.user.match(/⟦[^⟧]+⟧/g) ?? [];
+            const placeholders =
+                request.user.replace(MASK_INSTRUCTION, '').match(/⟦[^⟧]+⟧/g) ??
+                [];
             const echoed = result(`Dear ${placeholders.join(' ')}`);
             yield { type: 'done' as const, result: echoed };
             void stream;
@@ -676,6 +683,40 @@ describe('AskService correspondence masking (F-49)', () => {
             expect(response.answer).toContain(secret);
         }
         expect(response.answer).not.toMatch(/⟦|⟧/);
+        expect(response.warnings).toEqual([]);
+    });
+
+    it('tells the model that tokens stand for real details and must be copied verbatim, only when something was masked', async () => {
+        const masked = build({ replies: [draftEcho('Dear x')] });
+        await masked.service.ask(input(CUSTOMER_MESSAGE, 'email'), ACTOR);
+        expect(masked.requests[0].request.user).toContain(MASK_INSTRUCTION);
+        expect(MASK_INSTRUCTION).toMatch(/copy a token exactly/i);
+
+        const plain = build({ replies: [draftEcho('Hello')] });
+        await plain.service.ask(
+            input('How much is a 100g gold bar?', 'email'),
+            ACTOR,
+        );
+        expect(plain.requests[0].request.user).not.toContain(MASK_INSTRUCTION);
+    });
+
+    it('greets the customer by name when the model copies the name token, and gets "Dear Mary" back', async () => {
+        const { service, requests } = build({ replies: [draftEcho('x')] });
+        const llm = (service as unknown as { llm: LlmPort }).llm;
+        llm.stream = async function* (request) {
+            const name = /⟦[^⟧]*:NAME:1⟧/.exec(request.user)?.[0] ?? 'MISSING';
+            yield {
+                type: 'done' as const,
+                result: result(`Dear ${name},\n\nThanks for your message.`),
+            };
+        };
+        const response = await service.ask(
+            input('Hi, I would like a quote.\nRegards,\nMary', 'email'),
+            ACTOR,
+        );
+        void requests;
+
+        expect(response.answer).toMatch(/^Dear Mary,/);
         expect(response.warnings).toEqual([]);
     });
 
