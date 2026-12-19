@@ -216,7 +216,8 @@ export class KnowledgeService {
         const updated = await this.prisma.$transaction(async (tx) => {
             // Checked again inside the transaction: the row can change between the read above and here.
             const current = await tx.kbDocument.findUnique({ where: { slug } });
-            if (!current) throw new NotFoundException(`SOP "${slug}" not found.`);
+            if (!current)
+                throw new NotFoundException(`SOP "${slug}" not found.`);
             this.assertNotChanged(current, dto.expectedUpdatedAt);
             const row = await tx.kbDocument.update({
                 where: { slug },

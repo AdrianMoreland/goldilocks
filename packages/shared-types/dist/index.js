@@ -1310,13 +1310,21 @@ var DbValueSchema = z11.union([z11.string().max(2e5), z11.number(), z11.boolean(
 var DbInsertRequestSchema = z11.object({
   values: z11.record(z11.string().max(128), DbValueSchema)
 });
+var DbRowKeySchema = z11.record(z11.string().max(128), z11.union([z11.string().max(128), z11.number()]));
 var DbUpdateRequestSchema = z11.object({
   /** The row's primary-key column(s) and current value(s). */
-  key: z11.record(z11.string().max(128), z11.union([z11.string().max(128), z11.number()])),
+  key: DbRowKeySchema,
   values: z11.record(z11.string().max(128), DbValueSchema)
 });
-var DbDeleteRequestSchema = z11.object({
-  key: z11.record(z11.string().max(128), z11.union([z11.string().max(128), z11.number()]))
+var DbDeleteQuerySchema = z11.object({
+  key: z11.string().max(2048).transform((text4, ctx) => {
+    try {
+      return JSON.parse(text4);
+    } catch {
+      ctx.addIssue({ code: "custom", message: 'key must be JSON, e.g. {"id":7}' });
+      return z11.NEVER;
+    }
+  }).pipe(DbRowKeySchema)
 });
 var DbRowResponseSchema = z11.object({
   row: z11.record(z11.string(), z11.unknown())
@@ -9646,7 +9654,7 @@ export {
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema,
-  DbDeleteRequestSchema,
+  DbDeleteQuerySchema,
   DbInsertRequestSchema,
   DbRowResponseSchema,
   DbRowsQuerySchema,

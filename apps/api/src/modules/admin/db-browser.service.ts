@@ -13,30 +13,42 @@ import type { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { HistoricSpotCacheStore } from '../metals/historic-spot-cache.store';
+import { PRODUCTS_CACHE_KEY } from '../products/product-cache.store';
+import { PUBLIC_CATALOG_CACHE_KEY } from '../public-catalog/public-catalog.store';
 
 // Tables the console may change. Everything else is browse-only: `users` rows
 // must stay in step with Supabase Auth ids, and the fetch/AI logs are history
 // that nothing should rewrite.
-const WRITABLE_TABLES = new Set([
-    'products',
-    'branches',
-    'historic_spot_prices',
-    'kb_documents',
-]);
+//
+// Raw writes bypass the API's own caches (docs/ENGINEERING.md §8), so every writable table
+// states here what its edit, insert or delete must clear. Adding a table without saying so
+// is a type error, which is the point.
+interface TableCaches {
+    /** Redis keys that hold data derived from this table. */
+    redisKeys: string[];
+    /** The historic series also has a 10-minute in-process copy that a Redis delete alone leaves behind. */
+    historicSpot?: true;
+}
+
+const WRITABLE_TABLES_CACHES: Record<string, TableCaches> = {
+    // The dashboard list, and the public shop catalogue that is priced from the same products.
+    products: { redisKeys: [PRODUCTS_CACHE_KEY, PUBLIC_CATALOG_CACHE_KEY] },
+    // Stock levels in the public catalogue are summed across branches.
+    branches: { redisKeys: [PUBLIC_CATALOG_CACHE_KEY] },
+    // An admin edit of the history must not wait out the six-hour cache or the in-process copy.
+    historic_spot_prices: { redisKeys: [], historicSpot: true },
+    // Nothing is cached from SOPs: the assistant's answer cache is keyed by a hash of the approved SOP set, so an edit
+    // stops old answers being served by itself.
+    kb_documents: { redisKeys: [] },
+};
+const WRITABLE_TABLES = new Set(Object.keys(WRITABLE_TABLES_CACHES));
 
 // Never sent to the browser, never writable.
 const HIDDEN_COLUMNS: Record<string, string[]> = { users: ['password'] };
 
 // Raw SQL skips Prisma's client-side `@updatedAt`, so it is set here.
 const UPDATED_AT = 'updatedAt';
-
-// Raw writes bypass the API's Redis caches (docs/ENGINEERING.md §8); this is the key a
-// product write must drop so the dashboard doesn't show stale rows.
-const CACHE_KEYS_BY_TABLE: Record<string, string[]> = {
-    products: ['products:all'],
-    // An admin edit of the history must not wait out the six-hour cache (the 10-minute in-process copy still applies).
-    historic_spot_prices: ['historic-spot:all'],
-};
 
 const MAX_PAGE_SIZE = 200;
 
@@ -80,6 +92,7 @@ export class DbBrowserService {
         private readonly prisma: PrismaService,
         private readonly redis: RedisService,
         private readonly audit: AuditLogService,
+        private readonly historicSpot: HistoricSpotCacheStore,
     ) {}
 
     /**
@@ -390,8 +403,11 @@ export class DbBrowserService {
             return written;
         });
 
-        const cacheKeys = CACHE_KEYS_BY_TABLE[table];
-        if (cacheKeys) await this.redis.del(...cacheKeys);
+        const caches = WRITABLE_TABLES_CACHES[table];
+        if (caches.redisKeys.length > 0) {
+            await this.redis.del(...caches.redisKeys);
+        }
+        if (caches.historicSpot) await this.historicSpot.invalidate();
         return rows;
     }
 }
