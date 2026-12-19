@@ -21,7 +21,7 @@ export type ColorMode = z.infer<typeof ColorModeEnum>;
 export const UiSettingsSchema = z
   .object({
     mode: ColorModeEnum,
-    look: z.record(z.string(), z.unknown()).nullable(),
+    look: z.record(z.string().max(64), z.unknown()).nullable(),
   })
   .refine((v) => JSON.stringify(v).length <= UI_SETTINGS_MAX_BYTES, {
     message: 'Those display settings are too large to save.',
@@ -47,8 +47,8 @@ export const SessionUserSchema = z.object({
 export type SessionUser = z.infer<typeof SessionUserSchema>;
 
 export const LoginRequestSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
+  email: z.string().max(254).email(),
+  password: z.string().max(128).min(1),
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
@@ -62,7 +62,7 @@ export const LoginResponseSchema = z.object({
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 
 export const RefreshRequestSchema = z.object({
-  refreshToken: z.string().min(1),
+  refreshToken: z.string().max(4096).min(1),
 });
 export type RefreshRequest = z.infer<typeof RefreshRequestSchema>;
 
@@ -73,10 +73,10 @@ export type RefreshRequest = z.infer<typeof RefreshRequestSchema>;
 // ============================================================================
 
 export const CreateUserRequestSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(10, 'Password must be at least 10 characters'),
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
+  email: z.string().max(254).email(),
+  password: z.string().max(128).min(10, 'Password must be at least 10 characters'),
+  firstName: z.string().max(200).min(1, 'First name is required'),
+  lastName: z.string().max(200).min(1, 'Last name is required'),
   role: SessionUserRoleEnum,
   admin: z.boolean().default(false),
   branchId: z.number().int().positive().nullable().default(null),

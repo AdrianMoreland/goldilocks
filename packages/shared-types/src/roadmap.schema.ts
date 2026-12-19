@@ -16,10 +16,10 @@ const Line = z.number().int().nonnegative();
  * `text` repeats the task's current text so a stale index is refused instead of hitting the wrong task.
  */
 export const RoadmapEditSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('toggle'), line: Line, text: z.string(), checked: z.boolean() }),
+  z.object({ type: z.literal('toggle'), line: Line, text: z.string().max(2000), checked: z.boolean() }),
   z.object({ type: z.literal('add'), sectionLine: Line, parentLine: Line.optional(), text: TaskText }),
-  z.object({ type: z.literal('delete'), line: Line, text: z.string() }),
-  z.object({ type: z.literal('edit'), line: Line, text: z.string(), newText: TaskText }),
+  z.object({ type: z.literal('delete'), line: Line, text: z.string().max(2000) }),
+  z.object({ type: z.literal('edit'), line: Line, text: z.string().max(2000), newText: TaskText }),
 ]);
 
 export const RoadmapEditRequestSchema = z.object({

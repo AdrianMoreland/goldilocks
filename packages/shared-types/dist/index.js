@@ -41,13 +41,13 @@ var HistoricSpotSchema = z.object({
 });
 var CreateSpotPriceDtoSchema = z.object({
   title: z.string().min(1, "Title is required").max(200, "Title must be less than 200 characters"),
-  description: z.string().optional().default("")
+  description: z.string().max(500).optional().default("")
 });
 var SpotPriceArraySchema = z.array(SpotPriceSchema);
 var SpotPriceMapSchema = z.record(MetalTypeEnum, SpotPriceSchema);
 var TaskQueryParamsSchema = z.object({
   status: TaskStatusSchema.optional(),
-  search: z.string().optional()
+  search: z.string().max(200).optional()
 });
 
 // src/product.schema.ts
@@ -101,8 +101,8 @@ var RawProductSchema = z2.object({
   updatedAt: isoDateString
 });
 var CreateProductDtoSchema = z2.object({
-  sku: z2.string(),
-  name: z2.string(),
+  sku: z2.string().max(64),
+  name: z2.string().max(200),
   metalType: MetalTypeEnum,
   weight: z2.number(),
   spreadBuy: z2.number(),
@@ -110,7 +110,7 @@ var CreateProductDtoSchema = z2.object({
   vatRate: z2.number(),
   stock: z2.number(),
   category: ProductCategoryEnum.nullable().optional(),
-  description: z2.string().optional()
+  description: z2.string().max(2e3).optional()
 });
 var UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true, updatedAt: true }).partial().extend({
   // still allow explicit optional overrides for calculated/update-only fields
@@ -1103,8 +1103,8 @@ var BranchSchema = z9.object({
   createdAt: z9.iso.datetime()
 });
 var CreateBranchRequestSchema = z9.object({
-  name: z9.string().min(1, "Name is required"),
-  address: z9.string().optional(),
+  name: z9.string().max(200).min(1, "Name is required"),
+  address: z9.string().max(500).optional(),
   phone: z9.string().trim().max(40).optional(),
   openingHours: z9.string().trim().max(500).optional(),
   email: z9.string().trim().max(120).optional(),
@@ -1114,7 +1114,7 @@ var CreateBranchRequestSchema = z9.object({
 });
 var clearableText = (max) => z9.string().trim().max(max).nullable().transform((v) => v === "" ? null : v);
 var UpdateBranchRequestSchema = z9.object({
-  name: z9.string().trim().min(1, "Name is required").optional(),
+  name: z9.string().max(200).trim().min(1, "Name is required").optional(),
   address: clearableText(500).optional(),
   phone: clearableText(40).optional(),
   openingHours: clearableText(500).optional(),
@@ -1129,7 +1129,7 @@ var UI_SETTINGS_MAX_BYTES = 16e3;
 var ColorModeEnum = z10.enum(["dark", "light"]);
 var UiSettingsSchema = z10.object({
   mode: ColorModeEnum,
-  look: z10.record(z10.string(), z10.unknown()).nullable()
+  look: z10.record(z10.string().max(64), z10.unknown()).nullable()
 }).refine((v) => JSON.stringify(v).length <= UI_SETTINGS_MAX_BYTES, {
   message: "Those display settings are too large to save."
 });
@@ -1150,8 +1150,8 @@ var SessionUserSchema = z10.object({
   viewAs: z10.string().nullable().default(null)
 });
 var LoginRequestSchema = z10.object({
-  email: z10.string().email(),
-  password: z10.string().min(1)
+  email: z10.string().max(254).email(),
+  password: z10.string().max(128).min(1)
 });
 var LoginResponseSchema = z10.object({
   accessToken: z10.string(),
@@ -1159,13 +1159,13 @@ var LoginResponseSchema = z10.object({
   user: SessionUserSchema
 });
 var RefreshRequestSchema = z10.object({
-  refreshToken: z10.string().min(1)
+  refreshToken: z10.string().max(4096).min(1)
 });
 var CreateUserRequestSchema = z10.object({
-  email: z10.string().email(),
-  password: z10.string().min(10, "Password must be at least 10 characters"),
-  firstName: z10.string().min(1, "First name is required"),
-  lastName: z10.string().min(1, "Last name is required"),
+  email: z10.string().max(254).email(),
+  password: z10.string().max(128).min(10, "Password must be at least 10 characters"),
+  firstName: z10.string().max(200).min(1, "First name is required"),
+  lastName: z10.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
   admin: z10.boolean().default(false),
   branchId: z10.number().int().positive().nullable().default(null)
@@ -1306,17 +1306,25 @@ var DbRowsResponseSchema = z11.object({
   page: z11.number(),
   pageSize: z11.number()
 });
-var DbValueSchema = z11.union([z11.string(), z11.number(), z11.boolean(), z11.null(), z11.record(z11.string(), z11.unknown()), z11.array(z11.unknown())]);
+var DbValueSchema = z11.union([z11.string().max(2e5), z11.number(), z11.boolean(), z11.null(), z11.record(z11.string().max(128), z11.unknown()), z11.array(z11.unknown())]);
 var DbInsertRequestSchema = z11.object({
-  values: z11.record(z11.string(), DbValueSchema)
+  values: z11.record(z11.string().max(128), DbValueSchema)
 });
+var DbRowKeySchema = z11.record(z11.string().max(128), z11.union([z11.string().max(128), z11.number()]));
 var DbUpdateRequestSchema = z11.object({
   /** The row's primary-key column(s) and current value(s). */
-  key: z11.record(z11.string(), z11.union([z11.string(), z11.number()])),
-  values: z11.record(z11.string(), DbValueSchema)
+  key: DbRowKeySchema,
+  values: z11.record(z11.string().max(128), DbValueSchema)
 });
-var DbDeleteRequestSchema = z11.object({
-  key: z11.record(z11.string(), z11.union([z11.string(), z11.number()]))
+var DbDeleteQuerySchema = z11.object({
+  key: z11.string().max(2048).transform((text4, ctx) => {
+    try {
+      return JSON.parse(text4);
+    } catch {
+      ctx.addIssue({ code: "custom", message: 'key must be JSON, e.g. {"id":7}' });
+      return z11.NEVER;
+    }
+  }).pipe(DbRowKeySchema)
 });
 var DbRowResponseSchema = z11.object({
   row: z11.record(z11.string(), z11.unknown())
@@ -1328,7 +1336,7 @@ var limitQuery = (defaultValue, max) => z12.object({ limit: boundedInt(defaultVa
 var AdminLogsQuerySchema = z12.object({
   limit: boundedInt(200, 1e3),
   level: LogLevelEnum.default("info"),
-  q: z12.string().optional()
+  q: z12.string().max(200).optional()
 });
 var AuditQuerySchema = limitQuery(100, 500);
 var ErrorLogQuerySchema = limitQuery(100, 500);
@@ -1336,9 +1344,9 @@ var FetchLogQuerySchema = limitQuery(20, 100);
 var DbRowsQuerySchema = z12.object({
   page: boundedInt(1, 1e6),
   pageSize: boundedInt(50, 200),
-  sort: z12.string().optional(),
+  sort: z12.string().max(64).optional(),
   dir: z12.enum(["asc", "desc"]).default("desc"),
-  q: z12.string().optional()
+  q: z12.string().max(200).optional()
 });
 var BackfillHistoryQuerySchema = z12.object({
   years: boundedInt(5, 10)
@@ -1348,8 +1356,9 @@ var BackfillHistoryQuerySchema = z12.object({
 var BY_REGION = {
   IE: { pricingWorkbook: true, assistant: true, sidebar: true, knowledge: "everything" },
   UK: { pricingWorkbook: false, assistant: false, sidebar: false, knowledge: "shared" },
-  // Spain works like Ireland for now; narrow it here if Barcelona's pricing or VAT rules need to differ.
-  ES: { pricingWorkbook: true, assistant: true, sidebar: true, knowledge: "everything" }
+  // Spain works like Ireland for pricing; narrow it here if Barcelona's pricing or VAT rules need to differ. No assistant
+  // until Spanish procedures are approved: it would otherwise answer Spanish staff from Irish SOPs (decision D-25).
+  ES: { pricingWorkbook: true, assistant: false, sidebar: true, knowledge: "everything" }
 };
 function capabilitiesFor(subject) {
   if (subject.admin) return BY_REGION.IE;
@@ -1360,6 +1369,21 @@ function canSeeKbVisibility(capabilities, visibility) {
 }
 function homePathFor(capabilities) {
   return capabilities.pricingWorkbook ? "/dashboard" : "/knowledge";
+}
+
+// src/assistant-access.ts
+var ASSISTANT_DRAFT_MODES = ["email", "whatsapp"];
+var NONE = { ask: false, draft: false, modes: [] };
+function assistantAccess(capabilities, holds) {
+  if (!capabilities.assistant || !holds("assistant.use")) return NONE;
+  const draft = holds("assistant.draft");
+  return { ask: true, draft, modes: draft ? ["procedures", ...ASSISTANT_DRAFT_MODES] : ["procedures"] };
+}
+function isDraftMode(mode) {
+  return ASSISTANT_DRAFT_MODES.includes(mode);
+}
+function canUseAssistantMode(access, mode) {
+  return access.modes.includes(mode);
 }
 
 // src/market-mode.schema.ts
@@ -1463,7 +1487,7 @@ var KbJurisdictionEnum = z16.enum(["all", "IE", "UK", "ES"]);
 var KbStatusEnum = z16.enum(["draft", "approved", "retired"]);
 var KbVisibilityEnum = z16.enum(["all", "ie_only"]);
 var SetKbVisibilityRequestSchema = z16.object({ visibility: KbVisibilityEnum });
-var KbSlugSchema = z16.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase, hyphenated");
+var KbSlugSchema = z16.string().max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase, hyphenated");
 var isoDay = z16.iso.date();
 var KbFrontmatterSchema = z16.object({
   slug: KbSlugSchema,
@@ -1485,7 +1509,9 @@ var KbDocumentSchema = z16.object({
   visibility: KbVisibilityEnum.default("ie_only"),
   version: z16.number().int(),
   contentUpdatedOn: isoDay,
-  markdown: z16.string()
+  markdown: z16.string(),
+  /** When the row last changed. Send it back as `expectedUpdatedAt` when editing so a concurrent edit is refused, not overwritten. */
+  updatedAt: z16.iso.datetime()
 });
 var KbDocumentListResponseSchema = z16.object({
   documents: z16.array(KbDocumentSchema)
@@ -1493,7 +1519,9 @@ var KbDocumentListResponseSchema = z16.object({
 var UpdateKbDocumentRequestSchema = z16.object({
   title: z16.string().trim().min(1).max(200),
   owner: z16.string().trim().min(1).max(100),
-  markdown: z16.string().trim().min(1).max(1e5)
+  markdown: z16.string().trim().min(1).max(1e5),
+  /** The document's `updatedAt` when the editor was opened; the API answers 409 if it has changed since. */
+  expectedUpdatedAt: z16.iso.datetime().optional()
 });
 var SetKbStatusRequestSchema = z16.object({ status: KbStatusEnum });
 var KB_CATEGORY_INFO = {
@@ -2824,10 +2852,10 @@ var RoadmapDocumentSchema = z18.object({
 var TaskText = z18.string().trim().min(1, "Task text is required").max(500).refine((t) => !/[\r\n]/.test(t), "Task text must be one line");
 var Line = z18.number().int().nonnegative();
 var RoadmapEditSchema = z18.discriminatedUnion("type", [
-  z18.object({ type: z18.literal("toggle"), line: Line, text: z18.string(), checked: z18.boolean() }),
+  z18.object({ type: z18.literal("toggle"), line: Line, text: z18.string().max(2e3), checked: z18.boolean() }),
   z18.object({ type: z18.literal("add"), sectionLine: Line, parentLine: Line.optional(), text: TaskText }),
-  z18.object({ type: z18.literal("delete"), line: Line, text: z18.string() }),
-  z18.object({ type: z18.literal("edit"), line: Line, text: z18.string(), newText: TaskText })
+  z18.object({ type: z18.literal("delete"), line: Line, text: z18.string().max(2e3) }),
+  z18.object({ type: z18.literal("edit"), line: Line, text: z18.string().max(2e3), newText: TaskText })
 ]);
 var RoadmapEditRequestSchema = z18.object({
   /** The document version the edit was made against. */
@@ -3451,7 +3479,7 @@ function parseScopeFile(scope, markdown) {
     for (const l of lines.slice(1)) {
       const t = TASK.exec(l);
       if (t) tasks.push({ checked: t[2] !== " ", text: t[3] ?? "", depth: Math.floor((t[1] ?? "").length / 2) });
-      else if (l !== metaLine && !/^(Evidence|Was|Spec|Deadline|fp):/.test(l)) prose.push(l);
+      else if (l !== metaLine && !/^(Evidence|Was|Spec|Deadline|fp|group):/.test(l)) prose.push(l);
     }
     const line = (name) => lines.find((l) => l.startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? null;
     items.push({
@@ -5394,14 +5422,14 @@ var TradesheetTabSchema = z26.object({
       row: z26.number().int().min(1),
       cells: z26.array(CellValueSchema).max(80),
       /** Background colour (ARGB) by column index, only for cells whose colour means something. */
-      fills: z26.record(z26.string(), z26.string().max(12)).optional()
+      fills: z26.record(z26.string().max(4), z26.string().max(12)).optional()
     })
   ).max(6e3)
 });
 var TradesheetImportRequestSchema = z26.object({
   fileName: z26.string().min(1).max(300),
   /** The month the file covers, "2026-10". */
-  sheetMonth: z26.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form 2026-10"),
+  sheetMonth: z26.string().max(7).regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form 2026-10"),
   source: z26.enum(["TRADESHEET", "BACKFILL"]).default("TRADESHEET"),
   // The July copy has 25 tabs, most of them scratch tabs sent empty so the preview can name them as skipped.
   tabs: z26.array(TradesheetTabSchema).min(1).max(60)
@@ -7560,7 +7588,7 @@ var WorkbookChunkRequestSchema = z28.object({
   schemaVersion: z28.literal(IMPORT_SCHEMA_VERSION),
   table: z28.enum(WORKBOOK_LOAD_ORDER),
   /** Rows exactly as the reader produces them (customers and vendors also carry `name`). Validated per table on the server. */
-  rows: z28.array(z28.record(z28.string(), z28.unknown())).max(WORKBOOK_CHUNK_MAX_ROWS),
+  rows: z28.array(z28.record(z28.string().max(200), z28.unknown())).max(WORKBOOK_CHUNK_MAX_ROWS),
   /** True on the last chunk of this table: rows of the table not seen in this batch are then flagged missing. */
   lastOfTable: z28.boolean().default(false),
   /** True on the very last request: the batch is marked complete. */
@@ -7585,7 +7613,7 @@ var WorkbookChunkResultSchema = z28.object({
 var BcAwaitingRequestSchema = z28.object({
   fileName: z28.string().min(1).max(200),
   schemaVersion: z28.literal(IMPORT_SCHEMA_VERSION),
-  rows: z28.array(z28.record(z28.string(), z28.unknown())).min(1).max(WORKBOOK_CHUNK_MAX_ROWS)
+  rows: z28.array(z28.record(z28.string().max(200), z28.unknown())).min(1).max(WORKBOOK_CHUNK_MAX_ROWS)
 });
 var BcAwaitingResultSchema = z28.object({
   batchId: z28.number().int(),
@@ -8543,20 +8571,20 @@ var LinkLiveStockBranchRequestSchema = z32.object({
 var BaselineBarRowSchema = z32.object({
   metal: LiveMetalSchema,
   row: z32.number().int(),
-  branch: z32.string(),
-  weight: z32.string(),
-  refinery: z32.string().nullable(),
-  serial: z32.string().nullable(),
+  branch: z32.string().max(64),
+  weight: z32.string().max(64),
+  refinery: z32.string().max(200).nullable(),
+  serial: z32.string().max(200).nullable(),
   grams: z32.number().nullable(),
-  details: z32.string().nullable(),
+  details: z32.string().max(1e3).nullable(),
   sold: z32.boolean()
 });
 var BaselineCoinRowSchema = z32.object({
   metal: LiveMetalSchema,
   row: z32.number().int(),
-  item: z32.string(),
-  counts: z32.record(z32.string(), z32.number().nullable()),
-  details: z32.record(z32.string(), z32.string().nullable())
+  item: z32.string().max(200),
+  counts: z32.record(z32.string().max(64), z32.number().nullable()),
+  details: z32.record(z32.string().max(64), z32.string().max(1e3).nullable())
 });
 var LiveBaselineRequestSchema = z32.object({
   bars: z32.array(BaselineBarRowSchema).max(5e3),
@@ -8791,9 +8819,9 @@ function bcItemNoFromSku(sku) {
 // src/bc-history.ts
 import { z as z34 } from "zod";
 var BC_HISTORY_KINDS = ["shipments", "shipment_lines", "receipts", "ledger"];
-var isoDate = z34.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var isoDate = z34.string().max(10).regex(/^\d{4}-\d{2}-\d{2}$/);
 var text3 = (max) => z34.string().max(max).nullable();
-var customerCode = z34.string().regex(/^C\d{6}$/).nullable();
+var customerCode = z34.string().max(7).regex(/^C\d{6}$/).nullable();
 var BcShipmentRowSchema = z34.strictObject({
   no: z34.string().min(1).max(40),
   customerNo: text3(40),
@@ -9167,6 +9195,10 @@ var PERMISSION_KEYS = [
   "analytics.trade",
   "analytics.stock",
   "assistant.usage",
+  // The assistant itself (decision D-24). Asking about procedures and drafting customer replies are separate on purpose:
+  // drafting sends a customer's message to the model. Both also need the branch capability (assistantAccess()).
+  "assistant.use",
+  "assistant.draft",
   "admin.audit",
   // Whole pages. A role without the key neither sees the page in the menu nor gets its API calls answered.
   "page.dashboard",
@@ -9191,6 +9223,8 @@ var PERMISSION_LABELS = {
   "analytics.trade": { group: "Analytics", label: "Orders & finance" },
   "analytics.stock": { group: "Analytics", label: "Stock" },
   "assistant.usage": { group: "Assistant", label: "Assistant usage & cost" },
+  "assistant.use": { group: "Assistant", label: "Ask the assistant (procedures)" },
+  "assistant.draft": { group: "Assistant", label: "Draft customer replies (Email, WhatsApp)" },
   "admin.audit": { group: "Admin", label: "Audit log (read)" },
   "page.dashboard": { group: "Pages", label: "Pricing workbook" },
   "page.inventory": { group: "Pages", label: "Inventory" },
@@ -9209,15 +9243,17 @@ var PERMISSION_LABELS = {
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
 var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
+var ASSISTANT_ASK = ["assistant.use"];
+var ASSISTANT_DRAFT = ["assistant.use", "assistant.draft"];
 var DEFAULT_ROLE_PERMISSIONS = {
   ADMIN: PERMISSION_KEYS,
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, "page.stocktake", "page.customer-orders"],
-  SALES: [...EVERYONE_PAGES],
-  ACCOUNTING: [...EVERYONE_PAGES],
-  AUDITOR: ["admin.audit", ...EVERYONE_PAGES]
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders"],
+  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
+  ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
+  AUDITOR: ["admin.audit", ...EVERYONE_PAGES, ...ASSISTANT_ASK]
 };
 var KNOWN = new Set(PERMISSION_KEYS);
 function effectivePermissions(subject, presets, overrides, now) {
@@ -9283,7 +9319,7 @@ var PermissionOverrideSchema = z37.object({
   key: PermissionKeySchema,
   granted: z37.boolean(),
   /** ISO date-time; null means no end date. */
-  expiresAt: z37.string().datetime().nullable()
+  expiresAt: z37.string().max(64).datetime().nullable()
 });
 var AdminUserSchema = z37.object({
   id: z37.string(),
@@ -9326,9 +9362,9 @@ var UpdatePermissionMatrixRequestSchema = z37.object({
   reason: Reason2
 });
 var InviteUserRequestSchema = z37.object({
-  email: z37.string().trim().toLowerCase().email(),
-  firstName: z37.string().min(1, "First name is required"),
-  lastName: z37.string().min(1, "Last name is required"),
+  email: z37.string().max(254).trim().toLowerCase().email(),
+  firstName: z37.string().max(200).min(1, "First name is required"),
+  lastName: z37.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
   admin: z37.boolean().default(false),
   branchId: z37.number().int().positive().nullable().default(null)
@@ -9426,7 +9462,7 @@ var ActivityEventSchema = z38.object({
   action: z38.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
   detail: z38.string().trim().max(120).optional(),
   /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
-  at: z38.string().datetime().optional()
+  at: z38.string().max(64).datetime().optional()
 });
 var ActivityBatchSchema = z38.object({
   events: z38.array(ActivityEventSchema).max(50).default([]),
@@ -9526,6 +9562,7 @@ export {
   ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
+  ASSISTANT_DRAFT_MODES,
   ActivityBatchSchema,
   ActivityEventSchema,
   AddBarRequestSchema,
@@ -9642,7 +9679,7 @@ export {
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema,
-  DbDeleteRequestSchema,
+  DbDeleteQuerySchema,
   DbInsertRequestSchema,
   DbRowResponseSchema,
   DbRowsQuerySchema,
@@ -10024,6 +10061,7 @@ export {
   allowedSteps,
   applyRoadmapEdit,
   assignOccurrences,
+  assistantAccess,
   bcDate,
   bcEventKind,
   bcItemNoFromSku,
@@ -10038,6 +10076,7 @@ export {
   bundleScopeFiles,
   calculateProductPrice,
   canSeeKbVisibility,
+  canUseAssistantMode,
   capabilitiesFor,
   classifyCpty,
   classifySection,
@@ -10097,6 +10136,7 @@ export {
   isBondedProduct,
   isCashOverThreshold,
   isClosingBar,
+  isDraftMode,
   isMuted,
   isOpenOrder,
   isPhysicallyHere,

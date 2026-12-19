@@ -157,21 +157,21 @@ export type LinkLiveStockBranchRequest = z.infer<typeof LinkLiveStockBranchReque
 export const BaselineBarRowSchema = z.object({
   metal: LiveMetalSchema,
   row: z.number().int(),
-  branch: z.string(),
-  weight: z.string(),
-  refinery: z.string().nullable(),
-  serial: z.string().nullable(),
+  branch: z.string().max(64),
+  weight: z.string().max(64),
+  refinery: z.string().max(200).nullable(),
+  serial: z.string().max(200).nullable(),
   grams: z.number().nullable(),
-  details: z.string().nullable(),
+  details: z.string().max(1000).nullable(),
   sold: z.boolean(),
 });
 
 export const BaselineCoinRowSchema = z.object({
   metal: LiveMetalSchema,
   row: z.number().int(),
-  item: z.string(),
-  counts: z.record(z.string(), z.number().nullable()),
-  details: z.record(z.string(), z.string().nullable()),
+  item: z.string().max(200),
+  counts: z.record(z.string().max(64), z.number().nullable()),
+  details: z.record(z.string().max(64), z.string().max(1000).nullable()),
 });
 
 /** The stock sheet as the browser read it. The server plans and (on commit) writes; it never opens the file. */

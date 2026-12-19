@@ -148,6 +148,32 @@ describe('PortfolioService.calculateProfitAnalysis', () => {
             service.calculateProfitAnalysis(request({ purchasePremium: -1 })),
         ).rejects.toThrow(BadRequestException);
     });
+
+    it('names the missing product and the metal mismatch in the error', async () => {
+        await expect(
+            build({ found: null }).calculateProfitAnalysis(request()),
+        ).rejects.toThrow('Product 1 not found.');
+        await expect(
+            build({
+                found: product({ metalType: 'SILVER', name: '1oz Silver Bar' }),
+            }).calculateProfitAnalysis(request()),
+        ).rejects.toThrow('1oz Silver Bar is not a GOLD product.');
+    });
+
+    it('rejects an unusable purchase price when solving for premium or spot', async () => {
+        const service = build({ found: product() });
+
+        await expect(
+            service.calculateProfitAnalysis(
+                request({ missingField: 'premium', purchasePrice: 0 }),
+            ),
+        ).rejects.toThrow('Please enter a valid purchase price.');
+        await expect(
+            service.calculateProfitAnalysis(
+                request({ missingField: 'spot', purchasePrice: -10 }),
+            ),
+        ).rejects.toThrow('Please enter a valid purchase price.');
+    });
 });
 
 describe('PortfolioService.buildPortfolio', () => {

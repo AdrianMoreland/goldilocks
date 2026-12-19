@@ -100,7 +100,7 @@ import {
     AiStatusSchema,
     DbInsertRequestSchema,
     DbUpdateRequestSchema,
-    DbDeleteRequestSchema,
+    DbDeleteQuerySchema,
 } from '@goldilocks/shared-types';
 import {
     ApiSuccessResponseSchema,
@@ -437,9 +437,9 @@ export class DbUpdateRequestDto extends createDto(
     'DbUpdateRequestDto',
 ) {}
 
-export class DbDeleteRequestDto extends createDto(
-    DbDeleteRequestSchema,
-    'DbDeleteRequestDto',
+export class DbDeleteQueryDto extends createDto(
+    DbDeleteQuerySchema,
+    'DbDeleteQueryDto',
 ) {}
 
 export class MarketModeStateDto extends createDto(

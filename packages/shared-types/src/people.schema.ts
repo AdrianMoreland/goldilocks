@@ -14,7 +14,7 @@ export const PermissionOverrideSchema = z.object({
   key: PermissionKeySchema,
   granted: z.boolean(),
   /** ISO date-time; null means no end date. */
-  expiresAt: z.string().datetime().nullable(),
+  expiresAt: z.string().max(64).datetime().nullable(),
 });
 export type PermissionOverride = z.infer<typeof PermissionOverrideSchema>;
 
@@ -75,9 +75,9 @@ export type UpdatePermissionMatrixRequest = z.infer<typeof UpdatePermissionMatri
 
 /** Admin: create an account and email the person a link to set their own password. */
 export const InviteUserRequestSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
+  email: z.string().max(254).trim().toLowerCase().email(),
+  firstName: z.string().max(200).min(1, 'First name is required'),
+  lastName: z.string().max(200).min(1, 'Last name is required'),
   role: SessionUserRoleEnum,
   admin: z.boolean().default(false),
   branchId: z.number().int().positive().nullable().default(null),

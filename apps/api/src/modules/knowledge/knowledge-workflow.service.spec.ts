@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+    BadRequestException,
+    ConflictException,
+    NotFoundException,
+} from '@nestjs/common';
 import { KnowledgeService } from './knowledge.service';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type { AuditLogService } from '../audit-log/audit-log.service';
@@ -33,6 +37,7 @@ describe('KnowledgeService.updateDocument', () => {
         markdown: '## Purpose\nPrice things.\n\n## VAT\nAdd VAT.',
         contentHash: 'file-hash',
         editedInApp: false,
+        updatedAt: new Date('2026-12-01T10:00:00.000Z'),
         ...overrides,
     });
     const dto = (overrides: Row = {}) => ({
@@ -59,6 +64,49 @@ describe('KnowledgeService.updateDocument', () => {
     }
     const updateData = (prisma: ReturnType<typeof editor>['prisma']) =>
         (prisma.kbDocument.update.mock.calls[0] as [{ data: Row }])[0].data;
+
+    it('refuses a save made on a stale copy with a 409 and writes nothing', async () => {
+        const { service, prisma } = editor();
+
+        await expect(
+            service.updateDocument(
+                'pricing',
+                dto({ expectedUpdatedAt: '2026-11-30T09:00:00.000Z' }),
+                'boss',
+            ),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(prisma.kbDocument.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses when the row changes between the first read and the write', async () => {
+        const { service, prisma } = editor();
+        prisma.kbDocument.findUnique
+            .mockResolvedValueOnce(row())
+            .mockResolvedValueOnce(
+                row({ updatedAt: new Date('2026-12-01T10:00:05.000Z') }),
+            );
+
+        await expect(
+            service.updateDocument(
+                'pricing',
+                dto({ expectedUpdatedAt: '2026-12-01T10:00:00.000Z' }),
+                'boss',
+            ),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(prisma.kbDocument.update).not.toHaveBeenCalled();
+    });
+
+    it('saves when expectedUpdatedAt matches the stored copy', async () => {
+        const { service, prisma } = editor();
+
+        await service.updateDocument(
+            'pricing',
+            dto({ expectedUpdatedAt: '2026-12-01T10:00:00.000Z' }),
+            'boss',
+        );
+
+        expect(prisma.kbDocument.update).toHaveBeenCalledTimes(1);
+    });
 
     it('sends an approved SOP back to draft when its text changes, and marks it edited in the app', async () => {
         const { service, prisma } = editor();
@@ -204,6 +252,7 @@ describe('KnowledgeService.setStatus', () => {
         status: 'draft',
         version: 2,
         contentUpdatedOn: new Date('2026-01-01T00:00:00Z'),
+        updatedAt: new Date('2026-12-01T10:00:00.000Z'),
         markdown: '## Purpose\nAll confirmed.',
         category: 'sales',
         jurisdiction: 'IE',

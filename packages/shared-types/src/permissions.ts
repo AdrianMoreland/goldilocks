@@ -12,6 +12,10 @@ export const PERMISSION_KEYS = [
   'analytics.trade',
   'analytics.stock',
   'assistant.usage',
+  // The assistant itself (decision D-24). Asking about procedures and drafting customer replies are separate on purpose:
+  // drafting sends a customer's message to the model. Both also need the branch capability (assistantAccess()).
+  'assistant.use',
+  'assistant.draft',
   'admin.audit',
   // Whole pages. A role without the key neither sees the page in the menu nor gets its API calls answered.
   'page.dashboard',
@@ -41,6 +45,8 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'analytics.trade': { group: 'Analytics', label: 'Orders & finance' },
   'analytics.stock': { group: 'Analytics', label: 'Stock' },
   'assistant.usage': { group: 'Assistant', label: 'Assistant usage & cost' },
+  'assistant.use': { group: 'Assistant', label: 'Ask the assistant (procedures)' },
+  'assistant.draft': { group: 'Assistant', label: 'Draft customer replies (Email, WhatsApp)' },
   'admin.audit': { group: 'Admin', label: 'Audit log (read)' },
   'page.dashboard': { group: 'Pages', label: 'Pricing workbook' },
   'page.inventory': { group: 'Pages', label: 'Inventory' },
@@ -67,16 +73,23 @@ export const ADMIN_ONLY_PAGES = ['Admin console', 'Project (roadmap)'] as const;
 /** Pages every signed-in role has always had. */
 const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge'];
 
+/**
+ * Every staff role may ask the assistant about procedures (they can already read the SOPs and live prices); drafting
+ * customer replies is preset for the roles that answer customers. Others get drafting per person (decision D-24).
+ */
+const ASSISTANT_ASK: PermissionKey[] = ['assistant.use'];
+const ASSISTANT_DRAFT: PermissionKey[] = ['assistant.use', 'assistant.draft'];
+
 /** The starting presets, seeded once by the migration. Admins change them later in Roles & permissions. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<PermissionRole, readonly PermissionKey[]> = {
   ADMIN: PERMISSION_KEYS,
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, 'page.stocktake', 'page.customer-orders'],
-  SALES: [...EVERYONE_PAGES],
-  ACCOUNTING: [...EVERYONE_PAGES],
-  AUDITOR: ['admin.audit', ...EVERYONE_PAGES],
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, 'page.stocktake', 'page.customer-orders'],
+  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
+  ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
+  AUDITOR: ['admin.audit', ...EVERYONE_PAGES, ...ASSISTANT_ASK],
 };
 
 export interface RolePermissionRow {

@@ -9,7 +9,11 @@ import type { KbVisibility } from './kb.schema';
 export interface Capabilities {
   /** The /dashboard Pricing Workbook and every API behind it: prices, trade, portfolio, market mode, products. */
   pricingWorkbook: boolean;
-  /** The internal AI assistant. It answers from every approved SOP and quotes live prices, so it follows the other two. */
+  /**
+   * Whether the branch may use the internal AI assistant at all. Ireland only for now (decision D-25): it answers from
+   * the Irish procedures, so another region gets it once its own procedures are approved. What a person may do with it
+   * (ask, draft replies) also depends on their permissions: see assistantAccess() in assistant-access.ts.
+   */
   assistant: boolean;
   /** The side menu. A branch whose only page is the Knowledge Center has nowhere to navigate. */
   sidebar: boolean;
@@ -26,8 +30,9 @@ export interface CapabilitySubject {
 const BY_REGION: Record<BranchRegion, Capabilities> = {
   IE: { pricingWorkbook: true, assistant: true, sidebar: true, knowledge: 'everything' },
   UK: { pricingWorkbook: false, assistant: false, sidebar: false, knowledge: 'shared' },
-  // Spain works like Ireland for now; narrow it here if Barcelona's pricing or VAT rules need to differ.
-  ES: { pricingWorkbook: true, assistant: true, sidebar: true, knowledge: 'everything' },
+  // Spain works like Ireland for pricing; narrow it here if Barcelona's pricing or VAT rules need to differ. No assistant
+  // until Spanish procedures are approved: it would otherwise answer Spanish staff from Irish SOPs (decision D-25).
+  ES: { pricingWorkbook: true, assistant: false, sidebar: true, knowledge: 'everything' },
 };
 
 export function capabilitiesFor(subject: CapabilitySubject): Capabilities {
