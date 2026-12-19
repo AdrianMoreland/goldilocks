@@ -30,6 +30,7 @@ __export(index_exports, {
   ALIAS_USAGE_SOURCES: () => ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS: () => ALIAS_VIEWS,
   ANALYTICS_PRESETS: () => ANALYTICS_PRESETS,
+  ASSISTANT_DRAFT_MODES: () => ASSISTANT_DRAFT_MODES,
   ActivityBatchSchema: () => ActivityBatchSchema,
   ActivityEventSchema: () => ActivityEventSchema,
   AddBarRequestSchema: () => AddBarRequestSchema,
@@ -528,6 +529,7 @@ __export(index_exports, {
   allowedSteps: () => allowedSteps,
   applyRoadmapEdit: () => applyRoadmapEdit,
   assignOccurrences: () => assignOccurrences,
+  assistantAccess: () => assistantAccess,
   bcDate: () => bcDate,
   bcEventKind: () => bcEventKind,
   bcItemNoFromSku: () => bcItemNoFromSku,
@@ -542,6 +544,7 @@ __export(index_exports, {
   bundleScopeFiles: () => bundleScopeFiles,
   calculateProductPrice: () => calculateProductPrice,
   canSeeKbVisibility: () => canSeeKbVisibility,
+  canUseAssistantMode: () => canUseAssistantMode,
   capabilitiesFor: () => capabilitiesFor,
   classifyCpty: () => classifyCpty,
   classifySection: () => classifySection,
@@ -601,6 +604,7 @@ __export(index_exports, {
   isBondedProduct: () => isBondedProduct,
   isCashOverThreshold: () => isCashOverThreshold,
   isClosingBar: () => isClosingBar,
+  isDraftMode: () => isDraftMode,
   isMuted: () => isMuted,
   isOpenOrder: () => isOpenOrder,
   isPhysicallyHere: () => isPhysicallyHere,
@@ -2089,8 +2093,9 @@ var BackfillHistoryQuerySchema = import_zod12.z.object({
 var BY_REGION = {
   IE: { pricingWorkbook: true, assistant: true, sidebar: true, knowledge: "everything" },
   UK: { pricingWorkbook: false, assistant: false, sidebar: false, knowledge: "shared" },
-  // Spain works like Ireland for now; narrow it here if Barcelona's pricing or VAT rules need to differ.
-  ES: { pricingWorkbook: true, assistant: true, sidebar: true, knowledge: "everything" }
+  // Spain works like Ireland for pricing; narrow it here if Barcelona's pricing or VAT rules need to differ. No assistant
+  // until Spanish procedures are approved: it would otherwise answer Spanish staff from Irish SOPs (decision D-25).
+  ES: { pricingWorkbook: true, assistant: false, sidebar: true, knowledge: "everything" }
 };
 function capabilitiesFor(subject) {
   if (subject.admin) return BY_REGION.IE;
@@ -2101,6 +2106,21 @@ function canSeeKbVisibility(capabilities, visibility) {
 }
 function homePathFor(capabilities) {
   return capabilities.pricingWorkbook ? "/dashboard" : "/knowledge";
+}
+
+// src/assistant-access.ts
+var ASSISTANT_DRAFT_MODES = ["email", "whatsapp"];
+var NONE = { ask: false, draft: false, modes: [] };
+function assistantAccess(capabilities, holds) {
+  if (!capabilities.assistant || !holds("assistant.use")) return NONE;
+  const draft = holds("assistant.draft");
+  return { ask: true, draft, modes: draft ? ["procedures", ...ASSISTANT_DRAFT_MODES] : ["procedures"] };
+}
+function isDraftMode(mode) {
+  return ASSISTANT_DRAFT_MODES.includes(mode);
+}
+function canUseAssistantMode(access, mode) {
+  return access.modes.includes(mode);
 }
 
 // src/market-mode.schema.ts
@@ -4192,7 +4212,7 @@ function parseScopeFile(scope, markdown) {
     for (const l of lines.slice(1)) {
       const t = TASK.exec(l);
       if (t) tasks.push({ checked: t[2] !== " ", text: t[3] ?? "", depth: Math.floor((t[1] ?? "").length / 2) });
-      else if (l !== metaLine && !/^(Evidence|Was|Spec|Deadline|fp):/.test(l)) prose.push(l);
+      else if (l !== metaLine && !/^(Evidence|Was|Spec|Deadline|fp|group):/.test(l)) prose.push(l);
     }
     const line = (name) => lines.find((l) => l.startsWith(`${name}:`))?.slice(name.length + 1).trim() ?? null;
     items.push({
@@ -9908,6 +9928,10 @@ var PERMISSION_KEYS = [
   "analytics.trade",
   "analytics.stock",
   "assistant.usage",
+  // The assistant itself (decision D-24). Asking about procedures and drafting customer replies are separate on purpose:
+  // drafting sends a customer's message to the model. Both also need the branch capability (assistantAccess()).
+  "assistant.use",
+  "assistant.draft",
   "admin.audit",
   // Whole pages. A role without the key neither sees the page in the menu nor gets its API calls answered.
   "page.dashboard",
@@ -9932,6 +9956,8 @@ var PERMISSION_LABELS = {
   "analytics.trade": { group: "Analytics", label: "Orders & finance" },
   "analytics.stock": { group: "Analytics", label: "Stock" },
   "assistant.usage": { group: "Assistant", label: "Assistant usage & cost" },
+  "assistant.use": { group: "Assistant", label: "Ask the assistant (procedures)" },
+  "assistant.draft": { group: "Assistant", label: "Draft customer replies (Email, WhatsApp)" },
   "admin.audit": { group: "Admin", label: "Audit log (read)" },
   "page.dashboard": { group: "Pages", label: "Pricing workbook" },
   "page.inventory": { group: "Pages", label: "Inventory" },
@@ -9950,15 +9976,17 @@ var PERMISSION_LABELS = {
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
 var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
+var ASSISTANT_ASK = ["assistant.use"];
+var ASSISTANT_DRAFT = ["assistant.use", "assistant.draft"];
 var DEFAULT_ROLE_PERMISSIONS = {
   ADMIN: PERMISSION_KEYS,
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, "page.stocktake", "page.customer-orders"],
-  SALES: [...EVERYONE_PAGES],
-  ACCOUNTING: [...EVERYONE_PAGES],
-  AUDITOR: ["admin.audit", ...EVERYONE_PAGES]
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders"],
+  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
+  ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
+  AUDITOR: ["admin.audit", ...EVERYONE_PAGES, ...ASSISTANT_ASK]
 };
 var KNOWN = new Set(PERMISSION_KEYS);
 function effectivePermissions(subject, presets, overrides, now) {
@@ -10268,6 +10296,7 @@ function parseViewAs(raw) {
   ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
+  ASSISTANT_DRAFT_MODES,
   ActivityBatchSchema,
   ActivityEventSchema,
   AddBarRequestSchema,
@@ -10766,6 +10795,7 @@ function parseViewAs(raw) {
   allowedSteps,
   applyRoadmapEdit,
   assignOccurrences,
+  assistantAccess,
   bcDate,
   bcEventKind,
   bcItemNoFromSku,
@@ -10780,6 +10810,7 @@ function parseViewAs(raw) {
   bundleScopeFiles,
   calculateProductPrice,
   canSeeKbVisibility,
+  canUseAssistantMode,
   capabilitiesFor,
   classifyCpty,
   classifySection,
@@ -10839,6 +10870,7 @@ function parseViewAs(raw) {
   isBondedProduct,
   isCashOverThreshold,
   isClosingBar,
+  isDraftMode,
   isMuted,
   isOpenOrder,
   isPhysicallyHere,
