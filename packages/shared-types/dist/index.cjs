@@ -2226,7 +2226,9 @@ var KbDocumentSchema = import_zod16.z.object({
   visibility: KbVisibilityEnum.default("ie_only"),
   version: import_zod16.z.number().int(),
   contentUpdatedOn: isoDay,
-  markdown: import_zod16.z.string()
+  markdown: import_zod16.z.string(),
+  /** When the row last changed. Send it back as `expectedUpdatedAt` when editing so a concurrent edit is refused, not overwritten. */
+  updatedAt: import_zod16.z.iso.datetime()
 });
 var KbDocumentListResponseSchema = import_zod16.z.object({
   documents: import_zod16.z.array(KbDocumentSchema)
@@ -2234,7 +2236,9 @@ var KbDocumentListResponseSchema = import_zod16.z.object({
 var UpdateKbDocumentRequestSchema = import_zod16.z.object({
   title: import_zod16.z.string().trim().min(1).max(200),
   owner: import_zod16.z.string().trim().min(1).max(100),
-  markdown: import_zod16.z.string().trim().min(1).max(1e5)
+  markdown: import_zod16.z.string().trim().min(1).max(1e5),
+  /** The document's `updatedAt` when the editor was opened; the API answers 409 if it has changed since. */
+  expectedUpdatedAt: import_zod16.z.iso.datetime().optional()
 });
 var SetKbStatusRequestSchema = import_zod16.z.object({ status: KbStatusEnum });
 var KB_CATEGORY_INFO = {

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Eye, PencilLine, Save, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useKnowledgeAdmin } from '@/hooks/use-knowledge-admin.hook';
+import { isEditConflict, useKnowledgeAdmin } from '@/hooks/use-knowledge-admin.hook';
 import { cn } from '@/lib/utils';
 import type { KnowledgeArticle, KnowledgeLibrary } from '../utils/library';
 import { MarkdownView } from './markdown-view';
@@ -22,7 +22,7 @@ export function ArticleEditor({
     onDone: () => void;
 }) {
     const { doc } = article;
-    const { save } = useKnowledgeAdmin(doc.slug);
+    const { save, loadLatest } = useKnowledgeAdmin(doc.slug);
     const [title, setTitle] = useState(doc.title);
     const [owner, setOwner] = useState(doc.owner);
     const [markdown, setMarkdown] = useState(doc.markdown);
@@ -33,7 +33,20 @@ export function ArticleEditor({
     const valid = title.trim() !== '' && owner.trim() !== '' && markdown.trim() !== '';
 
     const submit = () =>
-        save.mutate({ title: title.trim(), owner: owner.trim(), markdown }, { onSuccess: onDone });
+        save.mutate(
+            { title: title.trim(), owner: owner.trim(), markdown, expectedUpdatedAt: doc.updatedAt },
+            { onSuccess: onDone },
+        );
+
+    // Someone else saved this procedure while it was open here: throw away this form and start from their version.
+    const reloadLatest = async () => {
+        const latest = await loadLatest();
+        if (!latest) return;
+        setTitle(latest.title);
+        setOwner(latest.owner);
+        setMarkdown(latest.markdown);
+        save.reset();
+    };
 
     return (
         <form
@@ -109,7 +122,20 @@ export function ArticleEditor({
                 </p>
             )}
 
-            {save.isError && (
+            {save.isError && isEditConflict(save.error) && (
+                <div role="alert" className="flex flex-col gap-2 rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">
+                    <p>
+                        Someone else changed this procedure while you were editing it. Nothing was saved. Load the latest version to see
+                        their changes; your edits in this form will be replaced.
+                    </p>
+                    <div>
+                        <Button type="button" variant="outline" size="sm" onClick={reloadLatest}>
+                            Load latest version
+                        </Button>
+                    </div>
+                </div>
+            )}
+            {save.isError && !isEditConflict(save.error) && (
                 <p role="alert" className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">
                     {save.error instanceof Error ? save.error.message : 'Could not save.'}
                 </p>

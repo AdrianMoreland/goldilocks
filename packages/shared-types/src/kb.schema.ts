@@ -66,6 +66,8 @@ export const KbDocumentSchema = z.object({
   version: z.number().int(),
   contentUpdatedOn: isoDay,
   markdown: z.string(),
+  /** When the row last changed. Send it back as `expectedUpdatedAt` when editing so a concurrent edit is refused, not overwritten. */
+  updatedAt: z.iso.datetime(),
 });
 export type KbDocument = z.infer<typeof KbDocumentSchema>;
 
@@ -84,6 +86,8 @@ export const UpdateKbDocumentRequestSchema = z.object({
   title: z.string().trim().min(1).max(200),
   owner: z.string().trim().min(1).max(100),
   markdown: z.string().trim().min(1).max(100_000),
+  /** The document's `updatedAt` when the editor was opened; the API answers 409 if it has changed since. */
+  expectedUpdatedAt: z.iso.datetime().optional(),
 });
 export type UpdateKbDocumentRequest = z.infer<typeof UpdateKbDocumentRequestSchema>;
 

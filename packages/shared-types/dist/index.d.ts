@@ -1678,6 +1678,7 @@ declare const KbDocumentSchema: z.ZodObject<{
     version: z.ZodNumber;
     contentUpdatedOn: z.ZodISODate;
     markdown: z.ZodString;
+    updatedAt: z.ZodISODateTime;
 }, z.core.$strip>;
 type KbDocument = z.infer<typeof KbDocumentSchema>;
 declare const KbDocumentListResponseSchema: z.ZodObject<{
@@ -1713,6 +1714,7 @@ declare const KbDocumentListResponseSchema: z.ZodObject<{
         version: z.ZodNumber;
         contentUpdatedOn: z.ZodISODate;
         markdown: z.ZodString;
+        updatedAt: z.ZodISODateTime;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 type KbDocumentListResponse = z.infer<typeof KbDocumentListResponseSchema>;
@@ -1726,6 +1728,7 @@ declare const UpdateKbDocumentRequestSchema: z.ZodObject<{
     title: z.ZodString;
     owner: z.ZodString;
     markdown: z.ZodString;
+    expectedUpdatedAt: z.ZodOptional<z.ZodISODateTime>;
 }, z.core.$strip>;
 type UpdateKbDocumentRequest = z.infer<typeof UpdateKbDocumentRequestSchema>;
 /** Moves a SOP through draft → approved, back to draft, or to retired. */
