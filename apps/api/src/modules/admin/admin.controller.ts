@@ -28,7 +28,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import {
     AdminLogsQueryDto,
     AuditQueryDto,
-    DbDeleteRequestDto,
+    DbDeleteQueryDto,
     DbInsertRequestDto,
     DbRowsQueryDto,
     DbUpdateRequestDto,
@@ -144,13 +144,15 @@ export class AdminController {
     @Delete('db/tables/:table/rows')
     @ApiOperation({
         summary: 'Delete a row by primary key (writable tables only)',
+        description:
+            'The key is the `key` query parameter, JSON such as {"id":7}: a DELETE body is dropped by many proxies.',
     })
     async deleteRow(
         @Param('table') table: string,
-        @Body() body: DbDeleteRequestDto,
+        @Query() { key }: DbDeleteQueryDto,
         @Req() req: RequestWithUser,
     ) {
-        await this.db.remove(table, body.key, req.user.email);
+        await this.db.remove(table, key, req.user.email);
         return { message: 'Row deleted' };
     }
 }

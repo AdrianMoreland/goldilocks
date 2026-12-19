@@ -1310,13 +1310,21 @@ var DbValueSchema = z11.union([z11.string().max(2e5), z11.number(), z11.boolean(
 var DbInsertRequestSchema = z11.object({
   values: z11.record(z11.string().max(128), DbValueSchema)
 });
+var DbRowKeySchema = z11.record(z11.string().max(128), z11.union([z11.string().max(128), z11.number()]));
 var DbUpdateRequestSchema = z11.object({
   /** The row's primary-key column(s) and current value(s). */
-  key: z11.record(z11.string().max(128), z11.union([z11.string().max(128), z11.number()])),
+  key: DbRowKeySchema,
   values: z11.record(z11.string().max(128), DbValueSchema)
 });
-var DbDeleteRequestSchema = z11.object({
-  key: z11.record(z11.string().max(128), z11.union([z11.string().max(128), z11.number()]))
+var DbDeleteQuerySchema = z11.object({
+  key: z11.string().max(2048).transform((text4, ctx) => {
+    try {
+      return JSON.parse(text4);
+    } catch {
+      ctx.addIssue({ code: "custom", message: 'key must be JSON, e.g. {"id":7}' });
+      return z11.NEVER;
+    }
+  }).pipe(DbRowKeySchema)
 });
 var DbRowResponseSchema = z11.object({
   row: z11.record(z11.string(), z11.unknown())
@@ -1485,7 +1493,9 @@ var KbDocumentSchema = z16.object({
   visibility: KbVisibilityEnum.default("ie_only"),
   version: z16.number().int(),
   contentUpdatedOn: isoDay,
-  markdown: z16.string()
+  markdown: z16.string(),
+  /** When the row last changed. Send it back as `expectedUpdatedAt` when editing so a concurrent edit is refused, not overwritten. */
+  updatedAt: z16.iso.datetime()
 });
 var KbDocumentListResponseSchema = z16.object({
   documents: z16.array(KbDocumentSchema)
@@ -1493,7 +1503,9 @@ var KbDocumentListResponseSchema = z16.object({
 var UpdateKbDocumentRequestSchema = z16.object({
   title: z16.string().trim().min(1).max(200),
   owner: z16.string().trim().min(1).max(100),
-  markdown: z16.string().trim().min(1).max(1e5)
+  markdown: z16.string().trim().min(1).max(1e5),
+  /** The document's `updatedAt` when the editor was opened; the API answers 409 if it has changed since. */
+  expectedUpdatedAt: z16.iso.datetime().optional()
 });
 var SetKbStatusRequestSchema = z16.object({ status: KbStatusEnum });
 var KB_CATEGORY_INFO = {
@@ -9642,7 +9654,7 @@ export {
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema,
-  DbDeleteRequestSchema,
+  DbDeleteQuerySchema,
   DbInsertRequestSchema,
   DbRowResponseSchema,
   DbRowsQuerySchema,

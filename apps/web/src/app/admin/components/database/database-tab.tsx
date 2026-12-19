@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { useAdminApi } from "@/api/admin.api"
 import { queryKeys } from "@/lib/query-keys"
+import { queryKeysToInvalidate } from "./db-cache"
 import { cn } from "@/lib/utils"
 import { Panel, PanelEmpty } from "../panel"
 import { formatBytes, formatCount } from "../../lib/format"
@@ -115,11 +116,10 @@ function TableView({ table, size }: { table: string; size?: number }) {
     React.useEffect(() => setPage(1), [q, sort, dir])
 
     const afterWrite = () => {
-        void queryClient.invalidateQueries({ queryKey: ["admin", "db"] })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.overview })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.admin.audit })
-        // The dashboard reads these tables through its own queries.
-        void queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all })
+        // The browser itself plus whatever else reads this table through its own queries (see db-cache.ts).
+        for (const queryKey of queryKeysToInvalidate(table)) {
+            void queryClient.invalidateQueries({ queryKey })
+        }
     }
 
     const toggleSort = (name: string) => {

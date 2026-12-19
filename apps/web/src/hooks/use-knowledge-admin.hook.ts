@@ -1,8 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import type { KbStatus, KbVisibility, UpdateKbDocumentRequest } from '@goldilocks/shared-types';
+import type { KbDocument, KbDocumentListResponse, KbStatus, KbVisibility, UpdateKbDocumentRequest } from '@goldilocks/shared-types';
 import { useKnowledgeApi } from '@/api/knowledge.api';
+import { ApiError } from '@/hooks/useApi';
 import { queryKeys } from '@/lib/query-keys';
+
+/** True when the API refused a save because someone else changed the SOP first (HTTP 409). */
+export function isEditConflict(error: unknown): boolean {
+    return error instanceof ApiError && error.status === 409;
+}
 
 const STATUS_DONE: Record<KbStatus, string> = {
     approved: 'Approved',
@@ -20,6 +26,13 @@ export function useKnowledgeAdmin(slug: string) {
     const { updateDocument, setStatus, setVisibility } = useKnowledgeApi();
     const queryClient = useQueryClient();
     const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.documents });
+    /** Fetches the SOPs again and returns this one as it is now, for the "load latest version" step after a conflict. */
+    const loadLatest = async (): Promise<KbDocument | undefined> => {
+        await queryClient.refetchQueries({ queryKey: queryKeys.knowledge.documents });
+        return queryClient
+            .getQueryData<KbDocumentListResponse>(queryKeys.knowledge.documents)
+            ?.documents.find((doc) => doc.slug === slug);
+    };
 
     const save = useMutation({
         mutationFn: (body: UpdateKbDocumentRequest) => updateDocument(slug, body),
@@ -45,5 +58,5 @@ export function useKnowledgeAdmin(slug: string) {
         },
     });
 
-    return { save, changeStatus, changeVisibility };
+    return { save, changeStatus, changeVisibility, loadLatest };
 }

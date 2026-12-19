@@ -12,6 +12,7 @@ const doc = (slug: string, title: string, markdown: string): KbDocument => ({
     visibility: 'ie_only',
     version: 1,
     contentUpdatedOn: '2026-09-30',
+    updatedAt: '2026-09-30T00:00:00.000Z',
     markdown,
 });
 

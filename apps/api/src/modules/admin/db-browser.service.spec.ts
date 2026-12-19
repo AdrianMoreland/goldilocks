@@ -96,14 +96,31 @@ function build(
             return Promise.resolve();
         }),
     };
+    const historicSpot = {
+        invalidate: jest.fn(() => {
+            events.push('historic-cache');
+            return Promise.resolve();
+        }),
+    };
     const service = new DbBrowserService(
         prisma as never,
         redis as never,
         audit as never,
+        historicSpot as never,
     );
     const sqlOf = (pattern: RegExp) => calls.filter((c) => pattern.test(c.sql));
     const writes = () => sqlOf(/^\s*(INSERT|UPDATE|DELETE)/);
-    return { service, prisma, redis, audit, calls, events, writes, sqlOf };
+    return {
+        service,
+        prisma,
+        redis,
+        audit,
+        historicSpot,
+        calls,
+        events,
+        writes,
+        sqlOf,
+    };
 }
 
 const page = {
@@ -340,12 +357,15 @@ describe('DbBrowserService', () => {
                 'inserted a row into products (7)',
                 prisma,
             );
-            expect(redis.del).toHaveBeenCalledWith('products:all');
+            expect(redis.del).toHaveBeenCalledWith(
+                'products:all',
+                'public:catalog',
+            );
             expect(events).toEqual(['write', 'audit', 'commit', 'cache']);
         });
 
-        it('does not touch the cache for a table that has none', async () => {
-            const { service, redis } = build({
+        it('does not touch any cache for a table that has none', async () => {
+            const { service, redis, historicSpot } = build({
                 writeRows: [{ slug: 'pricing' }],
             });
             await service.update(
@@ -355,6 +375,86 @@ describe('DbBrowserService', () => {
                 'a',
             );
             expect(redis.del).not.toHaveBeenCalled();
+            expect(historicSpot.invalidate).not.toHaveBeenCalled();
+        });
+
+        // Every writable table, every kind of write: what must be cleared once the commit is done.
+        const caches: Record<string, { redis: string[]; historic: boolean }> = {
+            products: {
+                redis: ['products:all', 'public:catalog'],
+                historic: false,
+            },
+            branches: { redis: ['public:catalog'], historic: false },
+            historic_spot_prices: { redis: [], historic: true },
+            kb_documents: { redis: [], historic: false },
+        };
+        const catalogue = {
+            ...CATALOGUE,
+            branches: [col({ name: 'id', type: 'integer', is_pk: true })],
+            historic_spot_prices: [
+                col({ name: 'id', type: 'integer', is_pk: true }),
+            ],
+        };
+        const keyOf = (table: string): Record<string, string | number> =>
+            table === 'kb_documents' ? { slug: 'pricing' } : { id: 1 };
+        const rowOf = (table: string) =>
+            table === 'kb_documents' ? { slug: 'pricing' } : { id: 1 };
+
+        describe.each(Object.keys(caches))('%s', (table) => {
+            const expected = caches[table];
+            const check = async (
+                run: (service: DbBrowserService) => Promise<unknown>,
+            ) => {
+                const { service, redis, historicSpot, events } = build({
+                    catalogue,
+                    writeRows: [rowOf(table)],
+                });
+                await run(service);
+                if (expected.redis.length > 0) {
+                    expect(redis.del).toHaveBeenCalledWith(...expected.redis);
+                    expect(events.indexOf('cache')).toBeGreaterThan(
+                        events.indexOf('commit'),
+                    );
+                } else {
+                    expect(redis.del).not.toHaveBeenCalled();
+                }
+                expect(historicSpot.invalidate).toHaveBeenCalledTimes(
+                    expected.historic ? 1 : 0,
+                );
+            };
+
+            it('clears its caches after an insert', () =>
+                check((s) => s.insert(table, {}, 'a')));
+            it('clears its caches after an update', () =>
+                check((s) =>
+                    s.update(
+                        table,
+                        keyOf(table),
+                        table === 'kb_documents' ? { title: 'T' } : { id: 1 },
+                        'a',
+                    ),
+                ));
+            it('clears its caches after a delete', () =>
+                check((s) => s.remove(table, keyOf(table), 'a')));
+        });
+
+        it('has a cache entry for exactly the tables the console can write', async () => {
+            const { service, prisma } = build();
+            const names = [...Object.keys(caches), 'users'];
+            (prisma.$queryRawUnsafe as jest.Mock)
+                .mockReset()
+                .mockResolvedValueOnce(
+                    names.map((name) => ({ name, bytes: 1, estimate: 1 })),
+                )
+                .mockResolvedValueOnce(
+                    names.map((name) => ({ name, count: 1 })),
+                );
+
+            const tables = await service.listTables();
+
+            expect(tables.filter((t) => t.writable).map((t) => t.name)).toEqual(
+                Object.keys(caches),
+            );
         });
 
         it('answers 404, audits nothing and keeps the cache when no row matched', async () => {

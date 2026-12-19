@@ -38,6 +38,7 @@ import { PriceRefreshSchedule } from './price-refresh-schedule';
     exports: [
         MetalsProvider, // MarketDataModule needs this - MetalsService no longer exists
         HistoricSpotService, // MarketDataModule reads the chart history and runs the manual backfills
+        HistoricSpotCacheStore, // AdminModule's DB browser clears it after an edit of historic_spot_prices
         FetchAttemptService, // AppModule's /health endpoint needs "last successful API call"
     ],
 })

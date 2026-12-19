@@ -160,14 +160,31 @@ export const DbInsertRequestSchema = z.object({
     values: z.record(z.string().max(128), DbValueSchema),
 });
 
+const DbRowKeySchema = z.record(z.string().max(128), z.union([z.string().max(128), z.number()]));
+
 export const DbUpdateRequestSchema = z.object({
     /** The row's primary-key column(s) and current value(s). */
-    key: z.record(z.string().max(128), z.union([z.string().max(128), z.number()])),
+    key: DbRowKeySchema,
     values: z.record(z.string().max(128), DbValueSchema),
 });
 
-export const DbDeleteRequestSchema = z.object({
-    key: z.record(z.string().max(128), z.union([z.string().max(128), z.number()])),
+/**
+ * DELETE has no body here (proxies and some clients drop it): the row's primary key travels in the query string as
+ * JSON, e.g. `?key={"id":7}`. A composite key is one object with a member per column.
+ */
+export const DbDeleteQuerySchema = z.object({
+    key: z
+        .string()
+        .max(2048)
+        .transform((text, ctx) => {
+            try {
+                return JSON.parse(text) as unknown;
+            } catch {
+                ctx.addIssue({ code: 'custom', message: 'key must be JSON, e.g. {"id":7}' });
+                return z.NEVER;
+            }
+        })
+        .pipe(DbRowKeySchema),
 });
 
 export const DbRowResponseSchema = z.object({
@@ -189,4 +206,4 @@ export type DbTableSummary = z.infer<typeof DbTableSummarySchema>;
 export type DbRowsResponse = z.infer<typeof DbRowsResponseSchema>;
 export type DbInsertRequest = z.infer<typeof DbInsertRequestSchema>;
 export type DbUpdateRequest = z.infer<typeof DbUpdateRequestSchema>;
-export type DbDeleteRequest = z.infer<typeof DbDeleteRequestSchema>;
+export type DbDeleteQuery = z.infer<typeof DbDeleteQuerySchema>;

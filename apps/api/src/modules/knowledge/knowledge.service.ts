@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
     BadRequestException,
+    ConflictException,
     Injectable,
     Logger,
     NotFoundException,
@@ -87,6 +88,7 @@ function toDocument(row: KbDocumentRow): KbDocument {
         version: row.version,
         contentUpdatedOn: toDay(row.contentUpdatedOn),
         markdown: row.markdown,
+        updatedAt: row.updatedAt.toISOString(),
     };
 }
 
@@ -161,6 +163,7 @@ export class KnowledgeService {
         actor: string,
     ): Promise<KbDocument> {
         const existing = await this.requireDocument(slug);
+        this.assertNotChanged(existing, dto.expectedUpdatedAt);
         const markdown = dto.markdown.trim();
 
         if (splitFrontmatter(markdown)) {
@@ -211,6 +214,11 @@ export class KnowledgeService {
                 ? 'draft'
                 : existing.status;
         const updated = await this.prisma.$transaction(async (tx) => {
+            // Checked again inside the transaction: the row can change between the read above and here.
+            const current = await tx.kbDocument.findUnique({ where: { slug } });
+            if (!current)
+                throw new NotFoundException(`SOP "${slug}" not found.`);
+            this.assertNotChanged(current, dto.expectedUpdatedAt);
             const row = await tx.kbDocument.update({
                 where: { slug },
                 data: {
@@ -316,6 +324,18 @@ export class KnowledgeService {
             return row;
         });
         return toDocument(updated);
+    }
+
+    /** Optimistic concurrency, same rule and wording as products: refuse an edit made on a stale copy. */
+    private assertNotChanged(row: KbDocumentRow, expectedUpdatedAt?: string) {
+        if (
+            expectedUpdatedAt !== undefined &&
+            row.updatedAt.toISOString() !== expectedUpdatedAt
+        ) {
+            throw new ConflictException(
+                'This procedure was changed by someone else since you opened it. Reload the latest version and try again.',
+            );
+        }
     }
 
     private async requireDocument(slug: string): Promise<KbDocumentRow> {

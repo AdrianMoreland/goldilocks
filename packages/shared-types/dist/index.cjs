@@ -146,7 +146,7 @@ __export(index_exports, {
   DEFAULT_ROLE_PERMISSIONS: () => DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES: () => DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema: () => DbColumnSchema,
-  DbDeleteRequestSchema: () => DbDeleteRequestSchema,
+  DbDeleteQuerySchema: () => DbDeleteQuerySchema,
   DbInsertRequestSchema: () => DbInsertRequestSchema,
   DbRowResponseSchema: () => DbRowResponseSchema,
   DbRowsQuerySchema: () => DbRowsQuerySchema,
@@ -2051,13 +2051,21 @@ var DbValueSchema = import_zod11.z.union([import_zod11.z.string().max(2e5), impo
 var DbInsertRequestSchema = import_zod11.z.object({
   values: import_zod11.z.record(import_zod11.z.string().max(128), DbValueSchema)
 });
+var DbRowKeySchema = import_zod11.z.record(import_zod11.z.string().max(128), import_zod11.z.union([import_zod11.z.string().max(128), import_zod11.z.number()]));
 var DbUpdateRequestSchema = import_zod11.z.object({
   /** The row's primary-key column(s) and current value(s). */
-  key: import_zod11.z.record(import_zod11.z.string().max(128), import_zod11.z.union([import_zod11.z.string().max(128), import_zod11.z.number()])),
+  key: DbRowKeySchema,
   values: import_zod11.z.record(import_zod11.z.string().max(128), DbValueSchema)
 });
-var DbDeleteRequestSchema = import_zod11.z.object({
-  key: import_zod11.z.record(import_zod11.z.string().max(128), import_zod11.z.union([import_zod11.z.string().max(128), import_zod11.z.number()]))
+var DbDeleteQuerySchema = import_zod11.z.object({
+  key: import_zod11.z.string().max(2048).transform((text4, ctx) => {
+    try {
+      return JSON.parse(text4);
+    } catch {
+      ctx.addIssue({ code: "custom", message: 'key must be JSON, e.g. {"id":7}' });
+      return import_zod11.z.NEVER;
+    }
+  }).pipe(DbRowKeySchema)
 });
 var DbRowResponseSchema = import_zod11.z.object({
   row: import_zod11.z.record(import_zod11.z.string(), import_zod11.z.unknown())
@@ -2226,7 +2234,9 @@ var KbDocumentSchema = import_zod16.z.object({
   visibility: KbVisibilityEnum.default("ie_only"),
   version: import_zod16.z.number().int(),
   contentUpdatedOn: isoDay,
-  markdown: import_zod16.z.string()
+  markdown: import_zod16.z.string(),
+  /** When the row last changed. Send it back as `expectedUpdatedAt` when editing so a concurrent edit is refused, not overwritten. */
+  updatedAt: import_zod16.z.iso.datetime()
 });
 var KbDocumentListResponseSchema = import_zod16.z.object({
   documents: import_zod16.z.array(KbDocumentSchema)
@@ -2234,7 +2244,9 @@ var KbDocumentListResponseSchema = import_zod16.z.object({
 var UpdateKbDocumentRequestSchema = import_zod16.z.object({
   title: import_zod16.z.string().trim().min(1).max(200),
   owner: import_zod16.z.string().trim().min(1).max(100),
-  markdown: import_zod16.z.string().trim().min(1).max(1e5)
+  markdown: import_zod16.z.string().trim().min(1).max(1e5),
+  /** The document's `updatedAt` when the editor was opened; the API answers 409 if it has changed since. */
+  expectedUpdatedAt: import_zod16.z.iso.datetime().optional()
 });
 var SetKbStatusRequestSchema = import_zod16.z.object({ status: KbStatusEnum });
 var KB_CATEGORY_INFO = {
@@ -10384,7 +10396,7 @@ function parseViewAs(raw) {
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
   DbColumnSchema,
-  DbDeleteRequestSchema,
+  DbDeleteQuerySchema,
   DbInsertRequestSchema,
   DbRowResponseSchema,
   DbRowsQuerySchema,

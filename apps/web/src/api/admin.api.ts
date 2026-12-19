@@ -22,6 +22,14 @@ const SessionUserResponseSchema = z.object({ id: z.string() }).passthrough();
 const ErrorLogResponseSchema = z.object({ entries: z.array(ErrorLogEntrySchema), persisted: z.boolean() });
 
 /** Admin Panel actions - every call here is gated server-side by JwtAuthGuard + RolesGuard('admin'). */
+/**
+ * The row key rides in the URL, not a DELETE body: proxies and some clients drop bodies on DELETE.
+ * JSON so a composite primary key is one value.
+ */
+export function deleteDbRowPath(table: string, key: Record<string, string | number>): string {
+    return `/admin/db/tables/${encodeURIComponent(table)}/rows?key=${encodeURIComponent(JSON.stringify(key))}`;
+}
+
 export function useAdminApi() {
     const client = useApiClient();
 
@@ -61,6 +69,6 @@ export function useAdminApi() {
         updateDbRow: (table: string, key: Record<string, string | number>, values: Record<string, unknown>) =>
             client.patch(`/admin/db/tables/${encodeURIComponent(table)}/rows`, { key, values }, DbRowResponseSchema),
         deleteDbRow: (table: string, key: Record<string, string | number>) =>
-            client.del(`/admin/db/tables/${encodeURIComponent(table)}/rows`, MessageResponseSchema, { key }),
+            client.del(deleteDbRowPath(table, key), MessageResponseSchema),
     };
 }
