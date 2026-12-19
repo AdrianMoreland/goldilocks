@@ -6,12 +6,20 @@ const NOW = new Date('2026-11-21T12:00:00Z');
 describe('DEFAULT_ROLE_PERMISSIONS', () => {
   it('matches the agreed starting matrix', () => {
     const analytics = (role: keyof typeof DEFAULT_ROLE_PERMISSIONS) =>
-      DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('analytics.') || k.startsWith('assistant.')).sort();
+      DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('analytics.') || k === 'assistant.usage').sort();
     // The merged keys are admin-only for now; an admin hands them to a role in Roles & permissions.
     for (const role of ['SALES', 'ACCOUNTING', 'MANAGER', 'AUDITOR'] as const) expect(analytics(role)).toEqual([]);
     expect(analytics('ADMIN')).toEqual(['analytics.market', 'analytics.stock', 'analytics.trade', 'assistant.usage']);
     expect(DEFAULT_ROLE_PERMISSIONS.AUDITOR).toContain('admin.audit');
     expect([...DEFAULT_ROLE_PERMISSIONS.ADMIN].sort()).toEqual([...PERMISSION_KEYS].sort());
+  });
+
+  // Decision D-24 (2026-12-18): every role asks about procedures; drafting is preset for the roles that answer customers.
+  it('presets the assistant keys per the agreed policy', () => {
+    const assistant = (role: keyof typeof DEFAULT_ROLE_PERMISSIONS) =>
+      DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k === 'assistant.use' || k === 'assistant.draft').sort();
+    for (const role of ['MANAGER', 'SALES'] as const) expect(assistant(role)).toEqual(['assistant.draft', 'assistant.use']);
+    for (const role of ['ACCOUNTING', 'AUDITOR'] as const) expect(assistant(role)).toEqual(['assistant.use']);
   });
 });
 
@@ -108,7 +116,7 @@ describe('analytics key merge', () => {
     chatbot: 'assistant.usage',
     ops: null,
   };
-  const MERGED = (k: string) => k.startsWith('analytics.') || k.startsWith('assistant.');
+  const MERGED = (k: string) => k.startsWith('analytics.') || k === 'assistant.usage';
 
   it('gives ADMIN the new keys for its old ones', () => {
     const expected = [...new Set(OLD_ANALYTICS.ADMIN.map((k) => MAP[k]).filter((k): k is string => k !== null))].sort();

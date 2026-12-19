@@ -7,6 +7,7 @@ import {
 import type { Response } from 'express';
 import type { AskResponse } from '@goldilocks/shared-types';
 import type { RequestWithUser } from '../../common/guards/jwt-auth.guard';
+import type { PermissionsService } from '../permissions/permissions.service';
 import { AiController } from './ai.controller';
 import { AskStreamResponder } from './ask-stream.responder';
 import type { AskEvent, AskService } from './ask.service';
@@ -31,6 +32,11 @@ const RESPONSE: AskResponse = {
 const request = {
     user: { id: 'user-1', email: 'boss@example.com' },
 } as unknown as RequestWithUser;
+
+/** A caller who may ask and draft (an Irish desk with both assistant keys). */
+const MAY_DRAFT = {
+    forUser: () => Promise.resolve(['assistant.use', 'assistant.draft']),
+} as unknown as PermissionsService;
 
 /** An Express response reduced to what the controller touches, recording what is written and in what order. */
 function fakeResponse() {
@@ -70,6 +76,7 @@ function build(events: () => AsyncGenerator<AskEvent>) {
         new AskStreamResponder(),
         {} as never,
         {} as never,
+        MAY_DRAFT,
     );
     return { controller, askStream };
 }
@@ -216,6 +223,7 @@ describe('AiController.askQuestionStream', () => {
             new AskStreamResponder(),
             {} as never,
             {} as never,
+            MAY_DRAFT,
         );
         const { response, raw } = fakeResponse();
 
@@ -247,6 +255,7 @@ describe('AiController.askQuestionStream', () => {
             new AskStreamResponder(),
             {} as never,
             {} as never,
+            MAY_DRAFT,
         );
         const { response, raw } = fakeResponse();
 
@@ -259,5 +268,92 @@ describe('AiController.askQuestionStream', () => {
         raw.emit('close');
 
         expect(signal?.aborted).toBe(false);
+    });
+});
+
+// The server is the boundary: a draft mode sent straight to the API by someone without `assistant.draft` is refused
+// before the model is called, whatever the web app shows (decision D-24, F-47).
+describe('AiController drafting access', () => {
+    const mayAskOnly = {
+        forUser: () => Promise.resolve(['assistant.use']),
+    } as unknown as PermissionsService;
+
+    function controllerFor(permissions: PermissionsService) {
+        const ask = jest.fn();
+        const askStream = jest.fn();
+        const controller = new AiController(
+            { ask, askStream } as unknown as AskService,
+            new AskStreamResponder(),
+            {} as never,
+            {} as never,
+            permissions,
+        );
+        return { controller, ask, askStream };
+    }
+
+    it.each(['email', 'whatsapp'] as const)(
+        'refuses %s to a caller without assistant.draft, on both ask routes, without calling the model',
+        async (mode) => {
+            const { controller, ask, askStream } = controllerFor(mayAskOnly);
+            const { response } = fakeResponse();
+            await expect(
+                controller.askQuestion(
+                    { question: 'Price?', mode },
+                    request,
+                    response,
+                ),
+            ).rejects.toMatchObject({ status: 403 });
+            await expect(
+                controller.askQuestionStream(
+                    { question: 'Price?', mode },
+                    request,
+                    response,
+                ),
+            ).rejects.toMatchObject({ status: 403 });
+            expect(ask).not.toHaveBeenCalled();
+            expect(askStream).not.toHaveBeenCalled();
+        },
+    );
+
+    it('lets the same caller ask about procedures', async () => {
+        const { controller, ask } = controllerFor(mayAskOnly);
+        const { response } = fakeResponse();
+        await controller.askQuestion(
+            { question: 'VAT?', mode: 'procedures' },
+            request,
+            response,
+        );
+        expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a caller with assistant.draft draft an email reply', async () => {
+        const { controller, ask } = controllerFor(MAY_DRAFT);
+        const { response } = fakeResponse();
+        await controller.askQuestion(
+            { question: 'Price?', mode: 'email' },
+            request,
+            response,
+        );
+        expect(ask).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses even procedures to a UK desk holding both keys (the branch rule wins)', async () => {
+        const { controller, ask } = controllerFor(MAY_DRAFT);
+        const { response } = fakeResponse();
+        const ukRequest = {
+            user: {
+                id: 'u3',
+                email: 'glasgow@example.com',
+                branch: { region: 'UK' },
+            },
+        } as unknown as RequestWithUser;
+        await expect(
+            controller.askQuestion(
+                { question: 'VAT?', mode: 'procedures' },
+                ukRequest,
+                response,
+            ),
+        ).rejects.toMatchObject({ status: 403 });
+        expect(ask).not.toHaveBeenCalled();
     });
 });

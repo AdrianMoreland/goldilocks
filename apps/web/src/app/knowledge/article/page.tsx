@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Archive, ArrowLeft, CalendarClock, CircleDashed, FileQuestion, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react';
+import { Archive, ArrowLeft, CalendarClock, CircleDashed, FileQuestion, RefreshCw, TriangleAlert } from 'lucide-react';
 import { KB_CATEGORY_INFO, buildArticleLayout, flowBarFor, kbReviewStatus, type KbJurisdiction, type KbReviewStatus } from '@goldilocks/shared-types';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,9 +13,9 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { useAuth } from '@/contexts/auth-context';
-import { useAssistantDock } from '@/contexts/docks-context';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { KnowledgeLayout } from '../components/knowledge-layout';
+import { AskCard } from '../components/ask-card';
 import { ArticleAdminBar } from '../components/article-admin-bar';
 import { ArticleEditor } from '../components/article-editor';
 import { ArticleSections } from '../components/article-sections';
@@ -158,26 +158,6 @@ export default function KnowledgeArticlePage() {
                 )}
             </KnowledgePage>
         </KnowledgeLayout>
-    );
-}
-
-/** Opens the assistant already pointed at this procedure. */
-function AskCard({ slug, title }: { slug: string; title: string }) {
-    const { capabilities } = useAuth();
-    const { askAbout } = useAssistantDock();
-    if (!capabilities.assistant) return null;
-
-
-    return (
-        <div className="rounded-xl border border-primary/40 bg-primary/10 px-3.5 py-3">
-            <p className="flex items-center gap-1.5 text-sm font-semibold">
-                <Sparkles className="size-4" aria-hidden /> Ask about this procedure
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">Answers come only from approved SOPs, with the section cited.</p>
-            <Button type="button" variant="outline" size="sm" className="mt-2 w-full bg-card" onClick={() => askAbout({ slug, title })}>
-                Ask a question
-            </Button>
-        </div>
     );
 }
 

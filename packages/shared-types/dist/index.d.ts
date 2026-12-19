@@ -1754,7 +1754,11 @@ declare const KB_CATEGORY_INFO: Record<KbCategory, {
 interface Capabilities {
     /** The /dashboard Pricing Workbook and every API behind it: prices, trade, portfolio, market mode, products. */
     pricingWorkbook: boolean;
-    /** The internal AI assistant. It answers from every approved SOP and quotes live prices, so it follows the other two. */
+    /**
+     * Whether the branch may use the internal AI assistant at all. Ireland only for now (decision D-25): it answers from
+     * the Irish procedures, so another region gets it once its own procedures are approved. What a person may do with it
+     * (ask, draft replies) also depends on their permissions: see assistantAccess() in assistant-access.ts.
+     */
     assistant: boolean;
     /** The side menu. A branch whose only page is the Knowledge Center has nowhere to navigate. */
     sidebar: boolean;
@@ -1770,6 +1774,393 @@ declare function capabilitiesFor(subject: CapabilitySubject): Capabilities;
 declare function canSeeKbVisibility(capabilities: Capabilities, visibility: KbVisibility): boolean;
 /** Where a person lands after sign-in, and where a blocked page sends them. */
 declare function homePathFor(capabilities: Capabilities): string;
+
+/**
+ * Internal AI assistant (roadmap 1.5; plan in docs/AI-AGENT-PLAN.md).
+ * One question in, one answer out - no conversation history is sent.
+ */
+/**
+ * What the staff member wants from the assistant:
+ *  procedures - answer a question about how the desk works (from the approved SOPs)
+ *  email      - they pasted a customer's email; draft a reply to send back
+ *  whatsapp   - the same, for a WhatsApp message (shorter, less formal)
+ */
+declare const AiModeEnum: z.ZodEnum<{
+    email: "email";
+    whatsapp: "whatsapp";
+    procedures: "procedures";
+}>;
+type AiMode = z.infer<typeof AiModeEnum>;
+/** Long enough for a real question, short enough that nobody pastes a document (and its tokens) into it. */
+declare const AI_QUESTION_MAX_LENGTH = 500;
+/** A pasted customer message is longer than a question, but still bounded. */
+declare const AI_MESSAGE_MAX_LENGTH = 4000;
+declare function aiInputLimit(mode: AiMode): number;
+declare const AskRequestSchema: z.ZodObject<{
+    question: z.ZodString;
+    mode: z.ZodDefault<z.ZodEnum<{
+        email: "email";
+        whatsapp: "whatsapp";
+        procedures: "procedures";
+    }>>;
+    spotOverrides: z.ZodOptional<z.ZodObject<{
+        GOLD: z.ZodOptional<z.ZodNumber>;
+        SILVER: z.ZodOptional<z.ZodNumber>;
+        PLATINUM: z.ZodOptional<z.ZodNumber>;
+        PALLADIUM: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+type AskRequest = z.infer<typeof AskRequestSchema>;
+/** What a client sends: `mode` may be left out and defaults to "procedures". */
+type AskRequestInput = z.input<typeof AskRequestSchema>;
+/**
+ * answered - answered from the SOPs, with at least one valid citation
+ * refused  - the approved SOPs don't cover it (or it isn't confirmed), and the assistant said so
+ * uncited  - the model answered but cited nothing the library recognises; shown with a warning
+ */
+declare const AiAnswerStatusEnum: z.ZodEnum<{
+    answered: "answered";
+    refused: "refused";
+    uncited: "uncited";
+}>;
+type AiAnswerStatus = z.infer<typeof AiAnswerStatusEnum>;
+/** A section of a SOP the answer relied on. `anchor` is null for a citation of a whole SOP. */
+declare const AiCitationSchema: z.ZodObject<{
+    slug: z.ZodString;
+    anchor: z.ZodNullable<z.ZodString>;
+    title: z.ZodString;
+    heading: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type AiCitation = z.infer<typeof AiCitationSchema>;
+declare const AiUsageSchema: z.ZodObject<{
+    inputTokens: z.ZodNumber;
+    cachedInputTokens: z.ZodNumber;
+    cacheWriteInputTokens: z.ZodOptional<z.ZodNumber>;
+    outputTokens: z.ZodNumber;
+}, z.core.$strip>;
+type AiUsage = z.infer<typeof AiUsageSchema>;
+/**
+ * What the spot behind a priced answer was, for the staff member only (it is not part of the reply):
+ * `custom` = a frozen or typed spot, `stale` = a live spot that may be out of date, `healthy` = a fresh live spot.
+ */
+declare const AiSpotNoteSchema: z.ZodObject<{
+    tone: z.ZodEnum<{
+        custom: "custom";
+        stale: "stale";
+        healthy: "healthy";
+    }>;
+    message: z.ZodString;
+}, z.core.$strip>;
+type AiSpotNote = z.infer<typeof AiSpotNoteSchema>;
+declare const AskResponseSchema: z.ZodObject<{
+    questionId: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+    answer: z.ZodString;
+    mode: z.ZodEnum<{
+        email: "email";
+        whatsapp: "whatsapp";
+        procedures: "procedures";
+    }>;
+    status: z.ZodEnum<{
+        answered: "answered";
+        refused: "refused";
+        uncited: "uncited";
+    }>;
+    citations: z.ZodArray<z.ZodObject<{
+        slug: z.ZodString;
+        anchor: z.ZodNullable<z.ZodString>;
+        title: z.ZodString;
+        heading: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
+    model: z.ZodString;
+    usage: z.ZodObject<{
+        inputTokens: z.ZodNumber;
+        cachedInputTokens: z.ZodNumber;
+        cacheWriteInputTokens: z.ZodOptional<z.ZodNumber>;
+        outputTokens: z.ZodNumber;
+    }, z.core.$strip>;
+    latencyMs: z.ZodNumber;
+    corpus: z.ZodObject<{
+        documents: z.ZodNumber;
+        hash: z.ZodString;
+    }, z.core.$strip>;
+    cached: z.ZodBoolean;
+    notes: z.ZodNullable<z.ZodString>;
+    warnings: z.ZodArray<z.ZodString>;
+    spotNote: z.ZodNullable<z.ZodObject<{
+        tone: z.ZodEnum<{
+            custom: "custom";
+            stale: "stale";
+            healthy: "healthy";
+        }>;
+        message: z.ZodString;
+    }, z.core.$strip>>;
+    toolsUsed: z.ZodArray<z.ZodString>;
+}, z.core.$strip>;
+type AskResponse = z.infer<typeof AskResponseSchema>;
+declare const AiStatusSchema: z.ZodObject<{
+    enabled: z.ZodBoolean;
+    model: z.ZodString;
+}, z.core.$strip>;
+type AiStatus = z.infer<typeof AiStatusSchema>;
+/**
+ * What POST /ai/ask/stream sends, one JSON object per server-sent event:
+ *  delta - a piece of the answer as the model writes it (shown live, may still be corrected)
+ *  tool  - the assistant is looking something up (e.g. a price); no text yet
+ *  done  - the final, validated answer; the reader replaces whatever it streamed with this
+ *  error - the question could not be answered; `status` is the HTTP status it would have had
+ */
+declare const AskStreamEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"delta">;
+    text: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"tool">;
+    name: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"done">;
+    response: z.ZodObject<{
+        questionId: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
+        answer: z.ZodString;
+        mode: z.ZodEnum<{
+            email: "email";
+            whatsapp: "whatsapp";
+            procedures: "procedures";
+        }>;
+        status: z.ZodEnum<{
+            answered: "answered";
+            refused: "refused";
+            uncited: "uncited";
+        }>;
+        citations: z.ZodArray<z.ZodObject<{
+            slug: z.ZodString;
+            anchor: z.ZodNullable<z.ZodString>;
+            title: z.ZodString;
+            heading: z.ZodNullable<z.ZodString>;
+        }, z.core.$strip>>;
+        model: z.ZodString;
+        usage: z.ZodObject<{
+            inputTokens: z.ZodNumber;
+            cachedInputTokens: z.ZodNumber;
+            cacheWriteInputTokens: z.ZodOptional<z.ZodNumber>;
+            outputTokens: z.ZodNumber;
+        }, z.core.$strip>;
+        latencyMs: z.ZodNumber;
+        corpus: z.ZodObject<{
+            documents: z.ZodNumber;
+            hash: z.ZodString;
+        }, z.core.$strip>;
+        cached: z.ZodBoolean;
+        notes: z.ZodNullable<z.ZodString>;
+        warnings: z.ZodArray<z.ZodString>;
+        spotNote: z.ZodNullable<z.ZodObject<{
+            tone: z.ZodEnum<{
+                custom: "custom";
+                stale: "stale";
+                healthy: "healthy";
+            }>;
+            message: z.ZodString;
+        }, z.core.$strip>>;
+        toolsUsed: z.ZodArray<z.ZodString>;
+    }, z.core.$strip>;
+}, z.core.$strip>, z.ZodObject<{
+    type: z.ZodLiteral<"error">;
+    status: z.ZodNumber;
+    message: z.ZodString;
+}, z.core.$strip>], "type">;
+type AskStreamEvent = z.infer<typeof AskStreamEventSchema>;
+/** The company's reply voice for drafted emails and WhatsApp messages: one private row of company_settings, never committed. */
+declare const REPLY_STYLE_SETTING_KEY = "ai.replyStyle";
+declare const REPLY_STYLE_MAX_LENGTH = 40000;
+declare const ReplyStyleSchema: z.ZodObject<{
+    guide: z.ZodString;
+    examples: z.ZodString;
+}, z.core.$strip>;
+type ReplyStyle = z.infer<typeof ReplyStyleSchema>;
+/** What the admin editor shows: the saved style (empty when none), and who last changed it and when. */
+declare const ReplyStyleResponseSchema: z.ZodObject<{
+    guide: z.ZodString;
+    examples: z.ZodString;
+    updatedAt: z.ZodNullable<z.ZodString>;
+    updatedBy: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type ReplyStyleResponse = z.infer<typeof ReplyStyleResponseSchema>;
+/**
+ * Admin report: assistant questions that went unanswered (status refused or uncited).
+ * Procedure questions carry their scrubbed text. Email and WhatsApp requests never do:
+ * only the mode and the length of the pasted message are reported.
+ */
+declare const AiUnansweredStatusEnum: z.ZodEnum<{
+    refused: "refused";
+    uncited: "uncited";
+}>;
+type AiUnansweredStatus = z.infer<typeof AiUnansweredStatusEnum>;
+declare const AI_UNANSWERED_WEEKS = 8;
+declare const AiUnansweredQuerySchema: z.ZodObject<{
+    status: z.ZodOptional<z.ZodEnum<{
+        refused: "refused";
+        uncited: "uncited";
+    }>>;
+    page: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+    pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+}, z.core.$strip>;
+type AiUnansweredQuery = z.infer<typeof AiUnansweredQuerySchema>;
+declare const AiUnansweredItemSchema: z.ZodObject<{
+    id: z.ZodNumber;
+    createdAt: z.ZodISODateTime;
+    status: z.ZodEnum<{
+        refused: "refused";
+        uncited: "uncited";
+    }>;
+    mode: z.ZodEnum<{
+        email: "email";
+        whatsapp: "whatsapp";
+        procedures: "procedures";
+    }>;
+    question: z.ZodNullable<z.ZodString>;
+    length: z.ZodNullable<z.ZodNumber>;
+}, z.core.$strip>;
+type AiUnansweredItem = z.infer<typeof AiUnansweredItemSchema>;
+declare const AiUnansweredWeekSchema: z.ZodObject<{
+    week: z.ZodString;
+    weekStart: z.ZodString;
+    refused: z.ZodNumber;
+    uncited: z.ZodNumber;
+}, z.core.$strip>;
+type AiUnansweredWeek = z.infer<typeof AiUnansweredWeekSchema>;
+declare const AiUnansweredReportSchema: z.ZodObject<{
+    items: z.ZodArray<z.ZodObject<{
+        id: z.ZodNumber;
+        createdAt: z.ZodISODateTime;
+        status: z.ZodEnum<{
+            refused: "refused";
+            uncited: "uncited";
+        }>;
+        mode: z.ZodEnum<{
+            email: "email";
+            whatsapp: "whatsapp";
+            procedures: "procedures";
+        }>;
+        question: z.ZodNullable<z.ZodString>;
+        length: z.ZodNullable<z.ZodNumber>;
+    }, z.core.$strip>>;
+    page: z.ZodNumber;
+    pageSize: z.ZodNumber;
+    total: z.ZodNumber;
+    weeks: z.ZodArray<z.ZodObject<{
+        week: z.ZodString;
+        weekStart: z.ZodString;
+        refused: z.ZodNumber;
+        uncited: z.ZodNumber;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+type AiUnansweredReport = z.infer<typeof AiUnansweredReportSchema>;
+
+/**
+ * Named things a person may see or do, checked on the server for every request. A person's set is their role
+ * preset, adjusted by their own overrides (grant or remove, optionally until a date). The admin flag holds every
+ * permission. Add a page by adding its key here and to the presets it belongs to; the database stores keys as text,
+ * so a removed key is simply ignored.
+ */
+declare const PERMISSION_KEYS: readonly ["analytics.market", "analytics.trade", "analytics.stock", "assistant.usage", "assistant.use", "assistant.draft", "admin.audit", "page.dashboard", "page.inventory", "page.analytics", "page.knowledge", "page.stocktake", "page.customer-orders", "page.orders", "page.import", "page.customers", "page.invoices", "page.tradesheets", "page.rules", "page.assistant", "feature.stock-levels"];
+declare const PermissionKeySchema: z.ZodEnum<{
+    "analytics.market": "analytics.market";
+    "analytics.trade": "analytics.trade";
+    "analytics.stock": "analytics.stock";
+    "assistant.usage": "assistant.usage";
+    "assistant.use": "assistant.use";
+    "assistant.draft": "assistant.draft";
+    "admin.audit": "admin.audit";
+    "page.dashboard": "page.dashboard";
+    "page.inventory": "page.inventory";
+    "page.analytics": "page.analytics";
+    "page.knowledge": "page.knowledge";
+    "page.stocktake": "page.stocktake";
+    "page.customer-orders": "page.customer-orders";
+    "page.orders": "page.orders";
+    "page.import": "page.import";
+    "page.customers": "page.customers";
+    "page.invoices": "page.invoices";
+    "page.tradesheets": "page.tradesheets";
+    "page.rules": "page.rules";
+    "page.assistant": "page.assistant";
+    "feature.stock-levels": "feature.stock-levels";
+}>;
+type PermissionKey = z.infer<typeof PermissionKeySchema>;
+type PermissionRole = z.infer<typeof SessionUserRoleEnum>;
+/** What each key means, for the roles matrix and the user sheet. */
+declare const PERMISSION_LABELS: Record<PermissionKey, {
+    group: string;
+    label: string;
+}>;
+/**
+ * Pages that can never be handed to anyone but an admin, so they are not in the matrix: the admin console can read
+ * and edit the database, and the roadmap is the private plan. Both stay behind the admin flag on the server.
+ */
+declare const ADMIN_ONLY_PAGES: readonly ["Admin console", "Project (roadmap)"];
+/** The starting presets, seeded once by the migration. Admins change them later in Roles & permissions. */
+declare const DEFAULT_ROLE_PERMISSIONS: Record<PermissionRole, readonly PermissionKey[]>;
+interface RolePermissionRow {
+    role: PermissionRole;
+    key: string;
+}
+interface PermissionOverrideRow {
+    key: string;
+    granted: boolean;
+    /** Null means the override has no end date. */
+    expiresAt: Date | null;
+}
+interface PermissionSubject {
+    role: PermissionRole;
+    admin: boolean;
+}
+/** A person's permissions, sorted. Expired overrides and keys no longer in the list are ignored. */
+declare function effectivePermissions(subject: PermissionSubject, presets: readonly RolePermissionRow[], overrides: readonly PermissionOverrideRow[], now: Date): PermissionKey[];
+declare const PermissionListSchema: z.ZodArray<z.ZodEnum<{
+    "analytics.market": "analytics.market";
+    "analytics.trade": "analytics.trade";
+    "analytics.stock": "analytics.stock";
+    "assistant.usage": "assistant.usage";
+    "assistant.use": "assistant.use";
+    "assistant.draft": "assistant.draft";
+    "admin.audit": "admin.audit";
+    "page.dashboard": "page.dashboard";
+    "page.inventory": "page.inventory";
+    "page.analytics": "page.analytics";
+    "page.knowledge": "page.knowledge";
+    "page.stocktake": "page.stocktake";
+    "page.customer-orders": "page.customer-orders";
+    "page.orders": "page.orders";
+    "page.import": "page.import";
+    "page.customers": "page.customers";
+    "page.invoices": "page.invoices";
+    "page.tradesheets": "page.tradesheets";
+    "page.rules": "page.rules";
+    "page.assistant": "page.assistant";
+    "feature.stock-levels": "feature.stock-levels";
+}>>;
+
+/**
+ * What a person may do with the internal assistant, decided in ONE place. The API (every assistant route) and every
+ * place the web app offers the assistant (the Assistant page, the Knowledge Center panel, the article "ask" card and
+ * the dashboard panel) call this, so a mode is never offered by the UI and refused by the server, or the reverse.
+ *
+ * Two things must both allow it (decisions D-24 and D-25):
+ * - the branch: `capabilities.assistant` (Ireland only for now; admins always count as Ireland), and
+ * - the person's permissions: `assistant.use` to ask about procedures, plus `assistant.draft` to draft Email and
+ *   WhatsApp replies. Drafting without `assistant.use` is not possible.
+ */
+interface AssistantAccess {
+    /** May ask about procedures (and so open the assistant at all). */
+    ask: boolean;
+    /** May draft customer replies (Email, WhatsApp). Implies `ask`. */
+    draft: boolean;
+    /** The modes this person may use, in display order. Empty when the assistant is not theirs. */
+    modes: AiMode[];
+}
+declare const ASSISTANT_DRAFT_MODES: readonly AiMode[];
+declare function assistantAccess(capabilities: Pick<Capabilities, 'assistant'>, holds: (key: PermissionKey) => boolean): AssistantAccess;
+declare function isDraftMode(mode: AiMode): boolean;
+/** Whether this mode is allowed for this access. */
+declare function canUseAssistantMode(access: AssistantAccess, mode: AiMode): boolean;
 
 /**
  * The company-wide market condition. Standard is "no mode on"; Volatile is the
@@ -1846,11 +2237,11 @@ declare const ErrorLogSeverityEnum: z.ZodEnum<{
  *  - crash         an unhandled exception (server or browser)
  */
 declare const ErrorLogKindEnum: z.ZodEnum<{
+    response: "response";
     database: "database";
     http: "http";
     network: "network";
     "external-api": "external-api";
-    response: "response";
     crash: "crash";
 }>;
 declare const ErrorLogEntrySchema: z.ZodObject<{
@@ -1866,11 +2257,11 @@ declare const ErrorLogEntrySchema: z.ZodObject<{
         warning: "warning";
     }>;
     kind: z.ZodEnum<{
+        response: "response";
         database: "database";
         http: "http";
         network: "network";
         "external-api": "external-api";
-        response: "response";
         crash: "crash";
     }>;
     message: z.ZodString;
@@ -1892,11 +2283,11 @@ declare const ClientErrorReportSchema: z.ZodObject<{
         warning: "warning";
     }>;
     kind: z.ZodEnum<{
+        response: "response";
         database: "database";
         http: "http";
         network: "network";
         "external-api": "external-api";
-        response: "response";
         crash: "crash";
     }>;
     message: z.ZodString;
@@ -1915,11 +2306,11 @@ declare const ClientErrorReportBatchSchema: z.ZodObject<{
             warning: "warning";
         }>;
         kind: z.ZodEnum<{
+            response: "response";
             database: "database";
             http: "http";
             network: "network";
             "external-api": "external-api";
-            response: "response";
             crash: "crash";
         }>;
         message: z.ZodString;
@@ -2432,285 +2823,6 @@ interface KbReviewStatus {
 /** The date six months on, clamped to the month's end (31 Aug → 28 Feb, never "3 Mar"). */
 declare function kbReviewDueOn(contentUpdatedOn: string, months?: number): string;
 declare function kbReviewStatus(contentUpdatedOn: string, now?: Date): KbReviewStatus;
-
-/**
- * Internal AI assistant (roadmap 1.5; plan in docs/AI-AGENT-PLAN.md).
- * One question in, one answer out - no conversation history is sent.
- */
-/**
- * What the staff member wants from the assistant:
- *  procedures - answer a question about how the desk works (from the approved SOPs)
- *  email      - they pasted a customer's email; draft a reply to send back
- *  whatsapp   - the same, for a WhatsApp message (shorter, less formal)
- */
-declare const AiModeEnum: z.ZodEnum<{
-    email: "email";
-    whatsapp: "whatsapp";
-    procedures: "procedures";
-}>;
-type AiMode = z.infer<typeof AiModeEnum>;
-/** Long enough for a real question, short enough that nobody pastes a document (and its tokens) into it. */
-declare const AI_QUESTION_MAX_LENGTH = 500;
-/** A pasted customer message is longer than a question, but still bounded. */
-declare const AI_MESSAGE_MAX_LENGTH = 4000;
-declare function aiInputLimit(mode: AiMode): number;
-declare const AskRequestSchema: z.ZodObject<{
-    question: z.ZodString;
-    mode: z.ZodDefault<z.ZodEnum<{
-        email: "email";
-        whatsapp: "whatsapp";
-        procedures: "procedures";
-    }>>;
-    spotOverrides: z.ZodOptional<z.ZodObject<{
-        GOLD: z.ZodOptional<z.ZodNumber>;
-        SILVER: z.ZodOptional<z.ZodNumber>;
-        PLATINUM: z.ZodOptional<z.ZodNumber>;
-        PALLADIUM: z.ZodOptional<z.ZodNumber>;
-    }, z.core.$strip>>;
-}, z.core.$strip>;
-type AskRequest = z.infer<typeof AskRequestSchema>;
-/** What a client sends: `mode` may be left out and defaults to "procedures". */
-type AskRequestInput = z.input<typeof AskRequestSchema>;
-/**
- * answered - answered from the SOPs, with at least one valid citation
- * refused  - the approved SOPs don't cover it (or it isn't confirmed), and the assistant said so
- * uncited  - the model answered but cited nothing the library recognises; shown with a warning
- */
-declare const AiAnswerStatusEnum: z.ZodEnum<{
-    answered: "answered";
-    refused: "refused";
-    uncited: "uncited";
-}>;
-type AiAnswerStatus = z.infer<typeof AiAnswerStatusEnum>;
-/** A section of a SOP the answer relied on. `anchor` is null for a citation of a whole SOP. */
-declare const AiCitationSchema: z.ZodObject<{
-    slug: z.ZodString;
-    anchor: z.ZodNullable<z.ZodString>;
-    title: z.ZodString;
-    heading: z.ZodNullable<z.ZodString>;
-}, z.core.$strip>;
-type AiCitation = z.infer<typeof AiCitationSchema>;
-declare const AiUsageSchema: z.ZodObject<{
-    inputTokens: z.ZodNumber;
-    cachedInputTokens: z.ZodNumber;
-    cacheWriteInputTokens: z.ZodOptional<z.ZodNumber>;
-    outputTokens: z.ZodNumber;
-}, z.core.$strip>;
-type AiUsage = z.infer<typeof AiUsageSchema>;
-/**
- * What the spot behind a priced answer was, for the staff member only (it is not part of the reply):
- * `custom` = a frozen or typed spot, `stale` = a live spot that may be out of date, `healthy` = a fresh live spot.
- */
-declare const AiSpotNoteSchema: z.ZodObject<{
-    tone: z.ZodEnum<{
-        custom: "custom";
-        stale: "stale";
-        healthy: "healthy";
-    }>;
-    message: z.ZodString;
-}, z.core.$strip>;
-type AiSpotNote = z.infer<typeof AiSpotNoteSchema>;
-declare const AskResponseSchema: z.ZodObject<{
-    questionId: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
-    answer: z.ZodString;
-    mode: z.ZodEnum<{
-        email: "email";
-        whatsapp: "whatsapp";
-        procedures: "procedures";
-    }>;
-    status: z.ZodEnum<{
-        answered: "answered";
-        refused: "refused";
-        uncited: "uncited";
-    }>;
-    citations: z.ZodArray<z.ZodObject<{
-        slug: z.ZodString;
-        anchor: z.ZodNullable<z.ZodString>;
-        title: z.ZodString;
-        heading: z.ZodNullable<z.ZodString>;
-    }, z.core.$strip>>;
-    model: z.ZodString;
-    usage: z.ZodObject<{
-        inputTokens: z.ZodNumber;
-        cachedInputTokens: z.ZodNumber;
-        cacheWriteInputTokens: z.ZodOptional<z.ZodNumber>;
-        outputTokens: z.ZodNumber;
-    }, z.core.$strip>;
-    latencyMs: z.ZodNumber;
-    corpus: z.ZodObject<{
-        documents: z.ZodNumber;
-        hash: z.ZodString;
-    }, z.core.$strip>;
-    cached: z.ZodBoolean;
-    notes: z.ZodNullable<z.ZodString>;
-    warnings: z.ZodArray<z.ZodString>;
-    spotNote: z.ZodNullable<z.ZodObject<{
-        tone: z.ZodEnum<{
-            custom: "custom";
-            stale: "stale";
-            healthy: "healthy";
-        }>;
-        message: z.ZodString;
-    }, z.core.$strip>>;
-    toolsUsed: z.ZodArray<z.ZodString>;
-}, z.core.$strip>;
-type AskResponse = z.infer<typeof AskResponseSchema>;
-declare const AiStatusSchema: z.ZodObject<{
-    enabled: z.ZodBoolean;
-    model: z.ZodString;
-}, z.core.$strip>;
-type AiStatus = z.infer<typeof AiStatusSchema>;
-/**
- * What POST /ai/ask/stream sends, one JSON object per server-sent event:
- *  delta - a piece of the answer as the model writes it (shown live, may still be corrected)
- *  tool  - the assistant is looking something up (e.g. a price); no text yet
- *  done  - the final, validated answer; the reader replaces whatever it streamed with this
- *  error - the question could not be answered; `status` is the HTTP status it would have had
- */
-declare const AskStreamEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
-    type: z.ZodLiteral<"delta">;
-    text: z.ZodString;
-}, z.core.$strip>, z.ZodObject<{
-    type: z.ZodLiteral<"tool">;
-    name: z.ZodString;
-}, z.core.$strip>, z.ZodObject<{
-    type: z.ZodLiteral<"done">;
-    response: z.ZodObject<{
-        questionId: z.ZodDefault<z.ZodNullable<z.ZodNumber>>;
-        answer: z.ZodString;
-        mode: z.ZodEnum<{
-            email: "email";
-            whatsapp: "whatsapp";
-            procedures: "procedures";
-        }>;
-        status: z.ZodEnum<{
-            answered: "answered";
-            refused: "refused";
-            uncited: "uncited";
-        }>;
-        citations: z.ZodArray<z.ZodObject<{
-            slug: z.ZodString;
-            anchor: z.ZodNullable<z.ZodString>;
-            title: z.ZodString;
-            heading: z.ZodNullable<z.ZodString>;
-        }, z.core.$strip>>;
-        model: z.ZodString;
-        usage: z.ZodObject<{
-            inputTokens: z.ZodNumber;
-            cachedInputTokens: z.ZodNumber;
-            cacheWriteInputTokens: z.ZodOptional<z.ZodNumber>;
-            outputTokens: z.ZodNumber;
-        }, z.core.$strip>;
-        latencyMs: z.ZodNumber;
-        corpus: z.ZodObject<{
-            documents: z.ZodNumber;
-            hash: z.ZodString;
-        }, z.core.$strip>;
-        cached: z.ZodBoolean;
-        notes: z.ZodNullable<z.ZodString>;
-        warnings: z.ZodArray<z.ZodString>;
-        spotNote: z.ZodNullable<z.ZodObject<{
-            tone: z.ZodEnum<{
-                custom: "custom";
-                stale: "stale";
-                healthy: "healthy";
-            }>;
-            message: z.ZodString;
-        }, z.core.$strip>>;
-        toolsUsed: z.ZodArray<z.ZodString>;
-    }, z.core.$strip>;
-}, z.core.$strip>, z.ZodObject<{
-    type: z.ZodLiteral<"error">;
-    status: z.ZodNumber;
-    message: z.ZodString;
-}, z.core.$strip>], "type">;
-type AskStreamEvent = z.infer<typeof AskStreamEventSchema>;
-/** The company's reply voice for drafted emails and WhatsApp messages: one private row of company_settings, never committed. */
-declare const REPLY_STYLE_SETTING_KEY = "ai.replyStyle";
-declare const REPLY_STYLE_MAX_LENGTH = 40000;
-declare const ReplyStyleSchema: z.ZodObject<{
-    guide: z.ZodString;
-    examples: z.ZodString;
-}, z.core.$strip>;
-type ReplyStyle = z.infer<typeof ReplyStyleSchema>;
-/** What the admin editor shows: the saved style (empty when none), and who last changed it and when. */
-declare const ReplyStyleResponseSchema: z.ZodObject<{
-    guide: z.ZodString;
-    examples: z.ZodString;
-    updatedAt: z.ZodNullable<z.ZodString>;
-    updatedBy: z.ZodNullable<z.ZodString>;
-}, z.core.$strip>;
-type ReplyStyleResponse = z.infer<typeof ReplyStyleResponseSchema>;
-/**
- * Admin report: assistant questions that went unanswered (status refused or uncited).
- * Procedure questions carry their scrubbed text. Email and WhatsApp requests never do:
- * only the mode and the length of the pasted message are reported.
- */
-declare const AiUnansweredStatusEnum: z.ZodEnum<{
-    refused: "refused";
-    uncited: "uncited";
-}>;
-type AiUnansweredStatus = z.infer<typeof AiUnansweredStatusEnum>;
-declare const AI_UNANSWERED_WEEKS = 8;
-declare const AiUnansweredQuerySchema: z.ZodObject<{
-    status: z.ZodOptional<z.ZodEnum<{
-        refused: "refused";
-        uncited: "uncited";
-    }>>;
-    page: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
-    pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
-}, z.core.$strip>;
-type AiUnansweredQuery = z.infer<typeof AiUnansweredQuerySchema>;
-declare const AiUnansweredItemSchema: z.ZodObject<{
-    id: z.ZodNumber;
-    createdAt: z.ZodISODateTime;
-    status: z.ZodEnum<{
-        refused: "refused";
-        uncited: "uncited";
-    }>;
-    mode: z.ZodEnum<{
-        email: "email";
-        whatsapp: "whatsapp";
-        procedures: "procedures";
-    }>;
-    question: z.ZodNullable<z.ZodString>;
-    length: z.ZodNullable<z.ZodNumber>;
-}, z.core.$strip>;
-type AiUnansweredItem = z.infer<typeof AiUnansweredItemSchema>;
-declare const AiUnansweredWeekSchema: z.ZodObject<{
-    week: z.ZodString;
-    weekStart: z.ZodString;
-    refused: z.ZodNumber;
-    uncited: z.ZodNumber;
-}, z.core.$strip>;
-type AiUnansweredWeek = z.infer<typeof AiUnansweredWeekSchema>;
-declare const AiUnansweredReportSchema: z.ZodObject<{
-    items: z.ZodArray<z.ZodObject<{
-        id: z.ZodNumber;
-        createdAt: z.ZodISODateTime;
-        status: z.ZodEnum<{
-            refused: "refused";
-            uncited: "uncited";
-        }>;
-        mode: z.ZodEnum<{
-            email: "email";
-            whatsapp: "whatsapp";
-            procedures: "procedures";
-        }>;
-        question: z.ZodNullable<z.ZodString>;
-        length: z.ZodNullable<z.ZodNumber>;
-    }, z.core.$strip>>;
-    page: z.ZodNumber;
-    pageSize: z.ZodNumber;
-    total: z.ZodNumber;
-    weeks: z.ZodArray<z.ZodObject<{
-        week: z.ZodString;
-        weekStart: z.ZodString;
-        refused: z.ZodNumber;
-        uncited: z.ZodNumber;
-    }, z.core.$strip>>;
-}, z.core.$strip>;
-type AiUnansweredReport = z.infer<typeof AiUnansweredReportSchema>;
 
 declare const HealthStatusEnum: z.ZodEnum<{
     up: "up";
@@ -9045,86 +9157,6 @@ declare const COLLECTED_TASK: {
 };
 
 /**
- * Named things a person may see or do, checked on the server for every request. A person's set is their role
- * preset, adjusted by their own overrides (grant or remove, optionally until a date). The admin flag holds every
- * permission. Add a page by adding its key here and to the presets it belongs to; the database stores keys as text,
- * so a removed key is simply ignored.
- */
-declare const PERMISSION_KEYS: readonly ["analytics.market", "analytics.trade", "analytics.stock", "assistant.usage", "admin.audit", "page.dashboard", "page.inventory", "page.analytics", "page.knowledge", "page.stocktake", "page.customer-orders", "page.orders", "page.import", "page.customers", "page.invoices", "page.tradesheets", "page.rules", "page.assistant", "feature.stock-levels"];
-declare const PermissionKeySchema: z.ZodEnum<{
-    "analytics.market": "analytics.market";
-    "analytics.trade": "analytics.trade";
-    "analytics.stock": "analytics.stock";
-    "assistant.usage": "assistant.usage";
-    "admin.audit": "admin.audit";
-    "page.dashboard": "page.dashboard";
-    "page.inventory": "page.inventory";
-    "page.analytics": "page.analytics";
-    "page.knowledge": "page.knowledge";
-    "page.stocktake": "page.stocktake";
-    "page.customer-orders": "page.customer-orders";
-    "page.orders": "page.orders";
-    "page.import": "page.import";
-    "page.customers": "page.customers";
-    "page.invoices": "page.invoices";
-    "page.tradesheets": "page.tradesheets";
-    "page.rules": "page.rules";
-    "page.assistant": "page.assistant";
-    "feature.stock-levels": "feature.stock-levels";
-}>;
-type PermissionKey = z.infer<typeof PermissionKeySchema>;
-type PermissionRole = z.infer<typeof SessionUserRoleEnum>;
-/** What each key means, for the roles matrix and the user sheet. */
-declare const PERMISSION_LABELS: Record<PermissionKey, {
-    group: string;
-    label: string;
-}>;
-/**
- * Pages that can never be handed to anyone but an admin, so they are not in the matrix: the admin console can read
- * and edit the database, and the roadmap is the private plan. Both stay behind the admin flag on the server.
- */
-declare const ADMIN_ONLY_PAGES: readonly ["Admin console", "Project (roadmap)"];
-/** The starting presets, seeded once by the migration. Admins change them later in Roles & permissions. */
-declare const DEFAULT_ROLE_PERMISSIONS: Record<PermissionRole, readonly PermissionKey[]>;
-interface RolePermissionRow {
-    role: PermissionRole;
-    key: string;
-}
-interface PermissionOverrideRow {
-    key: string;
-    granted: boolean;
-    /** Null means the override has no end date. */
-    expiresAt: Date | null;
-}
-interface PermissionSubject {
-    role: PermissionRole;
-    admin: boolean;
-}
-/** A person's permissions, sorted. Expired overrides and keys no longer in the list are ignored. */
-declare function effectivePermissions(subject: PermissionSubject, presets: readonly RolePermissionRow[], overrides: readonly PermissionOverrideRow[], now: Date): PermissionKey[];
-declare const PermissionListSchema: z.ZodArray<z.ZodEnum<{
-    "analytics.market": "analytics.market";
-    "analytics.trade": "analytics.trade";
-    "analytics.stock": "analytics.stock";
-    "assistant.usage": "assistant.usage";
-    "admin.audit": "admin.audit";
-    "page.dashboard": "page.dashboard";
-    "page.inventory": "page.inventory";
-    "page.analytics": "page.analytics";
-    "page.knowledge": "page.knowledge";
-    "page.stocktake": "page.stocktake";
-    "page.customer-orders": "page.customer-orders";
-    "page.orders": "page.orders";
-    "page.import": "page.import";
-    "page.customers": "page.customers";
-    "page.invoices": "page.invoices";
-    "page.tradesheets": "page.tradesheets";
-    "page.rules": "page.rules";
-    "page.assistant": "page.assistant";
-    "feature.stock-levels": "feature.stock-levels";
-}>>;
-
-/**
  * Analytics: one route per tab, each behind its own permission. Every route takes the same period and returns
  * the period it used plus the previous period of the same length, so KPI tiles can show the change.
  */
@@ -9486,6 +9518,8 @@ declare const PermissionOverrideSchema: z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9536,6 +9570,8 @@ declare const AdminUserSchema: z.ZodObject<{
             "analytics.trade": "analytics.trade";
             "analytics.stock": "analytics.stock";
             "assistant.usage": "assistant.usage";
+            "assistant.use": "assistant.use";
+            "assistant.draft": "assistant.draft";
             "admin.audit": "admin.audit";
             "page.dashboard": "page.dashboard";
             "page.inventory": "page.inventory";
@@ -9563,6 +9599,8 @@ declare const AdminUserSchema: z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9611,6 +9649,8 @@ declare const AdminUserListSchema: z.ZodArray<z.ZodObject<{
             "analytics.trade": "analytics.trade";
             "analytics.stock": "analytics.stock";
             "assistant.usage": "assistant.usage";
+            "assistant.use": "assistant.use";
+            "assistant.draft": "assistant.draft";
             "admin.audit": "admin.audit";
             "page.dashboard": "page.dashboard";
             "page.inventory": "page.inventory";
@@ -9638,6 +9678,8 @@ declare const AdminUserListSchema: z.ZodArray<z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9676,6 +9718,8 @@ declare const SetOverridesRequestSchema: z.ZodObject<{
             "analytics.trade": "analytics.trade";
             "analytics.stock": "analytics.stock";
             "assistant.usage": "assistant.usage";
+            "assistant.use": "assistant.use";
+            "assistant.draft": "assistant.draft";
             "admin.audit": "admin.audit";
             "page.dashboard": "page.dashboard";
             "page.inventory": "page.inventory";
@@ -9704,6 +9748,8 @@ declare const PermissionMatrixSchema: z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9725,6 +9771,8 @@ declare const PermissionMatrixSchema: z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9746,6 +9794,8 @@ declare const PermissionMatrixSchema: z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9767,6 +9817,8 @@ declare const PermissionMatrixSchema: z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9788,6 +9840,8 @@ declare const PermissionMatrixSchema: z.ZodObject<{
         "analytics.trade": "analytics.trade";
         "analytics.stock": "analytics.stock";
         "assistant.usage": "assistant.usage";
+        "assistant.use": "assistant.use";
+        "assistant.draft": "assistant.draft";
         "admin.audit": "admin.audit";
         "page.dashboard": "page.dashboard";
         "page.inventory": "page.inventory";
@@ -9821,6 +9875,8 @@ declare const UpdatePermissionMatrixRequestSchema: z.ZodObject<{
             "analytics.trade": "analytics.trade";
             "analytics.stock": "analytics.stock";
             "assistant.usage": "assistant.usage";
+            "assistant.use": "assistant.use";
+            "assistant.draft": "assistant.draft";
             "admin.audit": "admin.audit";
             "page.dashboard": "page.dashboard";
             "page.inventory": "page.inventory";
@@ -9902,6 +9958,8 @@ declare const ActivityEventSchema: z.ZodObject<{
     }>;
     area: z.ZodEnum<{
         admin: "admin";
+        assistant: "assistant";
+        knowledge: "knowledge";
         pricing: "pricing";
         rules: "rules";
         other: "other";
@@ -9914,8 +9972,6 @@ declare const ActivityEventSchema: z.ZodObject<{
         inventory: "inventory";
         tradesheets: "tradesheets";
         import: "import";
-        knowledge: "knowledge";
-        assistant: "assistant";
         analytics: "analytics";
         project: "project";
         settings: "settings";
@@ -9933,6 +9989,8 @@ declare const ActivityBatchSchema: z.ZodObject<{
         }>;
         area: z.ZodEnum<{
             admin: "admin";
+            assistant: "assistant";
+            knowledge: "knowledge";
             pricing: "pricing";
             rules: "rules";
             other: "other";
@@ -9945,8 +10003,6 @@ declare const ActivityBatchSchema: z.ZodObject<{
             inventory: "inventory";
             tradesheets: "tradesheets";
             import: "import";
-            knowledge: "knowledge";
-            assistant: "assistant";
             analytics: "analytics";
             project: "project";
             settings: "settings";
@@ -10152,4 +10208,4 @@ declare const VIEW_AS_OPTIONS: readonly ViewAsOption[];
 /** The option a header value names, or null when it is empty or unknown (an unknown value never grants anything). */
 declare function parseViewAs(raw: string | string[] | undefined | null): ViewAsOption | null;
 
-export { ACTIVITY_ACTION_LABELS, ACTIVITY_AREAS, ACTIVITY_AREA_LABELS, ADMIN_ONLY_PAGES, AI_MESSAGE_MAX_LENGTH, AI_QUESTION_MAX_LENGTH, AI_UNANSWERED_WEEKS, ALIAS_USAGE_SOURCES, ALIAS_VIEWS, ANALYTICS_PRESETS, type ActivityArea, type ActivityBatch, ActivityBatchSchema, type ActivityEvent, ActivityEventSchema, type ActivityFeedItem, type ActivityOverview, type ActivityPerson, type ActivityPersonDetail, type AddBarRequest, AddBarRequestSchema, type AddCoinRequest, AddCoinRequestSchema, type AddEvidenceRequest, AddEvidenceRequestSchema, type AddLiveStockBarRequest, AddLiveStockBarRequestSchema, type AdjustLiveStockRequest, AdjustLiveStockRequestSchema, type AdminLogEntry, AdminLogEntrySchema, type AdminLogsQuery, AdminLogsQuerySchema, AdminLogsResponseSchema, type AdminOverview, AdminOverviewSchema, type AdminUser, AdminUserListSchema, AdminUserSchema, type AiAnswerStatus, AiAnswerStatusEnum, type AiCitation, AiCitationSchema, type AiFeedbackRequest, AiFeedbackRequestSchema, type AiMode, AiModeEnum, type AiSpotNote, AiSpotNoteSchema, type AiStatus, AiStatusSchema, type AiUnansweredItem, AiUnansweredItemSchema, type AiUnansweredQuery, AiUnansweredQuerySchema, type AiUnansweredReport, AiUnansweredReportSchema, type AiUnansweredStatus, AiUnansweredStatusEnum, type AiUnansweredWeek, AiUnansweredWeekSchema, type AiUsage, AiUsageSchema, type AliasCounts, AliasCountsSchema, type AliasRow, AliasRowSchema, type AliasSeenIn, AliasSeenInSchema, type AliasTarget, AliasTargetSchema, type AliasUsageExample, AliasUsageExampleSchema, type AliasUsageMetal, AliasUsageMetalSchema, type AliasUsageResponse, AliasUsageResponseSchema, type AliasUsageSource, AliasUsageSourceSchema, type AliasesQuery, AliasesQuerySchema, type AliasesResponse, AliasesResponseSchema, type AllocationSummary, AllocationSummarySchema, type AnalyticsKpi, type AnalyticsMetal, type AnalyticsNote, type AnalyticsPeriod, type AnalyticsPreset, AnalyticsPresetSchema, type AnalyticsQuery, AnalyticsQuerySchema, type AnalyticsRange, ApiCatalogueSchema, type ApiEndpoint, type ApiEndpointParameter, ApiEndpointParameterSchema, ApiEndpointSchema, type ApiErrorResponse, ApiErrorResponseSchema, type ApiSuccessResponse, ApiSuccessResponseSchema, type AppNotification, type AppOnlyTasks, type ApplicationStatus, type ApplyPerMetalRequest, ApplyPerMetalRequestSchema, type ApplyPerMetalResult, ApplyPerMetalResultSchema, type ApplyRow, type AskRequest, type AskRequestInput, AskRequestSchema, type AskResponse, AskResponseSchema, type AskStreamEvent, AskStreamEventSchema, type AuditEntry, AuditEntrySchema, AuditLogResponseSchema, AuditQuerySchema, type AuthResponse, AuthResponseSchema, BAR_EXPORT_HEADERS, BAR_STATUSES, BC_HISTORY_KINDS, type BackfillHistoryQuery, BackfillHistoryQuerySchema, type BarImportRow, type BarStatus, BarStatusEnum, type BarSummary, type BarsImportResult, type BaselineBar, type BaselineBarRow, BaselineBarRowSchema, type BaselineCoinRow, BaselineCoinRowSchema, type BaselineFix, type BaselineIssue, type BaselineLine, type BaselinePlan, type BcAwaitingRequest, BcAwaitingRequestSchema, type BcAwaitingResult, BcAwaitingResultSchema, type BcHistoryKind, type BcHistoryMapped, type BcHistoryRequest, BcHistoryRequestSchema, type BcHistoryResult, BcHistoryResultSchema, type BcItem, BcItemProductOptionSchema, BcItemSchema, type BcItemsResponse, BcItemsResponseSchema, type BcLedgerRow, BcLedgerRowSchema, type BcReceiptRow, BcReceiptRowSchema, type BcReportResult, type BcSalesProductAction, BcSalesProductActionSchema, type BcSalesProductRow, BcSalesProductRowSchema, type BcSalesProductsApplyRequest, BcSalesProductsApplyRequestSchema, type BcSalesProductsApplyResult, BcSalesProductsApplyResultSchema, type BcSalesProductsPreview, BcSalesProductsPreviewSchema, type BcShipmentLineRow, BcShipmentLineRowSchema, type BcShipmentRow, BcShipmentRowSchema, type Branch, type BranchRegion, BranchRegionEnum, BranchSchema, type BrokenKbLink, CASH_AML_THRESHOLD, COIN_DESIGNS, COIN_EXPORT_HEADERS, COLLAPSE_ABOVE_CHARACTERS, COLLECTED_FLAGS, COLLECTED_TASK, CPTY_KINDS, CUSTOMER_ORDERS_MAX_ROWS, CUSTOMER_ORDER_STATUSES, CUSTOMER_ORDER_STATUS_LABELS, type Capabilities, type CapabilitySubject, type CarryForwardRequest, CarryForwardRequestSchema, type CarryForwardResult, CarryForwardResultSchema, type CatalogueProductRef, type ChangePasswordInput, ChangePasswordSchema, type ChatbotAnalytics, type ClientErrorReport, type ClientErrorReportBatch, ClientErrorReportBatchSchema, ClientErrorReportSchema, type Coerced, type CoinDesign, type CoinImportRow, type CollectedInfo, type ColorMode, ColorModeEnum, type ColumnKind, type CompanyQuoteTemplate, CompanyQuoteTemplateSchema, type CountLine, type CptyInfo, type CptyKind, type CreateBranchRequest, CreateBranchRequestSchema, type CreateCustomerOrderRequest, CreateCustomerOrderRequestSchema, type CreateDiscrepancyRequest, CreateDiscrepancyRequestSchema, type CreateLiveStockLineRequest, CreateLiveStockLineRequestSchema, type CreateProductDto, CreateProductDtoSchema, type CreateSalesProductRequest, CreateSalesProductRequestSchema, type CreateSpotPriceDto, CreateSpotPriceDtoSchema, type CreateStocktakeRequest, CreateStocktakeRequestSchema, type CreateUserRequest, CreateUserRequestSchema, CurrencyEnum, CustomerInvoiceRowSchema, type CustomerListResponse, CustomerListResponseSchema, type CustomerListRow, CustomerListRowSchema, type CustomerOrder, type CustomerOrderChanges, type CustomerOrderEvidence, CustomerOrderEvidenceSchema, type CustomerOrderImportRow, type CustomerOrderPlanOptions, CustomerOrderRowSchema, CustomerOrderSchema, type CustomerOrderStatus, CustomerOrderStatusEnum, type CustomerProfile, CustomerProfileSchema, type CustomerSafeLine, type CustomersAnalytics, DEFAULT_HELD_CUTOFF, DEFAULT_ROLE_PERMISSIONS, DISCREPANCY_ISSUE_TYPES, type DateOrder, type DayValue, type DbColumn, DbColumnSchema, type DbDeleteQuery, DbDeleteQuerySchema, type DbInsertRequest, DbInsertRequestSchema, DbRowResponseSchema, type DbRowsQuery, DbRowsQuerySchema, type DbRowsResponse, DbRowsResponseSchema, type DbTableSummary, DbTableSummarySchema, DbTablesResponseSchema, type DbUpdateRequest, DbUpdateRequestSchema, type DeferredLinks, type DerivedOrder, type DesignDoc, type DesignRule, type DesignTokens, type DetectedFile, type Discrepancy, type DiscrepancyIssueType, DiscrepancyIssueTypeEnum, DiscrepancySchema, type DocSection, type DuplicateRow, DuplicateRowSchema, type DuplicatesResponse, DuplicatesResponseSchema, EMPTY_SCOPE_VIEW, EVIDENCE_KINDS, EVIDENCE_KIND_LABELS, type ErrorLogEntry, ErrorLogEntrySchema, type ErrorLogKind, ErrorLogKindEnum, ErrorLogQuerySchema, type ErrorLogSeverity, ErrorLogSeverityEnum, type ErrorLogSource, ErrorLogSourceEnum, type EvidenceKind, EvidenceKindEnum, type ExistingCustomerOrder, type ExpectedCustomerStockResponse, ExpectedCustomerStockSchema, FAKE_CUSTOMERS, FIRST_TRADE_YEAR, FIT_HIGH, FIT_HIGH_SILVER, FIT_LOW, FOREIGN_COINS, type FetchAttempt, FetchAttemptSchema, FetchLogQuerySchema, type FetchMetrics, FetchMetricsSchema, type FetchSource, FetchSourceEnum, type FetchTrigger, FetchTriggerEnum, type FileKind, type FillKind, type FlowLink, type ForeignCoin, GRAMS_PER_TROY_OUNCE, HELD_CUTOFF_SETTING_KEY, type Handover, HandoverSchema, type HeaderMap, type HealthCheck, HealthCheckSchema, type HealthItem, HealthItemSchema, type HealthStatus, HealthStatusEnum, type HeatCell, type HeldCutoff, HeldCutoffSchema, type HistoricCloseQuery, HistoricCloseQuerySchema, type HistoricSpot, HistoricSpotSchema, type HourlyStats, HourlyStatsSchema, IMPORT_SCHEMA_VERSION, IMPORT_TABLE_NAMES, IMPORT_TABLE_SPECS, ISSUE_TYPE_LABELS, ITEM_EVENT_KINDS, ITEM_STATUSES, ImportBatchListSchema, type ImportBatchSummary, ImportBatchSummarySchema, type ImportCustomerOrdersRequest, ImportCustomerOrdersRequestSchema, type ImportCustomerOrdersResult, ImportCustomerOrdersResultSchema, type ImportJournalRequest, ImportJournalRequestSchema, type ImportJournalResult, ImportJournalResultSchema, ImportMetaSchema, type ImportPhysicalRequest, ImportPhysicalRequestSchema, type ImportPhysicalResult, ImportPhysicalResultSchema, type ImportReadResult, type ImportRow, type ImportRowIssue, type ImportRowIssueCode, ImportRowIssueCodeSchema, ImportRowIssueSchema, type ImportSource, type ImportTableName, ImportTableSchemas, type IntradaySpotResponse, IntradaySpotResponseSchema, type InventoryAnalytics, type InventoryBarRow, InventoryBarRowSchema, type InventoryBarsQuery, InventoryBarsQuerySchema, type InventoryBarsResponse, InventoryBarsResponseSchema, type InventoryCoinRow, InventoryCoinRowSchema, type InventoryCoinsQuery, InventoryCoinsQuerySchema, type InventoryCoinsResponse, InventoryCoinsResponseSchema, type InventoryPosition, InventoryPositionSchema, type InventoryStocktakeRef, InventoryStocktakeRefSchema, type InviteUserRequest, InviteUserRequestSchema, InvoiceCollectedSchema, type InvoiceDetail, InvoiceDetailSchema, InvoiceLineRowSchema, InvoiceLinkRowSchema, type InvoiceListResponse, InvoiceListResponseSchema, type InvoiceListRow, InvoiceListRowSchema, type ItemEventKind, type ItemStatus, type ItemTrace, type ItemTraceEvent, ItemTraceEventSchema, type ItemTraceQuery, ItemTraceQuerySchema, ItemTraceSchema, JOURNAL_EXPORT_HEADERS, type JournalImportResult, type JournalImportRow, KB_BC_HUB, KB_BC_HUB_PATH, KB_CATEGORIES, KB_CATEGORY_INFO, KB_FLOW_BARS, KB_GUIDE, KB_REVIEW_MONTHS, KB_REVIEW_WARNING_DAYS, KB_TERMS, KB_UNRESOLVED_HREF_PREFIX, type KbArticleLayout, type KbBcChainLink, type KbBcHub, type KbBcHubFlow, type KbBcHubItem, type KbBcScreen, type KbBcTrap, type KbBlock, type KbCategory, KbCategoryEnum, type KbDocument, type KbDocumentListResponse, KbDocumentListResponseSchema, KbDocumentSchema, type KbFlowBar, type KbFlowTone, type KbFormRow, type KbFrontmatter, KbFrontmatterSchema, type KbGuide, type KbGuideBc, type KbGuideBranch, type KbGuideGate, type KbGuideIcon, type KbGuideLibraryTarget, type KbGuideLink, type KbGuideNode, type KbGuidePhase, type KbGuideShortcut, type KbGuideTarget, type KbIndexedDocument, type KbIndexedSection, type KbJurisdiction, KbJurisdictionEnum, type KbLayoutEntry, type KbLinkRef, type KbListItem, type KbMarkdownVariant, type KbRenderBlock, type KbReviewState, type KbReviewStatus, type KbSearchHit, type KbSection, type KbSectionKind, KbSlugSchema, type KbSnippetPart, type KbStatus, KbStatusEnum, type KbTerm, type KbVisibility, KbVisibilityEnum, type KpiUnit, LINK_CONFIDENCES, LINK_TYPES, LIVE_BRANCH_CODES, LIVE_BRANCH_NAMES, type LabelValue, type LatestHandover, LatestHandoverSchema, type LineCandidate, type LinkBcItemRequest, LinkBcItemRequestSchema, type LinkDecisionRequest, LinkDecisionRequestSchema, type LinkDecisionResult, LinkDecisionResultSchema, LinkDecisionSchema, type LinkLiveStockBranchRequest, LinkLiveStockBranchRequestSchema, type LinkStatus, LiveBarStatusSchema, type LiveBaselinePreview, LiveBaselinePreviewSchema, type LiveBaselineRequest, LiveBaselineRequestSchema, type LiveBaselineResult, LiveBaselineResultSchema, type LiveKind, LiveKindSchema, type LiveMetal, LiveMetalSchema, LiveMovementSourceSchema, type LiveStockBar, LiveStockBarSchema, type LiveStockBoard, type LiveStockBoardQuery, LiveStockBoardQuerySchema, LiveStockBoardSchema, type LiveStockBranch, LiveStockBranchSchema, type LiveStockBranchesResponse, LiveStockBranchesResponseSchema, type LiveStockLine, LiveStockLineSchema, type LiveStockMovement, LiveStockMovementSchema, type LogLevel, LogLevelEnum, type LoginInput, type LoginRequest, LoginRequestSchema, type LoginResponse, LoginResponseSchema, LoginSchema, type LowThresholdRequest, LowThresholdRequestSchema, MAX_LISTED_ISSUES, MELT_CATEGORIES, type MapAliasRequest, MapAliasRequestSchema, type MappingSuggestion, type MarkNotificationsRead, MarkNotificationsReadSchema, type MarketDataResponse, MarketDataResponseSchema, type MarketModeState, MarketModeStateSchema, type MatchCatalogue, type MatchConfidence, type MatchInput, type MatchMetal, type MatchOutcome, type MatchPricingProduct, type MatchSpecificProduct, type MeltCalculatorRequest, MeltCalculatorRequestSchema, type MeltCalculatorResponse, MeltCalculatorResponseSchema, type MeltCategoryData, MeltCategoryDataSchema, type MeltCategoryKey, MeltCategoryKeyEnum, type MessageResponse, MessageResponseSchema, type MetalFrom, type MetalSymbol, MetalSymbolSchema, type MetalType, MetalTypeEnum, type MoneyAnalytics, type MoneyFigures, NOTIFICATION_KINDS, NOTIFICATION_LABELS, type NameSuggestionAcceptRequest, NameSuggestionAcceptRequestSchema, type NameSuggestionAcceptResult, NameSuggestionAcceptResultSchema, type NameSuggestionDecisionRequest, NameSuggestionDecisionRequestSchema, type NameSuggestionDecisionResult, NameSuggestionDecisionResultSchema, type NameSuggestionTarget, NameSuggestionTargetSchema, type NewLine, type NextAction, type NotificationKind, NotificationKindSchema, NotificationListSchema, NotificationSchema, OPTIONAL_COLUMNS, ORDER_LIFECYCLE, ORDER_LIFECYCLE_LABELS, ORDER_STEPS, type OpsAnalytics, type OrderDetail, OrderDetailSchema, type OrderEvent, OrderEventSchema, type OrderFacts, type OrderLifecycle, OrderLifecycleEnum, type OrderLink, type OrderListQuery, OrderListQuerySchema, type OrderListResponse, OrderListResponseSchema, type OrderQueue, OrderQueueEnum, type OrderRole, type OrderRow, OrderRowSchema, type OrderSource, OrderSourceEnum, type OrderStep, OrderStepEnum, type OrderableProduct, type OrdersAnalytics, type OverAllocatedLot, OverAllocatedLotSchema, type OverAllocatedResponse, OverAllocatedResponseSchema, PERMISSION_KEYS, PERMISSION_LABELS, PLAN_ROW_STATUSES, PORTFOLIO_MAX_BUDGET, PORTFOLIO_MAX_QTY, PORTFOLIO_SMALL_INVESTOR_LIMIT, PRODUCT_NORM_EXAMPLES, PUBLIC_BRANCH_CODES, PURCHASE_FIELDS, type Pagination, PaginationSchema, type ParseIssue, type ParseKbResult, type ParsedBarWeight, type ParsedCoin, type ParsedKbDocument, type ParsedPurchase, type ParsedReference, type ParsedSale, type ParsedWeight, PaymentRowSchema, type PerMetalChoice, PerMetalChoiceSchema, type PermissionKey, PermissionKeySchema, PermissionListSchema, type PermissionMatrix, PermissionMatrixSchema, type PermissionOverride, type PermissionOverrideRow, PermissionOverrideSchema, type PermissionRole, type PermissionSubject, type PhysicalRegister, PhysicalRegisterSchema, type PlanContext, type PlanCounts, PlanCountsSchema, type PlanRow, PlanRowSchema, type PlanRowStatus, PlanRowStatusEnum, Platform, type PlatformType, type PortfolioBuildRequest, PortfolioBuildRequestSchema, type PortfolioBuildResponse, PortfolioBuildResponseSchema, type PortfolioCandidateProduct, type PortfolioCandidateResult, type PortfolioLineItem, type PortfolioLineItemDto, PortfolioLineItemSchema, type PortfolioProductType, type PortfolioProductTypeFilter, PortfolioProductTypeFilterEnum, type PortfolioStrategyId, type PortfolioStrategyResult, type PortfolioStrategyResultDto, PortfolioStrategyResultSchema, type PriceRow, type PricingAnalytics, type PricingProductOption, PricingProductOptionListSchema, PricingProductOptionSchema, type PricingSkuGuess, type PriorApplication, type PriorityStrength, PriorityStrengthEnum, type Product, ProductArraySchema, type ProductCategory, ProductCategoryEnum, type ProductDecision, type ProductMapDTO, ProductMapSchema, type ProductMatch, ProductSchema, type ProductStockKey, type ProductStockLevel, ProductStockLevelSchema, ProductStockLevelsResponseSchema, type Products, ProductsSchema, type ProfitAnalysisMissingField, type ProfitAnalysisMissingFieldDto, ProfitAnalysisMissingFieldEnum, type ProfitAnalysisRequest, ProfitAnalysisRequestSchema, type ProfitAnalysisResponse, ProfitAnalysisResponseSchema, type PublicAvailability, PublicAvailabilityEnum, type PublicBranch, type PublicBranchCode, PublicBranchEnum, type PublicCatalog, type PublicCategory, type PublicProduct, PublicProductSchema, type PublicSpot, PublicSpotSchema, type PurchaseField, QUOTE_LINK_DAYS, QUOTE_PLACEHOLDERS, type QtyAndProduct, QuoteRowSchema, RECORD_PAGE_MAX, REDACTED_CODE_COLUMNS, REDACTED_NAME_TABLES, REDACTED_TEXT_COLUMNS, REFINERIES, REGISTER_EXPORT_HEADERS, RELINK_TABLES, REPLY_STYLE_MAX_LENGTH, REPLY_STYLE_SETTING_KEY, ROADMAP_QUEUE_MAX_TEXT, ROADMAP_SCOPE_FILES, type RawKbFile, type RawProduct, RawProductSchema, type RawSheets, type RawSpotPrice, RawSpotPriceSchema, type RecalculateOverrides, RecalculateOverridesSchema, type ReconcileResult, ReconcileResultSchema, type RecordSearchRequest, RecordSearchRequestSchema, type RecordStepRequest, RecordStepRequestSchema, type RedactionMapRow, type ReferenceType, type RefineryAliasEntry, type RefreshRequest, RefreshRequestSchema, type RefreshResponse, RefreshResponseSchema, type RegisterEntry, type RegisterInput, RegisterSchema, type RelinkRequest, RelinkRequestSchema, type RelinkResult, RelinkResultSchema, type RelinkTable, type RelinkTableResult, RelinkTableResultSchema, type ReplyStyle, type ReplyStyleResponse, ReplyStyleResponseSchema, ReplyStyleSchema, type ResolveInput, type ResolveMethod, type ResolveResult, type ResolveSheetApplicationRequest, ResolveSheetApplicationRequestSchema, type ResolvedKbLink, type ResolverData, type ReviewLinkRow, ReviewLinkRowSchema, ReviewLinkTypeSchema, type ReviewLinksQuery, ReviewLinksQuerySchema, type ReviewLinksResponse, ReviewLinksResponseSchema, type ReviewPageQuery, ReviewPageQuerySchema, type ReviewReason, type ReviewSummary, ReviewSummarySchema, type RoadmapDocument, RoadmapDocumentSchema, type RoadmapEdit, RoadmapEditError, type RoadmapEditRequest, RoadmapEditRequestSchema, RoadmapEditSchema, type RoadmapInbox, type RoadmapInboxItem, RoadmapInboxItemSchema, type RoadmapInboxPromote, RoadmapInboxPromoteSchema, type RoadmapInboxRefresh, RoadmapInboxRefreshSchema, RoadmapInboxSchema, type RoadmapMergeEntry, type RoadmapMergeKind, type RoadmapMergeResult, type RoadmapProgress, type RoadmapPullRequest, RoadmapPullRequestSchema, type RoadmapPullResult, RoadmapPullResultSchema, type RoadmapPushRequest, RoadmapPushRequestSchema, type RoadmapPushResult, RoadmapPushResultSchema, type RoadmapQueueAppended, RoadmapQueueAppendedSchema, type RoadmapQueueEntry, RoadmapQueueEntrySchema, type RoadmapQueueFiledRequest, RoadmapQueueFiledRequestSchema, type RoadmapQueueFiledResult, RoadmapQueueFiledResultSchema, type RoadmapQueueList, RoadmapQueueListSchema, type RoadmapQueueRequest, RoadmapQueueRequestSchema, type RoadmapQueueSource, RoadmapQueueSourceSchema, type RoadmapScope, type RoadmapScopeDecision, RoadmapScopeDecisionSchema, type RoadmapScopeDone, RoadmapScopeDoneSchema, type RoadmapScopeItem, RoadmapScopeItemSchema, type RoadmapScopeKey, RoadmapScopeKeySchema, type RoadmapScopeRefresh, RoadmapScopeRefreshSchema, RoadmapScopeSchema, type RoadmapScopeTask, RoadmapScopeTaskSchema, type RoadmapScopeView, RoadmapScopeViewSchema, type RoadmapSection, type RoadmapSyncStatus, RoadmapSyncStatusSchema, type RoadmapTask, type RolePermissionRow, type RouteStats, RouteStatsSchema, type RowPlan, type RowResolveInput, type RowResolveMethod, type RowResolveResult, type RowResolverData, SAFE_STATUSES, SALE_FIELDS, SHEETS, SPOT_FETCH_INTERVAL_MS, SPOT_LATE_AFTER_MS, SPOT_RED_AFTER_MS, SPOT_STALE_AFTER_MS, STEP_ROLE, STOCK_METALS, SYSTEMS, type SaleField, type SalesAnalytics, type SalesProduct, type SalesProductId, SalesProductListSchema, type SalesProductRef, SalesProductSchema, type SaveHandoverRequest, SaveHandoverRequestSchema, type SerialComparison, type SerialHolder, SerialsCheckedEnum, type SessionBranch, SessionBranchSchema, type SessionUser, SessionUserRoleEnum, SessionUserSchema, type SetKbStatusRequest, SetKbStatusRequestSchema, type SetKbVisibilityRequest, SetKbVisibilityRequestSchema, type SetLiveStockBarStatusRequest, SetLiveStockBarStatusRequestSchema, type SetOverridesRequest, SetOverridesRequestSchema, type SetUserBranchRequest, SetUserBranchRequestSchema, type SettleNamesRequest, SettleNamesRequestSchema, type SettleNamesResult, SettleNamesResultSchema, type SettleResult, SettleResultSchema, type SheetApplyItem, SheetApplyItemSchema, type SheetApplyPreview, SheetApplyPreviewSchema, type SheetApplyResult, SheetApplyResultSchema, type SheetCell, type SheetKind, SheetKindSchema, SheetLineOptionSchema, type SheetName, SheetNameEnum, type SheetRow, type SheetTask, type SheetTaskDraft, type SheetTaskListQuery, SheetTaskListQuerySchema, SheetTaskSchema, type SheetValue, ShippedNotCollectedListSchema, type ShippedNotCollectedRow, ShippedNotCollectedRowSchema, type ShippedNotCollectedTasksResult, ShippedNotCollectedTasksResultSchema, type SignedInSession, SignedInSessionListSchema, SignedInSessionSchema, type SkipReason, type SoldInfo, type SpotFreshness, type SpotFreshnessState, type SpotPrice, SpotPriceArraySchema, type SpotPriceMapDTO, SpotPriceMapSchema, SpotPriceSchema, type SpotRow, type SpotStatusResponse, SpotStatusResponseSchema, type StepContext, type StockExtraAnalytics, type StockLevelState, StockLevelStateSchema, type StockLineForMatch, type StockMetal, StockMetalEnum, StockMetalSchema, type StockOrderMetal, type Stocktake, type StocktakeBar, StocktakeBarSchema, type StocktakeCoin, StocktakeCoinSchema, type StocktakeDetail, StocktakeDetailSchema, type StocktakeLine, StocktakeLineSchema, StocktakeSchema, type StocktakeStatus, StocktakeStatusEnum, type StocktakeSummary, type SuggestableProduct, TRADE_CART_MAX_ITEMS, TRADE_METAL_SLIDER_BOUNDS, TRADE_STATES, type TabClassification, type TabHeaders, type TabKind, type TabPlan, TabPlanSchema, type TabType, TableSizeSchema, type TaskCheck, TaskCheckEnum, type TaskQueryParams, TaskQueryParamsSchema, type TaskRef, type TaskStatus, TaskStatusSchema, type TokenAnalytics, type TrackingEntry, type TradeBootstrapResponse, TradeBootstrapResponseSchema, type TradeCartItemRequest, TradeCartItemRequestSchema, type TradeCartLine, TradeCartLineSchema, type TradeCartRequest, TradeCartRequestSchema, type TradeCartResponse, TradeCartResponseSchema, type TradeLineKey, type TradeMatch, type TradeProduct, TradeProductSchema, type TradeState, type TradeStateResult, type TradeTransactionType, TradeTransactionTypeEnum, type TradesheetImportPlan, TradesheetImportPlanSchema, type TradesheetImportRequest, TradesheetImportRequestSchema, type TradesheetImportResult, TradesheetImportResultSchema, type TradesheetLine, type TradesheetTab, TradesheetTabSchema, type TransferLiveStockRequest, TransferLiveStockRequestSchema, UI_SETTINGS_MAX_BYTES, USER_PREFERENCES_MAX_BYTES, type UiSettings, UiSettingsSchema, type UnredactResult, type UnresolvedLotRow, UnresolvedLotRowSchema, type UnresolvedLotsResponse, UnresolvedLotsResponseSchema, type UpdateBarRequest, UpdateBarRequestSchema, type UpdateBranchRequest, UpdateBranchRequestSchema, type UpdateCoinRequest, UpdateCoinRequestSchema, type UpdateCustomerOrderRequest, UpdateCustomerOrderRequestSchema, type UpdateDiscrepancyRequest, UpdateDiscrepancyRequestSchema, type UpdateKbDocumentRequest, UpdateKbDocumentRequestSchema, type UpdateMarketModeRequest, UpdateMarketModeRequestSchema, type UpdatePermissionMatrixRequest, UpdatePermissionMatrixRequestSchema, type UpdateProductFullDto, UpdateProductFullDtoSchema, type UpdateStockRequest, UpdateStockRequestSchema, type UpdateStocktakeLineRequest, UpdateStocktakeLineRequestSchema, type UpdateStocktakeRequest, UpdateStocktakeRequestSchema, type UpdateUserRequest, UpdateUserRequestSchema, type User, type UserPreferences, UserPreferencesSchema, type UserProfile, UserProfileSchema, UserRole, type UserRoleType, UserSchema, UserStatus, type UserStatusType, VIEW_AS_HEADER, VIEW_AS_OPTIONS, type ViewAsOption, WORKBOOK_CHUNK_MAX_ROWS, WORKBOOK_LOAD_ORDER, type WorkbookChunkRequest, WorkbookChunkRequestSchema, type WorkbookChunkResult, WorkbookChunkResultSchema, type WorkbookLoadTable, absorbFile, activityActionLabel, activityAreaOf, aiInputLimit, aliasKey, aliasOk, allowedSteps, applyRoadmapEdit, assignOccurrences, bcDate, bcEventKind, bcItemNoFromSku, buildArticleLayout, buildBarExportRows, buildBlocks, buildCoinExportRows, buildJournalExportRows, buildNameLookup, buildPortfolioStrategies, buildRegisterExportRows, bundleScopeFiles, calculateProductPrice, canSeeKbVisibility, capabilitiesFor, classifyCpty, classifySection, classifyTab, coerceCell, coinTokens, compareProcedures, compareProducts, compareSerials, compareStockLabels, computeCurrentBuybackValue, computeMeltValue, computeProfit, computeRequiredSpotForTarget, computeTransactionPrice, computeVariance, coreRef, countTasks, createErrorReference, customerOrderChanges, customerSafeRow, deriveMetalHint, deriveOrder, deriveTradeState, detectBcHistoryKind, detectDateOrder, detectFileType, detectTabType, diffOverrides, diffPermissionMatrix, diffUserChanges, downsampleSeries, effectivePermissions, effectiveVatRate, expectedCustomerStock, extractQtyAndProduct, extractSources, fakeRedactionMap, fakeWorkbookSheets, fillKind, findAppOnlyTasks, findBrokenLinks, findDuplicateSerials, findHeaderRow, findLinks, findTodos, fingerprint, flowBarFor, flowNextSlug, guessSheetMonth, guessSheetMonthFromTabs, guideLibraryTargets, headingAnchor, hedgeAsksToOrder, homePathFor, indexKbDocument, isBondedProduct, isCashOverThreshold, isClosingBar, isMuted, isOpenOrder, isPhysicallyHere, isRealSerial, isRealTradeYear, isReferenceCell, isSpotMarketClosed, isStopStep, itemStatusAfter, kbArticlePath, kbReviewDueOn, kbReviewStatus, limitQuery, lineMatchesKey, linkOrdersToTradesheet, listedRefinery, liveRefinery, liveSerialKey, mapBcHistory, mapBcReport, mapOutsideCode, mapPurchaseHeaders, mapSaleHeaders, matchLines, matchProductName, matchTradeLine, meltLabel, mergeMetalPrices, mergeRoadmap, metalAwareAlias, metalInText, metalsFitting, nextAction, normaliseBackfillHeaders, normaliseName, normaliseProductText, normaliseRefinery, normalizeClient, normalizeProductName, normalizeReference, normalizeSerial, onHandSerials, orderLifecycle, orderSource, parseBarWeight, parseBarsPaste, parseBlocks, parseCoinName, parseCoinsPaste, parseCustomerOrdersPaste, parseDecisions, parseDeferredLinks, parseDesignDoc, parseJournalPaste, parseKbDocument, parseMetal, parsePastedTable, parseProductName, parsePurchaseRow, parseQuantity, parseReference, parseRoadmap, parseSaleRow, parseScopeBundle, parseScopeFile, parseSheetDate, parseSheetNumber, parseSoldComment, parseTrackingPaste, parseTradesheetPaste, parseTsv, parseUserAgent, parseViewAs, parseWeight, parseWeightGrams, planAutolinks, planBarImport, planBaseline, planCustomerOrderImport, planRow, planUpload, priceMetalEvidence, pricingSkuFor, procedureFlow, productStockKey, productStockLevels, publicAvailability, publicBranches, publicCatalogSchema, publicCategory, publicMint, publicSlug, readCollected, readForeignCoin, readImportWorkbook, readProduct, referenceMatchKey, refineryInText, refineryMatch, refineryWords, renderQuoteText, resolveAnalyticsPeriod, resolveProduct, resolveRowProduct, rewriteKbLinks, roundBuyPrice, roundSellPrice, rowIsBlank, ruleTone, searchKb, serialKey, shareTermsAcrossBlocks, sheetTasksForStep, solveMissingPurchaseField, sortBranchCodes, splitDocSections, splitFrontmatter, splitScopeBundle, splitSections, splitSerials, spotFreshness, spotLookup, stripHeader, suggestProductForBcItem, summarizeBars, summarizeLines, taskShowsDone, termRegExp, toCsv, toIsoDate, toPlainText, totalCounted, unredactTables, variantGrams, withoutOptionalColumns };
+export { ACTIVITY_ACTION_LABELS, ACTIVITY_AREAS, ACTIVITY_AREA_LABELS, ADMIN_ONLY_PAGES, AI_MESSAGE_MAX_LENGTH, AI_QUESTION_MAX_LENGTH, AI_UNANSWERED_WEEKS, ALIAS_USAGE_SOURCES, ALIAS_VIEWS, ANALYTICS_PRESETS, ASSISTANT_DRAFT_MODES, type ActivityArea, type ActivityBatch, ActivityBatchSchema, type ActivityEvent, ActivityEventSchema, type ActivityFeedItem, type ActivityOverview, type ActivityPerson, type ActivityPersonDetail, type AddBarRequest, AddBarRequestSchema, type AddCoinRequest, AddCoinRequestSchema, type AddEvidenceRequest, AddEvidenceRequestSchema, type AddLiveStockBarRequest, AddLiveStockBarRequestSchema, type AdjustLiveStockRequest, AdjustLiveStockRequestSchema, type AdminLogEntry, AdminLogEntrySchema, type AdminLogsQuery, AdminLogsQuerySchema, AdminLogsResponseSchema, type AdminOverview, AdminOverviewSchema, type AdminUser, AdminUserListSchema, AdminUserSchema, type AiAnswerStatus, AiAnswerStatusEnum, type AiCitation, AiCitationSchema, type AiFeedbackRequest, AiFeedbackRequestSchema, type AiMode, AiModeEnum, type AiSpotNote, AiSpotNoteSchema, type AiStatus, AiStatusSchema, type AiUnansweredItem, AiUnansweredItemSchema, type AiUnansweredQuery, AiUnansweredQuerySchema, type AiUnansweredReport, AiUnansweredReportSchema, type AiUnansweredStatus, AiUnansweredStatusEnum, type AiUnansweredWeek, AiUnansweredWeekSchema, type AiUsage, AiUsageSchema, type AliasCounts, AliasCountsSchema, type AliasRow, AliasRowSchema, type AliasSeenIn, AliasSeenInSchema, type AliasTarget, AliasTargetSchema, type AliasUsageExample, AliasUsageExampleSchema, type AliasUsageMetal, AliasUsageMetalSchema, type AliasUsageResponse, AliasUsageResponseSchema, type AliasUsageSource, AliasUsageSourceSchema, type AliasesQuery, AliasesQuerySchema, type AliasesResponse, AliasesResponseSchema, type AllocationSummary, AllocationSummarySchema, type AnalyticsKpi, type AnalyticsMetal, type AnalyticsNote, type AnalyticsPeriod, type AnalyticsPreset, AnalyticsPresetSchema, type AnalyticsQuery, AnalyticsQuerySchema, type AnalyticsRange, ApiCatalogueSchema, type ApiEndpoint, type ApiEndpointParameter, ApiEndpointParameterSchema, ApiEndpointSchema, type ApiErrorResponse, ApiErrorResponseSchema, type ApiSuccessResponse, ApiSuccessResponseSchema, type AppNotification, type AppOnlyTasks, type ApplicationStatus, type ApplyPerMetalRequest, ApplyPerMetalRequestSchema, type ApplyPerMetalResult, ApplyPerMetalResultSchema, type ApplyRow, type AskRequest, type AskRequestInput, AskRequestSchema, type AskResponse, AskResponseSchema, type AskStreamEvent, AskStreamEventSchema, type AssistantAccess, type AuditEntry, AuditEntrySchema, AuditLogResponseSchema, AuditQuerySchema, type AuthResponse, AuthResponseSchema, BAR_EXPORT_HEADERS, BAR_STATUSES, BC_HISTORY_KINDS, type BackfillHistoryQuery, BackfillHistoryQuerySchema, type BarImportRow, type BarStatus, BarStatusEnum, type BarSummary, type BarsImportResult, type BaselineBar, type BaselineBarRow, BaselineBarRowSchema, type BaselineCoinRow, BaselineCoinRowSchema, type BaselineFix, type BaselineIssue, type BaselineLine, type BaselinePlan, type BcAwaitingRequest, BcAwaitingRequestSchema, type BcAwaitingResult, BcAwaitingResultSchema, type BcHistoryKind, type BcHistoryMapped, type BcHistoryRequest, BcHistoryRequestSchema, type BcHistoryResult, BcHistoryResultSchema, type BcItem, BcItemProductOptionSchema, BcItemSchema, type BcItemsResponse, BcItemsResponseSchema, type BcLedgerRow, BcLedgerRowSchema, type BcReceiptRow, BcReceiptRowSchema, type BcReportResult, type BcSalesProductAction, BcSalesProductActionSchema, type BcSalesProductRow, BcSalesProductRowSchema, type BcSalesProductsApplyRequest, BcSalesProductsApplyRequestSchema, type BcSalesProductsApplyResult, BcSalesProductsApplyResultSchema, type BcSalesProductsPreview, BcSalesProductsPreviewSchema, type BcShipmentLineRow, BcShipmentLineRowSchema, type BcShipmentRow, BcShipmentRowSchema, type Branch, type BranchRegion, BranchRegionEnum, BranchSchema, type BrokenKbLink, CASH_AML_THRESHOLD, COIN_DESIGNS, COIN_EXPORT_HEADERS, COLLAPSE_ABOVE_CHARACTERS, COLLECTED_FLAGS, COLLECTED_TASK, CPTY_KINDS, CUSTOMER_ORDERS_MAX_ROWS, CUSTOMER_ORDER_STATUSES, CUSTOMER_ORDER_STATUS_LABELS, type Capabilities, type CapabilitySubject, type CarryForwardRequest, CarryForwardRequestSchema, type CarryForwardResult, CarryForwardResultSchema, type CatalogueProductRef, type ChangePasswordInput, ChangePasswordSchema, type ChatbotAnalytics, type ClientErrorReport, type ClientErrorReportBatch, ClientErrorReportBatchSchema, ClientErrorReportSchema, type Coerced, type CoinDesign, type CoinImportRow, type CollectedInfo, type ColorMode, ColorModeEnum, type ColumnKind, type CompanyQuoteTemplate, CompanyQuoteTemplateSchema, type CountLine, type CptyInfo, type CptyKind, type CreateBranchRequest, CreateBranchRequestSchema, type CreateCustomerOrderRequest, CreateCustomerOrderRequestSchema, type CreateDiscrepancyRequest, CreateDiscrepancyRequestSchema, type CreateLiveStockLineRequest, CreateLiveStockLineRequestSchema, type CreateProductDto, CreateProductDtoSchema, type CreateSalesProductRequest, CreateSalesProductRequestSchema, type CreateSpotPriceDto, CreateSpotPriceDtoSchema, type CreateStocktakeRequest, CreateStocktakeRequestSchema, type CreateUserRequest, CreateUserRequestSchema, CurrencyEnum, CustomerInvoiceRowSchema, type CustomerListResponse, CustomerListResponseSchema, type CustomerListRow, CustomerListRowSchema, type CustomerOrder, type CustomerOrderChanges, type CustomerOrderEvidence, CustomerOrderEvidenceSchema, type CustomerOrderImportRow, type CustomerOrderPlanOptions, CustomerOrderRowSchema, CustomerOrderSchema, type CustomerOrderStatus, CustomerOrderStatusEnum, type CustomerProfile, CustomerProfileSchema, type CustomerSafeLine, type CustomersAnalytics, DEFAULT_HELD_CUTOFF, DEFAULT_ROLE_PERMISSIONS, DISCREPANCY_ISSUE_TYPES, type DateOrder, type DayValue, type DbColumn, DbColumnSchema, type DbDeleteQuery, DbDeleteQuerySchema, type DbInsertRequest, DbInsertRequestSchema, DbRowResponseSchema, type DbRowsQuery, DbRowsQuerySchema, type DbRowsResponse, DbRowsResponseSchema, type DbTableSummary, DbTableSummarySchema, DbTablesResponseSchema, type DbUpdateRequest, DbUpdateRequestSchema, type DeferredLinks, type DerivedOrder, type DesignDoc, type DesignRule, type DesignTokens, type DetectedFile, type Discrepancy, type DiscrepancyIssueType, DiscrepancyIssueTypeEnum, DiscrepancySchema, type DocSection, type DuplicateRow, DuplicateRowSchema, type DuplicatesResponse, DuplicatesResponseSchema, EMPTY_SCOPE_VIEW, EVIDENCE_KINDS, EVIDENCE_KIND_LABELS, type ErrorLogEntry, ErrorLogEntrySchema, type ErrorLogKind, ErrorLogKindEnum, ErrorLogQuerySchema, type ErrorLogSeverity, ErrorLogSeverityEnum, type ErrorLogSource, ErrorLogSourceEnum, type EvidenceKind, EvidenceKindEnum, type ExistingCustomerOrder, type ExpectedCustomerStockResponse, ExpectedCustomerStockSchema, FAKE_CUSTOMERS, FIRST_TRADE_YEAR, FIT_HIGH, FIT_HIGH_SILVER, FIT_LOW, FOREIGN_COINS, type FetchAttempt, FetchAttemptSchema, FetchLogQuerySchema, type FetchMetrics, FetchMetricsSchema, type FetchSource, FetchSourceEnum, type FetchTrigger, FetchTriggerEnum, type FileKind, type FillKind, type FlowLink, type ForeignCoin, GRAMS_PER_TROY_OUNCE, HELD_CUTOFF_SETTING_KEY, type Handover, HandoverSchema, type HeaderMap, type HealthCheck, HealthCheckSchema, type HealthItem, HealthItemSchema, type HealthStatus, HealthStatusEnum, type HeatCell, type HeldCutoff, HeldCutoffSchema, type HistoricCloseQuery, HistoricCloseQuerySchema, type HistoricSpot, HistoricSpotSchema, type HourlyStats, HourlyStatsSchema, IMPORT_SCHEMA_VERSION, IMPORT_TABLE_NAMES, IMPORT_TABLE_SPECS, ISSUE_TYPE_LABELS, ITEM_EVENT_KINDS, ITEM_STATUSES, ImportBatchListSchema, type ImportBatchSummary, ImportBatchSummarySchema, type ImportCustomerOrdersRequest, ImportCustomerOrdersRequestSchema, type ImportCustomerOrdersResult, ImportCustomerOrdersResultSchema, type ImportJournalRequest, ImportJournalRequestSchema, type ImportJournalResult, ImportJournalResultSchema, ImportMetaSchema, type ImportPhysicalRequest, ImportPhysicalRequestSchema, type ImportPhysicalResult, ImportPhysicalResultSchema, type ImportReadResult, type ImportRow, type ImportRowIssue, type ImportRowIssueCode, ImportRowIssueCodeSchema, ImportRowIssueSchema, type ImportSource, type ImportTableName, ImportTableSchemas, type IntradaySpotResponse, IntradaySpotResponseSchema, type InventoryAnalytics, type InventoryBarRow, InventoryBarRowSchema, type InventoryBarsQuery, InventoryBarsQuerySchema, type InventoryBarsResponse, InventoryBarsResponseSchema, type InventoryCoinRow, InventoryCoinRowSchema, type InventoryCoinsQuery, InventoryCoinsQuerySchema, type InventoryCoinsResponse, InventoryCoinsResponseSchema, type InventoryPosition, InventoryPositionSchema, type InventoryStocktakeRef, InventoryStocktakeRefSchema, type InviteUserRequest, InviteUserRequestSchema, InvoiceCollectedSchema, type InvoiceDetail, InvoiceDetailSchema, InvoiceLineRowSchema, InvoiceLinkRowSchema, type InvoiceListResponse, InvoiceListResponseSchema, type InvoiceListRow, InvoiceListRowSchema, type ItemEventKind, type ItemStatus, type ItemTrace, type ItemTraceEvent, ItemTraceEventSchema, type ItemTraceQuery, ItemTraceQuerySchema, ItemTraceSchema, JOURNAL_EXPORT_HEADERS, type JournalImportResult, type JournalImportRow, KB_BC_HUB, KB_BC_HUB_PATH, KB_CATEGORIES, KB_CATEGORY_INFO, KB_FLOW_BARS, KB_GUIDE, KB_REVIEW_MONTHS, KB_REVIEW_WARNING_DAYS, KB_TERMS, KB_UNRESOLVED_HREF_PREFIX, type KbArticleLayout, type KbBcChainLink, type KbBcHub, type KbBcHubFlow, type KbBcHubItem, type KbBcScreen, type KbBcTrap, type KbBlock, type KbCategory, KbCategoryEnum, type KbDocument, type KbDocumentListResponse, KbDocumentListResponseSchema, KbDocumentSchema, type KbFlowBar, type KbFlowTone, type KbFormRow, type KbFrontmatter, KbFrontmatterSchema, type KbGuide, type KbGuideBc, type KbGuideBranch, type KbGuideGate, type KbGuideIcon, type KbGuideLibraryTarget, type KbGuideLink, type KbGuideNode, type KbGuidePhase, type KbGuideShortcut, type KbGuideTarget, type KbIndexedDocument, type KbIndexedSection, type KbJurisdiction, KbJurisdictionEnum, type KbLayoutEntry, type KbLinkRef, type KbListItem, type KbMarkdownVariant, type KbRenderBlock, type KbReviewState, type KbReviewStatus, type KbSearchHit, type KbSection, type KbSectionKind, KbSlugSchema, type KbSnippetPart, type KbStatus, KbStatusEnum, type KbTerm, type KbVisibility, KbVisibilityEnum, type KpiUnit, LINK_CONFIDENCES, LINK_TYPES, LIVE_BRANCH_CODES, LIVE_BRANCH_NAMES, type LabelValue, type LatestHandover, LatestHandoverSchema, type LineCandidate, type LinkBcItemRequest, LinkBcItemRequestSchema, type LinkDecisionRequest, LinkDecisionRequestSchema, type LinkDecisionResult, LinkDecisionResultSchema, LinkDecisionSchema, type LinkLiveStockBranchRequest, LinkLiveStockBranchRequestSchema, type LinkStatus, LiveBarStatusSchema, type LiveBaselinePreview, LiveBaselinePreviewSchema, type LiveBaselineRequest, LiveBaselineRequestSchema, type LiveBaselineResult, LiveBaselineResultSchema, type LiveKind, LiveKindSchema, type LiveMetal, LiveMetalSchema, LiveMovementSourceSchema, type LiveStockBar, LiveStockBarSchema, type LiveStockBoard, type LiveStockBoardQuery, LiveStockBoardQuerySchema, LiveStockBoardSchema, type LiveStockBranch, LiveStockBranchSchema, type LiveStockBranchesResponse, LiveStockBranchesResponseSchema, type LiveStockLine, LiveStockLineSchema, type LiveStockMovement, LiveStockMovementSchema, type LogLevel, LogLevelEnum, type LoginInput, type LoginRequest, LoginRequestSchema, type LoginResponse, LoginResponseSchema, LoginSchema, type LowThresholdRequest, LowThresholdRequestSchema, MAX_LISTED_ISSUES, MELT_CATEGORIES, type MapAliasRequest, MapAliasRequestSchema, type MappingSuggestion, type MarkNotificationsRead, MarkNotificationsReadSchema, type MarketDataResponse, MarketDataResponseSchema, type MarketModeState, MarketModeStateSchema, type MatchCatalogue, type MatchConfidence, type MatchInput, type MatchMetal, type MatchOutcome, type MatchPricingProduct, type MatchSpecificProduct, type MeltCalculatorRequest, MeltCalculatorRequestSchema, type MeltCalculatorResponse, MeltCalculatorResponseSchema, type MeltCategoryData, MeltCategoryDataSchema, type MeltCategoryKey, MeltCategoryKeyEnum, type MessageResponse, MessageResponseSchema, type MetalFrom, type MetalSymbol, MetalSymbolSchema, type MetalType, MetalTypeEnum, type MoneyAnalytics, type MoneyFigures, NOTIFICATION_KINDS, NOTIFICATION_LABELS, type NameSuggestionAcceptRequest, NameSuggestionAcceptRequestSchema, type NameSuggestionAcceptResult, NameSuggestionAcceptResultSchema, type NameSuggestionDecisionRequest, NameSuggestionDecisionRequestSchema, type NameSuggestionDecisionResult, NameSuggestionDecisionResultSchema, type NameSuggestionTarget, NameSuggestionTargetSchema, type NewLine, type NextAction, type NotificationKind, NotificationKindSchema, NotificationListSchema, NotificationSchema, OPTIONAL_COLUMNS, ORDER_LIFECYCLE, ORDER_LIFECYCLE_LABELS, ORDER_STEPS, type OpsAnalytics, type OrderDetail, OrderDetailSchema, type OrderEvent, OrderEventSchema, type OrderFacts, type OrderLifecycle, OrderLifecycleEnum, type OrderLink, type OrderListQuery, OrderListQuerySchema, type OrderListResponse, OrderListResponseSchema, type OrderQueue, OrderQueueEnum, type OrderRole, type OrderRow, OrderRowSchema, type OrderSource, OrderSourceEnum, type OrderStep, OrderStepEnum, type OrderableProduct, type OrdersAnalytics, type OverAllocatedLot, OverAllocatedLotSchema, type OverAllocatedResponse, OverAllocatedResponseSchema, PERMISSION_KEYS, PERMISSION_LABELS, PLAN_ROW_STATUSES, PORTFOLIO_MAX_BUDGET, PORTFOLIO_MAX_QTY, PORTFOLIO_SMALL_INVESTOR_LIMIT, PRODUCT_NORM_EXAMPLES, PUBLIC_BRANCH_CODES, PURCHASE_FIELDS, type Pagination, PaginationSchema, type ParseIssue, type ParseKbResult, type ParsedBarWeight, type ParsedCoin, type ParsedKbDocument, type ParsedPurchase, type ParsedReference, type ParsedSale, type ParsedWeight, PaymentRowSchema, type PerMetalChoice, PerMetalChoiceSchema, type PermissionKey, PermissionKeySchema, PermissionListSchema, type PermissionMatrix, PermissionMatrixSchema, type PermissionOverride, type PermissionOverrideRow, PermissionOverrideSchema, type PermissionRole, type PermissionSubject, type PhysicalRegister, PhysicalRegisterSchema, type PlanContext, type PlanCounts, PlanCountsSchema, type PlanRow, PlanRowSchema, type PlanRowStatus, PlanRowStatusEnum, Platform, type PlatformType, type PortfolioBuildRequest, PortfolioBuildRequestSchema, type PortfolioBuildResponse, PortfolioBuildResponseSchema, type PortfolioCandidateProduct, type PortfolioCandidateResult, type PortfolioLineItem, type PortfolioLineItemDto, PortfolioLineItemSchema, type PortfolioProductType, type PortfolioProductTypeFilter, PortfolioProductTypeFilterEnum, type PortfolioStrategyId, type PortfolioStrategyResult, type PortfolioStrategyResultDto, PortfolioStrategyResultSchema, type PriceRow, type PricingAnalytics, type PricingProductOption, PricingProductOptionListSchema, PricingProductOptionSchema, type PricingSkuGuess, type PriorApplication, type PriorityStrength, PriorityStrengthEnum, type Product, ProductArraySchema, type ProductCategory, ProductCategoryEnum, type ProductDecision, type ProductMapDTO, ProductMapSchema, type ProductMatch, ProductSchema, type ProductStockKey, type ProductStockLevel, ProductStockLevelSchema, ProductStockLevelsResponseSchema, type Products, ProductsSchema, type ProfitAnalysisMissingField, type ProfitAnalysisMissingFieldDto, ProfitAnalysisMissingFieldEnum, type ProfitAnalysisRequest, ProfitAnalysisRequestSchema, type ProfitAnalysisResponse, ProfitAnalysisResponseSchema, type PublicAvailability, PublicAvailabilityEnum, type PublicBranch, type PublicBranchCode, PublicBranchEnum, type PublicCatalog, type PublicCategory, type PublicProduct, PublicProductSchema, type PublicSpot, PublicSpotSchema, type PurchaseField, QUOTE_LINK_DAYS, QUOTE_PLACEHOLDERS, type QtyAndProduct, QuoteRowSchema, RECORD_PAGE_MAX, REDACTED_CODE_COLUMNS, REDACTED_NAME_TABLES, REDACTED_TEXT_COLUMNS, REFINERIES, REGISTER_EXPORT_HEADERS, RELINK_TABLES, REPLY_STYLE_MAX_LENGTH, REPLY_STYLE_SETTING_KEY, ROADMAP_QUEUE_MAX_TEXT, ROADMAP_SCOPE_FILES, type RawKbFile, type RawProduct, RawProductSchema, type RawSheets, type RawSpotPrice, RawSpotPriceSchema, type RecalculateOverrides, RecalculateOverridesSchema, type ReconcileResult, ReconcileResultSchema, type RecordSearchRequest, RecordSearchRequestSchema, type RecordStepRequest, RecordStepRequestSchema, type RedactionMapRow, type ReferenceType, type RefineryAliasEntry, type RefreshRequest, RefreshRequestSchema, type RefreshResponse, RefreshResponseSchema, type RegisterEntry, type RegisterInput, RegisterSchema, type RelinkRequest, RelinkRequestSchema, type RelinkResult, RelinkResultSchema, type RelinkTable, type RelinkTableResult, RelinkTableResultSchema, type ReplyStyle, type ReplyStyleResponse, ReplyStyleResponseSchema, ReplyStyleSchema, type ResolveInput, type ResolveMethod, type ResolveResult, type ResolveSheetApplicationRequest, ResolveSheetApplicationRequestSchema, type ResolvedKbLink, type ResolverData, type ReviewLinkRow, ReviewLinkRowSchema, ReviewLinkTypeSchema, type ReviewLinksQuery, ReviewLinksQuerySchema, type ReviewLinksResponse, ReviewLinksResponseSchema, type ReviewPageQuery, ReviewPageQuerySchema, type ReviewReason, type ReviewSummary, ReviewSummarySchema, type RoadmapDocument, RoadmapDocumentSchema, type RoadmapEdit, RoadmapEditError, type RoadmapEditRequest, RoadmapEditRequestSchema, RoadmapEditSchema, type RoadmapInbox, type RoadmapInboxItem, RoadmapInboxItemSchema, type RoadmapInboxPromote, RoadmapInboxPromoteSchema, type RoadmapInboxRefresh, RoadmapInboxRefreshSchema, RoadmapInboxSchema, type RoadmapMergeEntry, type RoadmapMergeKind, type RoadmapMergeResult, type RoadmapProgress, type RoadmapPullRequest, RoadmapPullRequestSchema, type RoadmapPullResult, RoadmapPullResultSchema, type RoadmapPushRequest, RoadmapPushRequestSchema, type RoadmapPushResult, RoadmapPushResultSchema, type RoadmapQueueAppended, RoadmapQueueAppendedSchema, type RoadmapQueueEntry, RoadmapQueueEntrySchema, type RoadmapQueueFiledRequest, RoadmapQueueFiledRequestSchema, type RoadmapQueueFiledResult, RoadmapQueueFiledResultSchema, type RoadmapQueueList, RoadmapQueueListSchema, type RoadmapQueueRequest, RoadmapQueueRequestSchema, type RoadmapQueueSource, RoadmapQueueSourceSchema, type RoadmapScope, type RoadmapScopeDecision, RoadmapScopeDecisionSchema, type RoadmapScopeDone, RoadmapScopeDoneSchema, type RoadmapScopeItem, RoadmapScopeItemSchema, type RoadmapScopeKey, RoadmapScopeKeySchema, type RoadmapScopeRefresh, RoadmapScopeRefreshSchema, RoadmapScopeSchema, type RoadmapScopeTask, RoadmapScopeTaskSchema, type RoadmapScopeView, RoadmapScopeViewSchema, type RoadmapSection, type RoadmapSyncStatus, RoadmapSyncStatusSchema, type RoadmapTask, type RolePermissionRow, type RouteStats, RouteStatsSchema, type RowPlan, type RowResolveInput, type RowResolveMethod, type RowResolveResult, type RowResolverData, SAFE_STATUSES, SALE_FIELDS, SHEETS, SPOT_FETCH_INTERVAL_MS, SPOT_LATE_AFTER_MS, SPOT_RED_AFTER_MS, SPOT_STALE_AFTER_MS, STEP_ROLE, STOCK_METALS, SYSTEMS, type SaleField, type SalesAnalytics, type SalesProduct, type SalesProductId, SalesProductListSchema, type SalesProductRef, SalesProductSchema, type SaveHandoverRequest, SaveHandoverRequestSchema, type SerialComparison, type SerialHolder, SerialsCheckedEnum, type SessionBranch, SessionBranchSchema, type SessionUser, SessionUserRoleEnum, SessionUserSchema, type SetKbStatusRequest, SetKbStatusRequestSchema, type SetKbVisibilityRequest, SetKbVisibilityRequestSchema, type SetLiveStockBarStatusRequest, SetLiveStockBarStatusRequestSchema, type SetOverridesRequest, SetOverridesRequestSchema, type SetUserBranchRequest, SetUserBranchRequestSchema, type SettleNamesRequest, SettleNamesRequestSchema, type SettleNamesResult, SettleNamesResultSchema, type SettleResult, SettleResultSchema, type SheetApplyItem, SheetApplyItemSchema, type SheetApplyPreview, SheetApplyPreviewSchema, type SheetApplyResult, SheetApplyResultSchema, type SheetCell, type SheetKind, SheetKindSchema, SheetLineOptionSchema, type SheetName, SheetNameEnum, type SheetRow, type SheetTask, type SheetTaskDraft, type SheetTaskListQuery, SheetTaskListQuerySchema, SheetTaskSchema, type SheetValue, ShippedNotCollectedListSchema, type ShippedNotCollectedRow, ShippedNotCollectedRowSchema, type ShippedNotCollectedTasksResult, ShippedNotCollectedTasksResultSchema, type SignedInSession, SignedInSessionListSchema, SignedInSessionSchema, type SkipReason, type SoldInfo, type SpotFreshness, type SpotFreshnessState, type SpotPrice, SpotPriceArraySchema, type SpotPriceMapDTO, SpotPriceMapSchema, SpotPriceSchema, type SpotRow, type SpotStatusResponse, SpotStatusResponseSchema, type StepContext, type StockExtraAnalytics, type StockLevelState, StockLevelStateSchema, type StockLineForMatch, type StockMetal, StockMetalEnum, StockMetalSchema, type StockOrderMetal, type Stocktake, type StocktakeBar, StocktakeBarSchema, type StocktakeCoin, StocktakeCoinSchema, type StocktakeDetail, StocktakeDetailSchema, type StocktakeLine, StocktakeLineSchema, StocktakeSchema, type StocktakeStatus, StocktakeStatusEnum, type StocktakeSummary, type SuggestableProduct, TRADE_CART_MAX_ITEMS, TRADE_METAL_SLIDER_BOUNDS, TRADE_STATES, type TabClassification, type TabHeaders, type TabKind, type TabPlan, TabPlanSchema, type TabType, TableSizeSchema, type TaskCheck, TaskCheckEnum, type TaskQueryParams, TaskQueryParamsSchema, type TaskRef, type TaskStatus, TaskStatusSchema, type TokenAnalytics, type TrackingEntry, type TradeBootstrapResponse, TradeBootstrapResponseSchema, type TradeCartItemRequest, TradeCartItemRequestSchema, type TradeCartLine, TradeCartLineSchema, type TradeCartRequest, TradeCartRequestSchema, type TradeCartResponse, TradeCartResponseSchema, type TradeLineKey, type TradeMatch, type TradeProduct, TradeProductSchema, type TradeState, type TradeStateResult, type TradeTransactionType, TradeTransactionTypeEnum, type TradesheetImportPlan, TradesheetImportPlanSchema, type TradesheetImportRequest, TradesheetImportRequestSchema, type TradesheetImportResult, TradesheetImportResultSchema, type TradesheetLine, type TradesheetTab, TradesheetTabSchema, type TransferLiveStockRequest, TransferLiveStockRequestSchema, UI_SETTINGS_MAX_BYTES, USER_PREFERENCES_MAX_BYTES, type UiSettings, UiSettingsSchema, type UnredactResult, type UnresolvedLotRow, UnresolvedLotRowSchema, type UnresolvedLotsResponse, UnresolvedLotsResponseSchema, type UpdateBarRequest, UpdateBarRequestSchema, type UpdateBranchRequest, UpdateBranchRequestSchema, type UpdateCoinRequest, UpdateCoinRequestSchema, type UpdateCustomerOrderRequest, UpdateCustomerOrderRequestSchema, type UpdateDiscrepancyRequest, UpdateDiscrepancyRequestSchema, type UpdateKbDocumentRequest, UpdateKbDocumentRequestSchema, type UpdateMarketModeRequest, UpdateMarketModeRequestSchema, type UpdatePermissionMatrixRequest, UpdatePermissionMatrixRequestSchema, type UpdateProductFullDto, UpdateProductFullDtoSchema, type UpdateStockRequest, UpdateStockRequestSchema, type UpdateStocktakeLineRequest, UpdateStocktakeLineRequestSchema, type UpdateStocktakeRequest, UpdateStocktakeRequestSchema, type UpdateUserRequest, UpdateUserRequestSchema, type User, type UserPreferences, UserPreferencesSchema, type UserProfile, UserProfileSchema, UserRole, type UserRoleType, UserSchema, UserStatus, type UserStatusType, VIEW_AS_HEADER, VIEW_AS_OPTIONS, type ViewAsOption, WORKBOOK_CHUNK_MAX_ROWS, WORKBOOK_LOAD_ORDER, type WorkbookChunkRequest, WorkbookChunkRequestSchema, type WorkbookChunkResult, WorkbookChunkResultSchema, type WorkbookLoadTable, absorbFile, activityActionLabel, activityAreaOf, aiInputLimit, aliasKey, aliasOk, allowedSteps, applyRoadmapEdit, assignOccurrences, assistantAccess, bcDate, bcEventKind, bcItemNoFromSku, buildArticleLayout, buildBarExportRows, buildBlocks, buildCoinExportRows, buildJournalExportRows, buildNameLookup, buildPortfolioStrategies, buildRegisterExportRows, bundleScopeFiles, calculateProductPrice, canSeeKbVisibility, canUseAssistantMode, capabilitiesFor, classifyCpty, classifySection, classifyTab, coerceCell, coinTokens, compareProcedures, compareProducts, compareSerials, compareStockLabels, computeCurrentBuybackValue, computeMeltValue, computeProfit, computeRequiredSpotForTarget, computeTransactionPrice, computeVariance, coreRef, countTasks, createErrorReference, customerOrderChanges, customerSafeRow, deriveMetalHint, deriveOrder, deriveTradeState, detectBcHistoryKind, detectDateOrder, detectFileType, detectTabType, diffOverrides, diffPermissionMatrix, diffUserChanges, downsampleSeries, effectivePermissions, effectiveVatRate, expectedCustomerStock, extractQtyAndProduct, extractSources, fakeRedactionMap, fakeWorkbookSheets, fillKind, findAppOnlyTasks, findBrokenLinks, findDuplicateSerials, findHeaderRow, findLinks, findTodos, fingerprint, flowBarFor, flowNextSlug, guessSheetMonth, guessSheetMonthFromTabs, guideLibraryTargets, headingAnchor, hedgeAsksToOrder, homePathFor, indexKbDocument, isBondedProduct, isCashOverThreshold, isClosingBar, isDraftMode, isMuted, isOpenOrder, isPhysicallyHere, isRealSerial, isRealTradeYear, isReferenceCell, isSpotMarketClosed, isStopStep, itemStatusAfter, kbArticlePath, kbReviewDueOn, kbReviewStatus, limitQuery, lineMatchesKey, linkOrdersToTradesheet, listedRefinery, liveRefinery, liveSerialKey, mapBcHistory, mapBcReport, mapOutsideCode, mapPurchaseHeaders, mapSaleHeaders, matchLines, matchProductName, matchTradeLine, meltLabel, mergeMetalPrices, mergeRoadmap, metalAwareAlias, metalInText, metalsFitting, nextAction, normaliseBackfillHeaders, normaliseName, normaliseProductText, normaliseRefinery, normalizeClient, normalizeProductName, normalizeReference, normalizeSerial, onHandSerials, orderLifecycle, orderSource, parseBarWeight, parseBarsPaste, parseBlocks, parseCoinName, parseCoinsPaste, parseCustomerOrdersPaste, parseDecisions, parseDeferredLinks, parseDesignDoc, parseJournalPaste, parseKbDocument, parseMetal, parsePastedTable, parseProductName, parsePurchaseRow, parseQuantity, parseReference, parseRoadmap, parseSaleRow, parseScopeBundle, parseScopeFile, parseSheetDate, parseSheetNumber, parseSoldComment, parseTrackingPaste, parseTradesheetPaste, parseTsv, parseUserAgent, parseViewAs, parseWeight, parseWeightGrams, planAutolinks, planBarImport, planBaseline, planCustomerOrderImport, planRow, planUpload, priceMetalEvidence, pricingSkuFor, procedureFlow, productStockKey, productStockLevels, publicAvailability, publicBranches, publicCatalogSchema, publicCategory, publicMint, publicSlug, readCollected, readForeignCoin, readImportWorkbook, readProduct, referenceMatchKey, refineryInText, refineryMatch, refineryWords, renderQuoteText, resolveAnalyticsPeriod, resolveProduct, resolveRowProduct, rewriteKbLinks, roundBuyPrice, roundSellPrice, rowIsBlank, ruleTone, searchKb, serialKey, shareTermsAcrossBlocks, sheetTasksForStep, solveMissingPurchaseField, sortBranchCodes, splitDocSections, splitFrontmatter, splitScopeBundle, splitSections, splitSerials, spotFreshness, spotLookup, stripHeader, suggestProductForBcItem, summarizeBars, summarizeLines, taskShowsDone, termRegExp, toCsv, toIsoDate, toPlainText, totalCounted, unredactTables, variantGrams, withoutOptionalColumns };
