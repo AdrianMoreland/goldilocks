@@ -1,4 +1,7 @@
-import { Roles } from '../../common/decorators/roles.decorator';
+import {
+    AnySignedInUser,
+    Roles,
+} from '../../common/decorators/roles.decorator';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
 import { RequiresPermission } from '../../common/decorators/permission.decorator';
 import {
@@ -116,6 +119,7 @@ export class AiController {
         return this.replyStyle.save(body, request.user.email);
     }
 
+    @AnySignedInUser()
     @Post('questions/:id/feedback')
     @HttpCode(204)
     @ApiOperation({
@@ -136,6 +140,7 @@ export class AiController {
         if (!saved) throw new NotFoundException('Question not found');
     }
 
+    @AnySignedInUser()
     @Get('status')
     @ApiOperation({
         summary:
@@ -146,6 +151,7 @@ export class AiController {
         return this.ask.status();
     }
 
+    @AnySignedInUser()
     @Post('ask')
     @ApiOperation({
         summary: 'Ask the assistant a question',
@@ -162,6 +168,7 @@ export class AiController {
         return this.ask.ask(body, actorOf(request), cancelOnClose(response));
     }
 
+    @AnySignedInUser()
     @Post('ask/stream')
     @HttpCode(200)
     @ApiOperation({

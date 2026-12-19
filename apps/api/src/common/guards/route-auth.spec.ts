@@ -1,8 +1,16 @@
-import { INestApplication, RequestMethod, Type } from '@nestjs/common';
+import {
+    Controller,
+    Get,
+    INestApplication,
+    RequestMethod,
+    Type,
+} from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import type { Server } from 'node:http';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import request from 'supertest';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -76,6 +84,26 @@ import { ProductsController } from '../../modules/products/products.controller';
 import { ProductsService } from '../../modules/products/products.service';
 import { TradeController } from '../../modules/trade/trade.controller';
 import { TradeService } from '../../modules/trade/trade.service';
+import { ActivityController } from '../../modules/activity/activity.controller';
+import { AdminActivityController } from '../../modules/activity/activity.controller';
+import { BcAwaitingController } from '../../modules/imports/imports.controller';
+import { BcHistoryController } from '../../modules/imports/imports.controller';
+import { CustomerOrdersController } from '../../modules/customer-orders/customer-orders.controller';
+import { CustomersController } from '../../modules/customer-records/customer-records.controller';
+import { HandoverController } from '../../modules/orders/orders.controller';
+import { ImportsController } from '../../modules/imports/imports.controller';
+import { InventoryController } from '../../modules/inventory/inventory.controller';
+import { InvoicesController } from '../../modules/customer-records/customer-records.controller';
+import { ItemTraceController } from '../../modules/imports/imports.controller';
+import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
+import { OrdersController } from '../../modules/orders/orders.controller';
+import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { ReviewController } from '../../modules/review/review.controller';
+import { SheetApplyController } from '../../modules/live-stock/sheet-apply.controller';
+import { SheetTasksController } from '../../modules/orders/orders.controller';
+import { StocktakeController } from '../../modules/stocktake/stocktake.controller';
+import { StocktakePhysicalController } from '../../modules/stocktake/stocktake-physical.controller';
+import { TradesheetImportController } from '../../modules/tradesheet-import/tradesheet-import.controller';
 
 const CONTROLLERS: Type<unknown>[] = [
     AppController,
@@ -99,6 +127,26 @@ const CONTROLLERS: Type<unknown>[] = [
     RoadmapWebhookController,
     RoadmapQueueTokenController,
     TradeController,
+    ActivityController,
+    AdminActivityController,
+    BcAwaitingController,
+    BcHistoryController,
+    CustomerOrdersController,
+    CustomersController,
+    HandoverController,
+    ImportsController,
+    InventoryController,
+    InvoicesController,
+    ItemTraceController,
+    LiveStockController,
+    OrdersController,
+    PublicCatalogController,
+    ReviewController,
+    SheetApplyController,
+    SheetTasksController,
+    StocktakeController,
+    StocktakePhysicalController,
+    TradesheetImportController,
 ];
 
 /** Routes that are intentionally reachable without a token. Adding to this list is a security decision. */
@@ -114,6 +162,9 @@ const PUBLIC_ROUTES = new Set([
     'POST /roadmap/queue/intake',
     'GET /roadmap/queue/pending',
     'POST /roadmap/queue/filed',
+    // The public shop reads prices without an account; both routes are rate-limited and return only indicative prices.
+    'GET /public/catalog',
+    'POST /public/catalog/refresh',
 ]);
 
 const METHOD_NAMES: Record<number, string> = {
@@ -132,6 +183,10 @@ interface RouteInfo {
     key: string;
     /** @Roles on the handler, else on the controller; undefined when neither declares any. */
     roles: string[] | undefined;
+    /** A @RequiresPermission / @RequiresAnyPermission on the handler or the controller. */
+    permissionGated: boolean;
+    /** @Public() on the handler or the controller. */
+    isPublic: boolean;
 }
 
 function joinPath(...parts: string[]): string {
@@ -164,8 +219,18 @@ function listRoutes(): RouteInfo[] {
                 url: declared
                     .replace(/:metal/g, 'GOLD')
                     .replace(/:id/g, '1')
-                    .replace(/:table/g, 'products'),
+                    .replace(/:table/g, 'products')
+                    // Any other route parameter (key, sku, date, ...) just needs to be a path segment.
+                    .replace(/:\w+/g, '1'),
                 key: `${verb} ${declared}`,
+                permissionGated: [handler, controller].some(
+                    (target) =>
+                        Reflect.hasMetadata('requiredPermission', target) ||
+                        Reflect.hasMetadata('requiredAnyPermission', target),
+                ),
+                isPublic: [handler, controller].some((target) =>
+                    Reflect.hasMetadata('isPublic', target),
+                ),
                 roles:
                     (Reflect.getMetadata('roles', handler) as
                         | string[]
@@ -289,7 +354,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: APP_GUARD, useClass: RolesGuard },
                 { provide: APP_GUARD, useClass: CapabilityGuard },
                 { provide: APP_GUARD, useClass: PermissionGuard },
-                { provide: APP_PIPE, useClass: ZodValidationPipe },
+                { provide: APP_PIPE, useValue: new ZodValidationPipe() },
                 { provide: AuthService, useValue: authService },
                 {
                     provide: AppService,
@@ -362,7 +427,11 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: ProductsService, useValue: productsService },
                 { provide: TradeService, useValue: tradeService },
             ],
-        }).compile();
+        })
+            // The controllers added for full coverage never reach their services in these tests (every request
+            // is stopped by a guard), so any service they ask for can be an empty stand-in.
+            .useMocker(() => ({}))
+            .compile();
 
         app = moduleRef.createNestApplication();
         await app.init();
@@ -475,10 +544,79 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     // Allow-listed routes must not quietly become admin-only without the list being updated.
                     expect(route.roles ?? []).toEqual([]);
                 } else {
-                    expect(route.roles).toBeDefined();
+                    // A write gated by a page permission alone (stocktake, inventory, imports, orders, customers, trade
+                    // sheets) is the open question A5 step 5 (J2, J3); until Adrian decides, a permission counts.
+                    expect(
+                        route.roles !== undefined || route.permissionGated,
+                    ).toBe(true);
                 }
             },
         );
+    });
+
+    describe('deny by default (A5)', () => {
+        it('covers every controller in the app', () => {
+            const srcRoot = path.join(__dirname, '..', '..');
+            const walk = (dir: string): string[] =>
+                fs
+                    .readdirSync(dir, { withFileTypes: true })
+                    .flatMap((e) =>
+                        e.isDirectory()
+                            ? walk(path.join(dir, e.name))
+                            : e.name.endsWith('.ts') &&
+                                !e.name.endsWith('.spec.ts')
+                              ? [path.join(dir, e.name)]
+                              : [],
+                    );
+            const declared = walk(srcRoot).flatMap((file) =>
+                [
+                    ...fs
+                        .readFileSync(file, 'utf8')
+                        .matchAll(/^export class (\w+Controller)\b/gm),
+                ].map((m) => m[1]),
+            );
+            expect(declared.length).toBeGreaterThanOrEqual(41);
+            expect(CONTROLLERS.map((c) => c.name).sort()).toEqual(
+                declared.sort(),
+            );
+        });
+
+        it.each(listRoutes().map((r) => [r.key, r] as const))(
+            '%s states who may call it',
+            (_key, route) => {
+                // A signed-in-only route says so with @AnySignedInUser() (roles []); anything else is refused by RolesGuard.
+                expect(
+                    route.isPublic ||
+                        route.roles !== undefined ||
+                        route.permissionGated,
+                ).toBe(true);
+            },
+        );
+
+        it('refuses a signed-in admin on a route nobody declared', async () => {
+            @Controller('undeclared-probe')
+            class UndeclaredController {
+                @Get()
+                list() {
+                    return [];
+                }
+            }
+            const probe = await Test.createTestingModule({
+                controllers: [UndeclaredController],
+                providers: [
+                    { provide: APP_GUARD, useClass: JwtAuthGuard },
+                    { provide: APP_GUARD, useClass: RolesGuard },
+                    { provide: AuthService, useValue: authService },
+                ],
+            }).compile();
+            const probeApp = probe.createNestApplication();
+            await probeApp.init();
+            await request(probeApp.getHttpServer() as Server)
+                .get('/undeclared-probe')
+                .set('Authorization', 'Bearer admin')
+                .expect(403);
+            await probeApp.close();
+        });
     });
 
     describe('vendor-quota and write endpoints', () => {

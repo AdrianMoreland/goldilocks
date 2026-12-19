@@ -5,6 +5,11 @@ import {
     ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import {
+    ANY_PERMISSION_KEY,
+    PERMISSION_KEY,
+} from '../decorators/permission.decorator';
 import type { RequestWithUser } from './jwt-auth.guard';
 
 /**
@@ -25,7 +30,28 @@ export class RolesGuard implements CanActivate {
             'roles',
             [context.getHandler(), context.getClass()],
         );
-        if (!requiredRoles || requiredRoles.length === 0) return true;
+        const targets = [context.getHandler(), context.getClass()];
+        // Public routes are decided by JwtAuthGuard (and their own credential check).
+        if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets))
+            return true;
+        if (!requiredRoles) {
+            // Deny by default: a route that states no role must at least be gated by a named permission. A route
+            // for any signed-in user says so with @AnySignedInUser().
+            const gatedByPermission =
+                this.reflector.getAllAndMerge<unknown[]>(
+                    PERMISSION_KEY,
+                    targets,
+                ).length > 0 ||
+                (this.reflector.get<unknown[] | undefined>(
+                    ANY_PERMISSION_KEY,
+                    context.getHandler(),
+                )?.length ?? 0) > 0;
+            if (gatedByPermission) return true;
+            throw new ForbiddenException(
+                'This route does not declare who may use it',
+            );
+        }
+        if (requiredRoles.length === 0) return true;
 
         const { user } = context.switchToHttp().getRequest<RequestWithUser>();
         if (!user) throw new ForbiddenException('No user found on request');
