@@ -863,20 +863,130 @@ describe('budget (best-effort): ceiling, conservative estimate, model allowlist,
     });
 
     describe('only the approved model can be used', () => {
-        it('approves claude-haiku-5-5 and its dated versions, and nothing else', () => {
+        it('approves claude-haiku-5-5 exactly and its dated versions (-YYYYMMDD), and nothing else', () => {
             expect(APPROVED_EVAL_MODELS).toEqual(['claude-haiku-5-5']);
-            for (const ok of ['claude-haiku-5-5', 'claude-haiku-5-5-20261101'])
+            for (const ok of [
+                'claude-haiku-5-5',
+                'claude-haiku-5-5-20261101',
+                'claude-haiku-5-5-20250131',
+                'claude-haiku-5-5-20291231',
+            ])
                 expect(isApprovedModel(ok)).toBe(true);
             for (const no of [
+                // arbitrary suffixes
+                'claude-haiku-5-5-unexpected',
+                'claude-haiku-5-5-test',
+                'claude-haiku-5-5-latest',
+                'claude-haiku-5-5-',
+                'claude-haiku-5-5-20261101-test',
+                'claude-haiku-5-5-test-20261101',
+                // a different version number, not a suffix of ours
+                'claude-haiku-5-50',
+                'claude-haiku-5-5x',
+                'claude-haiku-5',
+                // malformed or impossible dates
+                'claude-haiku-5-5-2026110',
+                'claude-haiku-5-5-202611011',
+                'claude-haiku-5-5-20261301',
+                'claude-haiku-5-5-20261132',
+                'claude-haiku-5-5-20261100',
+                'claude-haiku-5-5-19991101',
+                'claude-haiku-5-5-2026-11-01',
+                // other models and other casing
                 'claude-opus-5-5',
                 'claude-sonnet-5-5',
-                'claude-haiku-5',
-                'claude-haiku-5-50',
+                'Claude-Haiku-5-5',
+                'CLAUDE-HAIKU-5-5-20261101',
+                ' claude-haiku-5-5',
                 'gpt-4o-mini',
                 'mystery-model-9',
                 '',
             ])
                 expect(isApprovedModel(no)).toBe(false);
+        });
+
+        it.each([
+            'claude-haiku-5-5-unexpected',
+            'claude-haiku-5-5-test',
+            'claude-haiku-5-50',
+        ])(
+            'refuses %s before any request (the configured model)',
+            async (model) => {
+                const llm = new ScriptedLlm([{ text: 'ok' }], model);
+                const b = new Budget(usdToMicros(0.5));
+                await expect(asked(withBudget(llm, b))).rejects.toBeInstanceOf(
+                    BudgetStopError,
+                );
+                expect(llm.calls).toBe(0);
+                expect(b.refusedCall).toBe(true);
+            },
+        );
+
+        it('accepts a dated version of the approved model as the configured model', async () => {
+            const llm = new ScriptedLlm(
+                [{ text: 'ok' }],
+                'claude-haiku-5-5-20261101',
+            );
+            await withBudget(llm, new Budget(usdToMicros(0.5))).generate(
+                big(100),
+            );
+            expect(llm.calls).toBe(1);
+        });
+
+        it.each([
+            'claude-haiku-5-5-unexpected',
+            'claude-haiku-5-5-test',
+            'claude-haiku-5-50',
+        ])(
+            'stops the run when the provider says it was answered by %s',
+            async (answeredBy) => {
+                const odd = {
+                    model: 'claude-haiku-5-5',
+                    generate: async () => ({
+                        text: 'ok',
+                        model: answeredBy,
+                        usage: {
+                            inputTokens: 10,
+                            cachedInputTokens: 0,
+                            outputTokens: 1,
+                        },
+                        truncated: false,
+                    }),
+                    // eslint-disable-next-line require-yield
+                    stream: async function* () {
+                        throw new Error('not used');
+                    },
+                };
+                const b = new Budget(usdToMicros(0.5));
+                await withBudget(odd, b).generate(big(100));
+                expect(b.usageUnknown).toBe(true);
+                expect(b.stopped).toBe(true);
+                expect(b.stopReason).toMatch(/not approved/);
+            },
+        );
+
+        it('accepts a reply from a dated version of the approved model', async () => {
+            const dated = {
+                model: 'claude-haiku-5-5',
+                generate: async () => ({
+                    text: 'ok',
+                    model: 'claude-haiku-5-5-20261101',
+                    usage: {
+                        inputTokens: 10,
+                        cachedInputTokens: 0,
+                        outputTokens: 1,
+                    },
+                    truncated: false,
+                }),
+                // eslint-disable-next-line require-yield
+                stream: async function* () {
+                    throw new Error('not used');
+                },
+            };
+            const b = new Budget(usdToMicros(0.5));
+            await withBudget(dated, b).generate(big(100));
+            expect(b.usageUnknown).toBe(false);
+            expect(b.stopped).toBe(false);
         });
 
         it.each([

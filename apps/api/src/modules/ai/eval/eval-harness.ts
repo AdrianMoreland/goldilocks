@@ -502,11 +502,20 @@ function chargesUncertain(error: unknown): boolean {
  */
 export const APPROVED_EVAL_MODELS: readonly string[] = ['claude-haiku-5-5'];
 
-/** An approved model, or a dated version of one (the price table matches versions the same way). */
+/** A date as the provider writes it in a model id: YYYYMMDD, a plausible year, month 01-12, day 01-31. */
+const DATE_SUFFIX = /^20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;
+
+/**
+ * An approved model exactly, or that model with a dated version suffix in the documented `-YYYYMMDD` form.
+ * Any other suffix ("-test", "-unexpected", "-0", a different version number) is not approved. The same check is used
+ * for the model the provider says answered.
+ */
 export function isApprovedModel(model: string): boolean {
-    return APPROVED_EVAL_MODELS.some(
-        (approved) => model === approved || model.startsWith(`${approved}-`),
-    );
+    return APPROVED_EVAL_MODELS.some((approved) => {
+        if (model === approved) return true;
+        if (!model.startsWith(`${approved}-`)) return false;
+        return DATE_SUFFIX.test(model.slice(approved.length + 1));
+    });
 }
 
 export const unapprovedModelReason = (model: string) =>
