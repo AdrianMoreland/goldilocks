@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DbDeleteQuerySchema } from './admin.schema';
 import { HistoricCloseQuerySchema, RecalculateOverridesSchema } from './market-data.schema';
 import { MapAliasRequestSchema } from './review.schema';
 import { UpdateStockRequestSchema } from './product.schema';
@@ -100,5 +101,19 @@ describe('TradeCartRequestSchema', () => {
   });
   it('still rejects an empty cart', () => {
     expect(TradeCartRequestSchema.safeParse(cart(0)).success).toBe(false);
+  });
+});
+
+describe('DbDeleteQuerySchema', () => {
+  it('reads the row key from a JSON query value', () => {
+    expect(DbDeleteQuerySchema.parse({ key: '{"id":7}' })).toEqual({ key: { id: 7 } });
+    expect(DbDeleteQuerySchema.parse({ key: '{"a":"x","b":2}' }).key).toEqual({ a: 'x', b: 2 });
+  });
+
+  it('rejects a key that is missing, not JSON, or not a flat key object', () => {
+    expect(DbDeleteQuerySchema.safeParse({}).success).toBe(false);
+    expect(DbDeleteQuerySchema.safeParse({ key: 'id=7' }).success).toBe(false);
+    expect(DbDeleteQuerySchema.safeParse({ key: '[1]' }).success).toBe(false);
+    expect(DbDeleteQuerySchema.safeParse({ key: '{"id":{"x":1}}' }).success).toBe(false);
   });
 });

@@ -60,7 +60,7 @@ describe('roadmap scope files', () => {
       spec: 'specs/02-rules.md',
       body: 'Prose about the item.',
     });
-    expect(items[0].tasks).toEqual([
+    expect(items[0]!.tasks).toEqual([
       { checked: true, text: 'first', depth: 0 },
       { checked: false, text: 'second', depth: 0 },
       { checked: false, text: 'nested', depth: 1 },

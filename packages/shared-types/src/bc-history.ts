@@ -10,9 +10,9 @@ import { normaliseName } from './import-hub';
 export const BC_HISTORY_KINDS = ['shipments', 'shipment_lines', 'receipts', 'ledger'] as const;
 export type BcHistoryKind = (typeof BC_HISTORY_KINDS)[number];
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoDate = z.string().max(10).regex(/^\d{4}-\d{2}-\d{2}$/);
 const text = (max: number) => z.string().max(max).nullable();
-const customerCode = z.string().regex(/^C\d{6}$/).nullable();
+const customerCode = z.string().max(7).regex(/^C\d{6}$/).nullable();
 
 export const BcShipmentRowSchema = z.strictObject({
   no: z.string().min(1).max(40),

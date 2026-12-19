@@ -60,7 +60,7 @@ export const HistoricSpotSchema = z.object({
 // Create Task DTO schema
 export const CreateSpotPriceDtoSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200, 'Title must be less than 200 characters'),
-  description: z.string().optional().default(''),
+  description: z.string().max(500).optional().default(''),
 });
 
 export const SpotPriceArraySchema = z.array(SpotPriceSchema);
@@ -70,7 +70,7 @@ export const SpotPriceMapSchema = z.record(MetalTypeEnum, SpotPriceSchema);
 // Query params schema for filtering tasks
 export const TaskQueryParamsSchema = z.object({
   status: TaskStatusSchema.optional(),
-  search: z.string().optional(),
+  search: z.string().max(200).optional(),
 });
 
 

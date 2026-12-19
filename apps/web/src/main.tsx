@@ -53,8 +53,11 @@ window.addEventListener('unhandledrejection', (event) => {
     })
 })
 
-// Create a client
-const queryClient = new QueryClient();
+// Short default freshness stops every mount re-requesting data fetched seconds ago. Window-focus refetch stays on (it
+// only fires once data is older than this), mutations still invalidate, and live views set their own interval/staleTime.
+const queryClient = new QueryClient({
+    defaultOptions: { queries: { staleTime: 30_000 } },
+});
 
 createRoot(document.getElementById('root')!).render(
     <StrictMode>

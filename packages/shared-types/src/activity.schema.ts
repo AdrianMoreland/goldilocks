@@ -85,7 +85,7 @@ export const ActivityEventSchema = z.object({
     .optional(),
   detail: z.string().trim().max(120).optional(),
   /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
-  at: z.string().datetime().optional(),
+  at: z.string().max(64).datetime().optional(),
 });
 export type ActivityEvent = z.infer<typeof ActivityEventSchema>;
 

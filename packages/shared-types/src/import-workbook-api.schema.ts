@@ -39,7 +39,7 @@ export const WorkbookChunkRequestSchema = z.object({
   schemaVersion: z.literal(IMPORT_SCHEMA_VERSION),
   table: z.enum(WORKBOOK_LOAD_ORDER),
   /** Rows exactly as the reader produces them (customers and vendors also carry `name`). Validated per table on the server. */
-  rows: z.array(z.record(z.string(), z.unknown())).max(WORKBOOK_CHUNK_MAX_ROWS),
+  rows: z.array(z.record(z.string().max(200), z.unknown())).max(WORKBOOK_CHUNK_MAX_ROWS),
   /** True on the last chunk of this table: rows of the table not seen in this batch are then flagged missing. */
   lastOfTable: z.boolean().default(false),
   /** True on the very last request: the batch is marked complete. */
@@ -73,7 +73,7 @@ export type WorkbookChunkResult = z.infer<typeof WorkbookChunkResultSchema>;
 export const BcAwaitingRequestSchema = z.object({
   fileName: z.string().min(1).max(200),
   schemaVersion: z.literal(IMPORT_SCHEMA_VERSION),
-  rows: z.array(z.record(z.string(), z.unknown())).min(1).max(WORKBOOK_CHUNK_MAX_ROWS),
+  rows: z.array(z.record(z.string().max(200), z.unknown())).min(1).max(WORKBOOK_CHUNK_MAX_ROWS),
 });
 export type BcAwaitingRequest = z.infer<typeof BcAwaitingRequestSchema>;
 

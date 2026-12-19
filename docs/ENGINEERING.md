@@ -156,6 +156,12 @@ Each page an admin can hand to a role has a `page.*` key in `PERMISSION_KEYS` (`
 
 An admin can see the app as another role without signing in again: the web app sends `X-View-As` (see `view-as.ts` in shared-types) and `JwtAuthGuard` honours it only for a real admin, treating that request as a non-admin of that role and region. Every guard then applies for real, so admin-only writes are refused while viewing as someone else.
 
+### Input bounds
+
+- **Body size.** Every route takes at most 1mb of JSON. Only the spreadsheet import routes (tradesheet, workbook, BC, customer orders, stock sheet baseline, stocktake paste imports) take up to 10mb; they are listed in `IMPORT_BODY_ROUTES` in `apps/api/src/common/http/body-limits.ts`. A bigger body gets a 413. Add a route to that list only when a legitimate request is larger than 1mb, and keep a row or length cap in its schema.
+- **String length.** Every `z.string()` in a request schema in `packages/shared-types` needs a `.max()`: ids and keys 64-128, names and titles 200, short text 500-2000, long text 20000, email 254, password 128 (the login password keeps its minimum). Pick the smallest cap real data fits. Response-only schemas are left uncapped so existing data never fails to parse in the browser.
+- After changing a schema, rebuild `packages/shared-types/dist` (`pnpm --filter @goldilocks/shared-types build`) and commit it.
+
 ### Secrets
 
 - Never expose `password` on a `User` - it's stored as an empty string anyway (Supabase owns the real credential); select it out of any response that isn't strictly internal.
@@ -170,6 +176,8 @@ An admin can see the app as another role without signing in again: the web app s
 - Indexes already exist where they matter: `Product` has `@@index([metalType])`, `@@index([metalType, stock])`, `@@index([sku])`. Add an index when a new query filters/sorts by a field at any real scale.
 - Pagination is **not** implemented anywhere and isn't needed yet - the product catalogue is ~150 rows. Revisit if that changes materially.
 - Prefer `Promise.all` for independent reads (see `TradeService.getBootstrap`, which fetches spot price and products in parallel).
+- **Row-level security is on for every public table** (migration `20261218130000_enable_rls_all_tables`, no policies: deny-all for Supabase's `anon`/`authenticated` roles; the API connects as `postgres`, which bypasses it). A new table must `ENABLE ROW LEVEL SECURITY` in its own migration; `src/prisma-rls.guard.spec.ts` fails the build if it does not.
+- Old rows are pruned by `RetentionService` (daily 03:15): `fetch_attempts` 60 days, read `notifications` 90 days after reading; `audit_log` is kept unless `RETENTION_AUDIT_LOG_DAYS` is set.
 - Two connection strings are configured on purpose: `DATABASE_URL` (pooled, port 6543, for normal queries) and `DIRECT_URL` (port 5432, for migrations). Don't collapse them to one.
 
 ---
@@ -187,7 +195,7 @@ export abstract class CacheAsideStore<TKey, TValue> {
 }
 ```
 
-Existing consumers: `ProductCacheStore` (5-minute TTL on the full product list), `SpotPriceCacheStore`. **A write that bypasses the API (a raw Prisma script, a direct DB edit) does not invalidate this cache** - the product list can look stale for up to 5 minutes after such a write. If you ever seed/update products directly against the database, either wait out the TTL or clear the `products:all` Redis key manually.
+Existing consumers: `ProductCacheStore` (5-minute TTL on the full product list), `SpotPriceCacheStore`, `HistoricSpotCacheStore` (6-hour Redis TTL plus a 10-minute in-process copy of the thinned five-year series; every write to `historic_spot_prices` must call `invalidate()`, and the admin DB browser drops `historic-spot:all` on edits). **A write that bypasses the API (a raw Prisma script, a direct DB edit) does not invalidate this cache** - the product list can look stale for up to 5 minutes after such a write. If you ever seed/update products directly against the database, either wait out the TTL or clear the `products:all` Redis key manually.
 
 ---
 
@@ -288,6 +296,7 @@ Reach for this shape again anywhere a third-party integration (a metals price AP
 - **After editing `packages/shared-types`**, run `pnpm --filter @goldilocks/shared-types build` - consumers read `dist/`, not `src/`. A running `--watch` API process needs a manual restart to see the new `dist/`.
 - **A raw script against Prisma bypasses the Redis cache** (§8) - the dashboard can show stale data for up to 5 minutes after a direct DB write until the TTL expires, or until the key is cleared manually.
 - **Numeric route params need `ParseIntPipe` explicitly** - the global Zod pipe validates `@Body()`, not `@Param()`. This caused a real, silent 500 on the product-pricing-update endpoint.
+- **Rate limiting is Redis-backed** (`RedisThrottlerStorage`, keys `throttle:*`): limits are shared across API instances and survive restarts. If Redis errors, counting falls back to per-instance memory - requests are never failed with a 500 by the limiter. `REDIS_URL` stays required.
 - **Tailwind's `top-(--css-var)` shorthand has misbehaved** for positional properties in this codebase (resolved to the wrong value for no clear reason) - prefer a plain utility class or a `clamp()`/`min()` expression instead.
 
 ---

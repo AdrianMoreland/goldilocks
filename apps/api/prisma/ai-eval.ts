@@ -141,6 +141,7 @@ async function approvedSopsFromFiles(): Promise<KbDocument[]> {
             visibility: 'ie_only',
             version: fm.version,
             contentUpdatedOn: fm.updatedAt,
+            updatedAt: new Date(`${fm.updatedAt}T00:00:00.000Z`).toISOString(),
             markdown: body,
         });
     }

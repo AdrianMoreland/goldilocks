@@ -78,15 +78,9 @@ export function useApiClient() {
         return parseResponse(schema, result, 'PATCH', url);
     }
 
-    async function del<TSchema extends z.ZodTypeAny>(
-        url: string,
-        schema: TSchema,
-        body?: unknown,
-    ): Promise<z.infer<TSchema>> {
-        const result = await request(url, {
-            method: 'DELETE',
-            ...(body !== undefined && { body: JSON.stringify(body) }),
-        });
+    // No body parameter on purpose: proxies often drop a DELETE body, so ids go in the URL.
+    async function del<TSchema extends z.ZodTypeAny>(url: string, schema: TSchema): Promise<z.infer<TSchema>> {
+        const result = await request(url, { method: 'DELETE' });
 
         return parseResponse(schema, result, 'DELETE', url);
     }
