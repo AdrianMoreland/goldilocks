@@ -1,12 +1,7 @@
 import { safeErrorText, stackFrames } from '../../common/utils/safe-log';
 import { HttpException, Injectable, Logger } from '@nestjs/common';
-import { hasPlaceholder } from './correspondence-mask';
 import type { Response } from 'express';
 import type { AskStreamEvent } from '@goldilocks/shared-types';
-
-function isMaskedDelta(event: AskStreamEvent): boolean {
-    return event.type === 'delta' && hasPlaceholder(event.text);
-}
 
 /** Writes the assistant's answer to the browser as server-sent events (AskStreamEvent). */
 @Injectable()
@@ -33,9 +28,7 @@ export class AskStreamResponder {
 
         try {
             while (!step.done) {
-                // A masked reply never streams: a delta carrying a placeholder is held back, and the final
-                // `done` replaces the text with the restored answer.
-                if (!isMaskedDelta(step.value)) this.send(response, step.value);
+                this.send(response, step.value);
                 step = await events.next();
             }
         } catch (error) {

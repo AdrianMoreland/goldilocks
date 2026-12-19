@@ -51,6 +51,10 @@ const GREETING =
 const SIGN_OFF =
     /((?:^|\n)\s*(?:Kind regards|Best regards|Regards|Best wishes|Best|Many thanks|Thanks|Thank you|Cheers|Yours sincerely|Yours faithfully|Sincerely)[,.!]?[ \t]*\r?\n[ \t]*)([A-Z][\p{L}'’-]+(?:[ \t]+[A-Z][\p{L}'’-]+){0,2})/gu;
 
+// A quantity, not a reference: "1oz", "5kg", "250g", "1/2oz", "1000oz", "2 grams".
+const UNIT_TOKEN =
+    /^\d+(?:[/.,]\d+)?(?:oz|toz|ounces?|kg|g|grams?|grammes?)?$/i;
+
 type Kind = 'EMAIL' | 'PHONE' | 'IBAN' | 'ORDER' | 'HEADER' | 'NAME';
 
 export function maskText(
@@ -93,6 +97,7 @@ export function maskText(
     text = text.replace(
         ORDER_REF,
         (m, label: string, sep: string, ref: string) => {
+            if (UNIT_TOKEN.test(ref)) return m;
             const looksLikeRef =
                 /\d/.test(ref) && (sep !== '' || /[A-Za-z-]/.test(ref));
             return looksLikeRef

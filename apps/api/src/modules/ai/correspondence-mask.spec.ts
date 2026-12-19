@@ -96,6 +96,23 @@ describe('maskText (full)', () => {
         );
     });
 
+    it.each([
+        'order 1oz coins',
+        'order 5kg bar',
+        'ref 2oz',
+        'reference 250g',
+        'order 1000oz',
+        'order 1/2oz sovereign',
+        'order 2450',
+        'order €2,450',
+        'orders 500g',
+        'order no. 2 grams',
+    ])('leaves the quantity in "%s" alone', (text) => {
+        const mask = maskText(text, 'full');
+        expect(mask.count).toBe(0);
+        expect(mask.masked).toBe(text);
+    });
+
     it('leaves a quantity such as "order 100 sovereigns" alone', () => {
         expect(maskText('Can I order 100 sovereigns?', 'full').count).toBe(0);
     });
