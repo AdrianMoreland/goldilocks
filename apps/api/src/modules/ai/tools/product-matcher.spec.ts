@@ -15,6 +15,9 @@ const product = (
         metalType,
         weight,
         isActive: true,
+        spreadSell: 0.05,
+        spreadBuy: -0.03,
+        stock: 1,
         ...overrides,
     }) as Product;
 
@@ -138,5 +141,107 @@ describe('matchProducts bonded wording', () => {
         expect(pick('1kg bonded silver bar')).toEqual([
             '1 kg Silver Bonded Bar',
         ]);
+    });
+});
+
+describe('matchProducts live-catalogue phrases', () => {
+    const LIVE: Product[] = [
+        product(30, '1 oz Gold Bar', 'GOLD', 31.1035),
+        product(31, '1 oz Gold Bonded Bar', 'GOLD', 31.1035),
+        product(32, '1 oz PAMP Gold Bar', 'GOLD', 31.1035),
+        product(33, '100 g Gold CombiBar', 'GOLD', 100),
+        product(34, '10 g PAMP Diwali Lakshmi Gold Bar', 'GOLD', 10),
+        product(35, 'Sovereign', 'GOLD', 7.98),
+        product(36, 'Half Sovereign', 'GOLD', 3.99),
+        product(37, 'Quarter Sovereign', 'GOLD', 1.996),
+        product(38, '1oz Maple Leaf', 'GOLD', 31.1035),
+        product(39, '1oz Maple Leaf', 'SILVER', 31.1035),
+        product(40, '1/2oz Krugerrand', 'GOLD', 15.5517),
+        product(41, '1/4oz Krugerrand', 'GOLD', 7.7759),
+        product(42, '1oz Krugerrand', 'GOLD', 31.1035),
+        product(43, 'Hand Made Silver Bar 1kg', 'SILVER', 1000),
+        product(44, 'Handmade Silver Bar 500g', 'SILVER', 500),
+        product(45, '1/10oz Maple Leaf', 'GOLD', 3.1104),
+    ];
+    const pick = (query: string, metal?: MetalType) =>
+        matchProducts(LIVE, query, metal).products.map((p) => p.name);
+
+    it('keeps bonded and non-bonded apart', () => {
+        expect(pick('1oz non bonded gold bar')).not.toContain(
+            '1 oz Gold Bonded Bar',
+        );
+        expect(pick('1oz bonded gold bar')).toEqual(['1 oz Gold Bonded Bar']);
+    });
+
+    it('finds PAMP, CombiBar and Diwali by brand word', () => {
+        expect(pick('pamp gold bar 1oz')).toEqual(['1 oz PAMP Gold Bar']);
+        expect(pick('100g combibar')).toEqual(['100 g Gold CombiBar']);
+        expect(pick('diwali gold 10g')).toEqual([
+            '10 g PAMP Diwali Lakshmi Gold Bar',
+        ]);
+    });
+
+    it('tells the sovereign sizes apart', () => {
+        expect(pick('gold sovereign')).toEqual(['Sovereign']);
+        expect(pick('gold half sovereign')).toEqual(['Half Sovereign']);
+        expect(pick('quarter sovereign gold')).toEqual(['Quarter Sovereign']);
+    });
+
+    it('asks which metal for a design struck in more than one', () => {
+        const result = matchProducts(LIVE, 'maple leaf 1oz');
+        expect(result.needsMetal).toBe(true);
+        expect(matchProducts(LIVE, 'gold maple leaf 1oz').needsMetal).toBe(
+            false,
+        );
+    });
+
+    it('finds fractional coins by fraction or grams', () => {
+        expect(pick('1/2oz krugerrand')).toEqual(['1/2oz Krugerrand']);
+        expect(pick('1/4 oz kruger gold')).toEqual(['1/4oz Krugerrand']);
+    });
+
+    it('finds hand-made silver however it is spelled', () => {
+        expect(pick('hand made silver bar 1kg')).toEqual([
+            'Hand Made Silver Bar 1kg',
+        ]);
+        expect(pick('handmade silver bar 500g')).toEqual([
+            'Handmade Silver Bar 500g',
+        ]);
+    });
+
+    it('never returns inactive, deleted or zero-spread rows, whatever stock says', () => {
+        const rows: Product[] = [
+            product(50, '1oz Gold Bar', 'GOLD', 31.1035, { isActive: false }),
+            product(52, '1oz Gold Bar', 'GOLD', 31.1035, {
+                spreadSell: 0,
+                spreadBuy: 0,
+            }),
+            product(53, '1oz Gold Bar', 'GOLD', 31.1035, { stock: 0 }),
+        ];
+        const found = matchProducts(rows, '1oz gold bar').products;
+        expect(found.map((p) => p.id)).toEqual([53]);
+    });
+
+    // Deleted rows are removed upstream (ProductsService.getRawProducts), so the matcher never sees them.
+
+    it('finds a half or quarter sovereign however the size is written', () => {
+        for (const q of [
+            '1/2 oz sovereign',
+            '1/2 sovereign',
+            '½ sovereign',
+            'half sovereign gold',
+        ])
+            expect(pick(q)).toEqual(['Half Sovereign']);
+        for (const q of [
+            'quarter sovereign',
+            '1/4 sovereign',
+            '¼ sovereign',
+            '1/4 oz sovereign',
+        ])
+            expect(pick(q)).toEqual(['Quarter Sovereign']);
+    });
+
+    it('finds a fractional maple leaf', () => {
+        expect(pick('1/10 oz gold maple')).toEqual(['1/10oz Maple Leaf']);
     });
 });

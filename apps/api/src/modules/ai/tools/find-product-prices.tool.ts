@@ -50,11 +50,11 @@ export class FindProductPricesTool implements AiTool<z.infer<typeof schema>> {
         const { products, spots } = await this.marketData.getPricedCatalogue(
             context.spotOverrides,
         );
-        const { products: matches, ambiguous } = matchProducts(
-            products,
-            args.query,
-            args.metal,
-        );
+        const {
+            products: matches,
+            ambiguous,
+            needsMetal,
+        } = matchProducts(products, args.query, args.metal);
 
         if (matches.length === 0) {
             return {
@@ -66,31 +66,52 @@ export class FindProductPricesTool implements AiTool<z.infer<typeof schema>> {
         const metals = [...new Set(matches.map((p) => p.metalType))];
         return {
             matchCount: matches.length,
-            ...(ambiguous
+            ...(needsMetal
                 ? {
-                      note: 'Several products fit. List the relevant ones with their prices, or ask which the customer means.',
+                      note: 'The request named no metal and these products come in more than one. Ask the staff member which metal the customer means before quoting; whenever you list a product, say its metal.',
                   }
-                : {}),
+                : ambiguous
+                  ? {
+                        note: 'Several products fit. List the relevant ones with their prices, or ask which the customer means. Always name the metal of each product.',
+                    }
+                  : {}),
             quantity: args.quantity,
             spot: spots
                 .filter((s) => metals.includes(s.metalType))
                 .map((s) => describeSpot(s, context.now)),
-            products: matches.map((p) => ({
-                name: p.name,
-                metal: p.metalType,
-                weightGrams: p.weight,
-                price: p.priceSell,
-                priceExVat: p.priceSellVatExcl,
-                vatRatePercent: Math.round(p.vatRate * 10_000) / 100,
-                buyback: p.priceBuy,
-                inStock: p.stock > 0,
-                ...(args.quantity > 1
-                    ? {
-                          totalPrice: p.priceSell * args.quantity,
-                          totalBuyback: p.priceBuy * args.quantity,
-                      }
-                    : {}),
-            })),
+            products: matches.map((p) => {
+                // A side whose spread is 0 was never priced: say so, never quote bare spot.
+                const sellPriced = p.spreadSell !== 0;
+                const buyPriced = p.spreadBuy !== 0;
+                return {
+                    name: p.name,
+                    metal: p.metalType,
+                    // Name and metal together, so a listed product always says its metal.
+                    label: `${p.metalType.toLowerCase()} ${p.name}`,
+                    weightGrams: p.weight,
+                    price: sellPriced ? p.priceSell : null,
+                    priceExVat: sellPriced ? p.priceSellVatExcl : null,
+                    vatRatePercent: Math.round(p.vatRate * 10_000) / 100,
+                    buyback: buyPriced ? p.priceBuy : null,
+                    ...(sellPriced && buyPriced
+                        ? {}
+                        : {
+                              note: `${sellPriced ? 'Buyback' : 'Selling price'} is not priced for this product. Tell the staff member it is not set; do not quote or estimate it.`,
+                          }),
+                    // Global stock across all branches, not a branch's own.
+                    inStock: p.stock > 0,
+                    ...(args.quantity > 1
+                        ? {
+                              totalPrice: sellPriced
+                                  ? p.priceSell * args.quantity
+                                  : null,
+                              totalBuyback: buyPriced
+                                  ? p.priceBuy * args.quantity
+                                  : null,
+                          }
+                        : {}),
+                };
+            }),
         };
     }
 }

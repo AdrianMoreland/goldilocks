@@ -103,6 +103,38 @@ describe('findProductPrices', () => {
         ]);
     });
 
+    it('names the metal on every product and asks which metal when a design fits two', async () => {
+        const { service } = marketData();
+        const tool = new FindProductPricesTool(service);
+
+        const result = (await tool.run(
+            tool.schema.parse({ query: '100g gold bar' }),
+            CONTEXT,
+        )) as { products: { label: string; metal: string }[] };
+        expect(result.products[0].label).toBe('gold 100g Gold Bar');
+        expect(result.products.every((p) => p.metal && p.label)).toBe(true);
+    });
+
+    it('does not quote a side whose spread is 0, and keeps the priced side', async () => {
+        const base = catalogue().products[0];
+        for (const [spreads, nullKey, keptKey] of [
+            [{ spreadSell: 0, spreadBuy: -0.03 }, 'price', 'buyback'],
+            [{ spreadSell: 0.05, spreadBuy: 0 }, 'buyback', 'price'],
+        ] as const) {
+            const { service } = marketData(
+                catalogue({ products: [{ ...base, ...spreads }] }),
+            );
+            const tool = new FindProductPricesTool(service);
+            const result = (await tool.run(
+                tool.schema.parse({ query: '100g gold bar', quantity: 2 }),
+                CONTEXT,
+            )) as { products: Record<string, unknown>[] };
+            expect(result.products[0][nullKey]).toBeNull();
+            expect(result.products[0][keptKey]).not.toBeNull();
+            expect(result.products[0].note).toMatch(/not priced/);
+        }
+    });
+
     it('works out totals itself for a quantity, so the model never multiplies', async () => {
         const { service } = marketData();
         const tool = new FindProductPricesTool(service);
