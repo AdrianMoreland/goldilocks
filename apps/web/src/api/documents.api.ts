@@ -3,9 +3,13 @@ import { ApiError } from '@/hooks/useApi';
 import { API_URL } from '@/api/base';
 import { authorizedFetch } from '@/lib/session';
 import {
+    BcFollowUpListResponseSchema,
     CertificateLookupResponseSchema,
     DocumentListResponseSchema,
+    InvoiceCorrectionStateSchema,
     type CertificateDraft,
+    type CorrectionRequest,
+    type InvoiceCorrectionState,
 } from '@goldilocks/shared-types';
 
 /** A PDF as bytes and the file name the server chose. JSON helpers would read a PDF as text. */
@@ -25,6 +29,20 @@ async function pdf(path: string, init?: RequestInit): Promise<{ blob: Blob; file
     return { blob: await res.blob(), filename: named?.[1] ?? 'document.pdf' };
 }
 
+/** Sends an invoice PDF as the raw request body and reads the JSON answer. */
+async function uploadInvoice(file: File): Promise<InvoiceCorrectionState> {
+    const res = await authorizedFetch(`${API_URL}/documents/invoice-corrections`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/pdf' },
+        body: file,
+    });
+    const body = (await res.json().catch(() => ({}))) as { message?: unknown };
+    if (!res.ok) {
+        throw new ApiError(typeof body.message === 'string' ? body.message : `Request failed (${res.status})`, res.status, '');
+    }
+    return InvoiceCorrectionStateSchema.parse(body);
+}
+
 /** Customer documents. Needs the Documents page and the generate permission on the server. */
 export function useDocumentsApi() {
     const client = useApiClient();
@@ -39,5 +57,19 @@ export function useDocumentsApi() {
                 body: JSON.stringify(draft),
             }),
         download: (id: number) => pdf(`/documents/${id}/download`),
+        // Invoice corrections. These also need documents.correct-invoice.
+        uploadInvoice,
+        correctionState: (invoiceNo: string) =>
+            client.get(`/documents/invoice-corrections/${encodeURIComponent(invoiceNo)}`, InvoiceCorrectionStateSchema),
+        applyCorrection: (invoiceNo: string, request: CorrectionRequest) =>
+            client.post(
+                `/documents/invoice-corrections/${encodeURIComponent(invoiceNo)}/apply`,
+                request,
+                InvoiceCorrectionStateSchema,
+            ),
+        downloadVersion: (invoiceNo: string, version: number) =>
+            pdf(`/documents/invoice-corrections/${encodeURIComponent(invoiceNo)}/versions/${version}/download`),
+        followUps: () => client.get('/documents/bc-follow-ups', BcFollowUpListResponseSchema),
+        markFollowUpDone: (id: number) => client.post(`/documents/bc-follow-ups/${id}/done`, {}, BcFollowUpListResponseSchema),
     };
 }
