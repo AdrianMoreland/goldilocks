@@ -28,6 +28,7 @@ import { AnswerCacheService } from './answer-cache.service';
 import { interpretAnswer } from './answer-interpreter';
 import { maskTexts } from './correspondence-mask';
 import { costMicros, usdToMicros } from './cost.calculator';
+import { checkDraftMessage } from './draft-checks';
 import { interpretDraft } from './draft-interpreter';
 import { dublinDate, startOfDublinDay } from './dublin-day';
 import { normaliseQuestion, scrubPersonalData } from './privacy-scrubber';
@@ -472,6 +473,7 @@ export class AskService {
                         ...checkFigures(
                             `${message.text}\n${notes?.text ?? ''}`,
                         ),
+                        ...checkDraftMessage(message.text, mode),
                         ...(maskWarning ? [maskWarning] : []),
                     ],
                     toolsUsed,
