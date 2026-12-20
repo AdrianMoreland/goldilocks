@@ -35,7 +35,7 @@ function sectionOfDone(done: RoadmapScopeDone): RoadmapSection | null {
     const at = done.text.indexOf(" (done ")
     if (at < 0) return null
     const task: RoadmapTask = { line: 0, checked: true, text: `${done.text.slice(0, at)} *${done.text.slice(at + 1)}*`, notes: [], children: [] }
-    return { key: done.id, id: done.id, title: done.id, note: null, depends: null, priority: null, group: done.scope, headingLine: 0, body: "", tasks: [task] }
+    return { key: done.id, id: done.id, title: "", note: null, depends: null, priority: null, group: done.scope, headingLine: 0, body: "", tasks: [task] }
 }
 
 /** The scope view as roadmap sections: open items first, in file order, then the finished items. */

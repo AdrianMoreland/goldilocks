@@ -78,5 +78,7 @@ describe("sectionsFromScope", () => {
         const history = buildHistory(sectionsFromScope(view()), ENTRIES)
         const done = history.items.filter((i) => i.sectionId.startsWith("F-"))
         expect(done.map((i) => [i.sectionId, i.text, i.date, i.group.key])).toEqual([["F-48", "Assistant SOP scope enforced", "2026-12-19", "other"]])
+        // The finished item's title is its own text, so the card heading is the bare ID, not "F-48 F-48".
+        expect(done.map((i) => i.sectionTitle)).toEqual([""])
     })
 })

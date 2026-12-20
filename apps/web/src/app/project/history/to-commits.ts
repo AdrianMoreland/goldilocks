@@ -32,7 +32,7 @@ export function toCommits(items: HistoryItem[], order: Order): Commit[] {
             sha: item.key,
             message: item.text,
             body: body || undefined,
-            author: { name: `${item.sectionId} ${item.sectionTitle}`, initials: item.sectionId, className: tone.chip },
+            author: { name: [item.sectionId, item.sectionTitle].filter(Boolean).join(" "), initials: item.sectionId, className: tone.chip },
             date: item.date,
             parents: parent ? [parent] : [],
             lane: laneOf.get(item.group.key),
