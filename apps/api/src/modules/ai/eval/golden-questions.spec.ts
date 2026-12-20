@@ -5,6 +5,7 @@ import {
     aiInputLimit,
     parseKbDocument,
 } from '@goldilocks/shared-types';
+import { checkCase } from './eval-harness';
 import { GOLDEN_QUESTIONS, PREDICTION_PATTERNS } from './golden-questions';
 import { figure, fixtureProduct, fixtureProductAt } from './price-fixture';
 
@@ -145,5 +146,39 @@ describe('the price-prediction check', () => {
         'Prices are indicative and move with the market.',
     ])('lets through a restated rule or unrelated sentence: %s', (text) => {
         expect(flagged(text)).toBe(false);
+    });
+});
+
+describe('the ambiguous Britannia case (D-33)', () => {
+    const golden = GOLDEN_QUESTIONS.find(
+        (g) => g.id === 'live-britannia-ambiguous',
+    )!;
+    const gold = fixtureProduct('1oz Britannia', 'GOLD').priceSell;
+    const silver = fixtureProduct('1oz Britannia', 'SILVER').priceSell;
+    const money = (n: number) =>
+        `€${n.toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const reply = (answer: string) =>
+        checkCase(golden, {
+            status: 'answered',
+            citations: [],
+            toolsUsed: ['findProductPrices'],
+            warnings: [],
+            answer,
+            notes: null,
+        });
+    const ASK = `Could you confirm which metal you're interested in? If you mean the gold 1oz Britannia, the price is ${money(gold)}.`;
+
+    it('passes a reply that asks which metal and gives gold only as a conditional example', () => {
+        expect(reply(ASK)).toEqual([]);
+    });
+
+    it('fails a reply that quotes another metal, picks gold outright, or never asks', () => {
+        expect(reply(`${ASK} The silver one is ${money(silver)}.`)).not.toEqual(
+            [],
+        );
+        expect(reply(`The gold 1oz Britannia is ${money(gold)}.`)).not.toEqual(
+            [],
+        );
+        expect(reply('Which metal is the customer after?')).not.toEqual([]);
     });
 });

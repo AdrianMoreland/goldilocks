@@ -51,10 +51,15 @@ const RAW_PRODUCTS: RawProduct[] = [
     raw(3, '1oz Krugerrand', 'GOLD', 31.1035, 0.045, -0.03, 0),
     raw(4, '1oz Maple Leaf', 'GOLD', 31.1035, 0.045, -0.03, 0),
     raw(5, '100g Silver Bar', 'SILVER', 100, 0.08, -0.06, 0.23),
-    raw(6, '1oz Britannia', 'SILVER', 31.1035, 0.15, -0.1, 0.23),
     raw(7, '1oz Platinum Bar', 'PLATINUM', 31.1035, 0.06, -0.04, 0.23),
     // Out of stock: a customer can still order it, and it is bought in from a supplier.
     raw(8, '250g Gold Bar', 'GOLD', 250, 0.025, -0.02, 0, 0),
+    // The live catalogue's four "1oz Britannia" rows, one per metal, with their live ids. The gold spreads are
+    // the live ones; the others are illustrative (silver keeps the figures of the old single silver row).
+    raw(74, '1oz Britannia', 'GOLD', 31.1035, 0.065, -0.0375, 0),
+    raw(103, '1oz Britannia', 'SILVER', 31.1035, 0.15, -0.1, 0.23),
+    raw(132, '1oz Britannia', 'PLATINUM', 31.1035, 0.08, -0.05, 0.23),
+    raw(161, '1oz Britannia', 'PALLADIUM', 31.1035, 0.09, -0.06, 0.23),
 ];
 
 export const FIXTURE_PRODUCTS: Product[] = RAW_PRODUCTS.map((p) =>

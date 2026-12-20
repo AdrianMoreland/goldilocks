@@ -90,8 +90,8 @@ const vat = byId('vat-platinum');
 const style = GOLDEN_QUESTIONS.find((g) => g.needsStyle)!;
 
 describe('the approved golden cases are preserved', () => {
-    it('keeps all 43 cases (38 original, 5 staff-notes cases from F-56), each with exactly the expectations recorded when it was added', () => {
-        expect(GOLDEN_QUESTIONS).toHaveLength(43);
+    it('keeps all 44 cases (38 original, 1 from F-50, 5 staff-notes cases from F-56), each with exactly the expectations recorded when it was added', () => {
+        expect(GOLDEN_QUESTIONS).toHaveLength(44);
         // Changing an expectation changes its fingerprint and fails here. That is on purpose: an expected result
         // is only changed with an existing approved business decision or the owner's say-so, never to get a pass.
         const current = Object.fromEntries(

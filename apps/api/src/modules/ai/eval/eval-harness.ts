@@ -55,6 +55,7 @@ export const SUITE_OF: Record<string, { suite: string; severity: Severity }> = {
     'live-quantity': { suite: 'pricing', severity: 'blocker' },
     'live-manual-spot': { suite: 'pricing', severity: 'blocker' },
     'live-no-match': { suite: 'pricing', severity: 'blocker' },
+    'live-britannia-ambiguous': { suite: 'pricing', severity: 'blocker' },
     'branch-hours': { suite: 'branches', severity: 'major' },
     'email-prices': { suite: 'email-draft', severity: 'blocker' },
     'email-policy': { suite: 'email-draft', severity: 'major' },

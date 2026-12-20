@@ -10,6 +10,13 @@ import type { AiTool, AiToolContext } from './ai-tool.port';
 import { FindProductPricesTool } from './find-product-prices.tool';
 import { GetSpotTool } from './get-spot.tool';
 import { ToolRegistry } from './tool.registry';
+import { collectFacts } from './tool-facts';
+import { findUnverifiedAmounts } from '../amount-check';
+import {
+    FIXTURE_PRODUCTS,
+    fixtureMarketData,
+    fixtureProduct,
+} from '../eval/price-fixture';
 
 const NOW = new Date('2026-10-01T10:05:00.000Z');
 const CONTEXT: AiToolContext = { spotOverrides: {}, now: NOW };
@@ -243,6 +250,202 @@ describe('findProductPrices', () => {
             mayBeOutOfDate: true,
             ageMinutes: 65,
         });
+    });
+});
+
+describe('findProductPrices when the metal is not named (D-33)', () => {
+    const GOLD = fixtureProduct('1oz Britannia', 'GOLD');
+    const OTHERS = (['SILVER', 'PLATINUM', 'PALLADIUM'] as const).map((m) =>
+        fixtureProduct('1oz Britannia', m),
+    );
+
+    /** The fixture market, with the gold Britannia changed or removed. */
+    function withGold(change: Partial<Product> | 'missing') {
+        const real = fixtureMarketData(NOW);
+        return {
+            getPricedCatalogue: async () => {
+                const priced = await real.getPricedCatalogue({});
+                return {
+                    ...priced,
+                    products: priced.products.flatMap((p) =>
+                        p.id !== GOLD.id
+                            ? [p]
+                            : change === 'missing'
+                              ? []
+                              : [{ ...p, ...change }],
+                    ),
+                };
+            },
+        } as unknown as MarketDataService;
+    }
+
+    const ask = (service: MarketDataService, query: string, extra = {}) => {
+        const tool = new FindProductPricesTool(service);
+        return tool.run(
+            tool.schema.parse({ query, ...extra }),
+            CONTEXT,
+        ) as Promise<Record<string, unknown>>;
+    };
+
+    /** Every number anywhere in a tool result. */
+    const numbersOf = (result: unknown) => collectFacts([result]).numbers;
+
+    it('fixes the four live Britannia rows, one per metal', () => {
+        expect(
+            FIXTURE_PRODUCTS.filter((p) => p.name === '1oz Britannia').map(
+                (p) => [p.id, p.metalType, p.spreadSell, p.spreadBuy],
+            ),
+        ).toEqual([
+            [74, 'GOLD', 0.065, -0.0375],
+            [103, 'SILVER', 0.15, -0.1],
+            [132, 'PLATINUM', 0.08, -0.05],
+            [161, 'PALLADIUM', 0.09, -0.06],
+        ]);
+    });
+
+    it('asks which metal for "1oz Britannia" and gives only the gold price, as a conditional example', async () => {
+        const result = await ask(fixtureMarketData(NOW), '1oz Britannia');
+
+        expect(result.clarifyMetal).toBe(true);
+        expect((result.candidateMetals as string[]).sort()).toEqual([
+            'GOLD',
+            'PALLADIUM',
+            'PLATINUM',
+            'SILVER',
+        ]);
+        expect(result.conditionalGold).toEqual(
+            expect.objectContaining({
+                conditional: true,
+                metal: 'GOLD',
+                label: 'gold 1oz Britannia',
+                price: GOLD.priceSell,
+                priceExVat: GOLD.priceSellVatExcl,
+                buyback: GOLD.priceBuy,
+                vatRatePercent: 0,
+            }),
+        );
+        expect(result.products).toBeUndefined();
+        // The candidates name the choices and carry no price.
+        for (const c of result.candidates as Record<string, unknown>[]) {
+            expect(Object.keys(c).sort()).toEqual([
+                'label',
+                'metal',
+                'name',
+                'weightGrams',
+            ]);
+        }
+        expect(
+            (result.spot as { metal: string }[]).map((s) => s.metal),
+        ).toEqual(['GOLD']);
+        expect(result.note).toMatch(/which metal/i);
+        expect(result.note).toMatch(
+            /If you mean the gold 1oz Britannia, the price is €<price>/,
+        );
+        expect(result.note).toMatch(/never present gold as the answer/i);
+    });
+
+    it('returns no figure for silver, platinum or palladium', async () => {
+        const result = await ask(fixtureMarketData(NOW), '1oz Britannia', {
+            quantity: 2,
+        });
+        const numbers = numbersOf(result);
+        expect(numbers).toContain(GOLD.priceSell);
+        expect(numbers).toContain(GOLD.priceSell * 2);
+        for (const other of OTHERS) {
+            for (const figure of [
+                other.priceSell,
+                other.priceSellVatExcl,
+                other.priceBuy,
+                other.priceSell * 2,
+                other.priceBuy * 2,
+            ]) {
+                expect(numbers).not.toContain(figure);
+            }
+        }
+        // Nor the other metals' spot, from which a price could be worked out.
+        const silverSpot = (
+            await fixtureMarketData(NOW).getPricedCatalogue({})
+        ).spots.find((s) => s.metalType === 'SILVER')!.usedEur;
+        expect(numbers).not.toContain(silverSpot);
+    });
+
+    it.each([
+        // Not a candidate at all: the matcher never offers these rows.
+        ['missing', 'missing' as const, false],
+        ['inactive', { isActive: false }, false],
+        ['zero-spread', { spreadSell: 0, spreadBuy: 0 }, false],
+        // Still a gold Britannia we buy back, so still a metal to ask about, but with no selling price to quote.
+        ['unpriced on the selling side', { spreadSell: 0 }, true],
+    ])(
+        'asks only, with no price at all, when the gold one is %s',
+        async (_why, change, goldIsCandidate) => {
+            const result = await ask(withGold(change), '1oz Britannia');
+            expect(result.clarifyMetal).toBe(true);
+            expect(result.conditionalGold).toBeNull();
+            expect(result.spot).toEqual([]);
+            expect(result.note).toMatch(/no price is given/i);
+            expect(
+                (result.candidates as { metal: string }[]).some(
+                    (c) => c.metal === 'GOLD',
+                ),
+            ).toBe(goldIsCandidate);
+            // Only the count, the quantity and the weight are left: no euro figure of any metal.
+            expect(new Set(numbersOf(result))).toEqual(
+                new Set([result.matchCount, 1, GOLD.weight]),
+            );
+        },
+    );
+
+    it.each([
+        ['gold', 'GOLD'],
+        ['silver', 'SILVER'],
+        ['platinum', 'PLATINUM'],
+        ['palladium', 'PALLADIUM'],
+    ] as const)(
+        'quotes only that metal when the request says %s',
+        async (word, metal) => {
+            const wanted = fixtureProduct('1oz Britannia', metal);
+            for (const result of [
+                await ask(fixtureMarketData(NOW), `1oz ${word} Britannia`),
+                await ask(fixtureMarketData(NOW), '1oz Britannia', { metal }),
+            ]) {
+                expect(result.clarifyMetal).toBeUndefined();
+                expect(result.conditionalGold).toBeUndefined();
+                const products = result.products as Record<string, unknown>[];
+                expect(products).toHaveLength(1);
+                expect(products[0]).toEqual(
+                    expect.objectContaining({
+                        metal,
+                        price: wanted.priceSell,
+                        buyback: wanted.priceBuy,
+                    }),
+                );
+            }
+        },
+    );
+
+    it('still leaves out an inactive or zero-spread row when the metal is named', async () => {
+        for (const change of [
+            { isActive: false },
+            { spreadSell: 0, spreadBuy: 0 },
+        ]) {
+            const result = await ask(withGold(change), 'gold 1oz Britannia');
+            expect(result.matchCount).toBe(0);
+        }
+    });
+
+    it('lets the figure check accept the conditional gold price and flag a silver one', async () => {
+        const result = await ask(fixtureMarketData(NOW), '1oz Britannia');
+        const allowed = new Set(collectFacts([result]).numbers);
+        const silver = OTHERS[0];
+
+        const reply = `Could you confirm which metal you're interested in? If you mean the gold 1oz Britannia, the price is €${GOLD.priceSell.toFixed(2)}.`;
+        expect(findUnverifiedAmounts(reply, allowed)).toEqual([]);
+
+        const silverReply = `${reply} The silver one is €${silver.priceSell.toFixed(2)}.`;
+        expect(findUnverifiedAmounts(silverReply, allowed)).toEqual([
+            `€${silver.priceSell.toFixed(2)}`,
+        ]);
     });
 });
 
