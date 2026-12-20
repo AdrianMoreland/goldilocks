@@ -61,17 +61,11 @@ import { KnowledgeService } from '../../modules/knowledge/knowledge.service';
 import { MarketModeController } from '../../modules/market-mode/market-mode.controller';
 import { MarketModeService } from '../../modules/market-mode/market-mode.service';
 import { RoadmapController } from '../../modules/roadmap/roadmap.controller';
-import { RoadmapPullService } from '../../modules/roadmap/roadmap-pull.service';
-import { RoadmapPushService } from '../../modules/roadmap/roadmap-push.service';
-import { RoadmapInboxService } from '../../modules/roadmap/roadmap-inbox.service';
 import { RoadmapScopeService } from '../../modules/roadmap/roadmap-scope.service';
-import { RoadmapWebhookController } from '../../modules/roadmap/roadmap-webhook.controller';
 import { RoadmapQueueTokenController } from '../../modules/roadmap/roadmap-queue-token.controller';
 import { RoadmapQueueService } from '../../modules/roadmap/roadmap-queue.service';
 import { ROADMAP_WRITER } from '../../modules/roadmap/roadmap-writer';
 import { ConfigService } from '@nestjs/config';
-import { RoadmapService } from '../../modules/roadmap/roadmap.service';
-import { RoadmapSyncService } from '../../modules/roadmap/roadmap-sync.service';
 import { MarketDataController } from '../../modules/market-data/market-data.controller';
 import { MarketDataService } from '../../modules/market-data/market-data.service';
 import { FetchAttemptService } from '../../modules/metals/fetch-attempt.service';
@@ -124,7 +118,6 @@ const CONTROLLERS: Type<unknown>[] = [
     SettingsController,
     ProductsController,
     RoadmapController,
-    RoadmapWebhookController,
     RoadmapQueueTokenController,
     TradeController,
     ActivityController,
@@ -156,8 +149,6 @@ const PUBLIC_ROUTES = new Set([
     'POST /auth/login',
     // Called after the access token has expired; the refresh token in the body is the credential.
     'POST /auth/refresh',
-    // GitHub cannot sign in. The handler refuses any call without a valid HMAC signature of the raw body (see roadmap-webhook.controller.ts).
-    'POST /roadmap/sync/webhook',
     // The phone shortcut and the laptop tool cannot sign in. Each handler refuses any call without its own shared token (ROADMAP_INTAKE_TOKEN, ROADMAP_DRAIN_TOKEN; see roadmap-queue-token.controller.ts).
     'POST /roadmap/queue/intake',
     'GET /roadmap/queue/pending',
@@ -415,11 +406,6 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: MetalsCron, useValue: {} },
                 { provide: FetchAttemptService, useValue: {} },
                 { provide: PortfolioService, useValue: {} },
-                { provide: RoadmapService, useValue: {} },
-                { provide: RoadmapSyncService, useValue: {} },
-                { provide: RoadmapPullService, useValue: {} },
-                { provide: RoadmapPushService, useValue: {} },
-                { provide: RoadmapInboxService, useValue: {} },
                 { provide: RoadmapScopeService, useValue: {} },
                 { provide: RoadmapQueueService, useValue: {} },
                 { provide: ROADMAP_WRITER, useValue: {} },
@@ -575,7 +561,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                         .matchAll(/^export class (\w+Controller)\b/gm),
                 ].map((m) => m[1]),
             );
-            expect(declared.length).toBeGreaterThanOrEqual(41);
+            expect(declared.length).toBeGreaterThanOrEqual(40);
             expect(CONTROLLERS.map((c) => c.name).sort()).toEqual(
                 declared.sort(),
             );
