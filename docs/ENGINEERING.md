@@ -55,7 +55,7 @@ apps/api/src/
     ├── customer-orders/
     ├── stocktake/
     ├── tradesheet-import/
-    ├── roadmap/           # roadmap file <-> database import and export
+    ├── roadmap/           # the roadmap read from the private state repository (scope files), and the note queue
     ├── audit-log/         # transactional Postgres audit trail
     ├── request-metrics/   # Redis hourly buckets behind the admin request/login history
     ├── error-log/
@@ -303,7 +303,7 @@ Reach for this shape again anywhere a third-party integration (a metals price AP
 
 ## 17. Roadmap - planning lives in the private state repo
 
-The roadmap is not in this repository. Its source of truth is the private state repository (`roadmaps/goldilocks/`: `features.md`, `fixes.md`, `ops.md`, `decisions.md`, generated `NOW.md`). Items have IDs `F-` (features), `B-` (fixes), `O-` (ops) and `D-` (decisions). The `/project` page reads them through the API (`ROADMAP_STATE_TOKEN`); while that variable is set the app does not pull or push `docs/ROADMAP.md`.
+The roadmap is not in this repository. Its source of truth is the private state repository (`roadmaps/goldilocks/`: `features.md`, `fixes.md`, `ops.md`, `decisions.md`, generated `NOW.md`). Items have IDs `F-` (features), `B-` (fixes), `O-` (ops) and `D-` (decisions). The `/project` page reads them through the API (`ROADMAP_STATE_TOKEN`); the app only reads, it never writes the roadmap.
 
 - **When the user asks "what's next", or proposes a feature,** ask for `NOW.md` (or the item by ID, e.g. `F-12`), state its priority, `after:` dependencies and flags, and flag if it skips an unmet dependency. Do not look for a roadmap in this repo.
 - **Respect the ground rules:** Business Central is the system of record (no invoicing/CRM module in Goldilocks; formal quotes/orders are written to BC via its API); money uses `decimal.js`/`Decimal`; shared pricing logic lives in `packages/shared-types`; AI/market output is labelled and never predictive.
