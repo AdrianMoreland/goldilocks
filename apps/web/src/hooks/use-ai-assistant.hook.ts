@@ -4,16 +4,45 @@ import { useAiApi } from '@/api/ai.api';
 import { useAuth } from '@/contexts/auth-context';
 import { queryKeys } from '@/lib/query-keys';
 import { readSpotOverrides } from '@/lib/spot-overrides';
-import type { AiMode, AskResponse } from '@goldilocks/shared-types';
+import type { AiMode, AskRequestInput, AskResponse, RecalculateOverrides } from '@goldilocks/shared-types';
 
 export interface Exchange {
     id: number;
     mode: AiMode;
     /** What was typed, or the customer's pasted message. */
     question: string;
+    /** Email and WhatsApp only: the staff member's notes sent with the message (F-56). */
+    staffNotes?: string;
     response?: AskResponse;
     /** The API's plain-language reason when the question couldn't be answered (off, out of credit, unreachable…). */
     error?: string;
+}
+
+/** What an entry point asks for: the message or question, and for a draft the staff member's notes (F-56). */
+export interface AskSubmission {
+    question: string;
+    mode: AiMode;
+    staffNotes?: string;
+    /** The procedure a question was asked from, when it was. */
+    about?: string;
+}
+
+/**
+ * The request body for one ask. Pure, so the Assistant page and the docked panel are tested to send the same
+ * structure. The customer's message and the staff notes stay two fields; a procedures question never carries notes.
+ */
+export function buildAskRequest(input: AskSubmission, spotOverrides?: RecalculateOverrides): AskRequestInput {
+    const question = input.question.trim();
+    const isDraft = input.mode !== 'procedures';
+    const staffNotes = isDraft ? input.staffNotes?.trim() : undefined;
+    return {
+        // The API has no field for "which procedure", so a question asked from a procedure names it up front.
+        // Only a question about the procedures is shaped this way; a pasted customer message is never touched.
+        question: input.about && !isDraft ? `About “${input.about}”: ${question}` : question,
+        mode: input.mode,
+        ...(staffNotes ? { staffNotes } : {}),
+        spotOverrides,
+    };
 }
 
 /**
@@ -38,29 +67,26 @@ export function useAiAssistant(enabled: boolean) {
     });
 
     const mutation = useMutation({
-        mutationFn: (input: { question: string; mode: AiMode }) =>
-            ask({ ...input, spotOverrides: readSpotOverrides(user?.id) }),
+        mutationFn: (body: AskRequestInput) => ask(body),
     });
 
     const send = useCallback(
-        async (question: string, mode: AiMode, about?: string) => {
-            const trimmed = question.trim();
-            if (!trimmed || mutation.isPending) return;
+        async (submission: AskSubmission) => {
+            const body = buildAskRequest(submission, readSpotOverrides(user?.id));
+            if (!body.question || mutation.isPending) return;
 
             const id = Date.now();
-            setExchanges((current) => [...current, { id, mode, question: trimmed }]);
+            const { mode } = submission;
+            setExchanges((current) => [...current, { id, mode, question: submission.question.trim(), staffNotes: body.staffNotes }]);
             try {
-                // The API has no field for "which procedure", so a question asked from a procedure names it up front.
-                // Only a question about the procedures is shaped this way; a pasted customer message is never touched.
-                const sent = about && mode === 'procedures' ? `About “${about}”: ${trimmed}` : trimmed;
-                const response = await mutation.mutateAsync({ question: sent, mode });
+                const response = await mutation.mutateAsync(body);
                 setExchanges((current) => current.map((item) => (item.id === id ? { ...item, response } : item)));
             } catch (error) {
                 const message = error instanceof Error ? error.message : 'Something went wrong.';
                 setExchanges((current) => current.map((item) => (item.id === id ? { ...item, error: message } : item)));
             }
         },
-        [mutation],
+        [mutation, user?.id],
     );
 
     return {

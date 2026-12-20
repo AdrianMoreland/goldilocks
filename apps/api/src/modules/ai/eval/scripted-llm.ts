@@ -25,6 +25,8 @@ export interface ScriptedStep {
 export class ScriptedLlm implements LlmPort {
     readonly model: string;
     calls = 0;
+    /** Every request the assistant sent, in order, so a test can assert exactly what reached the model. */
+    readonly requests: LlmRequest[] = [];
 
     constructor(
         /** One step per call; the last step repeats. */
@@ -44,7 +46,8 @@ export class ScriptedLlm implements LlmPort {
         return step;
     }
 
-    generate(_request: LlmRequest): Promise<LlmResult> {
+    generate(request: LlmRequest): Promise<LlmResult> {
+        this.requests.push(request);
         const step = this.next();
         if (step.fail)
             return Promise.reject(

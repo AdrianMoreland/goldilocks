@@ -158,7 +158,7 @@ export class AiController {
     @ApiOperation({
         summary: 'Ask the assistant a question',
         description:
-            'Answers only from approved SOPs and cites the sections it used. One question in, one answer out - no conversation history. Subject to a per-user rate and daily allowance (429) and a company-wide daily spend limit (503).',
+            "Answers only from approved SOPs and cites the sections it used. One question in, one answer out - no conversation history. For an email or WhatsApp draft, `question` is the customer's message and the optional `staffNotes` holds the staff member's instructions for the reply (refused in procedures mode). Subject to a per-user rate and daily allowance (429) and a company-wide daily spend limit (503).",
     })
     @ApiResponse({ status: 201, type: AskResponseDto })
     async askQuestion(

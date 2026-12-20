@@ -24,11 +24,26 @@ export function aiInputLimit(mode: AiMode): number {
   return mode === 'procedures' ? AI_QUESTION_MAX_LENGTH : AI_MESSAGE_MAX_LENGTH;
 }
 
+/** Staff notes for a draft (F-56): instructions and context, shorter than the customer's message. */
+export const AI_STAFF_NOTES_MAX_LENGTH = 1000;
+
 export const AskRequestSchema = z
   .object({
     /** A question (procedures) or the customer's pasted message (email, whatsapp). */
     question: z.string().trim().min(1).max(AI_MESSAGE_MAX_LENGTH),
     mode: AiModeEnum.default('procedures'),
+    /**
+     * Email and WhatsApp only (F-56): the staff member's own instructions or context for the reply, e.g. stock,
+     * an ordering timeframe or a payment step. Trusted drafting guidance, but never above the procedures, tool
+     * figures or policy. Kept apart from `question` all the way to the model. Empty or blank means none;
+     * non-empty notes in procedures mode are refused (a question has no reply to instruct).
+     */
+    staffNotes: z
+      .string()
+      .trim()
+      .max(AI_STAFF_NOTES_MAX_LENGTH)
+      .transform((notes) => notes || undefined)
+      .optional(),
     /**
      * The spot the product table is quoting from, when the user has frozen or typed one - otherwise
      * the live spot is used. Sent so a price the assistant quotes matches the price on screen.
@@ -38,6 +53,10 @@ export const AskRequestSchema = z
   .refine((request) => request.question.length <= aiInputLimit(request.mode), {
     path: ['question'],
     message: 'That is too long for a question. Keep it under 500 characters.',
+  })
+  .refine((request) => request.mode !== 'procedures' || request.staffNotes === undefined, {
+    path: ['staffNotes'],
+    message: 'Staff notes are only for drafting an email or WhatsApp reply.',
   });
 export type AskRequest = z.infer<typeof AskRequestSchema>;
 /** What a client sends: `mode` may be left out and defaults to "procedures". */

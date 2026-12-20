@@ -26,6 +26,7 @@ __export(index_exports, {
   ADMIN_ONLY_PAGES: () => ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH: () => AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH: () => AI_QUESTION_MAX_LENGTH,
+  AI_STAFF_NOTES_MAX_LENGTH: () => AI_STAFF_NOTES_MAX_LENGTH,
   AI_UNANSWERED_WEEKS: () => AI_UNANSWERED_WEEKS,
   ALIAS_USAGE_SOURCES: () => ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS: () => ALIAS_VIEWS,
@@ -3483,10 +3484,18 @@ var AI_MESSAGE_MAX_LENGTH = 4e3;
 function aiInputLimit(mode) {
   return mode === "procedures" ? AI_QUESTION_MAX_LENGTH : AI_MESSAGE_MAX_LENGTH;
 }
+var AI_STAFF_NOTES_MAX_LENGTH = 1e3;
 var AskRequestSchema = import_zod17.z.object({
   /** A question (procedures) or the customer's pasted message (email, whatsapp). */
   question: import_zod17.z.string().trim().min(1).max(AI_MESSAGE_MAX_LENGTH),
   mode: AiModeEnum.default("procedures"),
+  /**
+   * Email and WhatsApp only (F-56): the staff member's own instructions or context for the reply, e.g. stock,
+   * an ordering timeframe or a payment step. Trusted drafting guidance, but never above the procedures, tool
+   * figures or policy. Kept apart from `question` all the way to the model. Empty or blank means none;
+   * non-empty notes in procedures mode are refused (a question has no reply to instruct).
+   */
+  staffNotes: import_zod17.z.string().trim().max(AI_STAFF_NOTES_MAX_LENGTH).transform((notes) => notes || void 0).optional(),
   /**
    * The spot the product table is quoting from, when the user has frozen or typed one - otherwise
    * the live spot is used. Sent so a price the assistant quotes matches the price on screen.
@@ -3495,6 +3504,9 @@ var AskRequestSchema = import_zod17.z.object({
 }).refine((request) => request.question.length <= aiInputLimit(request.mode), {
   path: ["question"],
   message: "That is too long for a question. Keep it under 500 characters."
+}).refine((request) => request.mode !== "procedures" || request.staffNotes === void 0, {
+  path: ["staffNotes"],
+  message: "Staff notes are only for drafting an email or WhatsApp reply."
 });
 var AiAnswerStatusEnum = import_zod17.z.enum(["answered", "refused", "uncited"]);
 var AiCitationSchema = import_zod17.z.object({
@@ -10313,6 +10325,7 @@ function parseViewAs(raw) {
   ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH,
+  AI_STAFF_NOTES_MAX_LENGTH,
   AI_UNANSWERED_WEEKS,
   ALIAS_USAGE_SOURCES,
   ALIAS_VIEWS,

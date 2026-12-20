@@ -295,6 +295,7 @@ async function main() {
                 {
                     question: golden.question,
                     mode: golden.mode ?? 'procedures',
+                    staffNotes: golden.staffNotes,
                     spotOverrides: golden.spotOverrides,
                 },
                 EVAL_ACTOR,

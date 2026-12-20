@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aiInputLimit, parseKbDocument } from '@goldilocks/shared-types';
+import {
+    AskRequestSchema,
+    aiInputLimit,
+    parseKbDocument,
+} from '@goldilocks/shared-types';
 import { checkCase } from './eval-harness';
 import { GOLDEN_QUESTIONS, PREDICTION_PATTERNS } from './golden-questions';
 import { figure, fixtureProduct, fixtureProductAt } from './price-fixture';
@@ -32,6 +36,21 @@ describe('golden questions against the real SOPs', () => {
             expect(c.question.length).toBeLessThanOrEqual(
                 aiInputLimit(c.mode ?? 'procedures'),
             );
+        }
+    });
+
+    it('gives staff notes only to email and WhatsApp cases, each a request the API would accept (F-56)', () => {
+        const noted = GOLDEN_QUESTIONS.filter((c) => c.staffNotes);
+        expect(noted.length).toBeGreaterThan(0);
+        for (const c of noted) {
+            expect(c.mode).toMatch(/^(email|whatsapp)$/);
+            expect(
+                AskRequestSchema.safeParse({
+                    question: c.question,
+                    mode: c.mode,
+                    staffNotes: c.staffNotes,
+                }).success,
+            ).toBe(true);
         }
     });
 

@@ -48,6 +48,8 @@ const asText = (
 describe('POST /ai/ask/stream over real HTTP', () => {
     let app: INestApplication;
     let script: () => AsyncGenerator<AskEvent>;
+    // What reached AskService, after the request schema ran.
+    const received: unknown[] = [];
 
     beforeAll(async () => {
         const moduleRef = await Test.createTestingModule({
@@ -80,7 +82,17 @@ describe('POST /ai/ask/stream over real HTTP', () => {
                 },
                 {
                     provide: AskService,
-                    useValue: { askStream: () => script(), status: jest.fn() },
+                    useValue: {
+                        askStream: (input: unknown) => {
+                            received.push(input);
+                            return script();
+                        },
+                        ask: (input: unknown) => {
+                            received.push(input);
+                            return Promise.resolve(RESPONSE);
+                        },
+                        status: jest.fn(),
+                    },
                 },
             ],
         }).compile();
@@ -175,5 +187,96 @@ describe('POST /ai/ask/stream over real HTTP', () => {
             .send({ question: 'x'.repeat(501) });
 
         expect(res.status).toBe(400);
+    });
+
+    describe('staff notes (F-56)', () => {
+        const done = async function* (): AsyncGenerator<AskEvent> {
+            await Promise.resolve();
+            yield { type: 'done', response: RESPONSE };
+        };
+        beforeEach(() => {
+            received.length = 0;
+            script = done;
+        });
+        const send = (path: '/ai/ask' | '/ai/ask/stream', body: object) =>
+            request(app.getHttpServer() as Server)
+                .post(path)
+                .set('Authorization', 'Bearer admin')
+                .send(body);
+
+        it.each(['/ai/ask', '/ai/ask/stream'] as const)(
+            '%s passes the customer message and the staff notes to the service as two separate fields',
+            async (path) => {
+                const res = await send(path, {
+                    question: 'Hi, do you have 1oz Britannias? Mary',
+                    mode: 'email',
+                    staffNotes:
+                        '  Not in stock, order from supplier, about four weeks.  ',
+                });
+
+                expect([200, 201]).toContain(res.status);
+                expect(received).toEqual([
+                    expect.objectContaining({
+                        question: 'Hi, do you have 1oz Britannias? Mary',
+                        mode: 'email',
+                        staffNotes:
+                            'Not in stock, order from supplier, about four weeks.',
+                    }),
+                ]);
+            },
+        );
+
+        it.each(['/ai/ask', '/ai/ask/stream'] as const)(
+            '%s keeps working for an old client that sends only the question',
+            async (path) => {
+                const res = await send(path, {
+                    question: 'Any sovereigns?',
+                    mode: 'whatsapp',
+                });
+
+                expect([200, 201]).toContain(res.status);
+                expect(received[0]).not.toHaveProperty(
+                    'staffNotes',
+                    expect.anything(),
+                );
+            },
+        );
+
+        it('treats blank notes as no notes', async () => {
+            await send('/ai/ask', {
+                question: 'Any sovereigns?',
+                mode: 'whatsapp',
+                staffNotes: '   ',
+            });
+
+            expect(
+                (received[0] as { staffNotes?: string }).staffNotes,
+            ).toBeUndefined();
+        });
+
+        it.each(['/ai/ask', '/ai/ask/stream'] as const)(
+            '%s refuses staff notes on a procedures question before the service runs',
+            async (path) => {
+                const res = await send(path, {
+                    question: 'When is ID needed?',
+                    mode: 'procedures',
+                    staffNotes: 'Be brief.',
+                });
+
+                expect(res.status).toBe(400);
+                expect(received).toEqual([]);
+            },
+        );
+
+        it('refuses notes over the length limit', async () => {
+            const res = await send('/ai/ask', {
+                question: 'Any sovereigns?',
+                mode: 'email',
+                staffNotes: 'x'.repeat(1001),
+            });
+
+            expect(res.status).toBe(400);
+            expect(received).toEqual([]);
+        });
     });
 });
