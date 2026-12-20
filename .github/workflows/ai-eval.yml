@@ -12,7 +12,7 @@ on:
         description: Times each case is asked (every run counts; nothing is retried until it passes)
         default: "1"
       suite:
-        description: Optional comma-separated suites (sops, pricing, safety, privacy, branches, email-draft, whatsapp-draft, draft-quality)
+        description: Optional comma-separated suites (sops, pricing, safety, privacy, branches, email-draft, whatsapp-draft, draft-quality, product-ambiguity, staff-notes)
         default: ""
       budget_usd:
         description: Spend limit for the run in USD, at most 0.50 (the ceiling; a higher value is refused). Best-effort, not a billing guarantee - it warns at 80% and stops before a call whose estimated cost would pass it.

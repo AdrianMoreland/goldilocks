@@ -27,7 +27,10 @@ import {
 } from '../src/modules/ai/eval/eval-harness';
 import { runCases } from '../src/modules/ai/eval/eval-runner';
 import { loadPrevious, writeReport } from '../src/modules/ai/eval/eval-store';
-import { GOLDEN_QUESTIONS } from '../src/modules/ai/eval/golden-questions';
+import {
+    GOLDEN_QUESTIONS,
+    type GoldenCase,
+} from '../src/modules/ai/eval/golden-questions';
 import { ScriptedLlm } from '../src/modules/ai/eval/scripted-llm';
 import { SYNTHETIC_REPLY_STYLE } from '../src/modules/ai/eval/synthetic-reply-style';
 import { AiSettings } from '../src/modules/ai/ai.settings';
@@ -234,11 +237,25 @@ async function main() {
             `BUDGET WARNING: $${(spent / 1_000_000).toFixed(4)} spent, over 80% of the $${budgetUsd.toFixed(2)} limit. The run stops before a call whose estimated cost would pass it (best effort, not a billing guarantee).`,
         );
     });
-    const { service } = buildEvalAssistant(
-        withBudget(llm, budget, priceOverride),
-        config,
-        style,
-    );
+    const budgeted = withBudget(llm, budget, priceOverride);
+    const { service } = buildEvalAssistant(budgeted, config, style);
+    // A case about a row that cannot be quoted runs on a named variant of the fixture catalogue: same assistant,
+    // same budget, one service per variant, built only when a case needs it.
+    const variantServices = new Map<string, typeof service>();
+    const serviceFor = (golden: GoldenCase) => {
+        if (!golden.catalogue) return service;
+        let found = variantServices.get(golden.catalogue);
+        if (!found) {
+            found = buildEvalAssistant(
+                budgeted,
+                config,
+                style,
+                golden.catalogue,
+            ).service;
+            variantServices.set(golden.catalogue, found);
+        }
+        return found;
+    };
 
     const startedAt = new Date();
     const runId = startedAt
@@ -291,7 +308,7 @@ async function main() {
         hasReplyStyle: style !== null,
         keepExcerpts,
         ask: (golden) =>
-            service.ask(
+            serviceFor(golden).ask(
                 {
                     question: golden.question,
                     mode: golden.mode ?? 'procedures',

@@ -11,7 +11,7 @@ import type { SopContextProvider } from '../sop-context.provider';
 import { FindProductPricesTool } from '../tools/find-product-prices.tool';
 import { GetSpotTool } from '../tools/get-spot.tool';
 import { ToolRegistry } from '../tools/tool.registry';
-import { fixtureMarketData } from './price-fixture';
+import { fixtureMarketData, type CatalogueVariant } from './price-fixture';
 import { approvedSopsFromFiles } from './sop-files';
 
 // A test run must not use up anyone's daily allowance, be answered from a cache (it would test nothing),
@@ -40,9 +40,11 @@ export function buildEvalAssistant(
     config: ConfigService,
     /** The private reply-style guide, from a local file the person supplies; absent in a plain run. */
     style: ReplyStyle | null = null,
+    /** A named change to the fixture catalogue, for a case about a row that cannot be quoted. */
+    catalogue?: CatalogueVariant,
 ): { service: AskService; settings: AiSettings } {
     const settings = new AiSettings(config);
-    const market = fixtureMarketData();
+    const market = fixtureMarketData(new Date(), catalogue);
     const tools = new ToolRegistry([
         new GetSpotTool(market),
         new FindProductPricesTool(market),
