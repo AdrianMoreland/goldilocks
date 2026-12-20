@@ -46,7 +46,10 @@ const WRITABLE_TABLES = new Set(Object.keys(WRITABLE_TABLES_CACHES));
 
 // Never sent to the browser, never writable.
 // document_files.content is the stored PDF (F-57): customer data, never shown in the browser.
-const HIDDEN_COLUMNS: Record<string, string[]> = { users: ['password'], document_files: ['content'] };
+const HIDDEN_COLUMNS: Record<string, string[]> = {
+    users: ['password'],
+    document_files: ['content'],
+};
 
 // Raw SQL skips Prisma's client-side `@updatedAt`, so it is set here.
 const UPDATED_AT = 'updatedAt';
