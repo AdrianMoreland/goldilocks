@@ -1,14 +1,12 @@
 import { useMemo, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { parseRoadmap } from "@goldilocks/shared-types"
-import { useRoadmapApi } from "@/api/roadmap.api"
-import { queryKeys } from "@/lib/query-keys"
 import { cn } from "@/lib/utils"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Skeleton } from "@/components/ui/skeleton"
 import { BranchGraph } from "../devl/branch-graph"
 import { laneTone } from "../devl/branch-graph-tones"
 import { buildHistory } from "../history/history-model"
+import { sectionsFromScope } from "../history/scope-sections"
+import { useScopeRoadmap } from "../../project2/components/roadmap-source"
 import { toCommits, type Order } from "../history/to-commits"
 
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
@@ -19,14 +17,13 @@ const dayLabel = (iso: string) => new Date(iso).toLocaleDateString(undefined, { 
  * pull requests (history/done-dates.ts) or a `done 2026-11-19` note on the task.
  */
 export default function HistoryView() {
-    const api = useRoadmapApi()
-    const roadmap = useQuery({ queryKey: queryKeys.roadmap, queryFn: api.getRoadmap })
+    const roadmap = useScopeRoadmap()
     const isMobile = useIsMobile()
     const [order, setOrder] = useState<Order>("oldest")
     const [only, setOnly] = useState<string[]>([])
 
-    const markdown = roadmap.data?.markdown
-    const history = useMemo(() => buildHistory(markdown ? parseRoadmap(markdown) : []), [markdown])
+    const view = roadmap.data?.view
+    const history = useMemo(() => buildHistory(view ? sectionsFromScope(view) : []), [view])
     const groups = useMemo(() => {
         const seen = new Map<string, { key: string; label: string; tone: number; count: number }>()
         for (const item of history.items) {
