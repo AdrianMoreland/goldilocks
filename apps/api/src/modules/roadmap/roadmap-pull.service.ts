@@ -16,6 +16,10 @@ import {
     type RoadmapPullResult,
 } from '@goldilocks/shared-types';
 import {
+    roadmapFromStateRepo,
+    STATE_ONLY_MESSAGE,
+} from './roadmap-state.reader';
+import {
     GITHUB,
     type GithubFile,
     type GithubPort,
@@ -72,7 +76,8 @@ export class RoadmapPullService implements OnApplicationBootstrap {
      */
     async autoPull(actor: string): Promise<RoadmapPullResult | null> {
         try {
-            if (!this.github.isConfigured()) return null;
+            if (roadmapFromStateRepo() || !this.github.isConfigured())
+                return null;
             return await this.run(actor, {}, false);
         } catch (e) {
             this.logger.warn(
@@ -87,6 +92,9 @@ export class RoadmapPullService implements OnApplicationBootstrap {
         options: RoadmapPullRequest,
         mayAdopt: boolean,
     ): Promise<RoadmapPullResult> {
+        if (roadmapFromStateRepo()) {
+            throw new BadRequestException(STATE_ONLY_MESSAGE);
+        }
         if (!this.github.isConfigured()) {
             throw new BadRequestException(
                 'Sync is not set up: GITHUB_SYNC_TOKEN is missing on the API.',

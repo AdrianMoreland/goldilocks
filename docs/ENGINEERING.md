@@ -301,13 +301,12 @@ Reach for this shape again anywhere a third-party integration (a metals price AP
 
 ---
 
-## 17. Roadmap - `docs/ROADMAP.md` is the planning source of truth
+## 17. Roadmap - planning lives in the private state repo
 
-The full, merged roadmap (Phase 0 harden/polish → Phase 1 internal features + branch rollout → Phase 2 separate customer site/eshop at `apps/site`) lives in [`docs/ROADMAP.md`](docs/ROADMAP.md). Use it like this:
+The roadmap is not in this repository. Its source of truth is the private state repository (`roadmaps/goldilocks/`: `features.md`, `fixes.md`, `ops.md`, `decisions.md`, generated `NOW.md`). Items have IDs `F-` (features), `B-` (fixes), `O-` (ops) and `D-` (decisions). The `/project` page reads them through the API (`ROADMAP_STATE_TOKEN`); while that variable is set the app does not pull or push `docs/ROADMAP.md`.
 
-- **When the user asks "what's next", or proposes a feature,** locate it in the roadmap first (by ID, e.g. `1.8 Hedge control`), state its phase/priority/dependencies, and flag if it skips an unmet `← depends:` or 2.0-style prerequisite.
-- **Respect the ground rules at the top of the roadmap**, especially: Business Central is the system of record (no invoicing/CRM module in Goldilocks; formal quotes/orders are written to BC via its API); money uses `decimal.js`/`Decimal`; shared pricing logic lives in `packages/shared-types`; AI/market output is labelled and never predictive.
+- **When the user asks "what's next", or proposes a feature,** ask for `NOW.md` (or the item by ID, e.g. `F-12`), state its priority, `after:` dependencies and flags, and flag if it skips an unmet dependency. Do not look for a roadmap in this repo.
+- **Respect the ground rules:** Business Central is the system of record (no invoicing/CRM module in Goldilocks; formal quotes/orders are written to BC via its API); money uses `decimal.js`/`Decimal`; shared pricing logic lives in `packages/shared-types`; AI/market output is labelled and never predictive.
 - **Scope rule (§1) still applies:** roadmap items refer to the `/dashboard` product and the API, not the unused template pages.
-- **Statuses can lag the repo.** Verify in code before saying an item is done or missing; when you finish or discover a finished item, tick it (`[x]`) in `docs/ROADMAP.md` in the same change and mention it. Do not reorder phases or re-prioritise without the user's say-so.
-- New ideas go in the matching section (or the Icebox) with priority + effort tags; keep the Notion-pasteable nested-checkbox format.
-
+- **Statuses can lag the repo.** Verify in code before saying an item is done or missing. Name the IDs a PR finishes in its `Roadmap:` line; the tick itself is made in the private roadmap from the laptop, never by editing a file here.
+- New ideas go to the intake queue, not into a file in this repo. Do not reorder or re-prioritise without the user's say-so.

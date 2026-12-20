@@ -26,6 +26,17 @@ function parseRefs(body) {
     return refs;
 }
 
+/** IDs of state-repo roadmap items (F-12, B-03, O-07) named on "Roadmap:" lines. They are ticked from the laptop, not here. */
+function parseStateIds(body) {
+    const ids = new Set();
+    for (const line of body.replace(/\r\n/g, '\n').split('\n')) {
+        const m = /^\s*roadmap:\s*(.+)$/i.exec(line);
+        if (!m) continue;
+        for (const id of m[1].match(/\b[FBO]-\d+\b/g) ?? []) ids.add(id);
+    }
+    return [...ids];
+}
+
 function sectionRange(lines, id) {
     const re = new RegExp(`^## ${id.replace('.', '\\.')}(\\s|$)`);
     const start = lines.findIndex((l) => re.test(l));
@@ -69,9 +80,14 @@ function applyTicks(markdown, refs) {
     return { markdown: lines.join(nl), ticked, skipped };
 }
 
-module.exports = { parseRefs, applyTicks };
+module.exports = { parseRefs, parseStateIds, applyTicks };
 
 if (require.main === module) {
+    if (process.argv[2] === '--ids') {
+        const ids = parseStateIds(fs.readFileSync(process.argv[3], 'utf8'));
+        console.log(ids.length ? ids.join(' ') : '');
+        process.exit(0);
+    }
     const [file, bodyFile] = process.argv.slice(2);
     if (!file || !bodyFile) { console.error('usage: tick.js ROADMAP.md pr-body.txt'); process.exit(2); }
     const refs = parseRefs(fs.readFileSync(bodyFile, 'utf8'));

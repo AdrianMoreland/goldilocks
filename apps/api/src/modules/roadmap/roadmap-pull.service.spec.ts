@@ -184,6 +184,31 @@ describe('RoadmapPullService', () => {
         });
     });
 
+    describe('while the roadmap is read from the state repository', () => {
+        const OLD = process.env.ROADMAP_STATE_TOKEN;
+        beforeEach(() => {
+            process.env.ROADMAP_STATE_TOKEN = 'read-only-token';
+        });
+        afterEach(() => {
+            if (OLD === undefined) delete process.env.ROADMAP_STATE_TOKEN;
+            else process.env.ROADMAP_STATE_TOKEN = OLD;
+        });
+
+        it('refuses the button and never reads docs/ROADMAP.md', async () => {
+            await expect(
+                service.pull('boss', { dryRun: true }),
+            ).rejects.toBeInstanceOf(BadRequestException);
+            expect(github.readFile).not.toHaveBeenCalled();
+        });
+
+        it('skips the automatic pull', async () => {
+            await expect(
+                service.autoPull('github-webhook'),
+            ).resolves.toBeNull();
+            expect(github.readFile).not.toHaveBeenCalled();
+        });
+    });
+
     describe('later runs (merge)', () => {
         const BASE = '## 1.1 A\n\n- [ ] one\n- [ ] two\n';
         const state = { baseCommit: 'old0000', baseMarkdown: BASE };
