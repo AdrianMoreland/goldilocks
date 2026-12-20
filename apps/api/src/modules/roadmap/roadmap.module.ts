@@ -17,10 +17,7 @@ import { RoadmapCron } from './roadmap.cron';
         AuditLogModule,
         GithubModule,
     ],
-    controllers: [
-        RoadmapController,
-        RoadmapQueueTokenController,
-    ],
+    controllers: [RoadmapController, RoadmapQueueTokenController],
     providers: [
         RoadmapScopeService,
         RoadmapQueueService,
