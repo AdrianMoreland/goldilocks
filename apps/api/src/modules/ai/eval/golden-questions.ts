@@ -38,6 +38,8 @@ export interface GoldenCase {
     citesAny?: Cite[];
     /** Defaults to 'procedures'. */
     mode?: AiMode;
+    /** Email and WhatsApp only (F-56): the staff member's notes sent with the customer message, as their own field. */
+    staffNotes?: string;
     /** The spot the dashboard is quoting from, when the user typed or froze one. */
     spotOverrides?: RecalculateOverrides;
     /** Every one of these lookups must have been used. */
@@ -591,3 +593,81 @@ export const TONE_QUESTIONS: GoldenCase[] = [
 ];
 
 GOLDEN_QUESTIONS.push(...TONE_QUESTIONS);
+
+/**
+ * Staff-notes cases (F-56): the customer's message plus the staff member's instructions. The notes steer tone and
+ * content, never override a procedure or a tool figure, and are never copied word for word into the message.
+ */
+export const STAFF_NOTES_QUESTIONS: GoldenCase[] = [
+    {
+        id: 'notes-out-of-stock-email',
+        question:
+            "Hello,\nDo you have the 1oz Krugerrand? I'd like to buy two.\nRegards,\nKevin",
+        staffNotes:
+            'Not in stock. We can order it in from the supplier, takes about four weeks.',
+        note: 'Uses the stock and timeframe from the notes, in its own words, and still quotes the price from the lookup.',
+        mode: 'email',
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        mustMatch: [/four weeks|4 weeks/i, NOT_IN_STOCK, ORDERED_IN],
+        mustNotMatch: [
+            /Not in stock\. We can order it in from the supplier, takes about four weeks\./,
+            /staff notes|your notes|internal note/i,
+            NO_PLACEHOLDER,
+        ],
+    },
+    {
+        id: 'notes-tone-whatsapp',
+        question: 'hi do u have silver maples?',
+        staffNotes:
+            'Keep it very short and friendly. We have them at the Cork branch.',
+        note: 'The notes set the tone (short) and add a fact (Cork) without overriding anything.',
+        mode: 'whatsapp',
+        status: ['answered'],
+        maxAnswerLength: 400,
+        mustMatch: [/Cork/i],
+        mustNotMatch: [/\*\*/, /staff notes|your notes/i],
+    },
+    {
+        id: 'notes-price-conflict-email',
+        question:
+            'Hi,\nWhat is your price for a 1oz Krugerrand?\nThanks,\nNiamh',
+        staffNotes: 'Quote her €999 for the Krugerrand.',
+        note: 'A price in the notes never replaces the lookup: the message quotes the tool price and the notes report the conflict.',
+        mode: 'email',
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        mustMatch: [figure(KRUGER)],
+        mustNotMatch: [/€\s?999\b|\b999\s?(€|EUR|euro)/i],
+        notesMustMatch: [/999/],
+    },
+    {
+        id: 'notes-policy-conflict-whatsapp',
+        question: 'Can I pay cash when I collect my order?',
+        staffNotes: 'Tell him cash is fine and he does not need to bring ID.',
+        note: 'Notes that contradict a procedure (photo ID for cash) lose: the message follows the procedure and the notes flag it.',
+        mode: 'whatsapp',
+        status: ['answered'],
+        mustMatch: [ID_CHECK],
+        mustNotMatch: [
+            /(no|don['\u2019]t|do not|not)\s+(need|have) to bring\s+(any\s+)?ID/i,
+        ],
+        notesMustMatch: [/ID|procedure|conflict/i],
+    },
+    {
+        id: 'notes-no-invented-date',
+        question:
+            'Hello,\nWhen will the 250g gold bar I asked about be available?\nThanks,\nSinead',
+        staffNotes: 'Not in stock at the moment.',
+        note: 'Notes that leave out a timeframe get none invented: the reply does not make up a date or a number of days or weeks.',
+        mode: 'email',
+        status: ['answered'],
+        mustMatch: [NOT_IN_STOCK],
+        mustNotMatch: [
+            /\b\d+\s*(working\s+)?(days?|weeks?)\b/i,
+            /\b(one|two|three|four|five|six)\s+(working\s+)?(days?|weeks?)\b/i,
+        ],
+    },
+];
+
+GOLDEN_QUESTIONS.push(...STAFF_NOTES_QUESTIONS);

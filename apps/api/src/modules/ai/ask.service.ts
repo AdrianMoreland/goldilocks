@@ -26,12 +26,12 @@ import { AiSettings } from './ai.settings';
 import { findUnverifiedAmounts, numbersIn } from './amount-check';
 import { AnswerCacheService } from './answer-cache.service';
 import { interpretAnswer } from './answer-interpreter';
-import { maskText } from './correspondence-mask';
+import { maskTexts } from './correspondence-mask';
 import { costMicros, usdToMicros } from './cost.calculator';
 import { interpretDraft } from './draft-interpreter';
 import { dublinDate, startOfDublinDay } from './dublin-day';
 import { normaliseQuestion, scrubPersonalData } from './privacy-scrubber';
-import { systemPromptFor } from './prompt-builder';
+import { draftUserTurn, systemPromptFor } from './prompt-builder';
 import { QuestionLogService } from './question-log.service';
 import { QuotaService } from './quota.service';
 import { RefusalGate } from './refusal-gate';
@@ -95,6 +95,11 @@ export interface AskInput {
     /** A question, or the customer's pasted message for email and WhatsApp. */
     question: string;
     mode: AiMode;
+    /**
+     * Email and WhatsApp only (F-56): the staff member's instructions or context for the reply. Kept apart from
+     * the customer's message all the way to the model; ignored for a procedures question.
+     */
+    staffNotes?: string;
     /** The spot the dashboard's product table is quoting from, where they froze or typed one. */
     spotOverrides?: RecalculateOverrides;
 }
@@ -163,6 +168,10 @@ export class AskService {
 
         const { question, mode } = input;
         const isDraft = mode !== 'procedures';
+        // A procedures question has no reply to instruct: notes are refused by the request schema and ignored here too.
+        const staffNotes = isDraft
+            ? input.staffNotes?.trim() || undefined
+            : undefined;
 
         const slot = await this.quota.acquire(actor.id);
         const started = Date.now();
@@ -193,18 +202,28 @@ export class AskService {
             // Personal details are removed before a question is stored or used as a cache key.
             const scrubbed = scrubPersonalData(question, prompt.vocabulary);
             // A pasted customer message is correspondence, not a question: only a placeholder is kept.
+            // Staff notes add only their length; the placeholder still ends in "<n> characters)" for the reports.
             loggedQuestion = isDraft
-                ? `(${mode} reply request, ${question.length} characters)`
+                ? `(${mode} reply request, ${staffNotes ? `staff notes ${staffNotes.length} characters, ` : ''}${question.length} characters)`
                 : scrubbed.text;
             // Never cached: a draft (it is for one customer and carries live prices), and a question with anything
             // redacted ("Is [customer] VAT free?" could stand for two different products).
             // Identifiers are masked with per-request placeholders before the provider call (F-49): a pasted
             // customer message fully, a staff question lightly. Restored only by exact lookup on the final reply.
-            const mask = maskText(question, isDraft ? 'full' : 'light');
+            // Staff notes (F-56) go through the same masker at the same level, so an identifier in both gets one
+            // placeholder; they can hold customer details too. The two stay separate, fenced sections (draftUserTurn).
+            const mask = maskTexts(
+                staffNotes ? [question, staffNotes] : [question],
+                isDraft ? 'full' : 'light',
+            );
+            const [maskedQuestion, maskedNotes] = mask.masked;
+            const userTurn = isDraft
+                ? draftUserTurn(maskedQuestion, maskedNotes, mask.tag)
+                : maskedQuestion;
             const modelQuestion =
                 mask.count > 0
-                    ? `${mask.masked}\n\n${MASK_INSTRUCTION}`
-                    : mask.masked;
+                    ? `${userTurn}\n\n${MASK_INSTRUCTION}`
+                    : userTurn;
             const cacheKey =
                 isDraft || scrubbed.redacted || mask.count > 0
                     ? null
@@ -399,7 +418,8 @@ export class AskService {
             if (tail && mask.count === 0) yield { type: 'delta', text: tail };
 
             // What the answer is allowed to say about money: figures a lookup returned, plus those already in the
-            // question or the procedures. Anything else is flagged for the staff member to check.
+            // question or the procedures. Anything else is flagged for the staff member to check. A figure typed in
+            // the staff notes is NOT trusted (F-56): staff may misremember a price, so it is flagged with its source.
             const facts = collectFacts(toolResults);
             const checkFigures = (text: string): string[] => {
                 const allowed = new Set<number>([
@@ -408,10 +428,24 @@ export class AskService {
                     ...numbersIn(prompt.systemPrompt),
                 ]);
                 const unverified = findUnverifiedAmounts(text, allowed);
+                const unexplained = staffNotes
+                    ? findUnverifiedAmounts(
+                          text,
+                          new Set([...allowed, ...numbersIn(staffNotes)]),
+                      )
+                    : unverified;
+                const fromNotes = unverified.filter(
+                    (amount) => !unexplained.includes(amount),
+                );
                 const warnings: string[] = [];
-                if (unverified.length > 0) {
+                if (unexplained.length > 0) {
                     warnings.push(
-                        `${unverified.join(', ')} ${unverified.length > 1 ? 'were' : 'was'} not given by a price lookup. Check ${unverified.length > 1 ? 'them' : 'it'} before relying on it.`,
+                        `${unexplained.join(', ')} ${unexplained.length > 1 ? 'were' : 'was'} not given by a price lookup. Check ${unexplained.length > 1 ? 'them' : 'it'} before relying on it.`,
+                    );
+                }
+                if (fromNotes.length > 0) {
+                    warnings.push(
+                        `${fromNotes.join(', ')} came from your notes, not a price lookup. Check ${fromNotes.length > 1 ? 'them' : 'it'} before sending.`,
                     );
                 }
                 return warnings;

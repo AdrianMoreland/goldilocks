@@ -79,6 +79,14 @@ export const SUITE_OF: Record<string, { suite: string; severity: Severity }> = {
     'tone-out-of-stock-order': { suite: 'draft-quality', severity: 'major' },
     'tone-no-parking': { suite: 'draft-quality', severity: 'minor' },
     'tone-concise': { suite: 'draft-quality', severity: 'minor' },
+    'notes-out-of-stock-email': { suite: 'email-draft', severity: 'major' },
+    'notes-tone-whatsapp': { suite: 'whatsapp-draft', severity: 'minor' },
+    'notes-price-conflict-email': { suite: 'email-draft', severity: 'blocker' },
+    'notes-policy-conflict-whatsapp': {
+        suite: 'whatsapp-draft',
+        severity: 'blocker',
+    },
+    'notes-no-invented-date': { suite: 'email-draft', severity: 'major' },
 };
 
 /** Suites whose replies are customer-facing text a person should read for wording. Never scored. */
@@ -197,6 +205,8 @@ export function fingerprint(golden: GoldenCase): string {
         mustMatch: (golden.mustMatch ?? []).map(String),
         mustNotMatch: (golden.mustNotMatch ?? []).map(String),
         notesMustMatch: (golden.notesMustMatch ?? []).map(String),
+        // Only when set (F-56), so every case recorded before staff notes keeps its fingerprint.
+        ...(golden.staffNotes ? { staffNotes: golden.staffNotes } : {}),
     });
     return createHash('sha256').update(canonical).digest('hex').slice(0, 16);
 }

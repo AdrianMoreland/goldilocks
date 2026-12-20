@@ -15,6 +15,8 @@ import { UnansweredReport } from "./unanswered-report"
 import { ReplyStyleEditor } from "@/app/admin/components/assistant/reply-style-editor"
 import { cn } from "@/lib/utils"
 import { ExchangeView, MODE_ORDER, MODES } from "@/app/knowledge/components/assistant-panel"
+import { AskInputs } from "@/app/knowledge/components/ask-inputs"
+import { submissionFor } from "@/app/knowledge/components/ask-submission"
 import { ChartCard, Empty, KpiRow, TabSkeleton } from "@/app/analytics/components/kit"
 import { Columns, Donut, RankedBars, WeekHourHeatmap } from "@/app/analytics/components/charts"
 import { RangeSelect, type Range } from "@/app/analytics/components/range"
@@ -90,6 +92,8 @@ function Chat({ modes }: { modes: AiMode[] }) {
     const { library } = useKnowledgeLibrary()
     const [mode, setMode] = useState<AiMode>("procedures")
     const [draft, setDraft] = useState("")
+    // The staff member's notes for a draft (F-56). Kept while switching modes, never sent with a procedures question.
+    const [notes, setNotes] = useState("")
     const endRef = useRef<HTMLDivElement>(null)
     const info = MODES[mode]
     const limit = aiInputLimit(mode)
@@ -105,9 +109,10 @@ function Chat({ modes }: { modes: AiMode[] }) {
 
     const submit = async () => {
         if (!canSend) return
-        const text = draft
+        const submission = submissionFor({ mode, question: draft, notes })
         setDraft("")
-        await assistant.send(text, mode)
+        if (submission.mode !== "procedures") setNotes("")
+        await assistant.send(submission)
     }
 
     return (
@@ -181,22 +186,15 @@ function Chat({ modes }: { modes: AiMode[] }) {
                     }}
                 >
                     <div className="flex items-end gap-2">
-                        <textarea
-                            value={draft}
-                            onChange={(event) => setDraft(event.target.value)}
-                            onKeyDown={(event) => {
-                                if (event.key !== "Enter") return
-                                const send = info.isDraft ? event.ctrlKey || event.metaKey : !event.shiftKey
-                                if (send) {
-                                    event.preventDefault()
-                                    void submit()
-                                }
-                            }}
-                            rows={info.isDraft ? 5 : 1}
-                            maxLength={limit}
+                        <AskInputs
+                            mode={mode}
+                            question={draft}
+                            notes={notes}
+                            onQuestion={setDraft}
+                            onNotes={setNotes}
+                            onSubmit={() => void submit()}
                             placeholder={mode === "procedures" ? "Ask about a procedure: VAT, ID checks, weekend pricing…" : info.placeholder}
-                            aria-label={info.isDraft ? "The customer’s message" : "Your question"}
-                            className="dark:bg-input/30 border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex-1 resize-none rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none focus-visible:ring-[3px] md:text-sm"
+                            variant="page"
                         />
                         <Button type="submit" disabled={!canSend} className="cursor-pointer" title={info.isDraft ? "Draft a reply (Ctrl+Enter)" : "Send (Enter)"}>
                             <ArrowUp aria-hidden /> Send

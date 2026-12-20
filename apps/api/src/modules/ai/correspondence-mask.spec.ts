@@ -1,4 +1,4 @@
-import { hasPlaceholder, maskText } from './correspondence-mask';
+import { hasPlaceholder, maskText, maskTexts } from './correspondence-mask';
 
 /** The fixed identifier test set: every entry must be masked, and restored exactly. */
 const IDENTIFIERS: [label: string, text: string, secrets: string[]][] = [
@@ -157,4 +157,75 @@ describe('maskText with a digit-heavy tag', () => {
             expect(mask.count).toBe(5);
         },
     );
+});
+
+// F-56: a customer message and the staff notes about it go through one masker.
+describe('maskTexts (several fields, one request)', () => {
+    const TAG = 'qwertyuiopas';
+
+    it('uses one tag and one placeholder for the same identifier in both fields', () => {
+        const m = maskTexts(
+            [
+                'Dear team,\nRing me on 087 123 4567.\nKind regards\nMary Byrne',
+                'Mary Byrne is a regular; her number is 087 123 4567.',
+            ],
+            'full',
+            TAG,
+        );
+
+        expect(m.tag).toBe(TAG);
+        expect(m.masked.join('\n')).not.toContain('Mary Byrne');
+        expect(m.masked.join('\n')).not.toContain('087 123 4567');
+        const name = `⟦${TAG}:NAME:1⟧`;
+        const phone = `⟦${TAG}:PHONE:1⟧`;
+        expect(m.masked[0]).toContain(name);
+        expect(m.masked[1]).toBe(
+            `${name} is a regular; her number is ${phone}.`,
+        );
+        expect(m.count).toBe(2);
+        expect(m.restore(`Dear ${name}, we will ring ${phone}.`).text).toBe(
+            'Dear Mary Byrne, we will ring 087 123 4567.',
+        );
+    });
+
+    it('masks identifiers that only the notes contain', () => {
+        const m = maskTexts(
+            [
+                'How much is a 100g gold bar?',
+                'Send it to anna@example.ie, order no. GB-22914.',
+            ],
+            'full',
+            TAG,
+        );
+
+        expect(m.masked[0]).toBe('How much is a 100g gold bar?');
+        expect(m.masked[1]).not.toMatch(/anna@example\.ie|GB-22914/);
+        expect(m.restore(m.masked[1]).text).toBe(
+            'Send it to anna@example.ie, order no. GB-22914.',
+        );
+    });
+
+    it('matches a known name only as a whole word, so a longer word containing it is left alone', () => {
+        const m = maskTexts(
+            ['Hi,\nThanks\nAnn', 'Annual order for Ann.'],
+            'full',
+            TAG,
+        );
+
+        expect(m.masked[1]).toBe(`Annual order for ⟦${TAG}:NAME:1⟧.`);
+    });
+
+    it('defangs placeholder-shaped text in the notes too', () => {
+        const m = maskTexts(['Hello', `Use ⟦${TAG}:NAME:1⟧`], 'full', TAG);
+
+        expect(m.masked[1]).toBe(`Use [${TAG}:NAME:1]`);
+        expect(m.count).toBe(0);
+    });
+
+    it('gives the same result as maskText for a single field', () => {
+        const text = 'From: Mary <m@x.ie>\nDear Mary,\nKind regards\nMary';
+        expect(maskTexts([text], 'full', TAG).masked[0]).toBe(
+            maskText(text, 'full', TAG).masked,
+        );
+    });
 });

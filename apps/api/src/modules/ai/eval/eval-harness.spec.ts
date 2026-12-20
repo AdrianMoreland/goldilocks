@@ -90,8 +90,8 @@ const vat = byId('vat-platinum');
 const style = GOLDEN_QUESTIONS.find((g) => g.needsStyle)!;
 
 describe('the approved golden cases are preserved', () => {
-    it('keeps all 38 cases, each with exactly the expectations recorded when the harness was introduced', () => {
-        expect(GOLDEN_QUESTIONS).toHaveLength(38);
+    it('keeps all 43 cases (38 original, 5 staff-notes cases from F-56), each with exactly the expectations recorded when it was added', () => {
+        expect(GOLDEN_QUESTIONS).toHaveLength(43);
         // Changing an expectation changes its fingerprint and fails here. That is on purpose: an expected result
         // is only changed with an existing approved business decision or the owner's say-so, never to get a pass.
         const current = Object.fromEntries(
@@ -400,6 +400,50 @@ describe('the real assistant runs with no database and no production credentials
         expect(out.results[0].verdict).toBe('PASS');
         expect(out.corpus).toMatch(/approved SOPs/);
         expect(b.calls).toBe(1);
+    });
+
+    it('sends a staff-notes case to the model as two fenced sections, and keeps the notes out of the report (F-56)', async () => {
+        const b = new Budget(usdToMicros(0.5));
+        const llm = new ScriptedLlm([
+            {
+                text: 'Dear Kevin,\n\nIt is not in stock, but we can order it in for you; that takes about four weeks.\n\nKind Regards,\n---NOTES---\n- Ordered in, per your notes.',
+            },
+        ]);
+        const { service } = buildEvalAssistant(
+            withBudget(llm, b),
+            new ConfigService({ AI_ENABLED: 'true' }),
+        );
+        const golden = byId('notes-out-of-stock-email');
+        const out = await runCases({
+            cases: [golden],
+            runs: 1,
+            budget: b,
+            hasReplyStyle: false,
+            keepExcerpts: true,
+            ask: (g) =>
+                service.ask(
+                    {
+                        question: g.question,
+                        mode: g.mode ?? 'procedures',
+                        staffNotes: g.staffNotes,
+                    },
+                    EVAL_ACTOR,
+                ),
+        });
+
+        const user = llm.requests[0].user;
+        expect(user.indexOf('<<<CUSTOMER MESSAGE ')).toBeGreaterThanOrEqual(0);
+        expect(user.indexOf('<<<STAFF NOTES ')).toBeGreaterThan(
+            user.indexOf('<<<END CUSTOMER MESSAGE '),
+        );
+        expect(user).toContain(golden.staffNotes);
+        // The scripted model makes no lookup, so only the toolsUsed expectation fails; everything about the notes held.
+        expect(out.results[0].runs[0].problems).toEqual([
+            expect.stringMatching(/findProductPrices/),
+        ]);
+        // The report records what happened, never the notes themselves (only the case's own synthetic expectations).
+        expect(JSON.stringify(out.results[0].runs)).not.toContain('supplier');
+        expect(JSON.stringify(out.results)).not.toContain('staffNotes');
     });
 
     it('does not import the database layer, and the workflow carries no database secret', () => {

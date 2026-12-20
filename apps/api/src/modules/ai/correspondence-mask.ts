@@ -80,6 +80,28 @@ export function maskText(
     level: MaskLevel,
     tag: string = randomTag(),
 ): Masker {
+    const { masked, ...masker } = maskTexts([input], level, tag);
+    return { ...masker, masked: masked[0] };
+}
+
+/** One masker over several fields of the same request: one tag, one map, so restore() knows every placeholder. */
+export interface MultiMasker extends Omit<Masker, 'masked'> {
+    /** Each field's text to send to the model, in the order given. */
+    readonly masked: string[];
+    /** The request's random tag, also usable to fence the fields apart where nobody can forge the fence. */
+    readonly tag: string;
+}
+
+/**
+ * Masks several fields of one request with the same placeholders (F-56): a customer message and the staff
+ * member's notes about it. A name or header value found in an earlier field is also masked where it appears
+ * word for word in a later field, so "John Smith" in the notes gets the placeholder his greeting got.
+ */
+export function maskTexts(
+    inputs: string[],
+    level: MaskLevel,
+    tag: string = randomTag(),
+): MultiMasker {
     const originals = new Map<string, string>();
     const counters = new Map<Kind, number>();
     // The same identifier always gets the same placeholder, so the model can still see it is one person.
@@ -96,50 +118,76 @@ export function maskText(
         return placeholder;
     };
 
-    // Text that is already placeholder-shaped in the input is defanged first, so it can never restore.
-    let text = input.replace(/[⟦⟧]/g, (c) =>
-        c === PLACEHOLDER_OPEN ? '[' : ']',
-    );
+    const maskOne = (input: string): string => {
+        // Text that is already placeholder-shaped in the input is defanged first, so it can never restore.
+        let text = input.replace(/[⟦⟧]/g, (c) =>
+            c === PLACEHOLDER_OPEN ? '[' : ']',
+        );
 
-    const pass = (pattern: RegExp, replacer: (...args: string[]) => string) => {
-        text = inGaps(text, (gap) => gap.replace(pattern, replacer));
+        const pass = (
+            pattern: RegExp,
+            replacer: (...args: string[]) => string,
+        ) => {
+            text = inGaps(text, (gap) => gap.replace(pattern, replacer));
+        };
+        if (level === 'full') {
+            // Headers first: they hold an address and a display name together.
+            pass(
+                HEADER,
+                (_m, label: string, value: string) =>
+                    `${label}${placeholderFor('HEADER', value.trim())}`,
+            );
+        }
+        pass(EMAIL, (m) => placeholderFor('EMAIL', m));
+        pass(IBAN, (m) => placeholderFor('IBAN', m));
+        pass(PHONE, (m) => placeholderFor('PHONE', m));
+        pass(ORDER_REF, (m, label: string, sep: string, ref: string) => {
+            if (UNIT_TOKEN.test(ref)) return m;
+            const looksLikeRef =
+                /\d/.test(ref) && (sep !== '' || /[A-Za-z-]/.test(ref));
+            return looksLikeRef
+                ? `${label}${sep}${placeholderFor('ORDER', ref)}`
+                : m;
+        });
+        pass(
+            HASH_REF,
+            (_m, lead: string, ref: string) =>
+                `${lead}${placeholderFor('ORDER', ref)}`,
+        );
+        if (level === 'full') {
+            pass(
+                GREETING,
+                (_m, lead: string, name: string) =>
+                    `${lead}${placeholderFor('NAME', name)}`,
+            );
+            pass(
+                SIGN_OFF,
+                (_m, lead: string, name: string) =>
+                    `${lead}${placeholderFor('NAME', name)}`,
+            );
+        }
+        return text;
     };
-    if (level === 'full') {
-        // Headers first: they hold an address and a display name together.
-        pass(
-            HEADER,
-            (_m, label: string, value: string) =>
-                `${label}${placeholderFor('HEADER', value.trim())}`,
-        );
-    }
-    pass(EMAIL, (m) => placeholderFor('EMAIL', m));
-    pass(IBAN, (m) => placeholderFor('IBAN', m));
-    pass(PHONE, (m) => placeholderFor('PHONE', m));
-    pass(ORDER_REF, (m, label: string, sep: string, ref: string) => {
-        if (UNIT_TOKEN.test(ref)) return m;
-        const looksLikeRef =
-            /\d/.test(ref) && (sep !== '' || /[A-Za-z-]/.test(ref));
-        return looksLikeRef
-            ? `${label}${sep}${placeholderFor('ORDER', ref)}`
-            : m;
-    });
-    pass(
-        HASH_REF,
-        (_m, lead: string, ref: string) =>
-            `${lead}${placeholderFor('ORDER', ref)}`,
+
+    /** A later field: names and header values already masked are masked again wherever they appear as whole words. */
+    const maskKnown = (text: string): string => {
+        let out = text;
+        for (const [key, placeholder] of issued) {
+            const [kind, original] = key.split('\u0000');
+            if ((kind !== 'NAME' && kind !== 'HEADER') || original.length < 3)
+                continue;
+            const word = new RegExp(
+                `(?<![\\p{L}\\p{N}])${escapeRegExp(original)}(?![\\p{L}\\p{N}])`,
+                'gu',
+            );
+            out = inGaps(out, (gap) => gap.replace(word, placeholder));
+        }
+        return out;
+    };
+
+    const masked = inputs.map((input, i) =>
+        i === 0 ? maskOne(input) : maskKnown(maskOne(input)),
     );
-    if (level === 'full') {
-        pass(
-            GREETING,
-            (_m, lead: string, name: string) =>
-                `${lead}${placeholderFor('NAME', name)}`,
-        );
-        pass(
-            SIGN_OFF,
-            (_m, lead: string, name: string) =>
-                `${lead}${placeholderFor('NAME', name)}`,
-        );
-    }
 
     const restore = (reply: string): RestoreResult => {
         const unknown: string[] = [];
@@ -157,7 +205,8 @@ export function maskText(
     };
 
     return {
-        masked: text,
+        masked,
+        tag,
         count: originals.size,
         restore,
         warningFor: (result) =>
@@ -165,6 +214,10 @@ export function maskText(
                 ? null
                 : `The reply contains ${result.unknown.length} placeholder${result.unknown.length > 1 ? 's' : ''} that could not be restored to a customer detail. Check the reply and fill in the missing detail yourself.`,
     };
+}
+
+function escapeRegExp(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** True if text still carries anything placeholder-shaped. */

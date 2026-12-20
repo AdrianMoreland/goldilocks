@@ -33,6 +33,8 @@ import { cn } from '@/lib/utils';
 import { useAiApi } from '@/api/ai.api';
 import type { KnowledgeLibrary } from '../utils/library';
 import { MarkdownView } from './markdown-view';
+import { AskInputs, STAFF_NOTES_LABEL } from './ask-inputs';
+import { submissionFor } from './ask-submission';
 
 interface ModeInfo {
     label: string;
@@ -128,6 +130,8 @@ function AssistantDockPanel({ modes }: { modes: AiMode[] }) {
     const assistant = useAiAssistant(open);
     const [mode, setMode] = useState<AiMode | null>(null);
     const [draft, setDraft] = useState('');
+    // The staff member's notes for a draft (F-56). Kept while switching modes, never sent with a procedures question.
+    const [notes, setNotes] = useState('');
     const endRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -158,9 +162,10 @@ function AssistantDockPanel({ modes }: { modes: AiMode[] }) {
 
     const submit = async () => {
         if (!mode || !canSend) return;
-        const text = draft;
+        const submission = submissionFor({ mode, question: draft, notes, about: context?.title });
         setDraft('');
-        await assistant.send(text, mode, context?.title);
+        if (submission.mode !== 'procedures') setNotes('');
+        await assistant.send(submission);
     };
 
     return (
@@ -279,28 +284,16 @@ function AssistantDockPanel({ modes }: { modes: AiMode[] }) {
                         }}
                     >
                         <div className="flex items-end gap-2">
-                            <textarea
-                                ref={inputRef}
-                                value={draft}
-                                onChange={(event) => setDraft(event.target.value)}
-                                onKeyDown={(event) => {
-                                    // A question: Enter sends, Shift+Enter adds a line. A pasted message is
-                                    // several lines, so Enter adds a line and Ctrl/Cmd+Enter sends.
-                                    if (event.key !== 'Enter') return;
-                                    const send = info.isDraft ? event.ctrlKey || event.metaKey : !event.shiftKey;
-                                    if (send) {
-                                        event.preventDefault();
-                                        void submit();
-                                    }
-                                }}
-                                rows={info.isDraft ? 7 : 2}
-                                maxLength={limit}
+                            <AskInputs
+                                mode={mode}
+                                question={draft}
+                                notes={notes}
+                                onQuestion={setDraft}
+                                onNotes={setNotes}
+                                onSubmit={() => void submit()}
                                 placeholder={info.placeholder}
-                                aria-label={info.isDraft ? 'The customer’s message' : 'Your question'}
-                                className={cn(
-                                    'dark:bg-input/30 border-input selection:bg-primary selection:text-primary-foreground flex-1 resize-none rounded-md border bg-transparent px-3 py-2 text-base shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm',
-                                    info.isDraft ? 'min-h-40' : 'min-h-16',
-                                )}
+                                variant="dock"
+                                inputRef={inputRef}
                             />
                             <Button type="submit" size="icon" disabled={!canSend} title={info.isDraft ? 'Draft a reply (Ctrl+Enter)' : 'Send (Enter)'} aria-label="Send">
                                 <ArrowUp aria-hidden />
@@ -339,6 +332,12 @@ export function ExchangeView({ exchange, library, onNavigate }: { exchange: Exch
             <div className="rounded-lg bg-muted px-3 py-2 text-sm">
                 {info.isDraft && <p className="mb-1 text-xs font-medium text-muted-foreground">{info.label} from the customer</p>}
                 <p className={cn('whitespace-pre-wrap', info.isDraft && 'line-clamp-4')}>{exchange.question}</p>
+                {exchange.staffNotes && (
+                    <div className="mt-2 border-t border-dashed pt-2">
+                        <p className="mb-1 text-xs font-medium text-muted-foreground">{STAFF_NOTES_LABEL}</p>
+                        <p className="line-clamp-3 whitespace-pre-wrap">{exchange.staffNotes}</p>
+                    </div>
+                )}
             </div>
 
             {error && (
