@@ -47,15 +47,19 @@ export interface ProductMatch {
     ambiguous: boolean;
     /**
      * The request named no metal and the matches span more than one (a design
-     * struck in gold and silver). Ask which metal; never pick one.
+     * struck in gold and silver). Ask which metal; never pick one. Worked out
+     * on every product that fits, not only the ones returned.
      */
     needsMetal: boolean;
+    /** The metals of every product that fits, before the list is cut to its maximum length. */
+    metals: MetalType[];
 }
 
 const NO_MATCH: ProductMatch = {
     products: [],
     ambiguous: false,
     needsMetal: false,
+    metals: [],
 };
 
 /** Short or plural ways staff say a design; only used when a row's name has the target word. */
@@ -208,8 +212,14 @@ export function matchProducts(
             a.product.weight - b.product.weight ||
             a.product.name.localeCompare(b.product.name),
     );
+    // Which metals fit is a question about every match, so ask it before the list is cut.
+    const metals = [...new Set(scored.map((s) => s.product.metalType))];
     const matches = scored.slice(0, MAX_MATCHES).map((s) => s.product);
-    const needsMetal =
-        !wantedMetal && new Set(matches.map((p) => p.metalType)).size > 1;
-    return { products: matches, ambiguous: matches.length > 1, needsMetal };
+    const needsMetal = !wantedMetal && metals.length > 1;
+    return {
+        products: matches,
+        ambiguous: matches.length > 1,
+        needsMetal,
+        metals,
+    };
 }

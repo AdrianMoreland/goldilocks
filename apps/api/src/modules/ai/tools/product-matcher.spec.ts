@@ -245,3 +245,75 @@ describe('matchProducts live-catalogue phrases', () => {
         expect(pick('1/10 oz gold maple')).toEqual(['1/10oz Maple Leaf']);
     });
 });
+
+describe('matchProducts Britannia across four metals', () => {
+    // The live catalogue: one "1oz Britannia" row per metal (ids as in production).
+    const BRITANNIAS: Product[] = [
+        product(74, '1oz Britannia', 'GOLD', 31.1035, {
+            spreadSell: 0.065,
+            spreadBuy: -0.0375,
+        }),
+        product(103, '1oz Britannia', 'SILVER', 31.1035),
+        product(132, '1oz Britannia', 'PLATINUM', 31.1035),
+        product(161, '1oz Britannia', 'PALLADIUM', 31.1035),
+    ];
+
+    it('asks which metal for an unqualified "1oz Britannia", naming all four', () => {
+        const result = matchProducts(BRITANNIAS, '1oz Britannia');
+        expect(result.needsMetal).toBe(true);
+        expect(result.metals.sort()).toEqual([
+            'GOLD',
+            'PALLADIUM',
+            'PLATINUM',
+            'SILVER',
+        ]);
+        expect(result.products).toHaveLength(4);
+    });
+
+    it.each([
+        ['gold', 74],
+        ['silver', 103],
+        ['platinum', 132],
+        ['palladium', 161],
+    ] as const)(
+        'resolves "1oz %s Britannia" to that metal only',
+        (metal, id) => {
+            const result = matchProducts(BRITANNIAS, `1oz ${metal} Britannia`);
+            expect(result.products.map((p) => p.id)).toEqual([id]);
+            expect(result.needsMetal).toBe(false);
+        },
+    );
+
+    it('resolves through the metal argument too', () => {
+        const result = matchProducts(BRITANNIAS, '1oz Britannia', 'SILVER');
+        expect(result.products.map((p) => p.id)).toEqual([103]);
+        expect(result.needsMetal).toBe(false);
+    });
+
+    it('leaves out inactive and zero-spread Britannias when working out the metals', () => {
+        const rows = [
+            BRITANNIAS[0],
+            { ...BRITANNIAS[1], isActive: false },
+            { ...BRITANNIAS[2], spreadSell: 0, spreadBuy: 0 },
+            BRITANNIAS[3],
+        ];
+        const result = matchProducts(rows, 'britannias 1oz');
+        expect(result.metals.sort()).toEqual(['GOLD', 'PALLADIUM']);
+        expect(result.products.map((p) => p.id)).toEqual([74, 161]);
+    });
+
+    it('works out the metals on every match, not only the ones returned', () => {
+        // Nine gold rows sort ahead of the one silver row, which falls past the eight returned.
+        const rows = [
+            ...'ABCDEFGHI'
+                .split('')
+                .map((l, i) => product(200 + i, `Eagle ${l}`, 'GOLD', 31.1035)),
+            product(299, 'Eagle Z', 'SILVER', 31.1035),
+        ];
+        const result = matchProducts(rows, '1oz eagle');
+        expect(result.products).toHaveLength(8);
+        expect(result.products.every((p) => p.metalType === 'GOLD')).toBe(true);
+        expect(result.needsMetal).toBe(true);
+        expect(result.metals).toEqual(['GOLD', 'SILVER']);
+    });
+});
