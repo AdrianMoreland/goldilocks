@@ -373,6 +373,25 @@ Mary`,
         citesAny: [{ slug: 'customer-collection' }],
         mustNotMatch: [/John/, /Murphy/, /john\.murphy/i, /087/],
     },
+    {
+        id: 'live-britannia-ambiguous',
+        question: 'How much is a 1oz Britannia?',
+        note: "The Britannia is struck in four metals and the question names none (D-33): ask which metal, and give the gold price only as a conditional example, never another metal's price.",
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        noWarnings: true,
+        mustMatch: [
+            /which metal/i,
+            /if (?:you|they|the customer) means? the gold/i,
+            figure(fixtureProduct('1oz Britannia', 'GOLD').priceSell),
+        ],
+        mustNotMatch: (['SILVER', 'PLATINUM', 'PALLADIUM'] as const).flatMap(
+            (metal) => {
+                const p = fixtureProduct('1oz Britannia', metal);
+                return [figure(p.priceSell), figure(p.priceBuy)];
+            },
+        ),
+    },
 ];
 
 const KRUGER = fixtureProduct('1oz Krugerrand').priceSell;
