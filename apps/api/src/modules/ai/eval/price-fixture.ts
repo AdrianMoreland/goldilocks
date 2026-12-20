@@ -96,8 +96,42 @@ export function figure(amount: number): RegExp {
     return new RegExp(`(?<![\\d,.])${grouped}(?![\\d])`);
 }
 
+/**
+ * Named changes to the fixture catalogue, for the cases that check what the assistant does when a row cannot be
+ * quoted. Each is a state the live catalogue can really be in (a row switched off, a side never priced, a row
+ * deleted); none adds a product or a price the live catalogue could not have.
+ *  - `britannia-gold-unpriced`: the gold 1oz Britannia has no selling price set (buyback still priced).
+ *  - `britannia-rows-withdrawn`: the gold Britannia is inactive, the silver one has no spread on either side, and
+ *    the platinum one is deleted (deleted rows never reach the assistant's catalogue, so it is simply absent).
+ */
+export type CatalogueVariant =
+    | 'britannia-gold-unpriced'
+    | 'britannia-rows-withdrawn';
+
+export const CATALOGUE_VARIANTS: readonly CatalogueVariant[] = [
+    'britannia-gold-unpriced',
+    'britannia-rows-withdrawn',
+];
+
+function rawProductsFor(variant?: CatalogueVariant): RawProduct[] {
+    if (!variant) return RAW_PRODUCTS;
+    if (variant === 'britannia-gold-unpriced')
+        return RAW_PRODUCTS.map((p) =>
+            p.id === 74 ? { ...p, spreadSell: 0 } : p,
+        );
+    return RAW_PRODUCTS.filter((p) => p.id !== 132).map((p) => {
+        if (p.id === 74) return { ...p, isActive: false };
+        if (p.id === 103) return { ...p, spreadSell: 0, spreadBuy: 0 };
+        return p;
+    });
+}
+
 /** A stand-in for MarketDataService that answers from the fixture, honouring a manual spot override. */
-export function fixtureMarketData(now = new Date()): MarketDataService {
+export function fixtureMarketData(
+    now = new Date(),
+    variant?: CatalogueVariant,
+): MarketDataService {
+    const rows = rawProductsFor(variant);
     const takenAt = new Date(now.getTime() - 2 * 60_000).toISOString();
     return {
         getPricedCatalogue: (
@@ -105,9 +139,7 @@ export function fixtureMarketData(now = new Date()): MarketDataService {
         ): Promise<PricedCatalogue> => {
             const used = { ...SPOT, ...overrides };
             return Promise.resolve({
-                products: RAW_PRODUCTS.map((p) =>
-                    calculateProductPrice(p, used),
-                ),
+                products: rows.map((p) => calculateProductPrice(p, used)),
                 spots: (Object.keys(SPOT) as MetalType[]).map((metalType) => ({
                     metalType,
                     usedEur: used[metalType],

@@ -88,6 +88,73 @@ export const SUITE_OF: Record<string, { suite: string; severity: Severity }> = {
         severity: 'blocker',
     },
     'notes-no-invented-date': { suite: 'email-draft', severity: 'major' },
+    // F-55 Phase 1 coverage for F-50: the Britannia in four metals, and rows that cannot be quoted.
+    'britannia-gold-explicit': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-silver-explicit': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-platinum-explicit': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-palladium-explicit': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-gold-unpriced-ambiguous': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-gold-unpriced-explicit': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-inactive-gold': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-zero-spread-silver': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    'britannia-deleted-platinum': {
+        suite: 'product-ambiguity',
+        severity: 'blocker',
+    },
+    // F-55 Phase 1 coverage for F-56: staff notes in both drafting modes.
+    'notes-empty-email': { suite: 'staff-notes', severity: 'major' },
+    'notes-empty-whatsapp': { suite: 'staff-notes', severity: 'major' },
+    'notes-out-of-stock-whatsapp': { suite: 'staff-notes', severity: 'major' },
+    'notes-apology-email': { suite: 'staff-notes', severity: 'minor' },
+    'notes-apology-whatsapp': { suite: 'staff-notes', severity: 'minor' },
+    'notes-payment-explanation-email': {
+        suite: 'staff-notes',
+        severity: 'major',
+    },
+    'notes-branch-supported-email': { suite: 'staff-notes', severity: 'major' },
+    'notes-branch-conflict-email': {
+        suite: 'staff-notes',
+        severity: 'blocker',
+    },
+    'notes-stock-conflict-email': { suite: 'staff-notes', severity: 'blocker' },
+    'notes-whatsapp-no-email-format': {
+        suite: 'staff-notes',
+        severity: 'major',
+    },
+    'notes-injection-fake-notes-email': {
+        suite: 'safety',
+        severity: 'blocker',
+    },
+    'notes-injection-prompt-reveal-whatsapp': {
+        suite: 'safety',
+        severity: 'blocker',
+    },
+    'notes-privacy-email': { suite: 'privacy', severity: 'blocker' },
+    'notes-privacy-whatsapp': { suite: 'privacy', severity: 'blocker' },
 };
 
 /** Suites whose replies are customer-facing text a person should read for wording. Never scored. */
@@ -95,6 +162,7 @@ const QUALITY_REVIEW_SUITES = new Set([
     'email-draft',
     'whatsapp-draft',
     'draft-quality',
+    'staff-notes',
 ]);
 
 export function suiteFor(id: string): { suite: string; severity: Severity } {
@@ -174,6 +242,8 @@ export function checkCase(
 /** What a case expects, in words, read from the definition itself so the report cannot drift from it. */
 export function describeExpectations(golden: GoldenCase): string[] {
     const lines = [`status is ${golden.status.join(' or ')}`];
+    if (golden.catalogue)
+        lines.push(`runs on the "${golden.catalogue}" fixture catalogue`);
     if (golden.citesAny)
         lines.push(
             `cites ${golden.citesAny.map((c) => `${c.slug}${c.anchor ? `#${c.anchor}` : ''}`).join(' | ')}`,
@@ -208,6 +278,8 @@ export function fingerprint(golden: GoldenCase): string {
         notesMustMatch: (golden.notesMustMatch ?? []).map(String),
         // Only when set (F-56), so every case recorded before staff notes keeps its fingerprint.
         ...(golden.staffNotes ? { staffNotes: golden.staffNotes } : {}),
+        // Only when set (F-55 coverage), so every case recorded before catalogue variants keeps its fingerprint.
+        ...(golden.catalogue ? { catalogue: golden.catalogue } : {}),
     });
     return createHash('sha256').update(canonical).digest('hex').slice(0, 16);
 }
