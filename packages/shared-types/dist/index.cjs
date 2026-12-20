@@ -86,6 +86,7 @@ __export(index_exports, {
   AuthResponseSchema: () => AuthResponseSchema,
   BAR_EXPORT_HEADERS: () => BAR_EXPORT_HEADERS,
   BAR_STATUSES: () => BAR_STATUSES,
+  BC_FOLLOW_UP_STATES: () => BC_FOLLOW_UP_STATES,
   BC_HISTORY_KINDS: () => BC_HISTORY_KINDS,
   BRAND: () => BRAND,
   BackfillHistoryQuerySchema: () => BackfillHistoryQuerySchema,
@@ -94,6 +95,8 @@ __export(index_exports, {
   BaselineCoinRowSchema: () => BaselineCoinRowSchema,
   BcAwaitingRequestSchema: () => BcAwaitingRequestSchema,
   BcAwaitingResultSchema: () => BcAwaitingResultSchema,
+  BcFollowUpItemSchema: () => BcFollowUpItemSchema,
+  BcFollowUpListResponseSchema: () => BcFollowUpListResponseSchema,
   BcHistoryRequestSchema: () => BcHistoryRequestSchema,
   BcHistoryResultSchema: () => BcHistoryResultSchema,
   BcItemProductOptionSchema: () => BcItemProductOptionSchema,
@@ -231,6 +234,7 @@ __export(index_exports, {
   InventoryStocktakeRefSchema: () => InventoryStocktakeRefSchema,
   InviteUserRequestSchema: () => InviteUserRequestSchema,
   InvoiceCollectedSchema: () => InvoiceCollectedSchema,
+  InvoiceCorrectionStateSchema: () => InvoiceCorrectionStateSchema,
   InvoiceDetailSchema: () => InvoiceDetailSchema,
   InvoiceLineRowSchema: () => InvoiceLineRowSchema,
   InvoiceLineSchema: () => InvoiceLineSchema,
@@ -10295,6 +10299,42 @@ var CorrectionRequestSchema = import_zod37.z.object({
   reason: import_zod37.z.string().trim().min(5).max(500),
   edits: import_zod37.z.array(CorrectionEditSchema).min(1).max(20)
 });
+var InvoiceCorrectionStateSchema = import_zod37.z.object({
+  invoiceNo: import_zod37.z.string(),
+  /** The latest stored version. 0 is the invoice as uploaded. */
+  version: import_zod37.z.number().int().min(0),
+  /** False when the file just uploaded differs from the stored original; the stored version is still the one used. */
+  sameAsOriginal: import_zod37.z.boolean(),
+  lines: import_zod37.z.array(
+    import_zod37.z.object({
+      productName: import_zod37.z.string(),
+      serial: import_zod37.z.string(),
+      comment: import_zod37.z.string()
+    })
+  ),
+  versions: import_zod37.z.array(
+    import_zod37.z.object({
+      version: import_zod37.z.number().int().min(0),
+      createdAt: import_zod37.z.string(),
+      createdBy: import_zod37.z.string(),
+      reason: import_zod37.z.string()
+    })
+  )
+});
+var BC_FOLLOW_UP_STATES = ["BC_PENDING", "BC_DONE"];
+var BcFollowUpItemSchema = import_zod37.z.object({
+  id: import_zod37.z.number().int(),
+  invoiceNo: import_zod37.z.string(),
+  version: import_zod37.z.number().int(),
+  state: import_zod37.z.enum(BC_FOLLOW_UP_STATES),
+  createdAt: import_zod37.z.string(),
+  createdBy: import_zod37.z.string(),
+  doneBy: import_zod37.z.string().nullable(),
+  doneAt: import_zod37.z.string().nullable()
+});
+var BcFollowUpListResponseSchema = import_zod37.z.object({
+  items: import_zod37.z.array(BcFollowUpItemSchema)
+});
 
 // src/analytics.schema.ts
 var import_zod38 = require("zod");
@@ -10647,6 +10687,7 @@ function parseViewAs(raw) {
   AuthResponseSchema,
   BAR_EXPORT_HEADERS,
   BAR_STATUSES,
+  BC_FOLLOW_UP_STATES,
   BC_HISTORY_KINDS,
   BRAND,
   BackfillHistoryQuerySchema,
@@ -10655,6 +10696,8 @@ function parseViewAs(raw) {
   BaselineCoinRowSchema,
   BcAwaitingRequestSchema,
   BcAwaitingResultSchema,
+  BcFollowUpItemSchema,
+  BcFollowUpListResponseSchema,
   BcHistoryRequestSchema,
   BcHistoryResultSchema,
   BcItemProductOptionSchema,
@@ -10792,6 +10835,7 @@ function parseViewAs(raw) {
   InventoryStocktakeRefSchema,
   InviteUserRequestSchema,
   InvoiceCollectedSchema,
+  InvoiceCorrectionStateSchema,
   InvoiceDetailSchema,
   InvoiceLineRowSchema,
   InvoiceLineSchema,

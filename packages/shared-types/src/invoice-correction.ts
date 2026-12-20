@@ -120,3 +120,50 @@ export const CorrectionRequestSchema = z.object({
 });
 
 export type CorrectionRequest = z.infer<typeof CorrectionRequestSchema>;
+
+/** What the correction screen shows for one invoice: its current wording and its versions. */
+export const InvoiceCorrectionStateSchema = z.object({
+  invoiceNo: z.string(),
+  /** The latest stored version. 0 is the invoice as uploaded. */
+  version: z.number().int().min(0),
+  /** False when the file just uploaded differs from the stored original; the stored version is still the one used. */
+  sameAsOriginal: z.boolean(),
+  lines: z.array(
+    z.object({
+      productName: z.string(),
+      serial: z.string(),
+      comment: z.string(),
+    }),
+  ),
+  versions: z.array(
+    z.object({
+      version: z.number().int().min(0),
+      createdAt: z.string(),
+      createdBy: z.string(),
+      reason: z.string(),
+    }),
+  ),
+});
+
+export type InvoiceCorrectionState = z.infer<typeof InvoiceCorrectionStateSchema>;
+
+export const BC_FOLLOW_UP_STATES = ['BC_PENDING', 'BC_DONE'] as const;
+
+export const BcFollowUpItemSchema = z.object({
+  id: z.number().int(),
+  invoiceNo: z.string(),
+  version: z.number().int(),
+  state: z.enum(BC_FOLLOW_UP_STATES),
+  createdAt: z.string(),
+  createdBy: z.string(),
+  doneBy: z.string().nullable(),
+  doneAt: z.string().nullable(),
+});
+
+export type BcFollowUpItem = z.infer<typeof BcFollowUpItemSchema>;
+
+export const BcFollowUpListResponseSchema = z.object({
+  items: z.array(BcFollowUpItemSchema),
+});
+
+export type BcFollowUpListResponse = z.infer<typeof BcFollowUpListResponseSchema>;
