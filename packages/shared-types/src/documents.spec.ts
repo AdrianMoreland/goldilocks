@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CertificateDraftSchema,
+  CertificateReadySchema,
+  buildCertificateDraft,
+  certificateTotals,
+  parseUnitWeight,
+} from './documents';
+
+describe('parseUnitWeight', () => {
+  it.each([
+    ['1oz Gold Bar', { unit: 'oz', value: 1 }],
+    ['Austrian Philharmonic 1 oz Gold Coin', { unit: 'oz', value: 1 }],
+    ['1/2oz Krugerrand', { unit: 'oz', value: 0.5 }],
+    ['1/10 oz Maple', { unit: 'oz', value: 0.1 }],
+    ['100g Silver Bar', { unit: 'g', value: 100 }],
+    ['2.5 g Bar', { unit: 'g', value: 2.5 }],
+    ['1kg Silver Bar', { unit: 'g', value: 1000 }],
+    ['10 troy ounce bar', { unit: 'oz', value: 10 }],
+  ])('reads %s', (text, expected) => {
+    expect(parseUnitWeight(text)).toEqual(expected);
+  });
+
+  it('returns null when there is no weight', () => {
+    expect(parseUnitWeight('Storage fee')).toBeNull();
+  });
+});
+
+describe('certificateTotals', () => {
+  it('matches the worked example: two 1 oz 999.9 coins', () => {
+    const t = certificateTotals({ quantity: 2, unit: 'oz', unitWeight: 1, purityPermille: 999.9 });
+    expect(t.totalOz).toBe(2);
+    expect(t.totalGrams).toBe(62.21);
+    // 62.2070 g x 0.9999
+    expect(t.fineGrams).toBe(62.2);
+    expect(t.fineOz).toBe(2);
+  });
+
+  it('weighs a gram bar directly', () => {
+    const t = certificateTotals({ quantity: 3, unit: 'g', unitWeight: 100, purityPermille: 999 });
+    expect(t.totalGrams).toBe(300);
+    expect(t.fineGrams).toBe(299.7);
+  });
+});
+
+describe('buildCertificateDraft', () => {
+  const base = {
+    customerId: 7,
+    invoiceRefs: ['INV-TEST-1'],
+    verificationDate: '2026-12-20',
+    lines: [
+      { itemName: 'Austrian Philharmonic 1oz Gold Coin', qty: 2, metal: 'GOLD', refinery: 'Austrian Mint' },
+      { itemName: 'Storage fee', qty: 1, metal: null },
+    ],
+  };
+
+  it('keeps only product lines and works out the family and weight', () => {
+    const d = buildCertificateDraft(base);
+    expect(d.products).toEqual([
+      {
+        name: 'Austrian Philharmonic 1oz Gold Coin',
+        family: 'GOLD_COIN',
+        quantity: 2,
+        unit: 'oz',
+        unitWeight: 1,
+        purityPermille: null,
+        mint: 'Austrian Mint',
+      },
+    ]);
+    expect(d.customerId).toBe(7);
+    expect(d.invoiceRefs).toEqual(['INV-TEST-1']);
+  });
+
+  it('treats a silver line with "bar" as a silver bar and leaves unknown weight empty', () => {
+    const d = buildCertificateDraft({
+      ...base,
+      lines: [{ itemName: 'Silver Bar Heraeus', qty: 5, metal: 'SILVER' }],
+    });
+    expect(d.products[0]).toMatchObject({ family: 'SILVER_BAR', unitWeight: null, unit: 'oz', mint: '' });
+  });
+
+  it('carries no customer name', () => {
+    expect(JSON.stringify(buildCertificateDraft(base))).not.toMatch(/name":"(?!Austrian)/);
+    expect(Object.keys(buildCertificateDraft(base))).not.toContain('customerName');
+  });
+});
+
+describe('schemas', () => {
+  const draft = () =>
+    buildCertificateDraft({
+      customerId: 1,
+      invoiceRefs: ['INV-TEST-1'],
+      verificationDate: '2026-12-20',
+      lines: [{ itemName: 'Austrian Philharmonic 1oz Gold Coin', qty: 2, metal: 'GOLD', refinery: 'Austrian Mint' }],
+    });
+
+  it('accepts an incomplete draft but not as ready to render', () => {
+    expect(CertificateDraftSchema.safeParse(draft()).success).toBe(true);
+    expect(CertificateReadySchema.safeParse({ ...draft(), representative: 'A. Person' }).success).toBe(false);
+  });
+
+  it('accepts a complete one', () => {
+    const d = draft();
+    d.products[0].purityPermille = 999.9;
+    expect(CertificateReadySchema.safeParse({ ...d, representative: 'A. Person' }).success).toBe(true);
+  });
+
+  it('rejects a bad date and a purity above 1000', () => {
+    const d = draft();
+    expect(CertificateDraftSchema.safeParse({ ...d, verificationDate: '20/12/2026' }).success).toBe(false);
+    d.products[0].purityPermille = 1200;
+    expect(CertificateDraftSchema.safeParse(d).success).toBe(false);
+  });
+});

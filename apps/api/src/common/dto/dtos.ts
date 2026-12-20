@@ -76,6 +76,8 @@ import {
     BcHistoryRequestSchema,
     ItemTraceQuerySchema,
     RecordSearchRequestSchema,
+    CertificateLookupRequestSchema,
+    CertificateReadySchema,
     LinkDecisionRequestSchema,
     CreateSalesProductRequestSchema,
     BcSalesProductsApplyRequestSchema,
@@ -832,4 +834,14 @@ export class HeldCutoffDto extends createDto(
 export class ActivityBatchDto extends createDto(
     ActivityBatchSchema,
     'ActivityBatchDto',
+) {}
+
+export class CertificateLookupRequestDto extends createDto(
+    CertificateLookupRequestSchema,
+    'CertificateLookupRequestDto',
+) {}
+
+export class CertificateReadyDto extends createDto(
+    CertificateReadySchema,
+    'CertificateReadyDto',
 ) {}
