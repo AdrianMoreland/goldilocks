@@ -1147,6 +1147,7 @@ model Customer {
   bcShipments BcShipment[]
   bcReceipts  BcReceipt[]
   itemEvents  ItemEvent[]
+  documents   DocumentRecord[]
 
   @@index([name])
   @@index([bcCustomerNo])
@@ -1932,4 +1933,48 @@ model UserActiveHour {
   @@id([userId, hour])
   @@index([hour])
   @@map("user_active_hours")
+}
+
+enum DocumentKind {
+  CERTIFICATE
+  RECAP
+  INVOICE_CORRECTION
+}
+
+/// One customer PDF made in Documents (roadmap F-57). Holds ids and references only, never a second copy of the
+/// customer's real name: the name is read from Customer when the PDF is drawn. The draft carries the reviewed fields.
+model DocumentRecord {
+  id          Int          @id @default(autoincrement())
+  kind        DocumentKind
+  customerId  Int?
+  customer    Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  /// Invoice numbers the document was made from (for example "PSIN-000123").
+  invoiceRefs String[]
+  /// The reviewed fields the document was drawn from. No customer name.
+  draft       Json
+  /// Who made it, as the audit log names people.
+  createdBy   String
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+  /// Invoice date plus 6 years (to be confirmed with the accountant). Tax records are kept, not erased on request.
+  retainUntil DateTime?    @db.Date
+
+  file DocumentFile?
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([retainUntil])
+  @@map("document_records")
+}
+
+/// The stored PDF bytes of a document record, in their own table so list queries never read them. Used from S2 on
+/// (corrected invoices); certificates and recaps are regenerated and need no file. Hidden in the admin database browser.
+model DocumentFile {
+  id        Int            @id @default(autoincrement())
+  recordId  Int            @unique
+  record    DocumentRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  content   Bytes
+  sha256    String
+  byteSize  Int
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@map("document_files")
 }
