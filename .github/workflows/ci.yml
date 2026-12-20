@@ -131,10 +131,6 @@ jobs:
         if: steps.scope.outputs.docs_only != 'true'
         run: pnpm --filter site test
 
-      - name: Roadmap tool tests
-        if: steps.scope.outputs.docs_only != 'true'
-        run: node --test tools/roadmap-tick/tick.test.js
-
   # Architecture gate: fails on new dependency cycles or boundary-rule violations against gpm.baseline.json,
   # and keeps one summary comment on the pull request. Rules live in gpm.config.json.
   gpm:

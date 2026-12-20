@@ -54,7 +54,7 @@ jobs:
           NAMES: ${{ inputs.names }}
         run: |
           set -euo pipefail
-          KEEP='^(roadmap-sync/auto|preview|gh-pages)$'
+          KEEP='^(preview|gh-pages)$'
           MIN_AGE_DAYS=2
           git fetch -q --prune origin '+refs/heads/*:refs/remotes/origin/*'
           # Scheduled runs carry no repository details in the event, so ask the API every time.
