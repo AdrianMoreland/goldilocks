@@ -101,14 +101,14 @@ describe('schemas', () => {
 
   it('accepts a complete one', () => {
     const d = draft();
-    d.products[0].purityPermille = 999.9;
+    d.products[0]!.purityPermille = 999.9;
     expect(CertificateReadySchema.safeParse({ ...d, representative: 'A. Person' }).success).toBe(true);
   });
 
   it('rejects a bad date and a purity above 1000', () => {
     const d = draft();
     expect(CertificateDraftSchema.safeParse({ ...d, verificationDate: '20/12/2026' }).success).toBe(false);
-    d.products[0].purityPermille = 1200;
+    d.products[0]!.purityPermille = 1200;
     expect(CertificateDraftSchema.safeParse(d).success).toBe(false);
   });
 });
