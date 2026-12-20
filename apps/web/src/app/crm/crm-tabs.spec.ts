@@ -5,6 +5,16 @@ import { canSeeCrm, defaultCrmTab, importEntry, legacyCrmPath, visibleCrmTabs, v
 const holding = (...keys: PermissionKey[]) => (key: PermissionKey) => keys.includes(key)
 const ids = (tabs: { id: string }[]) => tabs.map((t) => t.id)
 
+describe("the Documents tab", () => {
+    it("shows last, only to someone holding page.documents", () => {
+        const all = holding("page.customers", "page.customer-orders", "page.invoices", "page.documents")
+        expect(ids(visibleCrmTabs(all))).toEqual(["customers", "customer-orders", "invoices", "documents"])
+        expect(ids(visibleCrmTabs(holding("page.customers")))).toEqual(["customers"])
+        expect(defaultCrmTab(holding("page.documents"))?.path).toBe("/crm/documents")
+        expect(canSeeCrm(holding("page.documents"))).toBe(true)
+    })
+})
+
 describe("visibleCrmTabs", () => {
     it("shows all three tabs, in order, to someone who holds every page", () => {
         const can = holding("page.invoices", "page.customer-orders", "page.customers")

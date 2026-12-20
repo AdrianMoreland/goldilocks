@@ -140,21 +140,22 @@ export const CertificateLookupRequestSchema = z.object({
 });
 export type CertificateLookupRequest = z.infer<typeof CertificateLookupRequestSchema>;
 
-/** Only what the review form needs. The name is shown for checking; it is never stored in the draft. */
-export interface CertificateLookupResponse {
-  draft: CertificateDraft;
-  customerName: string;
-  source: 'ZOHO' | 'BC';
-}
+export const CertificateLookupResponseSchema = z.object({
+  draft: CertificateDraftSchema,
+  /** Shown on the review form for checking; never stored in the draft. */
+  customerName: z.string(),
+  source: z.enum(['ZOHO', 'BC']),
+});
+export type CertificateLookupResponse = z.infer<typeof CertificateLookupResponseSchema>;
 
-export interface DocumentSummary {
-  id: number;
-  kind: 'CERTIFICATE' | 'RECAP' | 'INVOICE_CORRECTION';
-  invoiceRefs: string[];
-  createdAt: string;
-  createdBy: string;
-}
+export const DocumentSummarySchema = z.object({
+  id: z.number().int(),
+  kind: z.enum(['CERTIFICATE', 'RECAP', 'INVOICE_CORRECTION']),
+  invoiceRefs: z.array(z.string()),
+  createdAt: z.string(),
+  createdBy: z.string(),
+});
+export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
 
-export interface DocumentListResponse {
-  documents: DocumentSummary[];
-}
+export const DocumentListResponseSchema = z.object({ documents: z.array(DocumentSummarySchema) });
+export type DocumentListResponse = z.infer<typeof DocumentListResponseSchema>;
