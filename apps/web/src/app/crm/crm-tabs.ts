@@ -1,6 +1,6 @@
 import type { PermissionKey } from "@goldilocks/shared-types"
 
-export type CrmTabId = "customers" | "customer-orders" | "invoices"
+export type CrmTabId = "customers" | "customer-orders" | "invoices" | "documents"
 export type CrmImportTabId = "import" | "tradesheets"
 
 export interface CrmTab<Id extends string> {
@@ -16,6 +16,7 @@ export const CRM_TABS: CrmTab<CrmTabId>[] = [
     { id: "customers", label: "Customers", path: "/crm/customers", page: "page.customers" },
     { id: "customer-orders", label: "Customer orders", path: "/crm/customer-orders", page: "page.customer-orders" },
     { id: "invoices", label: "Invoices", path: "/crm/invoices", page: "page.invoices" },
+    { id: "documents", label: "Documents", path: "/crm/documents", page: "page.documents" },
 ]
 
 export const CRM_IMPORT_TABS: CrmTab<CrmImportTabId>[] = [

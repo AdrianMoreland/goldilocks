@@ -23,6 +23,7 @@ const Orders = lazy(() => import('@/app/orders/page'))
 const CrmCustomers = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomersTab })))
 const CrmCustomerOrders = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomerOrdersTab })))
 const CrmInvoices = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmInvoicesTab })))
+const CrmDocuments = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmDocumentsTab })))
 const CrmImport = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmImportPage })))
 const CrmTradesheets = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmTradesheetsPage })))
 const CrmIndex = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmIndex })))
@@ -156,6 +157,7 @@ export const routes: RouteConfig[] = [
   { path: "/crm/customer-orders", element: <RequirePage page="page.customer-orders"><CrmCustomerOrders /></RequirePage> },
   { path: "/crm/invoices", element: <RequirePage page="page.invoices"><CrmInvoices /></RequirePage> },
   { path: "/crm/invoices/:id", element: <RequirePage page="page.invoices"><InvoiceDetail /></RequirePage> },
+  { path: "/crm/documents", element: <RequirePage page="page.documents"><CrmDocuments /></RequirePage> },
   { path: "/crm/import", element: <RequirePage page="page.import"><CrmImport /></RequirePage> },
   { path: "/crm/tradesheets", element: <RequirePage page="page.tradesheets"><CrmTradesheets /></RequirePage> },
   // The old addresses, kept so saved links still land (id and query string carried over)

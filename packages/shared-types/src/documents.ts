@@ -1,0 +1,161 @@
+import { z } from 'zod';
+import { GRAMS_PER_TROY_OUNCE } from './pricing-math';
+
+/** Customer documents (F-57). A document draft holds only what the PDF needs; the customer's name is read at render time. */
+
+
+export const PRODUCT_FAMILIES = ['GOLD_COIN', 'GOLD_BAR', 'SILVER_COIN', 'SILVER_BAR'] as const;
+export type ProductFamily = (typeof PRODUCT_FAMILIES)[number];
+
+const DateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date as YYYY-MM-DD');
+
+const productFields = {
+  name: z.string().trim().min(1).max(200),
+  family: z.enum(PRODUCT_FAMILIES),
+  quantity: z.number().int().min(1).max(100000),
+  /** The unit the product is sold in: troy ounces or grams. */
+  unit: z.enum(['oz', 'g']),
+  /** Weight of one piece in `unit`. */
+  unitWeight: z.number().positive().max(1_000_000).nullable(),
+  /** Fineness in parts per thousand, for example 999.9. */
+  purityPermille: z.number().positive().max(1000).nullable(),
+  /** The mint or refiner named in the statement. */
+  mint: z.string().trim().max(120),
+};
+
+export const CertificateProductDraftSchema = z.object(productFields);
+
+const certificateFields = {
+  kind: z.literal('CERTIFICATE'),
+  customerId: z.number().int().positive(),
+  invoiceRefs: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
+  verificationDate: DateOnly,
+  /** Typed name of the person signing for the company. */
+  representative: z.string().trim().max(80),
+};
+
+/** What the review form holds: weight, purity, mint or representative may still be empty. */
+export const CertificateDraftSchema = z.object({
+  ...certificateFields,
+  products: z.array(CertificateProductDraftSchema).min(1).max(50),
+});
+export type CertificateDraft = z.infer<typeof CertificateDraftSchema>;
+
+/** What the PDF is made from: every field the page prints is filled in. */
+export const CertificateReadySchema = z.object({
+  ...certificateFields,
+  representative: z.string().trim().min(1).max(80),
+  products: z
+    .array(
+      z.object({
+        ...productFields,
+        unitWeight: z.number().positive().max(1_000_000),
+        purityPermille: z.number().positive().max(1000),
+        mint: z.string().trim().min(1).max(120),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+export type CertificateReady = z.infer<typeof CertificateReadySchema>;
+
+/** The invoice behind a draft, as found in Goldilocks data. */
+export interface CertificateSourceLine {
+  itemName: string;
+  qty: number;
+  /** 'GOLD' or 'SILVER'; anything else (fees, platinum) is not a product on the statement. */
+  metal: string | null;
+  refinery?: string | null;
+  /** Text to read the unit weight from when the item name has none. */
+  weightLabel?: string | null;
+}
+
+export interface CertificateSource {
+  customerId: number;
+  invoiceRefs: string[];
+  verificationDate: string;
+  lines: CertificateSourceLine[];
+}
+
+const COIN_WORDS = /coin|philharmoni|krugerrand|maple|britannia|eagle|sovereign|libertad|kangaroo|nugget|panda|buffalo/i;
+
+/** Reads "1oz", "1/10 oz", "100g", "1kg" and "10 troy ounce" from product text. */
+export function parseUnitWeight(text: string): { unit: 'oz' | 'g'; value: number } | null {
+  const frac = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text);
+  if (frac) return { unit: 'oz', value: Math.round((Number(frac[1]) / Number(frac[2])) * 1e6) / 1e6 };
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|grams?|g|(?:troy\s*)?oz|(?:troy\s*)?ounces?)\b/i.exec(text);
+  if (!m) return null;
+  const n = Number((m[1] ?? '').replace(',', '.'));
+  const u = (m[2] ?? '').toLowerCase();
+  if (u.startsWith('k')) return { unit: 'g', value: n * 1000 };
+  if (u.startsWith('g')) return { unit: 'g', value: n };
+  return { unit: 'oz', value: n };
+}
+
+const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
+
+/** Totals for one product row. Weights print to two decimals. */
+export function certificateTotals(p: { quantity: number; unit: 'oz' | 'g'; unitWeight: number; purityPermille: number }) {
+  const totalGramsRaw = p.unit === 'oz' ? p.quantity * p.unitWeight * GRAMS_PER_TROY_OUNCE : p.quantity * p.unitWeight;
+  const fineGramsRaw = (totalGramsRaw * p.purityPermille) / 1000;
+  return {
+    totalOz: round(totalGramsRaw / GRAMS_PER_TROY_OUNCE, 2),
+    totalGrams: round(totalGramsRaw, 2),
+    fineOz: round(fineGramsRaw / GRAMS_PER_TROY_OUNCE, 2),
+    fineGrams: round(fineGramsRaw, 2),
+  };
+}
+
+/** Pure: turns an invoice's lines into the first draft. Purity is never guessed; staff fill it in on the review form. */
+export function buildCertificateDraft(src: CertificateSource): CertificateDraft {
+  const products: CertificateDraft['products'] = [];
+  for (const line of src.lines) {
+    const metal = line.metal?.toUpperCase();
+    if (metal !== 'GOLD' && metal !== 'SILVER') continue;
+    const coin = COIN_WORDS.test(line.itemName);
+    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    products.push({
+      name: line.itemName,
+      family: `${metal}_${coin ? 'COIN' : 'BAR'}` as ProductFamily,
+      quantity: Math.max(1, Math.round(line.qty)),
+      unit: weight?.unit ?? 'oz',
+      unitWeight: weight?.value ?? null,
+      purityPermille: null,
+      mint: line.refinery?.trim() ?? '',
+    });
+  }
+  return {
+    kind: 'CERTIFICATE',
+    customerId: src.customerId,
+    invoiceRefs: src.invoiceRefs,
+    verificationDate: src.verificationDate,
+    representative: '',
+    products,
+  };
+}
+
+export const CertificateLookupRequestSchema = z.object({
+  /** An invoice number: a Zoho-era invoice, or a Business Central document number. */
+  invoiceRef: z.string().trim().min(1).max(60),
+});
+export type CertificateLookupRequest = z.infer<typeof CertificateLookupRequestSchema>;
+
+export const CertificateLookupResponseSchema = z.object({
+  draft: CertificateDraftSchema,
+  /** Shown on the review form for checking; never stored in the draft. */
+  customerName: z.string(),
+  source: z.enum(['ZOHO', 'BC']),
+});
+export type CertificateLookupResponse = z.infer<typeof CertificateLookupResponseSchema>;
+
+export const DocumentSummarySchema = z.object({
+  id: z.number().int(),
+  kind: z.enum(['CERTIFICATE', 'RECAP', 'INVOICE_CORRECTION']),
+  invoiceRefs: z.array(z.string()),
+  createdAt: z.string(),
+  createdBy: z.string(),
+});
+export type DocumentSummary = z.infer<typeof DocumentSummarySchema>;
+
+export const DocumentListResponseSchema = z.object({ documents: z.array(DocumentSummarySchema) });
+export type DocumentListResponse = z.infer<typeof DocumentListResponseSchema>;

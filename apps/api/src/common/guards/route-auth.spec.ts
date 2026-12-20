@@ -90,6 +90,7 @@ import { BcAwaitingController } from '../../modules/imports/imports.controller';
 import { BcHistoryController } from '../../modules/imports/imports.controller';
 import { CustomerOrdersController } from '../../modules/customer-orders/customer-orders.controller';
 import { CustomersController } from '../../modules/customer-records/customer-records.controller';
+import { DocumentsController } from '../../modules/documents/documents.controller';
 import { HandoverController } from '../../modules/orders/orders.controller';
 import { ImportsController } from '../../modules/imports/imports.controller';
 import { InventoryController } from '../../modules/inventory/inventory.controller';
@@ -133,6 +134,7 @@ const CONTROLLERS: Type<unknown>[] = [
     BcHistoryController,
     CustomerOrdersController,
     CustomersController,
+    DocumentsController,
     HandoverController,
     ImportsController,
     InventoryController,

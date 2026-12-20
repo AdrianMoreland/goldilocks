@@ -26,6 +26,7 @@ import { TradesheetImportModule } from './modules/tradesheet-import/tradesheet-i
 import { ImportsModule } from './modules/imports/imports.module';
 import { ReviewModule } from './modules/review/review.module';
 import { CustomerRecordsModule } from './modules/customer-records/customer-records.module';
+import { DocumentsModule } from './modules/documents/documents.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { LiveStockModule } from './modules/live-stock/live-stock.module';
 import { OrdersModule } from './modules/orders/orders.module';
@@ -127,6 +128,7 @@ function prettyStream() {
         ImportsModule,
         ReviewModule,
         CustomerRecordsModule,
+        DocumentsModule,
         InventoryModule,
         LiveStockModule,
         OrdersModule,

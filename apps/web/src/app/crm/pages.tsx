@@ -4,6 +4,7 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { CustomersContent } from "@/app/customers/page"
 import { CustomerOrdersContent } from "@/app/customer-orders/page"
 import { InvoicesContent } from "@/app/invoices/page"
+import { DocumentsContent } from "./documents/documents-content"
 import { ImportHubContent } from "@/app/import/page"
 import TradesheetsPage from "@/app/tradesheets/page"
 import { CrmImportShell, CrmShell } from "./crm-shell"
@@ -29,6 +30,14 @@ export function CrmInvoicesTab() {
     return (
         <CrmShell active="invoices">
             <InvoicesContent />
+        </CrmShell>
+    )
+}
+
+export function CrmDocumentsTab() {
+    return (
+        <CrmShell active="documents">
+            <DocumentsContent />
         </CrmShell>
     )
 }

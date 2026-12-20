@@ -1,0 +1,101 @@
+import {
+    Body,
+    Controller,
+    Get,
+    HttpCode,
+    Param,
+    ParseIntPipe,
+    Post,
+    Req,
+    Res,
+    StreamableFile,
+    UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import type {
+    CertificateLookupResponse,
+    DocumentListResponse,
+} from '@goldilocks/shared-types';
+import { RequiresPermission } from '../../common/decorators/permission.decorator';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import type { RequestWithUser } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import {
+    CertificateLookupRequestDto,
+    CertificateReadyDto,
+} from '../../common/dto/dtos';
+import { DocumentsService, type GeneratedDocument } from './documents.service';
+
+function sendPdf(res: Response, doc: GeneratedDocument): StreamableFile {
+    res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="${doc.filename}"`,
+        'Cache-Control': 'no-store',
+    });
+    return new StreamableFile(Buffer.from(doc.bytes));
+}
+
+/**
+ * Customer documents (PDF). Needs the Documents page and, to make or fetch a PDF, the generate permission as well.
+ * These routes return only what a document needs and never reuse the customer or invoice list routes, so holding
+ * `documents.generate` is not a way to browse customers.
+ */
+@ApiTags('documents')
+@ApiBearerAuth()
+@Controller('documents')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@RequiresPermission('page.documents')
+export class DocumentsController {
+    constructor(private readonly documents: DocumentsService) {}
+
+    @Get()
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary: 'The 50 most recent documents (no customer names).',
+    })
+    list(): Promise<DocumentListResponse> {
+        return this.documents.list();
+    }
+
+    @Post('certificate/lookup')
+    @HttpCode(200)
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary:
+            'First draft of a verification statement from an invoice number.',
+    })
+    lookup(
+        @Body() body: CertificateLookupRequestDto,
+    ): Promise<CertificateLookupResponse> {
+        return this.documents.lookupCertificate(body.invoiceRef, new Date());
+    }
+
+    @Post('certificate')
+    @HttpCode(200)
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary: 'Make the verification statement PDF from the reviewed draft.',
+    })
+    async certificate(
+        @Body() body: CertificateReadyDto,
+        @Req() req: RequestWithUser,
+        @Res({ passthrough: true }) res: Response,
+    ): Promise<StreamableFile> {
+        return sendPdf(
+            res,
+            await this.documents.generateCertificate(req.user.email, body),
+        );
+    }
+
+    @Get(':id/download')
+    @RequiresPermission('documents.generate')
+    @ApiOperation({ summary: 'Make the PDF again from a stored record.' })
+    async download(
+        @Param('id', ParseIntPipe) id: number,
+        @Req() req: RequestWithUser,
+        @Res({ passthrough: true }) res: Response,
+    ): Promise<StreamableFile> {
+        return sendPdf(res, await this.documents.download(req.user.email, id));
+    }
+}
