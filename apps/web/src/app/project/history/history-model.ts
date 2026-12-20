@@ -53,6 +53,8 @@ export interface HistoryItem {
     date: string
     pr: { number: number; title: string } | null
     basis: DateBasis
+    /** The first `PR #n` the task's own text or notes name; it only orders tasks that share a date. */
+    mentionedPr: number | null
     /** Finished subtasks folded into this one because they were built at the same time. */
     also: string[]
 }
@@ -84,6 +86,14 @@ const NOTE_DATE = /\b(?:done|live)\b[^)]*?(\d{4}-\d{2}-\d{2})/i
 export function noteDate(task: RoadmapTask): string | null {
     const match = NOTE_DATE.exec([task.text, ...task.notes].join(" "))
     return match?.[1] ?? null
+}
+
+const MENTIONED_PR = /\bPR\s*#(\d+)/i
+
+/** The first pull request number the task's text or notes name, if any: `(done 2026-12-20: PR #306, …)`. */
+export function mentionedPr(task: RoadmapTask): number | null {
+    const match = MENTIONED_PR.exec([task.text, ...task.notes].join(" "))
+    return match ? Number(match[1]) : null
 }
 
 function entryFor(sectionId: string, task: RoadmapTask, entries: DoneDate[]): DoneDate | undefined {
@@ -138,7 +148,7 @@ export function buildHistory(sections: RoadmapSection[], entries: DoneDate[] = D
                     continue
                 }
                 const pr = resolved.pr === null ? null : { number: resolved.pr, title: PULL_REQUESTS[resolved.pr]!.title }
-                const item: HistoryItem = { key: `${section.key}:${task.line}`, sectionId, sectionTitle: section.title, group, text, date: resolved.date, pr, basis: resolved.basis, also: [] }
+                const item: HistoryItem = { key: `${section.key}:${task.line}`, sectionId, sectionTitle: section.title, group, text, date: resolved.date, pr, basis: resolved.basis, mentionedPr: mentionedPr(task), also: [] }
                 items.push(item)
                 walk(task.children, resolved, item)
             }
@@ -146,8 +156,8 @@ export function buildHistory(sections: RoadmapSection[], entries: DoneDate[] = D
         walk(section.tasks, null, null)
     }
 
-    // Oldest first; one PR's tasks stay together in roadmap order.
+    // Oldest first. Tasks with the same date go by PR number (the one in the table, else the one their note names); one PR's tasks stay together in roadmap order.
     const at = (item: HistoryItem) => (item.date.includes("T") ? item.date : `${item.date}T23:59:59Z`)
-    items.sort((a, b) => at(a).localeCompare(at(b)) || (a.pr?.number ?? 0) - (b.pr?.number ?? 0))
+    items.sort((a, b) => at(a).localeCompare(at(b)) || (a.pr?.number ?? a.mentionedPr ?? 0) - (b.pr?.number ?? b.mentionedPr ?? 0))
     return { items, undated }
 }
