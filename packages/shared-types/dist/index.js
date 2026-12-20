@@ -9442,6 +9442,8 @@ var DocumentListResponseSchema = z36.object({ documents: z36.array(DocumentSumma
 import { z as z37 } from "zod";
 var InvoiceLineSchema = z37.object({
   productName: z37.string(),
+  /** The serial number column. Empty when the invoice has none. */
+  serial: z37.string(),
   /** Free text under the line, where serial numbers go. */
   comment: z37.string(),
   quantity: z37.string(),
@@ -9508,7 +9510,7 @@ function classifyCorrection(before, after) {
 var CorrectionEditSchema = z37.discriminatedUnion("kind", [
   z37.object({
     kind: z37.literal("REPLACE_TEXT"),
-    role: z37.enum(["PRODUCT_NAME", "LINE_COMMENT"]),
+    role: z37.enum(["PRODUCT_NAME", "SERIAL", "LINE_COMMENT"]),
     lineIndex: z37.number().int().min(0).max(200),
     oldText: z37.string().min(1).max(300),
     newText: z37.string().trim().min(1).max(300)

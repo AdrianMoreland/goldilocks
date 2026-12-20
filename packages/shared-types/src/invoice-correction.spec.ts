@@ -12,8 +12,8 @@ const invoice = (): InvoiceModel => ({
   customerBlock: 'Sample Customer Ltd, 1 Example Road',
   currency: 'EUR',
   lines: [
-    { productName: 'Gold bar 100 g', comment: '', quantity: '2', unitPrice: '5,600.00', lineTotal: '11,200.00', vatRate: '0' },
-    { productName: 'Silver coin 1 oz', comment: '', quantity: '10', unitPrice: '34.50', lineTotal: '345.00', vatRate: '23' },
+    { productName: 'Gold bar 100 g', serial: 'AB1', comment: '', quantity: '2', unitPrice: '5,600.00', lineTotal: '11,200.00', vatRate: '0' },
+    { productName: 'Silver coin 1 oz', serial: '', comment: '', quantity: '10', unitPrice: '34.50', lineTotal: '345.00', vatRate: '23' },
   ],
   net: '11,545.00',
   vat: '79.35',
@@ -33,6 +33,11 @@ describe('classifyCorrection', () => {
 
   it('allows a corrected product name', () => {
     const after = edited((i) => { i.lines[0]!.productName = 'Gold bar 100 g (Heraeus)'; });
+    expect(classifyCorrection(invoice(), after)).toEqual({ allowed: true });
+  });
+
+  it('allows a corrected serial number', () => {
+    const after = edited((i) => { i.lines[0]!.serial = 'AB2'; });
     expect(classifyCorrection(invoice(), after)).toEqual({ allowed: true });
   });
 

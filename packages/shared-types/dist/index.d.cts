@@ -9405,13 +9405,14 @@ type DocumentListResponse = z.infer<typeof DocumentListResponseSchema>;
 
 /**
  * Invoice corrections (F-57 S2). A correction may change wording only: the product name and a
- * comment under a line. Anything financial, the dates, the invoice number and the customer stay as
+ * serial and a comment under a line. Anything financial, the dates, the invoice number and the customer stay as
  * issued; the fix for those is a credit note and a new invoice in Business Central.
  *
  * Amounts are kept as the strings printed on the invoice and compared as decimals, never as floats.
  */
 declare const InvoiceLineSchema: z.ZodObject<{
     productName: z.ZodString;
+    serial: z.ZodString;
     comment: z.ZodString;
     quantity: z.ZodString;
     unitPrice: z.ZodString;
@@ -9426,6 +9427,7 @@ declare const InvoiceModelSchema: z.ZodObject<{
     currency: z.ZodString;
     lines: z.ZodArray<z.ZodObject<{
         productName: z.ZodString;
+        serial: z.ZodString;
         comment: z.ZodString;
         quantity: z.ZodString;
         unitPrice: z.ZodString;
@@ -9445,12 +9447,13 @@ type CorrectionClassification = {
     field: string;
     reason: string;
 };
-/** Allowed only when the product names and line comments are the sole differences. Pure and deterministic. */
+/** Allowed only when the product names, serials and line comments are the sole differences. Pure and deterministic. */
 declare function classifyCorrection(before: InvoiceModel, after: InvoiceModel): CorrectionClassification;
 /** The only kinds of edit a person can ask for. There is deliberately no amount edit. */
 declare const CorrectionEditSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     kind: z.ZodLiteral<"REPLACE_TEXT">;
     role: z.ZodEnum<{
+        SERIAL: "SERIAL";
         PRODUCT_NAME: "PRODUCT_NAME";
         LINE_COMMENT: "LINE_COMMENT";
     }>;
@@ -9469,6 +9472,7 @@ declare const CorrectionRequestSchema: z.ZodObject<{
     edits: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodLiteral<"REPLACE_TEXT">;
         role: z.ZodEnum<{
+            SERIAL: "SERIAL";
             PRODUCT_NAME: "PRODUCT_NAME";
             LINE_COMMENT: "LINE_COMMENT";
         }>;

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * Invoice corrections (F-57 S2). A correction may change wording only: the product name and a
- * comment under a line. Anything financial, the dates, the invoice number and the customer stay as
+ * serial and a comment under a line. Anything financial, the dates, the invoice number and the customer stay as
  * issued; the fix for those is a credit note and a new invoice in Business Central.
  *
  * Amounts are kept as the strings printed on the invoice and compared as decimals, never as floats.
@@ -10,6 +10,8 @@ import { z } from 'zod';
 
 export const InvoiceLineSchema = z.object({
   productName: z.string(),
+  /** The serial number column. Empty when the invoice has none. */
+  serial: z.string(),
   /** Free text under the line, where serial numbers go. */
   comment: z.string(),
   quantity: z.string(),
@@ -61,7 +63,7 @@ function sameAmount(a: string, b: string): boolean {
   return normaliseAmount(a) === normaliseAmount(b);
 }
 
-/** Allowed only when the product names and line comments are the sole differences. Pure and deterministic. */
+/** Allowed only when the product names, serials and line comments are the sole differences. Pure and deterministic. */
 export function classifyCorrection(before: InvoiceModel, after: InvoiceModel): CorrectionClassification {
   if (before.invoiceNo !== after.invoiceNo) return blocked('invoice number');
   if (before.invoiceDate !== after.invoiceDate) return blocked('invoice date');
@@ -95,7 +97,7 @@ export function classifyCorrection(before: InvoiceModel, after: InvoiceModel): C
 export const CorrectionEditSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('REPLACE_TEXT'),
-    role: z.enum(['PRODUCT_NAME', 'LINE_COMMENT']),
+    role: z.enum(['PRODUCT_NAME', 'SERIAL', 'LINE_COMMENT']),
     lineIndex: z.number().int().min(0).max(200),
     oldText: z.string().min(1).max(300),
     newText: z.string().trim().min(1).max(300),

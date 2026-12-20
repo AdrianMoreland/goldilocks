@@ -10209,6 +10209,8 @@ var DocumentListResponseSchema = import_zod36.z.object({ documents: import_zod36
 var import_zod37 = require("zod");
 var InvoiceLineSchema = import_zod37.z.object({
   productName: import_zod37.z.string(),
+  /** The serial number column. Empty when the invoice has none. */
+  serial: import_zod37.z.string(),
   /** Free text under the line, where serial numbers go. */
   comment: import_zod37.z.string(),
   quantity: import_zod37.z.string(),
@@ -10275,7 +10277,7 @@ function classifyCorrection(before, after) {
 var CorrectionEditSchema = import_zod37.z.discriminatedUnion("kind", [
   import_zod37.z.object({
     kind: import_zod37.z.literal("REPLACE_TEXT"),
-    role: import_zod37.z.enum(["PRODUCT_NAME", "LINE_COMMENT"]),
+    role: import_zod37.z.enum(["PRODUCT_NAME", "SERIAL", "LINE_COMMENT"]),
     lineIndex: import_zod37.z.number().int().min(0).max(200),
     oldText: import_zod37.z.string().min(1).max(300),
     newText: import_zod37.z.string().trim().min(1).max(300)
