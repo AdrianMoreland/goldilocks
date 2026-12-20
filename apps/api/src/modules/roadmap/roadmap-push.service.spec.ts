@@ -71,6 +71,18 @@ describe('RoadmapPushService', () => {
         service = moduleRef.get(RoadmapPushService);
     });
 
+    it('refuses while the roadmap is read from the state repository', async () => {
+        process.env.ROADMAP_STATE_TOKEN = 'read-only-token';
+        try {
+            await expect(service.push('boss')).rejects.toBeInstanceOf(
+                BadRequestException,
+            );
+            expect(github.writeFileOnBranch).not.toHaveBeenCalled();
+        } finally {
+            delete process.env.ROADMAP_STATE_TOKEN;
+        }
+    });
+
     it('refuses without sync state', async () => {
         prisma.roadmapSyncState.findUnique.mockResolvedValue(null);
         await expect(service.push('boss')).rejects.toBeInstanceOf(

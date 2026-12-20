@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { parseRefs, applyTicks } = require('./tick.js');
+const { parseRefs, parseStateIds, applyTicks } = require('./tick.js');
 
 const md = `# T
 
@@ -48,4 +48,10 @@ test('ambiguous, missing, already ticked and bare IDs change nothing', () => {
 test('keeps CRLF line endings', () => {
     const r = applyTicks(md.replace(/\n/g, '\r\n'), [{ id: '1.2', text: 'gamma one' }]);
     assert.ok(r.markdown.includes('\r\n') && r.markdown.includes('[x] Gamma one'));
+});
+
+test('state-repo IDs are found on Roadmap lines and nowhere else', () => {
+    const body = 'Roadmap: F-12, B-03\nRoadmap: O-07 | pdf export\nSee F-99 in the text.\nRoadmap: none\n';
+    assert.deepStrictEqual(parseStateIds(body), ['F-12', 'B-03', 'O-07']);
+    assert.deepStrictEqual(parseStateIds('Roadmap: 1.12 | task'), []);
 });

@@ -8,6 +8,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { diffRoadmap, normalizeRoadmap } from './roadmap-file';
 import { RoadmapService } from './roadmap.service';
 import { APP_REPO_BRANCH } from './roadmap-branch';
+import { roadmapFromStateRepo } from './roadmap-state.reader';
 
 const FILE_PATH = 'docs/ROADMAP.md';
 const BRANCH = APP_REPO_BRANCH;
@@ -44,7 +45,7 @@ export class RoadmapSyncService {
             error: null,
             appEditsToPush: null,
         };
-        if (!this.github.isConfigured()) return base;
+        if (roadmapFromStateRepo() || !this.github.isConfigured()) return base;
 
         try {
             const [file, prs, state] = await Promise.all([

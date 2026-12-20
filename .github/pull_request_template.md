@@ -4,7 +4,7 @@
 
 ## Roadmap
 
-<!-- IDs from docs/ROADMAP.md that this PR completes, e.g. "Roadmap: 1.12, 0.10". Write "Roadmap: none" if it is not on the roadmap. -->
+<!-- Roadmap item IDs this PR completes, e.g. "Roadmap: F-12, B-03" (F- features, B- fixes, O- ops). Write "Roadmap: none" if it is not on the roadmap. -->
 Roadmap:
 
 ## Migration

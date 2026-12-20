@@ -20,6 +20,10 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { diffRoadmap, normalizeRoadmap } from './roadmap-file';
 import { RoadmapService } from './roadmap.service';
 import { APP_REPO_BRANCH } from './roadmap-branch';
+import {
+    roadmapFromStateRepo,
+    STATE_ONLY_MESSAGE,
+} from './roadmap-state.reader';
 
 const FILE_PATH = 'docs/ROADMAP.md';
 const BASE_BRANCH = APP_REPO_BRANCH;
@@ -72,6 +76,9 @@ export class RoadmapPushService {
         actor: string,
         dryRun: boolean,
     ): Promise<RoadmapPushResult> {
+        if (roadmapFromStateRepo()) {
+            throw new BadRequestException(STATE_ONLY_MESSAGE);
+        }
         if (!this.github.isConfigured()) {
             throw new BadRequestException(
                 'Sync is not set up: GITHUB_SYNC_TOKEN is missing on the API.',

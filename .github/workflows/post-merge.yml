@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  # Ticks the roadmap tasks named in the merged PR body ("Roadmap: 1.12 | task text") and opens or updates
+  # Ticks the roadmap tasks named in the merged PR body ("Roadmap: 1.12 | task text"; F-/B-/O- IDs of the private roadmap are only listed in the run summary) and opens or updates
   # ONE pull request on roadmap-sync/auto that changes only docs/ROADMAP.md. Never merges it.
   # Uses ROADMAP_BOT_TOKEN (fine-grained PAT, 90-day expiry) because PRs opened with the default token do
   # not trigger the required `ci` check.
@@ -34,7 +34,7 @@ jobs:
           title="$(jq -r .title <<<"$json")"
           if [[ "$title" == "[roadmap-sync]"* ]]; then echo "found=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           jq -r '.body // ""' <<<"$json" > "$RUNNER_TEMP/pr-body.txt"
-          if grep -qiE '^\s*roadmap:\s*[0-9]+\.[0-9]+' "$RUNNER_TEMP/pr-body.txt"; then
+          if grep -qiE '^\s*roadmap:\s*([0-9]+\.[0-9]+|[FBO]-[0-9]+)' "$RUNNER_TEMP/pr-body.txt"; then
             echo "found=true" >> "$GITHUB_OUTPUT"
             echo "number=$(jq -r .number <<<"$json")" >> "$GITHUB_OUTPUT"
           else
@@ -65,6 +65,9 @@ jobs:
             git checkout -q -B "$branch" origin/main
           fi
           node tools/roadmap-tick/tick.js docs/ROADMAP.md "$RUNNER_TEMP/pr-body.txt" | tee "$RUNNER_TEMP/report.txt"
+          # F-/B-/O- items live in the private roadmap, which this workflow cannot write: name them so they are ticked from the laptop.
+          ids="$(node tools/roadmap-tick/tick.js --ids "$RUNNER_TEMP/pr-body.txt")"
+          if [ -n "$ids" ]; then echo "State-repo items named in #$PR_NUMBER (tick them in the private roadmap): $ids" | tee -a "$RUNNER_TEMP/report.txt"; fi
           { echo '### Roadmap tick'; echo '```'; cat "$RUNNER_TEMP/report.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if git diff --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           git commit -q -am "roadmap-sync: tick tasks from #$PR_NUMBER"

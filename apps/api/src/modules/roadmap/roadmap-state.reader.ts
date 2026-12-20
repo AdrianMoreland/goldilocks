@@ -19,6 +19,16 @@ const STATE_NAMES: Record<string, string> = {
     now: 'NOW.md',
 };
 
+/** True while the roadmap is read from the state repository (ROADMAP_STATE_TOKEN is set); the old pull and push of docs/ROADMAP.md are then off. */
+export function roadmapFromStateRepo(
+    env: NodeJS.ProcessEnv = process.env,
+): boolean {
+    return roadmapStateTarget(env) !== null;
+}
+
+export const STATE_ONLY_MESSAGE =
+    'The roadmap is read from the state repository (ROADMAP_STATE_TOKEN is set), so pull and push of docs/ROADMAP.md are switched off.';
+
 export interface RoadmapStateTarget {
     token: string;
     repo: string;
