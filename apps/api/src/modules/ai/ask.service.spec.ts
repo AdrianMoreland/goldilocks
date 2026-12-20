@@ -669,7 +669,9 @@ describe('AskService correspondence masking (F-49)', () => {
             const placeholders =
                 request.user.replace(MASK_INSTRUCTION, '').match(/⟦[^⟧]+⟧/g) ??
                 [];
-            const echoed = result(`Dear ${placeholders.join(' ')}`);
+            const echoed = result(
+                `Subject: Your enquiry\n\nDear ${placeholders.join(' ')}`,
+            );
             yield { type: 'done' as const, result: echoed };
             void stream;
         };
@@ -714,7 +716,9 @@ describe('AskService correspondence masking (F-49)', () => {
             const name = /⟦[^⟧]*:NAME:1⟧/.exec(request.user)?.[0] ?? 'MISSING';
             yield {
                 type: 'done' as const,
-                result: result(`Dear ${name},\n\nThanks for your message.`),
+                result: result(
+                    `Subject: Your enquiry\n\nDear ${name},\n\nThanks for your message.`,
+                ),
             };
         };
         const response = await service.ask(
@@ -723,8 +727,32 @@ describe('AskService correspondence masking (F-49)', () => {
         );
         void requests;
 
-        expect(response.answer).toMatch(/^Dear Mary,/);
+        expect(response.answer).toContain('Dear Mary,');
         expect(response.warnings).toEqual([]);
+    });
+
+    it('still reports an unrestored placeholder alongside the F-51 checks, without duplicating it', async () => {
+        const { service } = build({
+            replies: [
+                result(
+                    'Subject: Your enquiry\n\nDear ⟦deadbeef0000:NAME:1⟧, the price is [price].',
+                ),
+            ],
+        });
+        const response = await service.ask(
+            input(CUSTOMER_MESSAGE, 'email'),
+            ACTOR,
+        );
+
+        const masking = response.warnings.filter((w) =>
+            /could not be restored/.test(w),
+        );
+        const leftover = response.warnings.filter((w) =>
+            /placeholder such as/.test(w),
+        );
+        expect(masking).toHaveLength(1);
+        expect(leftover).toHaveLength(1);
+        expect(response.warnings).toHaveLength(2);
     });
 
     it('flags an altered or invented placeholder instead of guessing', async () => {
@@ -1366,6 +1394,47 @@ describe('AskService reply drafts', () => {
         expect(response.warnings[0]).toContain('€9,999');
     });
 
+    it('warns about a leftover placeholder, a missing Subject line and WhatsApp Markdown, and leaves the draft unchanged', async () => {
+        const email = build({
+            replies: [result('Hello Anna,\n\nThe price is [price].')],
+        });
+        const emailResponse = await email.service.ask(
+            input(EMAIL, 'email'),
+            ACTOR,
+        );
+        expect(emailResponse.answer).toBe(
+            'Hello Anna,\n\nThe price is [price].',
+        );
+        expect(emailResponse.warnings).toHaveLength(2);
+        expect(emailResponse.warnings.join(' ')).toMatch(/placeholder/);
+        expect(emailResponse.warnings.join(' ')).toMatch(/Subject/);
+
+        const chat = build({
+            replies: [result('Hi Anna, **100g bar** is in stock.')],
+        });
+        const chatResponse = await chat.service.ask(
+            input(EMAIL, 'whatsapp'),
+            ACTOR,
+        );
+        expect(chatResponse.answer).toBe('Hi Anna, **100g bar** is in stock.');
+        expect(chatResponse.warnings).toHaveLength(1);
+        expect(chatResponse.warnings[0]).toMatch(/Markdown/);
+    });
+
+    it('checks the message, not the staff notes', async () => {
+        const { service } = build({
+            replies: [
+                result(
+                    'Subject: Hi\n\nHello Anna.\n---NOTES---\n- **Check** [price] before sending.',
+                ),
+            ],
+        });
+        const response = await service.ask(input(EMAIL, 'email'), ACTOR);
+
+        expect(response.notes).toContain('[price]');
+        expect(response.warnings).toEqual([]);
+    });
+
     it('never caches or looks up a draft, never retries it for lacking citations, and keeps only a placeholder of the message', async () => {
         const { service, cacheGet, cachePut, requests, rows } = build({
             replies: [result('Hello Anna, thanks for your message.')],
@@ -1667,7 +1736,7 @@ describe('AskService staff notes (F-56)', () => {
             yield {
                 type: 'done' as const,
                 result: result(
-                    `Dear ${name},\n\nThanks.\n\nKind Regards,\n---NOTES---\n- Confirmation goes to ${email}.`,
+                    `Subject: Your enquiry\n\nDear ${name},\n\nThanks.\n\nKind Regards,\n---NOTES---\n- Confirmation goes to ${email}.`,
                 ),
             };
         };
@@ -1742,7 +1811,7 @@ describe('AskService staff notes (F-56)', () => {
             replies: [
                 toolRound(CALL_PRICE),
                 result(
-                    'Dear Mary,\n\nA 100g gold bar is €9,950.\n\nKind Regards,\n---NOTES---\n- Used the price from your notes.',
+                    'Subject: Your enquiry\n\nDear Mary,\n\nA 100g gold bar is €9,950.\n\nKind Regards,\n---NOTES---\n- Used the price from your notes.',
                 ),
             ],
             toolData: { findProductPrices: PRICE_DATA },
@@ -1767,7 +1836,7 @@ describe('AskService staff notes (F-56)', () => {
             replies: [
                 toolRound(CALL_PRICE),
                 result(
-                    'Dear Mary,\n\nIt is €9,950, or €123 for delivery.\n\nKind Regards,\n---NOTES---\n- x',
+                    'Subject: Your enquiry\n\nDear Mary,\n\nIt is €9,950, or €123 for delivery.\n\nKind Regards,\n---NOTES---\n- x',
                 ),
             ],
             toolData: { findProductPrices: PRICE_DATA },
@@ -1789,7 +1858,7 @@ describe('AskService staff notes (F-56)', () => {
             replies: [
                 toolRound(CALL_PRICE),
                 result(
-                    'Dear Mary,\n\nA 100g gold bar is €10,120 today.\n\nKind Regards,\n---NOTES---\n- Your notes said €9,950, but the price lookup gives €10,120; I used the lookup.',
+                    'Subject: Your enquiry\n\nDear Mary,\n\nA 100g gold bar is €10,120 today.\n\nKind Regards,\n---NOTES---\n- Your notes said €9,950, but the price lookup gives €10,120; I used the lookup.',
                 ),
             ],
             toolData: { findProductPrices: PRICE_DATA },
