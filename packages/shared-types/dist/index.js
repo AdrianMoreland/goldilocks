@@ -640,10 +640,10 @@ function publicBranches(levels) {
 }
 function downsampleSeries(values, max = 25) {
   if (values.length < 2) return [];
-  const round = (n) => Math.round(n * 100) / 100;
-  if (values.length <= max) return values.map(round);
+  const round3 = (n) => Math.round(n * 100) / 100;
+  if (values.length <= max) return values.map(round3);
   const out = [];
-  for (let i = 0; i < max; i++) out.push(round(values[Math.round(i * (values.length - 1) / (max - 1))]));
+  for (let i = 0; i < max; i++) out.push(round3(values[Math.round(i * (values.length - 1) / (max - 1))]));
   return out;
 }
 
@@ -6422,7 +6422,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z40) => t.has(z40)),
+    match: (t) => t.has("year") && ZODIAC.some((z41) => t.has(z41)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9232,6 +9232,11 @@ var PERMISSION_KEYS = [
   "page.tradesheets",
   "page.rules",
   "page.assistant",
+  // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
+  // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
+  "page.documents",
+  "documents.generate",
+  "documents.correct-invoice",
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   "feature.stock-levels"
 ];
@@ -9257,6 +9262,9 @@ var PERMISSION_LABELS = {
   "page.tradesheets": { group: "Pages", label: "Trade sheets" },
   "page.rules": { group: "Pages", label: "Rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
+  "page.documents": { group: "Pages", label: "Documents" },
+  "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
+  "documents.correct-invoice": { group: "Documents", label: "Correct an issued invoice (PDF copy)" },
   "feature.stock-levels": { group: "Features", label: "Stock levels in the pricing workbook" }
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
@@ -9286,11 +9294,155 @@ function effectivePermissions(subject, presets, overrides, now) {
 }
 var PermissionListSchema = z35.array(PermissionKeySchema);
 
-// src/analytics.schema.ts
+// src/brand.ts
+var BRAND = {
+  colors: {
+    ink: "#18181B",
+    muted: "#71717A",
+    line: "#E4E4E7",
+    /** Header band, taken from the issued invoice. */
+    band: "#323332",
+    panel: "#F5F6F7",
+    /** The logo's tan, for rules and fills. Always carries dark ink, never white text. */
+    gold: "#B89664",
+    /** Gold as text or thin lines on white. */
+    goldText: "#8F6A2E",
+    gain: "#16A34A",
+    loss: "#DC2626"
+  },
+  /** Points. A4 with a 36 pt (12.7 mm) margin. */
+  page: { width: 595.28, height: 841.89, margin: 36 },
+  sizes: { title: 20, section: 8, body: 9, table: 8.5, footer: 7.5 }
+};
+var COMPANY = {
+  legalName: "Merrion Gold Limited",
+  tradingName: "Merrion Gold",
+  address: ["Basement Level -2", "Connaught House", "1 Burlington Road", "Dublin D04 C5Y6"],
+  phone: "+353 1 254 7901",
+  email: null,
+  website: "www.merriongold.ie",
+  companyNumber: null,
+  vatNumber: null
+};
+function companyAddressLines() {
+  return [...COMPANY.address];
+}
+
+// src/documents.ts
 import { z as z36 } from "zod";
+var PRODUCT_FAMILIES = ["GOLD_COIN", "GOLD_BAR", "SILVER_COIN", "SILVER_BAR"];
+var DateOnly = z36.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date as YYYY-MM-DD");
+var productFields = {
+  name: z36.string().trim().min(1).max(200),
+  family: z36.enum(PRODUCT_FAMILIES),
+  quantity: z36.number().int().min(1).max(1e5),
+  /** The unit the product is sold in: troy ounces or grams. */
+  unit: z36.enum(["oz", "g"]),
+  /** Weight of one piece in `unit`. */
+  unitWeight: z36.number().positive().max(1e6).nullable(),
+  /** Fineness in parts per thousand, for example 999.9. */
+  purityPermille: z36.number().positive().max(1e3).nullable(),
+  /** The mint or refiner named in the statement. */
+  mint: z36.string().trim().max(120)
+};
+var CertificateProductDraftSchema = z36.object(productFields);
+var certificateFields = {
+  kind: z36.literal("CERTIFICATE"),
+  customerId: z36.number().int().positive(),
+  invoiceRefs: z36.array(z36.string().trim().min(1).max(60)).min(1).max(20),
+  verificationDate: DateOnly,
+  /** Typed name of the person signing for the company. */
+  representative: z36.string().trim().max(80)
+};
+var CertificateDraftSchema = z36.object({
+  ...certificateFields,
+  products: z36.array(CertificateProductDraftSchema).min(1).max(50)
+});
+var CertificateReadySchema = z36.object({
+  ...certificateFields,
+  representative: z36.string().trim().min(1).max(80),
+  products: z36.array(
+    z36.object({
+      ...productFields,
+      unitWeight: z36.number().positive().max(1e6),
+      purityPermille: z36.number().positive().max(1e3),
+      mint: z36.string().trim().min(1).max(120)
+    })
+  ).min(1).max(50)
+});
+var COIN_WORDS = /coin|philharmoni|krugerrand|maple|britannia|eagle|sovereign|libertad|kangaroo|nugget|panda|buffalo/i;
+function parseUnitWeight(text4) {
+  const frac = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
+  if (frac) return { unit: "oz", value: Math.round(Number(frac[1]) / Number(frac[2]) * 1e6) / 1e6 };
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|grams?|g|(?:troy\s*)?oz|(?:troy\s*)?ounces?)\b/i.exec(text4);
+  if (!m) return null;
+  const n = Number((m[1] ?? "").replace(",", "."));
+  const u = (m[2] ?? "").toLowerCase();
+  if (u.startsWith("k")) return { unit: "g", value: n * 1e3 };
+  if (u.startsWith("g")) return { unit: "g", value: n };
+  return { unit: "oz", value: n };
+}
+var round = (n, dp) => Math.round(n * 10 ** dp) / 10 ** dp;
+function certificateTotals(p) {
+  const totalGramsRaw = p.unit === "oz" ? p.quantity * p.unitWeight * GRAMS_PER_TROY_OUNCE : p.quantity * p.unitWeight;
+  const fineGramsRaw = totalGramsRaw * p.purityPermille / 1e3;
+  return {
+    totalOz: round(totalGramsRaw / GRAMS_PER_TROY_OUNCE, 2),
+    totalGrams: round(totalGramsRaw, 2),
+    fineOz: round(fineGramsRaw / GRAMS_PER_TROY_OUNCE, 2),
+    fineGrams: round(fineGramsRaw, 2)
+  };
+}
+function buildCertificateDraft(src) {
+  const products = [];
+  for (const line of src.lines) {
+    const metal = line.metal?.toUpperCase();
+    if (metal !== "GOLD" && metal !== "SILVER") continue;
+    const coin = COIN_WORDS.test(line.itemName);
+    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    products.push({
+      name: line.itemName,
+      family: `${metal}_${coin ? "COIN" : "BAR"}`,
+      quantity: Math.max(1, Math.round(line.qty)),
+      unit: weight?.unit ?? "oz",
+      unitWeight: weight?.value ?? null,
+      purityPermille: null,
+      mint: line.refinery?.trim() ?? ""
+    });
+  }
+  return {
+    kind: "CERTIFICATE",
+    customerId: src.customerId,
+    invoiceRefs: src.invoiceRefs,
+    verificationDate: src.verificationDate,
+    representative: "",
+    products
+  };
+}
+var CertificateLookupRequestSchema = z36.object({
+  /** An invoice number: a Zoho-era invoice, or a Business Central document number. */
+  invoiceRef: z36.string().trim().min(1).max(60)
+});
+var CertificateLookupResponseSchema = z36.object({
+  draft: CertificateDraftSchema,
+  /** Shown on the review form for checking; never stored in the draft. */
+  customerName: z36.string(),
+  source: z36.enum(["ZOHO", "BC"])
+});
+var DocumentSummarySchema = z36.object({
+  id: z36.number().int(),
+  kind: z36.enum(["CERTIFICATE", "RECAP", "INVOICE_CORRECTION"]),
+  invoiceRefs: z36.array(z36.string()),
+  createdAt: z36.string(),
+  createdBy: z36.string()
+});
+var DocumentListResponseSchema = z36.object({ documents: z36.array(DocumentSummarySchema) });
+
+// src/analytics.schema.ts
+import { z as z37 } from "zod";
 var ANALYTICS_PRESETS = ["30d", "90d", "12m", "ytd", "month"];
-var AnalyticsPresetSchema = z36.enum(ANALYTICS_PRESETS);
-var AnalyticsQuerySchema = z36.object({
+var AnalyticsPresetSchema = z37.enum(ANALYTICS_PRESETS);
+var AnalyticsQuerySchema = z37.object({
   preset: AnalyticsPresetSchema.default("90d")
 });
 function resolveAnalyticsPeriod(preset, today) {
@@ -9317,7 +9469,7 @@ function resolveAnalyticsPeriod(preset, today) {
     previous: { from: iso(prevStart), to: iso(prevEnd) }
   };
 }
-var AiFeedbackRequestSchema = z36.object({ helpful: z36.boolean() });
+var AiFeedbackRequestSchema = z37.object({ helpful: z37.boolean() });
 var QUOTE_LINK_DAYS = 7;
 var HELD_CUTOFF_SETTING_KEY = "analytics.heldCutoff";
 var DEFAULT_HELD_CUTOFF = "2026-07-01";
@@ -9325,67 +9477,67 @@ var isRealIsoDate = (v) => {
   const d = /* @__PURE__ */ new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 };
-var HeldCutoffSchema = z36.object({
-  date: z36.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD").refine(isRealIsoDate, "That is not a real date")
+var HeldCutoffSchema = z37.object({
+  date: z37.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD").refine(isRealIsoDate, "That is not a real date")
 });
 
 // src/people.schema.ts
-import { z as z37 } from "zod";
-var Reason2 = z37.string().trim().min(3, "Say why, in a few words").max(300);
+import { z as z38 } from "zod";
+var Reason2 = z38.string().trim().min(3, "Say why, in a few words").max(300);
 var ROLES = SessionUserRoleEnum.options;
-var PermissionOverrideSchema = z37.object({
+var PermissionOverrideSchema = z38.object({
   key: PermissionKeySchema,
-  granted: z37.boolean(),
+  granted: z38.boolean(),
   /** ISO date-time; null means no end date. */
-  expiresAt: z37.string().max(64).datetime().nullable()
+  expiresAt: z38.string().max(64).datetime().nullable()
 });
-var AdminUserSchema = z37.object({
-  id: z37.string(),
-  email: z37.string(),
-  firstName: z37.string(),
-  lastName: z37.string(),
+var AdminUserSchema = z38.object({
+  id: z38.string(),
+  email: z38.string(),
+  firstName: z38.string(),
+  lastName: z38.string(),
   role: SessionUserRoleEnum,
-  admin: z37.boolean(),
-  isActive: z37.boolean(),
+  admin: z38.boolean(),
+  isActive: z38.boolean(),
   branch: SessionBranchSchema.nullable(),
-  lastLoginAt: z37.string().nullable(),
-  overrides: z37.array(
-    PermissionOverrideSchema.extend({ reason: z37.string(), createdBy: z37.string(), createdAt: z37.string() })
+  lastLoginAt: z38.string().nullable(),
+  overrides: z38.array(
+    PermissionOverrideSchema.extend({ reason: z38.string(), createdBy: z38.string(), createdAt: z38.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: z37.array(PermissionKeySchema)
+  permissions: z38.array(PermissionKeySchema)
 });
-var AdminUserListSchema = z37.array(AdminUserSchema);
-var UpdateUserRequestSchema = z37.object({
+var AdminUserListSchema = z38.array(AdminUserSchema);
+var UpdateUserRequestSchema = z38.object({
   role: SessionUserRoleEnum.optional(),
-  admin: z37.boolean().optional(),
-  isActive: z37.boolean().optional(),
-  branchId: z37.number().int().positive().nullable().optional(),
+  admin: z38.boolean().optional(),
+  isActive: z38.boolean().optional(),
+  branchId: z38.number().int().positive().nullable().optional(),
   reason: Reason2
 }).refine((v) => v.role !== void 0 || v.admin !== void 0 || v.isActive !== void 0 || v.branchId !== void 0, {
   message: "Nothing to change"
 });
-var SetOverridesRequestSchema = z37.object({
+var SetOverridesRequestSchema = z38.object({
   /** The person's full set of overrides after the change (replaces what they had). */
-  overrides: z37.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
+  overrides: z38.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
     message: "One override per permission"
   }),
   reason: Reason2
 });
-var PermissionMatrixSchema = z37.object(
-  Object.fromEntries(ROLES.map((r) => [r, z37.array(PermissionKeySchema)]))
+var PermissionMatrixSchema = z38.object(
+  Object.fromEntries(ROLES.map((r) => [r, z38.array(PermissionKeySchema)]))
 );
-var UpdatePermissionMatrixRequestSchema = z37.object({
-  changes: z37.array(z37.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: z37.boolean() })).min(1, "Nothing to change"),
+var UpdatePermissionMatrixRequestSchema = z38.object({
+  changes: z38.array(z38.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: z38.boolean() })).min(1, "Nothing to change"),
   reason: Reason2
 });
-var InviteUserRequestSchema = z37.object({
-  email: z37.string().max(254).trim().toLowerCase().email(),
-  firstName: z37.string().max(200).min(1, "First name is required"),
-  lastName: z37.string().max(200).min(1, "Last name is required"),
+var InviteUserRequestSchema = z38.object({
+  email: z38.string().max(254).trim().toLowerCase().email(),
+  firstName: z38.string().max(200).min(1, "First name is required"),
+  lastName: z38.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
-  admin: z37.boolean().default(false),
-  branchId: z37.number().int().positive().nullable().default(null)
+  admin: z38.boolean().default(false),
+  branchId: z38.number().int().positive().nullable().default(null)
 });
 function diffPermissionMatrix(before, after) {
   const out = [];
@@ -9412,7 +9564,7 @@ function diffOverrides(before, after) {
 }
 
 // src/activity.schema.ts
-import { z as z38 } from "zod";
+import { z as z39 } from "zod";
 var ACTIVITY_AREAS = [
   "dashboard",
   "pricing",
@@ -9474,24 +9626,24 @@ var ACTIVITY_ACTION_LABELS = {
   "export.csv": "Exported a file"
 };
 var activityActionLabel = (key) => ACTIVITY_ACTION_LABELS[key] ?? key;
-var ActivityEventSchema = z38.object({
-  kind: z38.enum(["view", "action"]),
-  area: z38.enum(ACTIVITY_AREAS),
-  action: z38.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
-  detail: z38.string().trim().max(120).optional(),
+var ActivityEventSchema = z39.object({
+  kind: z39.enum(["view", "action"]),
+  area: z39.enum(ACTIVITY_AREAS),
+  action: z39.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
+  detail: z39.string().trim().max(120).optional(),
   /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
-  at: z38.string().max(64).datetime().optional()
+  at: z39.string().max(64).datetime().optional()
 });
-var ActivityBatchSchema = z38.object({
-  events: z38.array(ActivityEventSchema).max(50).default([]),
+var ActivityBatchSchema = z39.object({
+  events: z39.array(ActivityEventSchema).max(50).default([]),
   /** Seconds of active use since the last batch (tab visible and touched); capped server-side. */
-  activeSeconds: z38.number().int().min(0).max(600).default(0)
+  activeSeconds: z39.number().int().min(0).max(600).default(0)
 });
 
 // src/settings.schema.ts
-import { z as z39 } from "zod";
+import { z as z40 } from "zod";
 var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
-var NotificationKindSchema = z39.enum(NOTIFICATION_KINDS);
+var NotificationKindSchema = z40.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
@@ -9499,24 +9651,24 @@ var NOTIFICATION_LABELS = {
   permission_changed: "Someone\u2019s role or permissions changed"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
-var UserPreferencesSchema = z39.object({
+var UserPreferencesSchema = z40.object({
   /** The page-wide Simple / Detailed switch. */
-  detail: z39.enum(["simple", "detailed"]).default("detailed"),
+  detail: z40.enum(["simple", "detailed"]).default("detailed"),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
-  singleKeyShortcuts: z39.boolean().default(true),
-  quote: z39.object({
-    signOff: z39.string().max(300).default(""),
-    defaultChannel: z39.enum(["whatsapp", "email"]).nullable().default(null)
+  singleKeyShortcuts: z40.boolean().default(true),
+  quote: z40.object({
+    signOff: z40.string().max(300).default(""),
+    defaultChannel: z40.enum(["whatsapp", "email"]).nullable().default(null)
   }).default({ signOff: "", defaultChannel: null }),
-  board: z39.object({
-    view: z39.string().max(40).default("GOLD"),
-    pins: z39.array(z39.number().int().positive()).max(60).default([])
+  board: z40.object({
+    view: z40.string().max(40).default("GOLD"),
+    pins: z40.array(z40.number().int().positive()).max(60).default([])
   }).default({ view: "GOLD", pins: [] }),
-  notifications: z39.object({ muted: z39.array(NotificationKindSchema).default([]) }).default({ muted: [] })
+  notifications: z40.object({ muted: z40.array(NotificationKindSchema).default([]) }).default({ muted: [] })
 }).refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: "Those settings are too large to save." });
-var CompanyQuoteTemplateSchema = z39.object({
-  opening: z39.string().trim().max(500).nullable(),
-  closingNote: z39.string().trim().max(1e3).nullable()
+var CompanyQuoteTemplateSchema = z40.object({
+  opening: z40.string().trim().max(500).nullable(),
+  closingNote: z40.string().trim().max(1e3).nullable()
 });
 var QUOTE_PLACEHOLDERS = ["name", "spot_time"];
 function renderQuoteText(template, values) {
@@ -9525,35 +9677,35 @@ function renderQuoteText(template, values) {
     (whole, key) => QUOTE_PLACEHOLDERS.includes(key) ? values[key] : whole
   );
 }
-var NotificationSchema = z39.object({
-  id: z39.number().int(),
+var NotificationSchema = z40.object({
+  id: z40.number().int(),
   kind: NotificationKindSchema,
-  title: z39.string(),
-  body: z39.string(),
-  link: z39.string().nullable(),
-  createdAt: z39.string(),
-  readAt: z39.string().nullable()
+  title: z40.string(),
+  body: z40.string(),
+  link: z40.string().nullable(),
+  createdAt: z40.string(),
+  readAt: z40.string().nullable()
 });
-var NotificationListSchema = z39.object({ items: z39.array(NotificationSchema), unread: z39.number().int() });
+var NotificationListSchema = z40.object({ items: z40.array(NotificationSchema), unread: z40.number().int() });
 function isMuted(prefs, kind) {
   return prefs.muted.includes(kind);
 }
-var SignedInSessionSchema = z39.object({
-  id: z39.string(),
-  device: z39.string(),
-  ip: z39.string().nullable(),
-  createdAt: z39.string(),
-  lastActiveAt: z39.string(),
-  current: z39.boolean()
+var SignedInSessionSchema = z40.object({
+  id: z40.string(),
+  device: z40.string(),
+  ip: z40.string().nullable(),
+  createdAt: z40.string(),
+  lastActiveAt: z40.string(),
+  current: z40.boolean()
 });
-var SignedInSessionListSchema = z39.array(SignedInSessionSchema);
+var SignedInSessionListSchema = z40.array(SignedInSessionSchema);
 function parseUserAgent(ua) {
   if (!ua) return "Unknown device";
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown system";
   return `${browser} on ${system}`;
 }
-var MarkNotificationsReadSchema = z39.object({ ids: z39.array(z39.number().int().positive()).max(200).optional() });
+var MarkNotificationsReadSchema = z40.object({ ids: z40.array(z40.number().int().positive()).max(200).optional() });
 
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
@@ -9637,6 +9789,7 @@ export {
   BAR_EXPORT_HEADERS,
   BAR_STATUSES,
   BC_HISTORY_KINDS,
+  BRAND,
   BackfillHistoryQuerySchema,
   BarStatusEnum,
   BaselineBarRowSchema,
@@ -9665,12 +9818,18 @@ export {
   COLLAPSE_ABOVE_CHARACTERS,
   COLLECTED_FLAGS,
   COLLECTED_TASK,
+  COMPANY,
   CPTY_KINDS,
   CUSTOMER_ORDERS_MAX_ROWS,
   CUSTOMER_ORDER_STATUSES,
   CUSTOMER_ORDER_STATUS_LABELS,
   CarryForwardRequestSchema,
   CarryForwardResultSchema,
+  CertificateDraftSchema,
+  CertificateLookupRequestSchema,
+  CertificateLookupResponseSchema,
+  CertificateProductDraftSchema,
+  CertificateReadySchema,
   ChangePasswordSchema,
   ClientErrorReportBatchSchema,
   ClientErrorReportSchema,
@@ -9708,6 +9867,8 @@ export {
   DbUpdateRequestSchema,
   DiscrepancyIssueTypeEnum,
   DiscrepancySchema,
+  DocumentListResponseSchema,
+  DocumentSummarySchema,
   DuplicateRowSchema,
   DuplicatesResponseSchema,
   EMPTY_SCOPE_VIEW,
@@ -9870,6 +10031,7 @@ export {
   PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
+  PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES,
   PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS,
@@ -10088,6 +10250,7 @@ export {
   buildArticleLayout,
   buildBarExportRows,
   buildBlocks,
+  buildCertificateDraft,
   buildCoinExportRows,
   buildJournalExportRows,
   buildNameLookup,
@@ -10098,11 +10261,13 @@ export {
   canSeeKbVisibility,
   canUseAssistantMode,
   capabilitiesFor,
+  certificateTotals,
   classifyCpty,
   classifySection,
   classifyTab,
   coerceCell,
   coinTokens,
+  companyAddressLines,
   compareProcedures,
   compareProducts,
   compareSerials,
@@ -10228,6 +10393,7 @@ export {
   parseTrackingPaste,
   parseTradesheetPaste,
   parseTsv,
+  parseUnitWeight,
   parseUserAgent,
   parseViewAs,
   parseWeight,

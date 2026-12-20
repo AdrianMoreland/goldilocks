@@ -87,6 +87,7 @@ __export(index_exports, {
   BAR_EXPORT_HEADERS: () => BAR_EXPORT_HEADERS,
   BAR_STATUSES: () => BAR_STATUSES,
   BC_HISTORY_KINDS: () => BC_HISTORY_KINDS,
+  BRAND: () => BRAND,
   BackfillHistoryQuerySchema: () => BackfillHistoryQuerySchema,
   BarStatusEnum: () => BarStatusEnum,
   BaselineBarRowSchema: () => BaselineBarRowSchema,
@@ -115,12 +116,18 @@ __export(index_exports, {
   COLLAPSE_ABOVE_CHARACTERS: () => COLLAPSE_ABOVE_CHARACTERS,
   COLLECTED_FLAGS: () => COLLECTED_FLAGS,
   COLLECTED_TASK: () => COLLECTED_TASK,
+  COMPANY: () => COMPANY,
   CPTY_KINDS: () => CPTY_KINDS,
   CUSTOMER_ORDERS_MAX_ROWS: () => CUSTOMER_ORDERS_MAX_ROWS,
   CUSTOMER_ORDER_STATUSES: () => CUSTOMER_ORDER_STATUSES,
   CUSTOMER_ORDER_STATUS_LABELS: () => CUSTOMER_ORDER_STATUS_LABELS,
   CarryForwardRequestSchema: () => CarryForwardRequestSchema,
   CarryForwardResultSchema: () => CarryForwardResultSchema,
+  CertificateDraftSchema: () => CertificateDraftSchema,
+  CertificateLookupRequestSchema: () => CertificateLookupRequestSchema,
+  CertificateLookupResponseSchema: () => CertificateLookupResponseSchema,
+  CertificateProductDraftSchema: () => CertificateProductDraftSchema,
+  CertificateReadySchema: () => CertificateReadySchema,
   ChangePasswordSchema: () => ChangePasswordSchema,
   ClientErrorReportBatchSchema: () => ClientErrorReportBatchSchema,
   ClientErrorReportSchema: () => ClientErrorReportSchema,
@@ -158,6 +165,8 @@ __export(index_exports, {
   DbUpdateRequestSchema: () => DbUpdateRequestSchema,
   DiscrepancyIssueTypeEnum: () => DiscrepancyIssueTypeEnum,
   DiscrepancySchema: () => DiscrepancySchema,
+  DocumentListResponseSchema: () => DocumentListResponseSchema,
+  DocumentSummarySchema: () => DocumentSummarySchema,
   DuplicateRowSchema: () => DuplicateRowSchema,
   DuplicatesResponseSchema: () => DuplicatesResponseSchema,
   EMPTY_SCOPE_VIEW: () => EMPTY_SCOPE_VIEW,
@@ -320,6 +329,7 @@ __export(index_exports, {
   PORTFOLIO_MAX_BUDGET: () => PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY: () => PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT: () => PORTFOLIO_SMALL_INVESTOR_LIMIT,
+  PRODUCT_FAMILIES: () => PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES: () => PRODUCT_NORM_EXAMPLES,
   PUBLIC_BRANCH_CODES: () => PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS: () => PURCHASE_FIELDS,
@@ -538,6 +548,7 @@ __export(index_exports, {
   buildArticleLayout: () => buildArticleLayout,
   buildBarExportRows: () => buildBarExportRows,
   buildBlocks: () => buildBlocks,
+  buildCertificateDraft: () => buildCertificateDraft,
   buildCoinExportRows: () => buildCoinExportRows,
   buildJournalExportRows: () => buildJournalExportRows,
   buildNameLookup: () => buildNameLookup,
@@ -548,11 +559,13 @@ __export(index_exports, {
   canSeeKbVisibility: () => canSeeKbVisibility,
   canUseAssistantMode: () => canUseAssistantMode,
   capabilitiesFor: () => capabilitiesFor,
+  certificateTotals: () => certificateTotals,
   classifyCpty: () => classifyCpty,
   classifySection: () => classifySection,
   classifyTab: () => classifyTab,
   coerceCell: () => coerceCell,
   coinTokens: () => coinTokens,
+  companyAddressLines: () => companyAddressLines,
   compareProcedures: () => compareProcedures,
   compareProducts: () => compareProducts,
   compareSerials: () => compareSerials,
@@ -678,6 +691,7 @@ __export(index_exports, {
   parseTrackingPaste: () => parseTrackingPaste,
   parseTradesheetPaste: () => parseTradesheetPaste,
   parseTsv: () => parseTsv,
+  parseUnitWeight: () => parseUnitWeight,
   parseUserAgent: () => parseUserAgent,
   parseViewAs: () => parseViewAs,
   parseWeight: () => parseWeight,
@@ -1388,10 +1402,10 @@ function publicBranches(levels) {
 }
 function downsampleSeries(values, max = 25) {
   if (values.length < 2) return [];
-  const round = (n) => Math.round(n * 100) / 100;
-  if (values.length <= max) return values.map(round);
+  const round3 = (n) => Math.round(n * 100) / 100;
+  if (values.length <= max) return values.map(round3);
   const out = [];
-  for (let i = 0; i < max; i++) out.push(round(values[Math.round(i * (values.length - 1) / (max - 1))]));
+  for (let i = 0; i < max; i++) out.push(round3(values[Math.round(i * (values.length - 1) / (max - 1))]));
   return out;
 }
 
@@ -7170,7 +7184,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z40) => t.has(z40)),
+    match: (t) => t.has("year") && ZODIAC.some((z41) => t.has(z41)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9980,6 +9994,11 @@ var PERMISSION_KEYS = [
   "page.tradesheets",
   "page.rules",
   "page.assistant",
+  // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
+  // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
+  "page.documents",
+  "documents.generate",
+  "documents.correct-invoice",
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   "feature.stock-levels"
 ];
@@ -10005,6 +10024,9 @@ var PERMISSION_LABELS = {
   "page.tradesheets": { group: "Pages", label: "Trade sheets" },
   "page.rules": { group: "Pages", label: "Rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
+  "page.documents": { group: "Pages", label: "Documents" },
+  "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
+  "documents.correct-invoice": { group: "Documents", label: "Correct an issued invoice (PDF copy)" },
   "feature.stock-levels": { group: "Features", label: "Stock levels in the pricing workbook" }
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
@@ -10034,11 +10056,155 @@ function effectivePermissions(subject, presets, overrides, now) {
 }
 var PermissionListSchema = import_zod35.z.array(PermissionKeySchema);
 
-// src/analytics.schema.ts
+// src/brand.ts
+var BRAND = {
+  colors: {
+    ink: "#18181B",
+    muted: "#71717A",
+    line: "#E4E4E7",
+    /** Header band, taken from the issued invoice. */
+    band: "#323332",
+    panel: "#F5F6F7",
+    /** The logo's tan, for rules and fills. Always carries dark ink, never white text. */
+    gold: "#B89664",
+    /** Gold as text or thin lines on white. */
+    goldText: "#8F6A2E",
+    gain: "#16A34A",
+    loss: "#DC2626"
+  },
+  /** Points. A4 with a 36 pt (12.7 mm) margin. */
+  page: { width: 595.28, height: 841.89, margin: 36 },
+  sizes: { title: 20, section: 8, body: 9, table: 8.5, footer: 7.5 }
+};
+var COMPANY = {
+  legalName: "Merrion Gold Limited",
+  tradingName: "Merrion Gold",
+  address: ["Basement Level -2", "Connaught House", "1 Burlington Road", "Dublin D04 C5Y6"],
+  phone: "+353 1 254 7901",
+  email: null,
+  website: "www.merriongold.ie",
+  companyNumber: null,
+  vatNumber: null
+};
+function companyAddressLines() {
+  return [...COMPANY.address];
+}
+
+// src/documents.ts
 var import_zod36 = require("zod");
+var PRODUCT_FAMILIES = ["GOLD_COIN", "GOLD_BAR", "SILVER_COIN", "SILVER_BAR"];
+var DateOnly = import_zod36.z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a date as YYYY-MM-DD");
+var productFields = {
+  name: import_zod36.z.string().trim().min(1).max(200),
+  family: import_zod36.z.enum(PRODUCT_FAMILIES),
+  quantity: import_zod36.z.number().int().min(1).max(1e5),
+  /** The unit the product is sold in: troy ounces or grams. */
+  unit: import_zod36.z.enum(["oz", "g"]),
+  /** Weight of one piece in `unit`. */
+  unitWeight: import_zod36.z.number().positive().max(1e6).nullable(),
+  /** Fineness in parts per thousand, for example 999.9. */
+  purityPermille: import_zod36.z.number().positive().max(1e3).nullable(),
+  /** The mint or refiner named in the statement. */
+  mint: import_zod36.z.string().trim().max(120)
+};
+var CertificateProductDraftSchema = import_zod36.z.object(productFields);
+var certificateFields = {
+  kind: import_zod36.z.literal("CERTIFICATE"),
+  customerId: import_zod36.z.number().int().positive(),
+  invoiceRefs: import_zod36.z.array(import_zod36.z.string().trim().min(1).max(60)).min(1).max(20),
+  verificationDate: DateOnly,
+  /** Typed name of the person signing for the company. */
+  representative: import_zod36.z.string().trim().max(80)
+};
+var CertificateDraftSchema = import_zod36.z.object({
+  ...certificateFields,
+  products: import_zod36.z.array(CertificateProductDraftSchema).min(1).max(50)
+});
+var CertificateReadySchema = import_zod36.z.object({
+  ...certificateFields,
+  representative: import_zod36.z.string().trim().min(1).max(80),
+  products: import_zod36.z.array(
+    import_zod36.z.object({
+      ...productFields,
+      unitWeight: import_zod36.z.number().positive().max(1e6),
+      purityPermille: import_zod36.z.number().positive().max(1e3),
+      mint: import_zod36.z.string().trim().min(1).max(120)
+    })
+  ).min(1).max(50)
+});
+var COIN_WORDS = /coin|philharmoni|krugerrand|maple|britannia|eagle|sovereign|libertad|kangaroo|nugget|panda|buffalo/i;
+function parseUnitWeight(text4) {
+  const frac = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
+  if (frac) return { unit: "oz", value: Math.round(Number(frac[1]) / Number(frac[2]) * 1e6) / 1e6 };
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|grams?|g|(?:troy\s*)?oz|(?:troy\s*)?ounces?)\b/i.exec(text4);
+  if (!m) return null;
+  const n = Number((m[1] ?? "").replace(",", "."));
+  const u = (m[2] ?? "").toLowerCase();
+  if (u.startsWith("k")) return { unit: "g", value: n * 1e3 };
+  if (u.startsWith("g")) return { unit: "g", value: n };
+  return { unit: "oz", value: n };
+}
+var round = (n, dp) => Math.round(n * 10 ** dp) / 10 ** dp;
+function certificateTotals(p) {
+  const totalGramsRaw = p.unit === "oz" ? p.quantity * p.unitWeight * GRAMS_PER_TROY_OUNCE : p.quantity * p.unitWeight;
+  const fineGramsRaw = totalGramsRaw * p.purityPermille / 1e3;
+  return {
+    totalOz: round(totalGramsRaw / GRAMS_PER_TROY_OUNCE, 2),
+    totalGrams: round(totalGramsRaw, 2),
+    fineOz: round(fineGramsRaw / GRAMS_PER_TROY_OUNCE, 2),
+    fineGrams: round(fineGramsRaw, 2)
+  };
+}
+function buildCertificateDraft(src) {
+  const products = [];
+  for (const line of src.lines) {
+    const metal = line.metal?.toUpperCase();
+    if (metal !== "GOLD" && metal !== "SILVER") continue;
+    const coin = COIN_WORDS.test(line.itemName);
+    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    products.push({
+      name: line.itemName,
+      family: `${metal}_${coin ? "COIN" : "BAR"}`,
+      quantity: Math.max(1, Math.round(line.qty)),
+      unit: weight?.unit ?? "oz",
+      unitWeight: weight?.value ?? null,
+      purityPermille: null,
+      mint: line.refinery?.trim() ?? ""
+    });
+  }
+  return {
+    kind: "CERTIFICATE",
+    customerId: src.customerId,
+    invoiceRefs: src.invoiceRefs,
+    verificationDate: src.verificationDate,
+    representative: "",
+    products
+  };
+}
+var CertificateLookupRequestSchema = import_zod36.z.object({
+  /** An invoice number: a Zoho-era invoice, or a Business Central document number. */
+  invoiceRef: import_zod36.z.string().trim().min(1).max(60)
+});
+var CertificateLookupResponseSchema = import_zod36.z.object({
+  draft: CertificateDraftSchema,
+  /** Shown on the review form for checking; never stored in the draft. */
+  customerName: import_zod36.z.string(),
+  source: import_zod36.z.enum(["ZOHO", "BC"])
+});
+var DocumentSummarySchema = import_zod36.z.object({
+  id: import_zod36.z.number().int(),
+  kind: import_zod36.z.enum(["CERTIFICATE", "RECAP", "INVOICE_CORRECTION"]),
+  invoiceRefs: import_zod36.z.array(import_zod36.z.string()),
+  createdAt: import_zod36.z.string(),
+  createdBy: import_zod36.z.string()
+});
+var DocumentListResponseSchema = import_zod36.z.object({ documents: import_zod36.z.array(DocumentSummarySchema) });
+
+// src/analytics.schema.ts
+var import_zod37 = require("zod");
 var ANALYTICS_PRESETS = ["30d", "90d", "12m", "ytd", "month"];
-var AnalyticsPresetSchema = import_zod36.z.enum(ANALYTICS_PRESETS);
-var AnalyticsQuerySchema = import_zod36.z.object({
+var AnalyticsPresetSchema = import_zod37.z.enum(ANALYTICS_PRESETS);
+var AnalyticsQuerySchema = import_zod37.z.object({
   preset: AnalyticsPresetSchema.default("90d")
 });
 function resolveAnalyticsPeriod(preset, today) {
@@ -10065,7 +10231,7 @@ function resolveAnalyticsPeriod(preset, today) {
     previous: { from: iso(prevStart), to: iso(prevEnd) }
   };
 }
-var AiFeedbackRequestSchema = import_zod36.z.object({ helpful: import_zod36.z.boolean() });
+var AiFeedbackRequestSchema = import_zod37.z.object({ helpful: import_zod37.z.boolean() });
 var QUOTE_LINK_DAYS = 7;
 var HELD_CUTOFF_SETTING_KEY = "analytics.heldCutoff";
 var DEFAULT_HELD_CUTOFF = "2026-07-01";
@@ -10073,67 +10239,67 @@ var isRealIsoDate = (v) => {
   const d = /* @__PURE__ */ new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 };
-var HeldCutoffSchema = import_zod36.z.object({
-  date: import_zod36.z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD").refine(isRealIsoDate, "That is not a real date")
+var HeldCutoffSchema = import_zod37.z.object({
+  date: import_zod37.z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD").refine(isRealIsoDate, "That is not a real date")
 });
 
 // src/people.schema.ts
-var import_zod37 = require("zod");
-var Reason2 = import_zod37.z.string().trim().min(3, "Say why, in a few words").max(300);
+var import_zod38 = require("zod");
+var Reason2 = import_zod38.z.string().trim().min(3, "Say why, in a few words").max(300);
 var ROLES = SessionUserRoleEnum.options;
-var PermissionOverrideSchema = import_zod37.z.object({
+var PermissionOverrideSchema = import_zod38.z.object({
   key: PermissionKeySchema,
-  granted: import_zod37.z.boolean(),
+  granted: import_zod38.z.boolean(),
   /** ISO date-time; null means no end date. */
-  expiresAt: import_zod37.z.string().max(64).datetime().nullable()
+  expiresAt: import_zod38.z.string().max(64).datetime().nullable()
 });
-var AdminUserSchema = import_zod37.z.object({
-  id: import_zod37.z.string(),
-  email: import_zod37.z.string(),
-  firstName: import_zod37.z.string(),
-  lastName: import_zod37.z.string(),
+var AdminUserSchema = import_zod38.z.object({
+  id: import_zod38.z.string(),
+  email: import_zod38.z.string(),
+  firstName: import_zod38.z.string(),
+  lastName: import_zod38.z.string(),
   role: SessionUserRoleEnum,
-  admin: import_zod37.z.boolean(),
-  isActive: import_zod37.z.boolean(),
+  admin: import_zod38.z.boolean(),
+  isActive: import_zod38.z.boolean(),
   branch: SessionBranchSchema.nullable(),
-  lastLoginAt: import_zod37.z.string().nullable(),
-  overrides: import_zod37.z.array(
-    PermissionOverrideSchema.extend({ reason: import_zod37.z.string(), createdBy: import_zod37.z.string(), createdAt: import_zod37.z.string() })
+  lastLoginAt: import_zod38.z.string().nullable(),
+  overrides: import_zod38.z.array(
+    PermissionOverrideSchema.extend({ reason: import_zod38.z.string(), createdBy: import_zod38.z.string(), createdAt: import_zod38.z.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: import_zod37.z.array(PermissionKeySchema)
+  permissions: import_zod38.z.array(PermissionKeySchema)
 });
-var AdminUserListSchema = import_zod37.z.array(AdminUserSchema);
-var UpdateUserRequestSchema = import_zod37.z.object({
+var AdminUserListSchema = import_zod38.z.array(AdminUserSchema);
+var UpdateUserRequestSchema = import_zod38.z.object({
   role: SessionUserRoleEnum.optional(),
-  admin: import_zod37.z.boolean().optional(),
-  isActive: import_zod37.z.boolean().optional(),
-  branchId: import_zod37.z.number().int().positive().nullable().optional(),
+  admin: import_zod38.z.boolean().optional(),
+  isActive: import_zod38.z.boolean().optional(),
+  branchId: import_zod38.z.number().int().positive().nullable().optional(),
   reason: Reason2
 }).refine((v) => v.role !== void 0 || v.admin !== void 0 || v.isActive !== void 0 || v.branchId !== void 0, {
   message: "Nothing to change"
 });
-var SetOverridesRequestSchema = import_zod37.z.object({
+var SetOverridesRequestSchema = import_zod38.z.object({
   /** The person's full set of overrides after the change (replaces what they had). */
-  overrides: import_zod37.z.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
+  overrides: import_zod38.z.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
     message: "One override per permission"
   }),
   reason: Reason2
 });
-var PermissionMatrixSchema = import_zod37.z.object(
-  Object.fromEntries(ROLES.map((r) => [r, import_zod37.z.array(PermissionKeySchema)]))
+var PermissionMatrixSchema = import_zod38.z.object(
+  Object.fromEntries(ROLES.map((r) => [r, import_zod38.z.array(PermissionKeySchema)]))
 );
-var UpdatePermissionMatrixRequestSchema = import_zod37.z.object({
-  changes: import_zod37.z.array(import_zod37.z.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: import_zod37.z.boolean() })).min(1, "Nothing to change"),
+var UpdatePermissionMatrixRequestSchema = import_zod38.z.object({
+  changes: import_zod38.z.array(import_zod38.z.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: import_zod38.z.boolean() })).min(1, "Nothing to change"),
   reason: Reason2
 });
-var InviteUserRequestSchema = import_zod37.z.object({
-  email: import_zod37.z.string().max(254).trim().toLowerCase().email(),
-  firstName: import_zod37.z.string().max(200).min(1, "First name is required"),
-  lastName: import_zod37.z.string().max(200).min(1, "Last name is required"),
+var InviteUserRequestSchema = import_zod38.z.object({
+  email: import_zod38.z.string().max(254).trim().toLowerCase().email(),
+  firstName: import_zod38.z.string().max(200).min(1, "First name is required"),
+  lastName: import_zod38.z.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
-  admin: import_zod37.z.boolean().default(false),
-  branchId: import_zod37.z.number().int().positive().nullable().default(null)
+  admin: import_zod38.z.boolean().default(false),
+  branchId: import_zod38.z.number().int().positive().nullable().default(null)
 });
 function diffPermissionMatrix(before, after) {
   const out = [];
@@ -10160,7 +10326,7 @@ function diffOverrides(before, after) {
 }
 
 // src/activity.schema.ts
-var import_zod38 = require("zod");
+var import_zod39 = require("zod");
 var ACTIVITY_AREAS = [
   "dashboard",
   "pricing",
@@ -10222,24 +10388,24 @@ var ACTIVITY_ACTION_LABELS = {
   "export.csv": "Exported a file"
 };
 var activityActionLabel = (key) => ACTIVITY_ACTION_LABELS[key] ?? key;
-var ActivityEventSchema = import_zod38.z.object({
-  kind: import_zod38.z.enum(["view", "action"]),
-  area: import_zod38.z.enum(ACTIVITY_AREAS),
-  action: import_zod38.z.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
-  detail: import_zod38.z.string().trim().max(120).optional(),
+var ActivityEventSchema = import_zod39.z.object({
+  kind: import_zod39.z.enum(["view", "action"]),
+  area: import_zod39.z.enum(ACTIVITY_AREAS),
+  action: import_zod39.z.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
+  detail: import_zod39.z.string().trim().max(120).optional(),
   /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
-  at: import_zod38.z.string().max(64).datetime().optional()
+  at: import_zod39.z.string().max(64).datetime().optional()
 });
-var ActivityBatchSchema = import_zod38.z.object({
-  events: import_zod38.z.array(ActivityEventSchema).max(50).default([]),
+var ActivityBatchSchema = import_zod39.z.object({
+  events: import_zod39.z.array(ActivityEventSchema).max(50).default([]),
   /** Seconds of active use since the last batch (tab visible and touched); capped server-side. */
-  activeSeconds: import_zod38.z.number().int().min(0).max(600).default(0)
+  activeSeconds: import_zod39.z.number().int().min(0).max(600).default(0)
 });
 
 // src/settings.schema.ts
-var import_zod39 = require("zod");
+var import_zod40 = require("zod");
 var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
-var NotificationKindSchema = import_zod39.z.enum(NOTIFICATION_KINDS);
+var NotificationKindSchema = import_zod40.z.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
@@ -10247,24 +10413,24 @@ var NOTIFICATION_LABELS = {
   permission_changed: "Someone\u2019s role or permissions changed"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
-var UserPreferencesSchema = import_zod39.z.object({
+var UserPreferencesSchema = import_zod40.z.object({
   /** The page-wide Simple / Detailed switch. */
-  detail: import_zod39.z.enum(["simple", "detailed"]).default("detailed"),
+  detail: import_zod40.z.enum(["simple", "detailed"]).default("detailed"),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
-  singleKeyShortcuts: import_zod39.z.boolean().default(true),
-  quote: import_zod39.z.object({
-    signOff: import_zod39.z.string().max(300).default(""),
-    defaultChannel: import_zod39.z.enum(["whatsapp", "email"]).nullable().default(null)
+  singleKeyShortcuts: import_zod40.z.boolean().default(true),
+  quote: import_zod40.z.object({
+    signOff: import_zod40.z.string().max(300).default(""),
+    defaultChannel: import_zod40.z.enum(["whatsapp", "email"]).nullable().default(null)
   }).default({ signOff: "", defaultChannel: null }),
-  board: import_zod39.z.object({
-    view: import_zod39.z.string().max(40).default("GOLD"),
-    pins: import_zod39.z.array(import_zod39.z.number().int().positive()).max(60).default([])
+  board: import_zod40.z.object({
+    view: import_zod40.z.string().max(40).default("GOLD"),
+    pins: import_zod40.z.array(import_zod40.z.number().int().positive()).max(60).default([])
   }).default({ view: "GOLD", pins: [] }),
-  notifications: import_zod39.z.object({ muted: import_zod39.z.array(NotificationKindSchema).default([]) }).default({ muted: [] })
+  notifications: import_zod40.z.object({ muted: import_zod40.z.array(NotificationKindSchema).default([]) }).default({ muted: [] })
 }).refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: "Those settings are too large to save." });
-var CompanyQuoteTemplateSchema = import_zod39.z.object({
-  opening: import_zod39.z.string().trim().max(500).nullable(),
-  closingNote: import_zod39.z.string().trim().max(1e3).nullable()
+var CompanyQuoteTemplateSchema = import_zod40.z.object({
+  opening: import_zod40.z.string().trim().max(500).nullable(),
+  closingNote: import_zod40.z.string().trim().max(1e3).nullable()
 });
 var QUOTE_PLACEHOLDERS = ["name", "spot_time"];
 function renderQuoteText(template, values) {
@@ -10273,35 +10439,35 @@ function renderQuoteText(template, values) {
     (whole, key) => QUOTE_PLACEHOLDERS.includes(key) ? values[key] : whole
   );
 }
-var NotificationSchema = import_zod39.z.object({
-  id: import_zod39.z.number().int(),
+var NotificationSchema = import_zod40.z.object({
+  id: import_zod40.z.number().int(),
   kind: NotificationKindSchema,
-  title: import_zod39.z.string(),
-  body: import_zod39.z.string(),
-  link: import_zod39.z.string().nullable(),
-  createdAt: import_zod39.z.string(),
-  readAt: import_zod39.z.string().nullable()
+  title: import_zod40.z.string(),
+  body: import_zod40.z.string(),
+  link: import_zod40.z.string().nullable(),
+  createdAt: import_zod40.z.string(),
+  readAt: import_zod40.z.string().nullable()
 });
-var NotificationListSchema = import_zod39.z.object({ items: import_zod39.z.array(NotificationSchema), unread: import_zod39.z.number().int() });
+var NotificationListSchema = import_zod40.z.object({ items: import_zod40.z.array(NotificationSchema), unread: import_zod40.z.number().int() });
 function isMuted(prefs, kind) {
   return prefs.muted.includes(kind);
 }
-var SignedInSessionSchema = import_zod39.z.object({
-  id: import_zod39.z.string(),
-  device: import_zod39.z.string(),
-  ip: import_zod39.z.string().nullable(),
-  createdAt: import_zod39.z.string(),
-  lastActiveAt: import_zod39.z.string(),
-  current: import_zod39.z.boolean()
+var SignedInSessionSchema = import_zod40.z.object({
+  id: import_zod40.z.string(),
+  device: import_zod40.z.string(),
+  ip: import_zod40.z.string().nullable(),
+  createdAt: import_zod40.z.string(),
+  lastActiveAt: import_zod40.z.string(),
+  current: import_zod40.z.boolean()
 });
-var SignedInSessionListSchema = import_zod39.z.array(SignedInSessionSchema);
+var SignedInSessionListSchema = import_zod40.z.array(SignedInSessionSchema);
 function parseUserAgent(ua) {
   if (!ua) return "Unknown device";
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown system";
   return `${browser} on ${system}`;
 }
-var MarkNotificationsReadSchema = import_zod39.z.object({ ids: import_zod39.z.array(import_zod39.z.number().int().positive()).max(200).optional() });
+var MarkNotificationsReadSchema = import_zod40.z.object({ ids: import_zod40.z.array(import_zod40.z.number().int().positive()).max(200).optional() });
 
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
@@ -10386,6 +10552,7 @@ function parseViewAs(raw) {
   BAR_EXPORT_HEADERS,
   BAR_STATUSES,
   BC_HISTORY_KINDS,
+  BRAND,
   BackfillHistoryQuerySchema,
   BarStatusEnum,
   BaselineBarRowSchema,
@@ -10414,12 +10581,18 @@ function parseViewAs(raw) {
   COLLAPSE_ABOVE_CHARACTERS,
   COLLECTED_FLAGS,
   COLLECTED_TASK,
+  COMPANY,
   CPTY_KINDS,
   CUSTOMER_ORDERS_MAX_ROWS,
   CUSTOMER_ORDER_STATUSES,
   CUSTOMER_ORDER_STATUS_LABELS,
   CarryForwardRequestSchema,
   CarryForwardResultSchema,
+  CertificateDraftSchema,
+  CertificateLookupRequestSchema,
+  CertificateLookupResponseSchema,
+  CertificateProductDraftSchema,
+  CertificateReadySchema,
   ChangePasswordSchema,
   ClientErrorReportBatchSchema,
   ClientErrorReportSchema,
@@ -10457,6 +10630,8 @@ function parseViewAs(raw) {
   DbUpdateRequestSchema,
   DiscrepancyIssueTypeEnum,
   DiscrepancySchema,
+  DocumentListResponseSchema,
+  DocumentSummarySchema,
   DuplicateRowSchema,
   DuplicatesResponseSchema,
   EMPTY_SCOPE_VIEW,
@@ -10619,6 +10794,7 @@ function parseViewAs(raw) {
   PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
+  PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES,
   PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS,
@@ -10837,6 +11013,7 @@ function parseViewAs(raw) {
   buildArticleLayout,
   buildBarExportRows,
   buildBlocks,
+  buildCertificateDraft,
   buildCoinExportRows,
   buildJournalExportRows,
   buildNameLookup,
@@ -10847,11 +11024,13 @@ function parseViewAs(raw) {
   canSeeKbVisibility,
   canUseAssistantMode,
   capabilitiesFor,
+  certificateTotals,
   classifyCpty,
   classifySection,
   classifyTab,
   coerceCell,
   coinTokens,
+  companyAddressLines,
   compareProcedures,
   compareProducts,
   compareSerials,
@@ -10977,6 +11156,7 @@ function parseViewAs(raw) {
   parseTrackingPaste,
   parseTradesheetPaste,
   parseTsv,
+  parseUnitWeight,
   parseUserAgent,
   parseViewAs,
   parseWeight,
