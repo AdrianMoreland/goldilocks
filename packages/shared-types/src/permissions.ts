@@ -31,6 +31,11 @@ export const PERMISSION_KEYS = [
   'page.tradesheets',
   'page.rules',
   'page.assistant',
+  // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
+  // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
+  'page.documents',
+  'documents.generate',
+  'documents.correct-invoice',
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   'feature.stock-levels',
 ] as const;
@@ -61,6 +66,9 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'page.tradesheets': { group: 'Pages', label: 'Trade sheets' },
   'page.rules': { group: 'Pages', label: 'Rules' },
   'page.assistant': { group: 'Pages', label: 'Assistant' },
+  'page.documents': { group: 'Pages', label: 'Documents' },
+  'documents.generate': { group: 'Documents', label: 'Generate customer documents (PDF)' },
+  'documents.correct-invoice': { group: 'Documents', label: 'Correct an issued invoice (PDF copy)' },
   'feature.stock-levels': { group: 'Features', label: 'Stock levels in the pricing workbook' },
 };
 

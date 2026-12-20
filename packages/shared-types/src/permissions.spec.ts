@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_KEYS, effectivePermissions } from './permissions';
+import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_KEYS, PERMISSION_LABELS, effectivePermissions } from './permissions';
 
 const NOW = new Date('2026-11-21T12:00:00Z');
 
@@ -20,6 +20,23 @@ describe('DEFAULT_ROLE_PERMISSIONS', () => {
       DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k === 'assistant.use' || k === 'assistant.draft').sort();
     for (const role of ['MANAGER', 'SALES'] as const) expect(assistant(role)).toEqual(['assistant.draft', 'assistant.use']);
     for (const role of ['ACCOUNTING', 'AUDITOR'] as const) expect(assistant(role)).toEqual(['assistant.use']);
+  });
+});
+
+// F-57 (customer documents): new and unreleased, so admin-only until an admin hands it to a role.
+describe('document keys', () => {
+  const DOCUMENT_KEYS = ['page.documents', 'documents.generate', 'documents.correct-invoice'] as const;
+
+  it('knows the three keys and labels each one', () => {
+    for (const k of DOCUMENT_KEYS) expect(PERMISSION_KEYS).toContain(k);
+    for (const k of DOCUMENT_KEYS) expect(PERMISSION_LABELS[k].label.length).toBeGreaterThan(0);
+  });
+
+  it('presets them to nobody but the admin role', () => {
+    for (const role of ['MANAGER', 'SALES', 'ACCOUNTING', 'AUDITOR'] as const) {
+      for (const k of DOCUMENT_KEYS) expect(DEFAULT_ROLE_PERMISSIONS[role]).not.toContain(k);
+    }
+    for (const k of DOCUMENT_KEYS) expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).toContain(k);
   });
 });
 
