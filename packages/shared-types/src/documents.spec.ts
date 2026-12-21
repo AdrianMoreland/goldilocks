@@ -112,3 +112,21 @@ describe('schemas', () => {
     expect(CertificateDraftSchema.safeParse(d).success).toBe(false);
   });
 });
+
+describe('buildCertificateDraft purity', () => {
+  const source = (purity: number | null | undefined) => ({
+    customerId: 1,
+    invoiceRefs: ['INV-TEST-9'],
+    verificationDate: '2026-12-21',
+    lines: [{ itemName: '1oz Silver Britannia (Mixed Years)', qty: 25, metal: 'SILVER', purityPermille: purity }],
+  });
+
+  it('takes the purity stored on the product', () => {
+    expect(buildCertificateDraft(source(999)).products[0]!.purityPermille).toBe(999);
+  });
+
+  it('leaves purity empty when the product has none', () => {
+    expect(buildCertificateDraft(source(null)).products[0]!.purityPermille).toBeNull();
+    expect(buildCertificateDraft(source(undefined)).products[0]!.purityPermille).toBeNull();
+  });
+});

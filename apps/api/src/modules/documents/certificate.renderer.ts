@@ -224,6 +224,7 @@ export async function renderCertificate(
         title,
         documentName: `Verification statement ${draft.invoiceRefs[0]}`,
         kind: 'CERTIFICATE',
+        style: 'letterhead',
     });
     const f = new Flow(shell);
 
