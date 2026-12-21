@@ -14,7 +14,11 @@ import {
 } from '@goldilocks/shared-types';
 
 /** A PDF as bytes and the file name the server chose. JSON helpers would read a PDF as text. */
-async function pdf(path: string, init?: RequestInit): Promise<{ blob: Blob; filename: string }> {
+async function pdf(
+    path: string,
+    fallbackName: string,
+    init?: RequestInit,
+): Promise<{ blob: Blob; filename: string }> {
     const res = await authorizedFetch(`${API_URL}${path}`, init);
     if (!res.ok) {
         let message = `Request failed (${res.status})`;
@@ -27,7 +31,7 @@ async function pdf(path: string, init?: RequestInit): Promise<{ blob: Blob; file
         throw new ApiError(message, res.status, '');
     }
     const named = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '');
-    return { blob: await res.blob(), filename: named?.[1] ?? 'document.pdf' };
+    return { blob: await res.blob(), filename: named?.[1] ?? fallbackName };
 }
 
 /** Sends a PDF as the raw request body and returns the JSON answer. */
@@ -58,12 +62,12 @@ export function useDocumentsApi() {
         importCertificate: async (file: File) =>
             CertificateImportResponseSchema.parse(await postPdf('/documents/certificate/import', file)),
         makeCertificate: (draft: CertificateDraft) =>
-            pdf('/documents/certificate', {
+            pdf('/documents/certificate', `verification-statement-${draft.invoiceRefs[0] ?? 'document'}.pdf`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(draft),
             }),
-        download: (id: number) => pdf(`/documents/${id}/download`),
+        download: (id: number) => pdf(`/documents/${id}/download`, 'verification-statement.pdf'),
         // Invoice corrections. These also need documents.correct-invoice.
         uploadInvoice,
         correctionState: (invoiceNo: string) =>
@@ -75,7 +79,10 @@ export function useDocumentsApi() {
                 InvoiceCorrectionStateSchema,
             ),
         downloadVersion: (invoiceNo: string, version: number) =>
-            pdf(`/documents/invoice-corrections/${encodeURIComponent(invoiceNo)}/versions/${version}/download`),
+            pdf(
+                `/documents/invoice-corrections/${encodeURIComponent(invoiceNo)}/versions/${version}/download`,
+                `${/^POR-/i.test(invoiceNo) ? 'purchase-order' : /^PPIN-/i.test(invoiceNo) ? 'purchase-invoice' : 'invoice'}-${invoiceNo}-v${version}.pdf`,
+            ),
         followUps: () => client.get('/documents/bc-follow-ups', BcFollowUpListResponseSchema),
         markFollowUpDone: (id: number) => client.post(`/documents/bc-follow-ups/${id}/done`, {}, BcFollowUpListResponseSchema),
     };

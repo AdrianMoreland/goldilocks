@@ -54,6 +54,14 @@ const isUniqueViolation = (e: unknown): boolean =>
     e !== null &&
     (e as { code?: string }).code === 'P2002';
 
+/** The file-name prefix for a document number: POR- is a purchase order, PPIN- a purchase invoice. */
+const kindOf = (no: string): string =>
+    /^POR-/i.test(no)
+        ? 'purchase-order'
+        : /^PPIN-/i.test(no)
+          ? 'purchase-invoice'
+          : 'invoice';
+
 /**
  * Corrections to issued invoices (F-57 S2). Wording only: the product name, a serial and a comment under a line.
  * Version 0 is the invoice as uploaded and is never changed. Audit entries and logs carry the invoice number,
@@ -294,7 +302,7 @@ export class InvoiceCorrectionsService {
         );
         return {
             bytes: new Uint8Array(row.record.file.content),
-            filename: `invoice-${invoiceNo}-v${version}.pdf`,
+            filename: `${kindOf(invoiceNo)}-${invoiceNo}-v${version}.pdf`,
         };
     }
 

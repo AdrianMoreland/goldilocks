@@ -26,6 +26,10 @@ export interface OpenPdf {
     fonts: Record<string, FontInfo>;
     content: string;
     pageHeight: number;
+    /** Pages in the file. Only the first is read and edited; a layout decides whether the others are acceptable. */
+    pageCount: number;
+    /** Text spans of every page after the first, in page order. */
+    laterSpans: Span[][];
 }
 
 export const MAX_PDF_BYTES = 5 * 1024 * 1024;
@@ -49,30 +53,40 @@ export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
             'The PDF could not be read. It may be damaged or password protected.',
         );
     }
-    if (pdf.getPageCount() !== 1) {
-        throw new CorrectionRefused(
-            'Only single-page invoices can be corrected here.',
-        );
-    }
     pdf.registerFontkit(fontkit);
     const page = pdf.getPage(0);
-    const fonts: Record<string, FontInfo> = {};
-    const fontDict = page.node
-        .Resources()
-        ?.lookupMaybe(PDFName.of('Font'), PDFDict);
-    if (!fontDict) throw new CorrectionRefused('The invoice has no fonts.');
-    for (const [key, ref] of fontDict.entries()) {
-        const font = pdf.context.lookup(ref, PDFDict);
-        fonts[key.decodeText()] = readFont(pdf, font);
-    }
+    const fonts = readFonts(pdf, page);
     const content = readContent(pdf, page);
+    const laterSpans = pdf
+        .getPages()
+        .slice(1)
+        .map((later) =>
+            later.node.Contents()
+                ? parseSpans(readContent(pdf, later), readFonts(pdf, later))
+                : [],
+        );
     return {
         pdf,
         page,
         fonts,
         content,
         pageHeight: page.getHeight(),
+        pageCount: pdf.getPageCount(),
+        laterSpans,
     };
+}
+
+function readFonts(pdf: PDFDocument, page: PDFPage): Record<string, FontInfo> {
+    const fonts: Record<string, FontInfo> = {};
+    const fontDict = page.node
+        .Resources()
+        ?.lookupMaybe(PDFName.of('Font'), PDFDict);
+    if (!fontDict) throw new CorrectionRefused('The document has no fonts.');
+    for (const [key, ref] of fontDict.entries()) {
+        const font = pdf.context.lookup(ref, PDFDict);
+        fonts[key.decodeText()] = readFont(pdf, font);
+    }
+    return fonts;
 }
 
 function readContent(pdf: PDFDocument, page: PDFPage): string {

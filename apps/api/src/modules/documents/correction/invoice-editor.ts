@@ -7,7 +7,13 @@ import fontkit from '@pdf-lib/fontkit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PDFName, type PDFFont } from 'pdf-lib';
-import { fmt, type FontProgram, type Span } from './content';
+import {
+    encodeLiteral,
+    fmt,
+    toByte,
+    type FontProgram,
+    type Span,
+} from './content';
 import { readInvoice, type LineSpans } from './invoice-reader';
 import {
     CorrectionRefused,
@@ -76,6 +82,32 @@ async function draw(
     text: string,
 ): Promise<Drawn> {
     const original = doc.fonts[fontRes];
+    if (original && !original.composite) {
+        // a plain (single-byte) font: the new text must be drawable with glyphs the font file kept
+        const fits = [...text].every((ch) => {
+            const b = toByte(ch);
+            return (
+                b !== null &&
+                original.program !== null &&
+                supports(original.program, ch.codePointAt(0) as number) &&
+                (ch === ' ' || original.width(b) > 0)
+            );
+        });
+        if (fits) {
+            return {
+                width: [...text].reduce(
+                    (w, ch) =>
+                        w +
+                        (original.width(toByte(ch) as number) * size) / 1000,
+                    0,
+                ),
+                tj: `[${encodeLiteral(text)}] TJ`,
+                fontRes,
+                usesFallback: false,
+            };
+        }
+        return drawInFallback(doc, cache, fontRes, size, text);
+    }
     if (!original?.composite || !original.codeOf) {
         throw new CorrectionRefused(
             'This text cannot be edited in place because of how its font is stored.',
@@ -98,6 +130,17 @@ async function draw(
             usesFallback: false,
         };
     }
+    return drawInFallback(doc, cache, fontRes, size, text);
+}
+
+/** Draws text in the open fallback font, for text the document's own font cannot draw. */
+async function drawInFallback(
+    doc: OpenPdf,
+    cache: { value?: Fallback },
+    fontRes: string,
+    size: number,
+    text: string,
+): Promise<Drawn> {
     if (fontRes === FALLBACK_KEY) {
         throw new CorrectionRefused(
             'Text that was already corrected with the fallback font cannot be changed again here.',
@@ -107,7 +150,7 @@ async function draw(
     const lacking = missing(fb.program, text);
     if (lacking.length > 0) {
         throw new CorrectionRefused(
-            `The character ${lacking.join(' ')} cannot be drawn in this invoice's font or the fallback font.`,
+            `The character ${lacking.join(' ')} cannot be drawn in this document's font or the fallback font.`,
         );
     }
     return {
@@ -126,12 +169,12 @@ function roomRightOf(span: Span, all: Span[]): number {
         (o) =>
             o !== span &&
             o.text.trim() !== '' &&
-            Math.abs(o.tm[5] - span.tm[5]) <= 0.6 &&
-            o.tm[4] > span.tm[4] + 1,
+            Math.abs(o.y - span.y) <= 0.6 &&
+            o.x > span.x + 1,
     );
     return others.length === 0
         ? Infinity
-        : Math.min(...others.map((o) => o.tm[4])) - GAP;
+        : Math.min(...others.map((o) => o.x)) - GAP;
 }
 
 /** Replaces the text of one left-aligned span, keeping its position, size and colour. */
@@ -143,7 +186,7 @@ async function replaceText(
     newText: string,
 ): Promise<void> {
     const drawn = await draw(doc, cache, span.fontRes, span.size, newText);
-    if (span.tm[4] + drawn.width > roomRightOf(span, all)) {
+    if (span.x + drawn.width > roomRightOf(span, all)) {
         throw new CorrectionRefused(
             'The new text is too long for the space it has on the invoice.',
         );

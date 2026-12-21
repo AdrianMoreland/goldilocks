@@ -9,6 +9,8 @@ export interface CorsDecision {
     origin: boolean;
     credentials: boolean;
     methods?: string[];
+    /** Response headers a page may read. Downloads name their file in Content-Disposition. */
+    exposedHeaders?: string[];
 }
 
 /**
@@ -23,7 +25,11 @@ export function corsDecision(
     siteOrigins: readonly string[],
 ): CorsDecision {
     if (requestOrigin && staffOrigins.includes(requestOrigin))
-        return { origin: true, credentials: true };
+        return {
+            origin: true,
+            credentials: true,
+            exposedHeaders: ['Content-Disposition'],
+        };
     if (
         requestOrigin &&
         siteOrigins.includes(requestOrigin) &&

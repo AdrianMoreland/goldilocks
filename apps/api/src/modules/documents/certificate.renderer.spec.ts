@@ -27,6 +27,13 @@ const text = async (draft: CertificateReady, name = 'Test Customer Ltd') => {
 };
 
 describe('renderCertificate', () => {
+    it('prints the company details block at the foot, as in the template', async () => {
+        const { all } = await text(goldCoins);
+        expect(all).toContain('COMPANY DETAILS');
+        expect(all).toContain(COMPANY.legalName);
+        expect(all).toContain(COMPANY.phone);
+    });
+
     it('prints the gold coin statement from the draft, matching the worked example', async () => {
         const { read, all } = await text(goldCoins);
         expect(read.pages).toHaveLength(1);

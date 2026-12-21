@@ -86,11 +86,32 @@ function drawSpaced(
     }
 }
 
-const LETTERHEAD_HEIGHT = 128;
+/** Letterhead pages use wider margins than the band layout, as in the certificate template. */
+export const LETTERHEAD_MARGIN = 62;
+const LETTERHEAD_HEIGHT = 150;
+/** Lowest y body content may reach on a letterhead page; the company-details block sits below it. */
+export const LETTERHEAD_BOTTOM = 124;
+
+/** The company lines printed in the letterhead's details block. Only what the company record holds. */
+function companyDetailLines(): string[] {
+    const lines = [
+        `${COMPANY.legalName}, ${COMPANY.address.join(', ')}`,
+        [COMPANY.phone, COMPANY.email, COMPANY.website]
+            .filter((l): l is string => !!l)
+            .join('  ·  '),
+        [
+            COMPANY.companyNumber && `Company no. ${COMPANY.companyNumber}`,
+            COMPANY.vatNumber && `VAT no. ${COMPANY.vatNumber}`,
+        ]
+            .filter((l): l is string => !!l)
+            .join('  ·  '),
+    ];
+    return lines.filter((l) => l.length > 0);
+}
 
 /**
- * Serif letterhead: the mark and the MERRION GOLD wordmark at the left, the company block at the right, a gold
- * rule, then the document title. Standard serif fonts, so nothing extra is embedded.
+ * Serif letterhead as in the certificate template: the mark and the MERRION GOLD wordmark at the left, a dark rule,
+ * then the document title in the body font. Standard serif font, so nothing extra is embedded.
  */
 async function drawLetterhead(
     pdf: PDFDocument,
@@ -99,49 +120,82 @@ async function drawLetterhead(
     o: ShellOptions,
 ): Promise<void> {
     const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
-    const top = PAGE_H - 34;
-    drawMark(page, margin, top, 38);
+    const m = LETTERHEAD_MARGIN;
+    const top = PAGE_H - 46;
+    drawMark(page, m, top, 34);
     drawSpaced(page, COMPANY.tradingName.toUpperCase(), {
         font: serifBold,
-        size: 20,
+        size: 22,
         color: BRAND.colors.goldText,
-        x: margin + 38 + 12,
-        y: top - 26,
-        tracking: 2.4,
-    });
-    const right = PAGE_W - margin;
-    const block = [
-        COMPANY.legalName,
-        ...COMPANY.address,
-        COMPANY.phone,
-        COMPANY.email,
-        COMPANY.website,
-    ].filter((l): l is string => !!l);
-    let by = top - 2;
-    block.forEach((l, i) => {
-        drawText(page, l, {
-            font: fonts.pick(l, i === 0 ? 'semibold' : 'regular'),
-            size: 7.5,
-            color: BRAND.colors.muted,
-            x: right,
-            y: by,
-            align: 'right',
-        });
-        by -= 9.5;
+        x: m + 34 + 12,
+        y: top - 24,
+        tracking: 1.2,
     });
     const ruleY = PAGE_H - 100;
     page.drawLine({
-        start: { x: margin, y: ruleY },
-        end: { x: right, y: ruleY },
-        thickness: 1.2,
-        color: hex(BRAND.colors.gold),
-    });
-    page.drawText(o.title, {
-        x: margin,
-        y: ruleY - 32,
-        size: 22,
-        font: serifBold,
+        start: { x: m, y: ruleY },
+        end: { x: PAGE_W - m, y: ruleY },
+        thickness: 0.8,
         color: hex(BRAND.colors.ink),
+    });
+    drawText(page, o.title, {
+        font: fonts.pick(o.title, 'bold'),
+        size: 16,
+        color: BRAND.colors.ink,
+        x: m,
+        y: ruleY - 38,
+    });
+}
+
+/** The "company details" block at the foot of a letterhead page, with the document name and page number below it. */
+function drawLetterFooter(
+    page: PDFPage,
+    fonts: ShellFonts,
+    o: ShellOptions,
+    n: number,
+    total: number,
+): void {
+    const m = LETTERHEAD_MARGIN;
+    const right = PAGE_W - m;
+    page.drawLine({
+        start: { x: m, y: 104 },
+        end: { x: right, y: 104 },
+        thickness: 0.8,
+        color: hex(BRAND.colors.ink),
+    });
+    const label = `${COMPANY.tradingName} — company details`.toUpperCase();
+    drawText(page, label, {
+        font: fonts.pick(label, 'regular'),
+        size: 6.5,
+        color: BRAND.colors.muted,
+        x: m,
+        y: 92,
+    });
+    let y = 76;
+    for (const l of companyDetailLines()) {
+        drawText(page, l, {
+            font: fonts.pick(l, 'regular'),
+            size: 7.5,
+            color: BRAND.colors.muted,
+            x: m,
+            y,
+        });
+        page.drawLine({
+            start: { x: m, y: y - 6 },
+            end: { x: right, y: y - 6 },
+            thickness: 0.4,
+            color: hex(BRAND.colors.line),
+        });
+        y -= 16;
+    }
+    const doc = `${o.documentName} · Page ${n} of ${total}`;
+    drawText(page, doc, {
+        font: fonts.pick(doc, 'regular'),
+        size: BRAND.sizes.footer,
+        color: BRAND.colors.muted,
+        x: right,
+        y: 22,
+        align: 'right',
     });
 }
 
@@ -277,7 +331,13 @@ export async function createShell(o: ShellOptions): Promise<Shell> {
             await Promise.all(pending);
             const pages = pdf.getPages();
             pages.forEach((p, i) =>
-                drawFooter(p, fonts, o, i + 1, pages.length),
+                (o.style === 'letterhead' ? drawLetterFooter : drawFooter)(
+                    p,
+                    fonts,
+                    o,
+                    i + 1,
+                    pages.length,
+                ),
             );
             return pdf.save();
         },

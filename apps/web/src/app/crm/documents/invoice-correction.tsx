@@ -182,7 +182,7 @@ export function InvoiceCorrection() {
         <>
             <Card>
                 <CardContent className="space-y-3 pt-6">
-                    <h2 className="text-sm font-semibold">Correct an issued invoice</h2>
+                    <h2 className="text-sm font-semibold">Correct an issued invoice or purchase order</h2>
                     <Input
                         type="file"
                         accept="application/pdf"
@@ -195,7 +195,7 @@ export function InvoiceCorrection() {
                         }}
                     />
                     <p className="text-muted-foreground text-xs">
-                        Choose the invoice PDF (up to 5 MB). If you need to change an amount, VAT, date or customer, issue a credit note and a new invoice in Business Central instead.
+                        Choose the invoice or purchase order PDF (up to 5 MB). If you need to change an amount, VAT, date or customer, issue a credit note and a new invoice in Business Central instead. On a purchase order only the product description can be corrected.
                     </p>
                     {upload.isPending && <p className="text-muted-foreground text-sm">Reading the invoice...</p>}
                     {upload.error && <p className="text-destructive text-sm">{upload.error.message}</p>}

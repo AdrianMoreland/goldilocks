@@ -1,33 +1,10 @@
 import type { InvoiceModel } from '@goldilocks/shared-types';
 import type { Span } from './content';
+import type { LineSpans, ReadInvoice } from './reader-types';
+
+export type { InvoiceLayout, LineSpans, ReadInvoice } from './reader-types';
 import { CorrectionRefused, spansOf, type OpenPdf } from './pdf-doc';
-
-export interface LineSpans {
-    /** The row number at the left of the product row. */
-    number: Span;
-    item: Span;
-    amount: Span;
-    /** Description lines under the product name. Empty when there is none. */
-    notes: Span[];
-    /** Serial number lines, after the "Serial numbers:" label. Empty when there are none. */
-    serials: Span[];
-    /** The "1.00 x 7,575.00" spans on the row under the product name. */
-    quantity: Span[];
-    /** Baseline of the product row. */
-    y: number;
-}
-
-export interface InvoiceLayout {
-    lines: LineSpans[];
-    /** Every span on the page, for measuring free space. */
-    all: Span[];
-    pageHeight: number;
-}
-
-export interface ReadInvoice {
-    model: InvoiceModel;
-    layout: InvoiceLayout;
-}
+import { isPurchaseOrder, readPurchaseOrder } from './purchase-order-reader';
 
 const SAME_ROW = 0.6;
 const SAME_COLUMN = 2;
@@ -55,6 +32,12 @@ const blank = (s: Span): boolean => s.text.trim() === '';
  * than guessed at.
  */
 export function readInvoice(doc: OpenPdf): ReadInvoice {
+    if (isPurchaseOrder(doc)) return readPurchaseOrder(doc);
+    if (doc.pageCount !== 1) {
+        throw new CorrectionRefused(
+            'Only single-page invoices can be corrected here.',
+        );
+    }
     const all = spansOf(doc);
     const spans = all.filter((s) => !blank(s));
     const exact = (label: string): Span | undefined =>

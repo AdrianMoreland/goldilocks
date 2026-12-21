@@ -34,6 +34,13 @@ export interface Span {
     fontRes: string;
     size: number;
     tm: number[];
+    /**
+     * Where the span starts on the page, after the transforms set by `cm` around it. Equal to the text matrix
+     * position when the page sets no transform (the invoice layout); differs for writers that nest and flip
+     * the coordinate space per block (the purchase order layout).
+     */
+    x: number;
+    y: number;
     text: string;
     items: TextItem[];
     /** Advance width of the whole span, in points. */
@@ -134,9 +141,21 @@ function hexCodes(hex: string): number[] {
     return codes;
 }
 
-const TOKEN_SOURCE = String.raw`(\[(?:\((?:\\[\s\S]|[^\\)])*\)|<[0-9A-Fa-f\s]*>|[^\]()<>])*\])\s*TJ|(\((?:\\[\s\S]|[^\\)])*\)|<[0-9A-Fa-f\s]*>)\s*Tj|\/([^\s/\[\]()<>]+)\s+(-?[\d.]+)\s+Tf|((?:-?[\d.]+\s+){5}-?[\d.]+)\s+Tm`;
+const TOKEN_SOURCE = String.raw`(\[(?:\((?:\\[\s\S]|[^\\)])*\)|<[0-9A-Fa-f\s]*>|[^\]()<>])*\])\s*TJ|(\((?:\\[\s\S]|[^\\)])*\)|<[0-9A-Fa-f\s]*>)\s*Tj|\/([^\s/\[\]()<>]+)\s+(-?[\d.]+)\s+Tf|((?:-?[\d.]+\s+){5}-?[\d.]+)\s+Tm|((?:-?[\d.]+\s+){5}-?[\d.]+)\s+cm|(?<=\s|^)(q|Q)(?=\s|$)`;
 
 const PIECE_SOURCE = String.raw`\((?:\\[\s\S]|[^\\)])*\)|<[0-9A-Fa-f\s]*>|-?[\d.]+`;
+
+/** The matrix product `a` then `b`, both as PDF six-number matrices. */
+function multiply(a: number[], b: number[]): number[] {
+    return [
+        a[0] * b[0] + a[1] * b[2],
+        a[0] * b[1] + a[1] * b[3],
+        a[2] * b[0] + a[3] * b[2],
+        a[2] * b[1] + a[3] * b[3],
+        a[4] * b[0] + a[5] * b[2] + b[4],
+        a[4] * b[1] + a[5] * b[3] + b[5],
+    ];
+}
 
 /** Text spans in stream order. */
 export function parseSpans(
@@ -149,8 +168,19 @@ export function parseSpans(
     let size = 0;
     let tm: number[] = [1, 0, 0, 1, 0, 0];
     let tmPos: [number, number] = [0, 0];
+    let ctm: number[] = [1, 0, 0, 1, 0, 0];
+    const saved: number[][] = [];
     let m: RegExpExecArray | null;
     while ((m = token.exec(content)) !== null) {
+        if (m[6] !== undefined) {
+            ctm = multiply(m[6].trim().split(/\s+/).map(Number), ctm);
+            continue;
+        }
+        if (m[7] !== undefined) {
+            if (m[7] === 'q') saved.push(ctm);
+            else ctm = saved.pop() ?? ctm;
+            continue;
+        }
         if (m[3] !== undefined) {
             fontRes = m[3];
             size = parseFloat(m[4] ?? '0');
@@ -210,6 +240,8 @@ export function parseSpans(
             fontRes,
             size,
             tm: [...tm],
+            x: ctm[0] * tm[4] + ctm[2] * tm[5] + ctm[4],
+            y: ctm[1] * tm[4] + ctm[3] * tm[5] + ctm[5],
             text,
             items,
             width,
