@@ -22,6 +22,13 @@ describe("buildCorrectionEdits", () => {
         ])
     })
 
+    it("keeps several serial lines together in one edit", () => {
+        const before = [{ productName: "Gold Bar", serial: "AB1\nAB2", comment: "" }]
+        expect(buildCorrectionEdits(before, [{ ...before[0]!, serial: "AB1\nAB3" }])).toEqual([
+            { kind: "REPLACE_TEXT", role: "SERIAL", lineIndex: 0, oldText: "AB1\nAB2", newText: "AB1\nAB3" },
+        ])
+    })
+
     it("adds a comment where there was none", () => {
         const draft = same()
         draft[0] = { ...draft[0]!, comment: "  Serials: AB1  " }
