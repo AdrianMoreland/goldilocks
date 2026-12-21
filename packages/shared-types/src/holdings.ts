@@ -5,8 +5,9 @@
  */
 
 import { z } from 'zod';
+import { DocumentKindSchema } from './document-kind';
 import { GRAMS_PER_TROY_OUNCE } from './pricing-math';
-import { parseUnitWeight } from './documents';
+import { unitSpec } from './documents';
 
 /** Decimal places kept while multiplying (ounces and spot are read to 6 places). */
 const DP = 6;
@@ -163,19 +164,19 @@ function plain(n: number): string {
 }
 
 /**
- * Pure: purchase lines to recap lots. Fine ounces come from the product's weight and purity and
- * are never guessed: a missing weight or purity leaves the lot out until staff fill it in.
+ * Pure: purchase lines to recap lots. Fine ounces come from unitSpec's weight and purity; a line it
+ * cannot work out is left out until staff fill it in.
  */
 export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
   const lots: RecapLotCandidate[] = [];
   for (const line of lines) {
     const metal = line.metal?.toUpperCase();
     if (metal !== 'GOLD' && metal !== 'SILVER') continue;
-    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    const { weight, purityPermille } = unitSpec({ ...line, metal });
     let fineOz: string | null = null;
-    if (weight && line.purityPermille) {
+    if (weight && purityPermille) {
       const oz = weight.unit === 'oz' ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
-      fineOz = plain(line.qty * oz * (line.purityPermille / 1000));
+      fineOz = plain(line.qty * oz * (purityPermille / 1000));
     }
     const cost = line.cost === null ? null : plain(line.cost);
     lots.push({
@@ -193,6 +194,32 @@ export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
   return lots;
 }
 
+/** The most rows one recap PDF holds: one per bar or item. */
+export const MAX_RECAP_ROWS = 200;
+
+/** How many rows a purchase line takes: one per bar or item. A part quantity (weight sold loose) is one row. */
+export function recapRowCount(line: { qty?: number; serials?: string[] }): number {
+  const whole = line.qty !== undefined && Number.isInteger(line.qty) ? line.qty : 1;
+  return Math.max(whole, line.serials?.length ?? 0, 1);
+}
+
+/** Splits a total into n parts that add up to it again, in steps of 1/scale. */
+function shares(total: string, n: number, scale: number): string[] {
+  const units = Math.round(Number(total) * scale);
+  const base = Math.floor(units / n);
+  return Array.from({ length: n }, (_, i) => plain((base + (i < units - base * n ? 1 : 0)) / scale));
+}
+
+/** Pure: one row per bar, with the line's fine ounces and cost shared equally between its bars. */
+export function recapRows<L extends { fineOz: string; cost: string; qty?: number; serials?: string[] }>(lines: L[]) {
+  return lines.flatMap((line) => {
+    const n = recapRowCount(line);
+    const oz = shares(line.fineOz, n, 10 ** DP);
+    const cost = shares(line.cost, n, 100);
+    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i]!, serial: line.serials?.[i] ?? '' }));
+  });
+}
+
 export const RecapLookupRequestSchema = z.object({
   /** Invoice numbers (Zoho-era or Business Central document numbers) of one customer. */
   invoiceRefs: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
@@ -203,9 +230,11 @@ export const RecapLookupResponseSchema = z.object({
   customerId: z.number().int().positive(),
   /** For the review screen only; never stored in a record or logged. */
   customerName: z.string(),
-  /** ISO currency code from the customer; EUR only when the customer has none. */
+  /** Always EUR: recaps are shown in euro. */
   currency: z.string(),
   lots: z.array(RecapLotCandidateSchema),
+  /** What staff should know about the costs, such as VAT being included. */
+  notes: z.array(z.string()).optional(),
 });
 export type RecapLookupResponse = z.infer<typeof RecapLookupResponseSchema>;
 
@@ -214,7 +243,7 @@ export const RecapImportResponseSchema = RecapLookupResponseSchema.extend({
   /** Null when the printed customer name did not match exactly one customer. */
   customerId: z.number().int().positive().nullable(),
   source: z.literal('IMPORT'),
-  documentKind: z.enum(['INVOICE', 'SALES_ORDER']),
+  documentKind: DocumentKindSchema,
   documentNo: z.string(),
   customerLinked: z.boolean(),
   /** What staff should look at: lines left out, products not recognised, values to check. */
@@ -245,11 +274,17 @@ export const RecapReadySchema = z
           metal: z.enum(['GOLD', 'SILVER']),
           fineOz: Decimal,
           cost: Decimal,
+          /** Bars or items on the line; absent on recaps stored before rows were per bar. */
+          qty: z.number().positive().max(10_000).optional(),
           serials: z.array(z.string().trim().min(1).max(40)).max(200).default([]),
         }),
       )
       .min(1)
-      .max(12),
+      .max(MAX_RECAP_ROWS),
+  })
+  .refine((d) => d.lots.reduce((a, l) => a + recapRowCount(l), 0) <= MAX_RECAP_ROWS, {
+    message: `A recap holds up to ${MAX_RECAP_ROWS} rows.`,
+    path: ['lots'],
   })
   .refine((d) => parseSpotInput(d.spot) !== null, { message: 'Enter the spot price.', path: ['spot'] })
   .refine((d) => d.customerId !== null || d.customerName !== undefined, {

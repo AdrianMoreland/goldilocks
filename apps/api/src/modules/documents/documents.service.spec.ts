@@ -314,14 +314,14 @@ describe('DocumentsService.lookupRecap', () => {
         ...over,
     });
 
-    it('offers each gold and silver line of the invoices, with the customer and currency read from them', async () => {
+    it('offers each gold and silver line of the invoices, with the customer read from them, in EUR', async () => {
         const { service, prisma } = setup();
         prisma.zohoInvoice.findUnique.mockResolvedValue(
             zohoInvoice('INV-TEST-1', 5),
         );
         const r = await service.lookupRecap({ invoiceRefs: ['INV-TEST-1'] });
         expect(r.customerId).toBe(5);
-        expect(r.currency).toBe('GBP');
+        expect(r.currency).toBe('EUR');
         expect(r.lots).toHaveLength(1);
         expect(r.lots[0]).toMatchObject({
             invoiceRef: 'INV-TEST-1',
@@ -331,7 +331,7 @@ describe('DocumentsService.lookupRecap', () => {
         });
     });
 
-    it('uses EUR when the customer has no currency', async () => {
+    it('is in EUR when the customer has no currency', async () => {
         const { service, prisma } = setup();
         prisma.zohoInvoice.findUnique.mockResolvedValue(
             zohoInvoice('INV-TEST-1', 5, {
@@ -396,6 +396,67 @@ describe('DocumentsService.lookupRecap', () => {
         });
     });
 
+    it('shares the VAT in a Zoho invoice total over the lines it belongs to', async () => {
+        const { service, prisma } = setup();
+        prisma.zohoInvoice.findUnique.mockResolvedValue(
+            zohoInvoice('INV-TEST-1', 5, {
+                total: 123,
+                lines: [
+                    {
+                        id: 1,
+                        itemName: 'Silver Bar 100oz',
+                        qty: 1,
+                        lineTotal: 100,
+                        salesProduct: {
+                            metal: 'SILVER',
+                            weightLabel: '100oz',
+                            purityPermille: 999,
+                        },
+                    },
+                ],
+            }),
+        );
+        const r = await service.lookupRecap({ invoiceRefs: ['INV-TEST-1'] });
+        expect(r.lots[0].cost).toBe('123');
+        expect(r.notes).toContain('Costs include VAT.');
+    });
+
+    it('does not guess VAT on Business Central sales, and says the cost is before VAT', async () => {
+        const { service, prisma } = setup();
+        prisma.bcLedgerEntry.findMany.mockResolvedValue([
+            {
+                itemNo: 'S1',
+                quantity: -1,
+                salesAmount: 100,
+                sourceNo: 'C0001',
+                serialNo: null,
+            },
+        ]);
+        prisma.bcItem.findMany.mockResolvedValue([
+            {
+                itemNo: 'S1',
+                description: 'Silver Bar 100oz',
+                salesProduct: {
+                    metal: 'SILVER',
+                    weightLabel: '100oz',
+                    purityPermille: 999,
+                    pricingProduct: { vatRate: 0.23 },
+                },
+            },
+        ]);
+        prisma.customer.findFirst.mockResolvedValue({
+            id: 5,
+            name: 'Example Customer Ltd',
+        });
+        const r = await service.lookupRecap({ invoiceRefs: ['BC-TEST-1'] });
+        expect(r.lots[0].cost).toBe('100');
+        expect(r.notes).toEqual([
+            expect.stringContaining(
+                '"Silver Bar 100oz": the cost is before VAT',
+            ),
+        ]);
+    });
+
     it('404s when an invoice number is unknown', async () => {
         const { service } = setup();
         await expect(
@@ -405,6 +466,32 @@ describe('DocumentsService.lookupRecap', () => {
 });
 
 describe('DocumentsService.generateRecap', () => {
+    it('refuses gold and silver at one spot price', async () => {
+        const { service, tx } = setup();
+        const lot = {
+            invoiceRef: 'INV-TEST-1',
+            name: 'Bar',
+            fineOz: '1',
+            cost: '1',
+            serials: [],
+        };
+        await expect(
+            service.generateRecap('staff@example.test', {
+                kind: 'RECAP',
+                customerId: 5,
+                invoiceRefs: ['INV-TEST-1'],
+                currency: 'EUR',
+                spot: '39.47',
+                date: '2026-12-21',
+                lots: [
+                    { ...lot, metal: 'GOLD' },
+                    { ...lot, metal: 'SILVER' },
+                ],
+            }),
+        ).rejects.toThrow('one metal');
+        expect(tx.documentRecord.create).not.toHaveBeenCalled();
+    });
+
     const recap = {
         kind: 'RECAP' as const,
         customerId: 5,
@@ -428,7 +515,7 @@ describe('DocumentsService.generateRecap', () => {
         const { service, tx, audit } = setup();
         const out = await service.generateRecap('staff@example.test', recap);
         expect(Buffer.from(out.bytes.subarray(0, 4)).toString()).toBe('%PDF');
-        expect(out.filename).toBe('holdings-recap-INV-TEST-1.pdf');
+        expect(out.filename).toBe('holdings-recap-INV-TEST-1-silver.pdf');
         const data = tx.documentRecord.create.mock.calls[0][0].data;
         expect(data).toMatchObject({
             kind: 'RECAP',
@@ -489,7 +576,7 @@ describe('DocumentsService.generateRecap', () => {
             draft: recap,
         });
         const out = await service.download('staff@example.test', 41);
-        expect(out.filename).toBe('holdings-recap-INV-TEST-1.pdf');
+        expect(out.filename).toBe('holdings-recap-INV-TEST-1-silver.pdf');
         expect(audit.record).toHaveBeenCalledWith(
             'staff@example.test',
             'documents.download',

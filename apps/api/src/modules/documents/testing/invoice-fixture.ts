@@ -29,6 +29,12 @@ export interface FixtureOptions {
     extra?: string;
     /** A VAT row between the sub total and the total. */
     vat?: string;
+    /** A sales order: "Order#" and "Date" labels and a SOR number. */
+    salesOrder?: boolean;
+    /** The label of the net total; the newer layout prints "Total Without VAT". */
+    netLabel?: string;
+    /** Text lines of a second page, as when a description runs over. */
+    overflow?: string[];
 }
 
 const LEFT = 39.6;
@@ -82,14 +88,28 @@ export async function buildInvoiceFixture(
         page.drawText(value, { x: at, y, size, color: rgb(0.1, 0.1, 0.1) });
     };
 
-    text('INVOICE', 245.1, 773, 30);
+    text(options.salesOrder ? 'SALES ORDER' : 'INVOICE', 245.1, 773, 30);
     text('Example Metals Ltd', 566, 810.9, 9, 'right');
     text('BALANCE DUE', 447.8, 713.1, 12);
     text('€0.00', 530.6, 713.1, 12);
     text('Imaginary Customer Co (EUR)', 40.4, 672.6, 15);
-    page.drawText('Invoice#', { x: 427.5, y: 675.9, size: 10 });
-    text('INV-000123', LABEL_RIGHT, 675.9, 10, 'right');
-    page.drawText('Invoice Date', { x: 409.4, y: 658.1, size: 10 });
+    page.drawText(options.salesOrder ? 'Order#' : 'Invoice#', {
+        x: 427.5,
+        y: 675.9,
+        size: 10,
+    });
+    text(
+        options.salesOrder ? 'SOR-000456' : 'INV-000123',
+        LABEL_RIGHT,
+        675.9,
+        10,
+        'right',
+    );
+    page.drawText(options.salesOrder ? 'Date' : 'Invoice Date', {
+        x: 409.4,
+        y: 658.1,
+        size: 10,
+    });
     text('10 Dec 2026', LABEL_RIGHT, 658.1, 10, 'right');
     page.drawText('Terms', { x: 437.6, y: 622.6, size: 10 });
     text('Paid via EFT', LABEL_RIGHT, 622.6, 10, 'right');
@@ -135,7 +155,7 @@ export async function buildInvoiceFixture(
         maximumFractionDigits: 2,
     });
     text('Items in Total', 58.4, y, 9);
-    text('Sub Total', 362.4, y, 9);
+    text(options.netLabel ?? 'Sub Total', 362.4, y, 9);
     text(money, 547.8, y, 9, 'right');
     let rowY = y - 19.6;
     if (options.vat) {
@@ -152,6 +172,13 @@ export async function buildInvoiceFixture(
     text('Thank you for your payment.', LEFT, 322.2, 10);
     text('Terms & Conditions', LEFT, 184.5, 10);
     if (options.extra) text(options.extra, LEFT, 100, 9);
+    if (options.overflow) {
+        const next = pdf.addPage([PAGE.w, PAGE.h]);
+        next.setFont(font);
+        options.overflow.forEach((line, k) =>
+            next.drawText(line, { x: ITEM_X, y: 780 - k * ROW, size: 8 }),
+        );
+    }
     pdf.setTitle('Synthetic invoice fixture');
     return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }

@@ -6,6 +6,7 @@ import {
     NotFoundException,
     UnprocessableEntityException,
 } from '@nestjs/common';
+import { documentKindOf } from '@goldilocks/shared-types';
 import type {
     BcFollowUpListResponse,
     CorrectionRequest,
@@ -56,11 +57,7 @@ const isUniqueViolation = (e: unknown): boolean =>
 
 /** The file-name prefix for a document number: POR- is a purchase order, PPIN- a purchase invoice. */
 const kindOf = (no: string): string =>
-    /^POR-/i.test(no)
-        ? 'purchase-order'
-        : /^PPIN-/i.test(no)
-          ? 'purchase-invoice'
-          : 'invoice';
+    (documentKindOf(no) ?? 'INVOICE').toLowerCase().replace('_', '-');
 
 /**
  * Corrections to issued invoices (F-57 S2). Wording only: the product name, a serial and a comment under a line.

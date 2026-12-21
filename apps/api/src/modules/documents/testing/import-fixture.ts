@@ -14,12 +14,14 @@ export interface ImportFixtureLine {
 }
 
 export interface ImportFixtureOptions {
-    kind?: 'INVOICE' | 'SALES_ORDER';
+    kind?: 'INVOICE' | 'SALES_ORDER' | 'QUOTE';
     customer?: string;
     documentNo?: string;
     lines?: ImportFixtureLine[];
     /** Text of the ITEM & DESCRIPTION heading, to build an unrecognised layout. */
     itemHeading?: string;
+    /** A VAT row between the sub total and the total, with the printed figures. */
+    vat?: { label?: string; amount: string; total: string };
 }
 
 export const IMPORT_LINES: ImportFixtureLine[] = [
@@ -54,18 +56,16 @@ export async function buildImportFixture(
             font,
         });
     };
-    text(kind === 'INVOICE' ? 'INVOICE' : 'SALES', 37, 790, 28);
+    text(kind === 'SALES_ORDER' ? 'SALES' : kind, 37, 790, 28);
     if (kind === 'SALES_ORDER') text('ORDER', 37, 760, 28);
     text('Example Metals Limited', 566, 800, 10, true);
-    text(kind === 'INVOICE' ? 'Invoice#' : 'Order#', 427, 700, 10);
-    text(
-        options.documentNo ??
-            (kind === 'INVOICE' ? 'INV-000123' : 'SOR-000456'),
-        566,
-        700,
-        10,
-        true,
-    );
+    const [label, sample] = {
+        INVOICE: ['Invoice#', 'INV-000123'],
+        SALES_ORDER: ['Order#', 'SOR-000456'],
+        QUOTE: ['Quote#', 'SQT-000789'],
+    }[kind] as [string, string];
+    text(label, 427, 700, 10);
+    text(options.documentNo ?? sample, 566, 700, 10, true);
     text('Date', 440, 685, 10);
     text('December 9, 2026', 566, 685, 10, true);
     text(
@@ -100,8 +100,14 @@ export async function buildImportFixture(
     });
     text('Sub Total', 362, y, 9);
     text('0.00', 548, y, 9, true);
-    text('Total', 379, y - 20, 9);
-    text('0.00', 548, y - 20, 9, true);
+    let totalY = y - 20;
+    if (options.vat) {
+        text(options.vat.label ?? 'VAT (23%)', 362, totalY, 9);
+        text(options.vat.amount, 548, totalY, 9, true);
+        totalY -= 20;
+    }
+    text('Total', 379, totalY, 9);
+    text(options.vat?.total ?? '0.00', 548, totalY, 9, true);
     text('Terms & Conditions', 40, 185, 10);
     return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }

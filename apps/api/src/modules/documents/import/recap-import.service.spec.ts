@@ -84,7 +84,7 @@ describe('RecapImportService', () => {
         ]);
     });
 
-    it('takes the printed amount, keeps serials, and leaves an unknown-purity bar unticked with a note', async () => {
+    it('takes the printed amount, keeps serials, and fills a bar purity it assumes and says so', async () => {
         const { service } = setup(
             await pageOf({
                 kind: 'INVOICE',
@@ -117,9 +117,10 @@ describe('RecapImportService', () => {
         expect(out.lots).toHaveLength(2);
         expect(bars).toMatchObject({
             name: '100oz Silver Bars',
-            fineOz: null,
+            // 3 x 100 oz x 0.999
+            fineOz: '299.7',
             cost: '11949.3',
-            included: false,
+            included: true,
             serials: ['A200696', 'A335755', 'A251667'],
         });
         // the printed amount is 238.99 although 6 x 39.83 is 238.98
@@ -133,10 +134,68 @@ describe('RecapImportService', () => {
             expect.arrayContaining([
                 expect.stringContaining('"Delivery" is not gold or silver'),
                 expect.stringContaining(
-                    '"100oz Silver Bars": the fine ounces could not be worked out',
+                    '"100oz Silver Bars": purity 999 is assumed',
                 ),
             ]),
         );
+    });
+
+    it('includes the printed VAT in the cost of the lines it belongs to, and says so', async () => {
+        const { service } = setup(
+            await pageOf({
+                kind: 'INVOICE',
+                lines: [
+                    {
+                        name: 'Imaginary Refinery 1oz bar',
+                        description: '0.999 Purity - Gold',
+                        quantity: '1.00 PCS',
+                        unit: '1,000.00',
+                        amount: '1,000.00',
+                    },
+                    {
+                        name: '1oz Silver coin',
+                        description: '0.999 Purity - Silver',
+                        quantity: '2.00 PCS',
+                        unit: '48.30',
+                        amount: '96.60',
+                    },
+                ],
+                vat: { amount: '22.22', total: '1,118.82' },
+            }),
+        );
+        const out = await service.importRecap('staff@x', new Uint8Array());
+        expect(out.lots.map((l) => l.cost)).toEqual(['1000', '118.82']);
+        expect(out.notes).toContain('Costs include VAT.');
+    });
+
+    it('leaves the cost before VAT and says so when the VAT cannot be placed', async () => {
+        const { service } = setup(
+            await pageOf({
+                vat: { amount: '5.55', total: '109,805.55' },
+            }),
+        );
+        const out = await service.importRecap('staff@x', new Uint8Array());
+        expect(out.lots[0].cost).toBe('109800');
+        expect(out.notes.join(' ')).toContain(
+            'VAT of 5.55 could not be shared',
+        );
+    });
+
+    it('reads a line amount printed with a currency sign', async () => {
+        const { service } = setup(
+            await pageOf({
+                lines: [
+                    {
+                        name: 'Imaginary Refinery 1oz bar',
+                        quantity: '1.00 PCS',
+                        unit: '3,660.00',
+                        amount: '€3,660.00',
+                    },
+                ],
+            }),
+        );
+        const out = await service.importRecap('staff@x', new Uint8Array());
+        expect(out.lots[0].cost).toBe('3660');
     });
 
     it('offers the printed name when no customer matches, and does not link when two do', async () => {
@@ -157,11 +216,11 @@ describe('RecapImportService', () => {
         expect(two.notes.join(' ')).toContain('More than one customer');
     });
 
-    it("uses the linked customer's currency", async () => {
+    it('is in EUR whatever the customer is billed in', async () => {
         const out = await setup(await pageOf(), [
             { id: 3, name: 'Imaginary Customer', currency: 'GBP' },
         ]).service.importRecap('staff@x', new Uint8Array());
-        expect(out.currency).toBe('GBP');
+        expect(out.currency).toBe('EUR');
     });
 
     it('audits the document number only, never the customer', async () => {

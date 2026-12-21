@@ -74,7 +74,7 @@ export function useDocumentsApi() {
         lookupRecap: (invoiceRefs: string[]) =>
             client.post('/documents/recap/lookup', { invoiceRefs }, RecapLookupResponseSchema),
         makeRecap: (draft: RecapReady) =>
-            pdf(`/documents/recap`, `holdings-recap-${draft.invoiceRefs[0] ?? 'document'}.pdf`, {
+            pdf(`/documents/recap`, `holdings-recap-${draft.invoiceRefs[0] ?? 'document'}-${(draft.lots[0]?.metal ?? '').toLowerCase()}.pdf`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(draft),

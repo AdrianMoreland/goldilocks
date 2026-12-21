@@ -1,3 +1,5 @@
+import { documentKindOf, type DocumentKind } from '@goldilocks/shared-types';
+import { toCents } from '../line-vat';
 import { ImportRefused, type PageText, type TextBox } from './pdf-text';
 
 export interface ImportedLine {
@@ -8,16 +10,20 @@ export interface ImportedLine {
     unitPrice: string;
     /** The printed line amount, which can differ by a cent from quantity x unit price. Empty when not found. */
     amount: string;
+    /** The line's own VAT, on documents that print it per line. */
+    vat?: string;
     /** Serial numbers, from a "Serial numbers" block or from a printed line like "A1 | A2 | A3". */
     serials: string[];
 }
 
 export interface ImportedDocument {
-    kind: 'INVOICE' | 'SALES_ORDER';
+    kind: DocumentKind;
     documentNo: string;
     /** The first line of the customer block, without a currency suffix such as "(EUR)". */
     customerName: string;
     lines: ImportedLine[];
+    /** VAT printed only in the totals, to be shared over the lines. */
+    vat?: { amount: string; ratePercent: number | null; total: string };
 }
 
 const SAME_ROW = 2;
@@ -47,8 +53,44 @@ const unrecognised = (what: string): ImportRefused =>
 const sameRow = (a: TextBox, b: TextBox): boolean =>
     Math.abs(a.y - b.y) <= SAME_ROW;
 
+const MONEY = /^[^\d\s]?\s?[\d,]+\.\d{2}$/;
+
+/** The VAT rows and the total under the product table, when the VAT is not nothing. */
+function vatTotals(
+    items: TextBox[],
+    amountLeft: number,
+): ImportedDocument['vat'] {
+    const amountOn = (label: TextBox): string | undefined =>
+        items
+            .filter(
+                (t) =>
+                    t !== label &&
+                    sameRow(t, label) &&
+                    t.x > label.x &&
+                    t.x > amountLeft &&
+                    MONEY.test(t.str),
+            )
+            .sort((a, b) => b.x - a.x)[0]?.str;
+    let cents = 0;
+    const rates: number[] = [];
+    for (const label of items.filter((t) => /^(VAT|Tax)\b/i.test(t.str))) {
+        const amount = toCents(amountOn(label) ?? '') ?? 0;
+        if (amount === 0) continue;
+        cents += amount;
+        const rate = /([\d.]+)\s*%/.exec(label.str)?.[1];
+        if (rate) rates.push(Number(rate));
+    }
+    if (cents === 0) return undefined;
+    const total = items.find((t) => /^Total$/i.test(t.str));
+    return {
+        amount: (cents / 100).toFixed(2),
+        ratePercent: rates[0] ?? null,
+        total: (total && amountOn(total)) ?? '',
+    };
+}
+
 /**
- * Reads an invoice or sales order from the accounting system: a numbered row per product under an
+ * Reads an invoice, sales order or quote from the accounting system: a numbered row per product under an
  * "ITEM & DESCRIPTION" heading, with the quantity and unit price on the line under the name. It reads
  * positions, not fonts, so both generators of those PDFs work. Anything else is refused.
  */
@@ -67,13 +109,19 @@ export function readImportedDocument(page: PageText): ImportedDocument {
     }
     const headingY = hItem.y;
 
-    const label = exact(/^(Invoice|Order)#$/i);
+    const label = exact(/^(Invoice|Order|Quote|Estimate)#$/i);
     if (!label) throw unrecognised('no invoice or order number');
-    const kind = /^order/i.test(label.str) ? 'SALES_ORDER' : 'INVOICE';
     const value = items
         .filter((t) => t !== label && sameRow(t, label) && t.x > label.x)
         .sort((a, b) => a.x - b.x)[0];
     if (!value) throw unrecognised('the document number is empty');
+
+    const labelled = /^order/i.test(label.str)
+        ? 'SALES_ORDER'
+        : /^invoice/i.test(label.str)
+          ? 'INVOICE'
+          : 'QUOTE';
+    const kind = documentKindOf(value.str) ?? labelled;
 
     const title = items.filter((t) => TITLE_WORDS.test(t.str));
     const titleBottom = title.length
@@ -162,7 +210,7 @@ export function readImportedDocument(page: PageText): ImportedDocument {
                 (t) =>
                     sameRow(t, n) &&
                     t.x > hItem.x + page.width * 0.4 &&
-                    /^[\d,]+(?:\.\d+)?$/.test(t.str),
+                    /^[€$£]?\s?[\d,]+(?:\.\d+)?$/.test(t.str),
             )
             .sort((a, b) => b.x - a.x)[0];
         return {
@@ -175,7 +223,13 @@ export function readImportedDocument(page: PageText): ImportedDocument {
         };
     });
 
+    const totals = vatTotals(
+        below.filter((t) => t.y <= totalsY + SAME_ROW),
+        hItem.x + page.width * 0.4,
+    );
+
     return {
+        ...(totals ? { vat: totals } : {}),
         kind,
         documentNo: value.str,
         customerName: customer.str.replace(/\s*\([A-Z]{3}\)\s*$/, '').trim(),

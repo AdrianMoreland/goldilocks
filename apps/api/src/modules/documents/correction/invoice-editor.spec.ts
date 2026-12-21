@@ -4,6 +4,55 @@ import { readInvoice } from './invoice-reader';
 import { buildInvoiceFixture } from '../testing/invoice-fixture';
 import { pageText, readPdf } from '../testing/pdf-read';
 
+describe('the newer layouts', () => {
+    const read = async (options: Parameters<typeof buildInvoiceFixture>[0]) =>
+        readInvoice(await openPdf(await buildInvoiceFixture(options))).model;
+
+    it('reads an invoice whose text runs onto a second page', async () => {
+        const model = await read({ overflow: ['Stored in the vault'] });
+        expect(model.invoiceNo).toBe('INV-000123');
+        expect(model.lines).toHaveLength(2);
+    });
+
+    it('refuses a second page that carries on the product table', async () => {
+        await expect(read({ overflow: ['AMOUNT'] })).rejects.toThrow(
+            CorrectionRefused,
+        );
+        await expect(read({ overflow: ['7,500.00'] })).rejects.toThrow(
+            CorrectionRefused,
+        );
+    });
+
+    it('reads "Total Without VAT" as the net total', async () => {
+        const model = await read({ netLabel: 'Total Without VAT' });
+        expect(model.net).toBe('10,480.00');
+        expect(model.gross).toBe('€10,480.00');
+    });
+
+    it('reads a sales order with its "Order#" and "Date" labels', async () => {
+        const model = await read({ salesOrder: true });
+        expect(model.invoiceNo).toBe('SOR-000456');
+        expect(model.invoiceDate).toBe('10 Dec 2026');
+    });
+
+    it('edits page one of a two-page invoice and keeps page two', async () => {
+        const bytes = await buildInvoiceFixture({
+            overflow: ['Stored in the vault'],
+        });
+        const out = await applyEdits(bytes, [
+            {
+                kind: 'REPLACE_TEXT',
+                role: 'SERIAL',
+                lineIndex: 0,
+                oldText: 'AB-000101',
+                newText: 'AB-000110',
+            },
+        ]);
+        expect(out.after.lines[0]?.serial).toBe('AB-000110');
+        expect(readPdf(out.bytes).pages).toHaveLength(2);
+    });
+});
+
 describe('reading the invoice', () => {
     it('reads the fields a correction cares about', async () => {
         const { model } = readInvoice(

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
+import { PdfDrop } from "./pdf-drop"
 import { buildCorrectionEdits, correctionIssues, type LineDraft } from "./correction-form"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IE", { dateStyle: "medium", timeStyle: "short" })
@@ -168,13 +169,23 @@ function FollowUps() {
 export function InvoiceCorrection() {
     const api = useDocumentsApi()
     const queryClient = useQueryClient()
-    const [state, setState] = useState<InvoiceCorrectionState | null>(null)
+    const [states, setStates] = useState<InvoiceCorrectionState[]>([])
+    /** One form per document number; a new upload of the same one replaces it. */
+    const put = (next: InvoiceCorrectionState) => setStates((all) => (all.some((s) => s.invoiceNo === next.invoiceNo) ? all.map((s) => (s.invoiceNo === next.invoiceNo ? next : s)) : [...all, next]))
 
     const upload = useMutation({
-        mutationFn: (file: File) => api.uploadInvoice(file),
-        onSuccess: (next) => {
-            queryClient.setQueryData(queryKeys.documents.correction(next.invoiceNo), next)
-            setState(next)
+        mutationFn: async (files: File[]) => {
+            const problems: string[] = []
+            for (const file of files) {
+                try {
+                    const next = await api.uploadInvoice(file)
+                    queryClient.setQueryData(queryKeys.documents.correction(next.invoiceNo), next)
+                    put(next)
+                } catch (e) {
+                    problems.push(`${file.name}: ${e instanceof Error ? e.message : "could not be read."}`)
+                }
+            }
+            return problems
         },
     })
 
@@ -183,25 +194,21 @@ export function InvoiceCorrection() {
             <Card>
                 <CardContent className="space-y-3 pt-6">
                     <h2 className="text-sm font-semibold">Correct an issued invoice or purchase order</h2>
-                    <Input
-                        type="file"
-                        accept="application/pdf"
-                        aria-label="Invoice PDF"
-                        className="max-w-md"
-                        onChange={(e) => {
-                            const file = e.target.files?.[0]
-                            setState(null)
-                            if (file) upload.mutate(file)
-                        }}
-                    />
+                    <PdfDrop label="Invoice PDFs" hint="Drop or choose one or more." busy={upload.isPending} onFiles={(files) => upload.mutate(files)} />
                     <p className="text-muted-foreground text-xs">
-                        Choose the invoice or purchase order PDF (up to 5 MB). If you need to change an amount, VAT, date or customer, issue a credit note and a new invoice in Business Central instead. On a purchase order only the product description can be corrected.
+                        Each invoice or purchase order PDF (up to 5 MB) gets its own form below. If you need to change an amount, VAT, date or customer, issue a credit note and a new invoice in Business Central instead. On a purchase order only the product description can be corrected.
                     </p>
                     {upload.isPending && <p className="text-muted-foreground text-sm">Reading the invoice...</p>}
-                    {upload.error && <p className="text-destructive text-sm">{upload.error.message}</p>}
+                    {upload.data?.map((problem) => (
+                        <p key={problem} className="text-destructive text-sm">
+                            {problem}
+                        </p>
+                    ))}
                 </CardContent>
             </Card>
-            {state && <CorrectionForm key={`${state.invoiceNo}-${state.version}`} state={state} onChanged={setState} />}
+            {states.map((state) => (
+                <CorrectionForm key={`${state.invoiceNo}-${state.version}`} state={state} onChanged={put} />
+            ))}
             <FollowUps />
         </>
     )

@@ -1,4 +1,4 @@
-import { RecapReadySchema, parseSpotInput, type RecapLotCandidate, type RecapReady } from "@goldilocks/shared-types"
+import { MAX_RECAP_ROWS, RecapReadySchema, parseSpotInput, recapRowCount, type RecapLotCandidate, type RecapReady } from "@goldilocks/shared-types"
 
 /** What the review needs from a lookup or an import: who the customer is and the currency. */
 export interface RecapFound {
@@ -7,7 +7,6 @@ export interface RecapFound {
     currency: string
 }
 
-const MAX_LOTS = 12
 /** A plain decimal as the server expects it ("1.5", not "1,5" or "abc"). */
 const DECIMAL = /^\d+(\.\d{1,6})?$/
 
@@ -33,7 +32,7 @@ export function recapIssues(lots: RecapLotCandidate[], spot: string, typedName: 
     const approved = lots.filter((l) => l.included)
     if (parseSpotInput(spot) === null) issues.push("Enter today's spot price.")
     if (approved.length === 0) issues.push("Approve at least one purchase.")
-    if (approved.length > MAX_LOTS) issues.push(`A recap holds up to ${MAX_LOTS} purchases: untick some.`)
+    if (approved.reduce((n, l) => n + recapRowCount(l), 0) > MAX_RECAP_ROWS) issues.push(`A recap holds up to ${MAX_RECAP_ROWS} bars or items: untick some.`)
     for (const l of approved) {
         if (l.fineOz === null || !DECIMAL.test(l.fineOz)) issues.push(`${l.name}: enter the fine ounces.`)
         if (l.cost === null || !DECIMAL.test(l.cost)) issues.push(`${l.name}: enter the cost.`)
@@ -54,8 +53,32 @@ export function buildRecapReady(found: RecapFound, lots: RecapLotCandidate[], sp
         currency: found.currency,
         spot,
         date,
-        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string, serials: l.serials })),
+        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string, qty: l.qty > 0 ? l.qty : undefined, serials: l.serials })),
     }
     const parsed = RecapReadySchema.safeParse(ready)
     return parsed.success ? parsed.data : null
+}
+
+export type Metal = RecapLotCandidate["metal"]
+export type Spots = Partial<Record<Metal, string>>
+
+/** The metals with something approved, gold first: each gets its own recap. */
+export function approvedMetals(lots: RecapLotCandidate[]): Metal[] {
+    return (["GOLD", "SILVER"] as const).filter((m) => lots.some((l) => l.included && l.metal === m))
+}
+
+/** One request body per approved metal, each at that metal's spot; `drafts` is null while anything is missing. */
+export function recapDrafts(found: RecapFound, lots: RecapLotCandidate[], spots: Spots, date: string, typedName?: string): { issues: string[]; drafts: RecapReady[] | null } {
+    const name = found.customerId === null ? (typedName ?? found.customerName) : null
+    const metals = approvedMetals(lots)
+    if (metals.length === 0) return { issues: recapIssues(lots, "1", name), drafts: null }
+    const ofMetal = (m: Metal) => lots.filter((l) => l.metal === m)
+    const issues = metals.flatMap((m) =>
+        recapIssues(ofMetal(m), spots[m] ?? "", name).map((t) =>
+            metals.length > 1 && t === "Enter today's spot price." ? `Enter today's ${m.toLowerCase()} spot price.` : t,
+        ),
+    )
+    const drafts = metals.map((m) => buildRecapReady(found, ofMetal(m), spots[m] ?? "", date, typedName))
+    const ready = drafts.filter((d): d is RecapReady => d !== null)
+    return { issues: [...new Set(issues)], drafts: issues.length === 0 && ready.length === metals.length ? ready : null }
 }

@@ -119,6 +119,7 @@ export * from './product-names';
 export * from './bc-history';
 export * from './permissions';
 export * from './brand';
+export * from './document-kind';
 export * from './documents';
 export * from './holdings';
 export * from './invoice-correction';
