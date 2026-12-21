@@ -158,11 +158,10 @@ describe('a purchase invoice', () => {
         ).rejects.toThrow(/continues on a later page/);
     });
 
-    it('still refuses a several-page invoice in the invoice layout', async () => {
+    it('accepts an empty second page on an invoice', async () => {
         const pdf = await PDFDocument.load(await buildInvoiceFixture());
         pdf.addPage();
-        await expect(
-            openPdf(await pdf.save()).then(readInvoice),
-        ).rejects.toThrow(/single-page/);
+        const { model } = await openPdf(await pdf.save()).then(readInvoice);
+        expect(model.invoiceNo).toBe('INV-000123');
     });
 });

@@ -13,6 +13,10 @@ const NOTE_MAX_SIZE = 9;
 /** Quantity and unit price sit in the right-hand part of the row under the product name. */
 const QUANTITY_MIN_LEFT = 440;
 
+/** A later page may carry description text that runs over, but no product table, totals or amounts. */
+const TABLE_ON_LATER_PAGE =
+    /^(?:ITEM & DESCRIPTION|AMOUNT|Sub Total|Total Without VAT|Total|Balance Due)$|^[^\d\s]?\s?[\d,]+\.\d{2}$/;
+
 const unrecognised = (what: string): CorrectionRefused =>
     new CorrectionRefused(
         `This invoice layout is not recognised (${what}), so it cannot be corrected here.`,
@@ -33,9 +37,13 @@ const blank = (s: Span): boolean => s.text.trim() === '';
  */
 export function readInvoice(doc: OpenPdf): ReadInvoice {
     if (isPurchaseOrder(doc)) return readPurchaseOrder(doc);
-    if (doc.pageCount !== 1) {
+    if (
+        doc.laterSpans.some((page) =>
+            page.some((s) => TABLE_ON_LATER_PAGE.test(s.text.trim())),
+        )
+    ) {
         throw new CorrectionRefused(
-            'Only single-page invoices can be corrected here.',
+            'The product table runs onto a second page, so it cannot be corrected here.',
         );
     }
     const all = spansOf(doc);
@@ -69,10 +77,11 @@ export function readInvoice(doc: OpenPdf): ReadInvoice {
     }
     const itemX = left(hItem);
 
-    const invoiceNo = exact('Invoice#');
-    const invoiceDate = exact('Invoice Date');
+    // a sales order labels its number and date "Order#" and "Date"
+    const invoiceNo = exact('Invoice#') ?? exact('Order#');
+    const invoiceDate = exact('Invoice Date') ?? exact('Date');
     const dueDate = exact('Due Date');
-    const subtotal = exact('Sub Total');
+    const subtotal = exact('Sub Total') ?? exact('Total Without VAT');
     const total = spans.find((s) => s.text.trim() === 'Total' && left(s) > 250);
     if (!invoiceNo || !invoiceDate || !subtotal || !total) {
         throw unrecognised('invoice number, date or totals are missing');

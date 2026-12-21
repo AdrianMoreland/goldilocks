@@ -37,7 +37,7 @@ export const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const parseProgram = (bytes: Uint8Array): FontProgram =>
     fontkit.create(Buffer.from(bytes)) as unknown as FontProgram;
 
-/** Only a single-page, unencrypted PDF with a simple embedded font is opened. Anything else is refused. */
+/** Only an unencrypted PDF with a simple embedded font is opened. Anything else is refused. */
 export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
     if (bytes.length > MAX_PDF_BYTES) {
         throw new CorrectionRefused('The file is larger than 5 MB.');
