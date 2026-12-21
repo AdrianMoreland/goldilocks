@@ -86,6 +86,23 @@ describe('checkDraftMessage: email subject', () => {
     });
 });
 
+describe('checkDraftMessage: WhatsApp subject line', () => {
+    it('warns when a WhatsApp reply starts with an email subject line', () => {
+        const warnings = checkDraftMessage(
+            'Subject: 1oz gold bar\n\nHi, it is available.',
+            'whatsapp',
+        );
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0]).toMatch(/Subject:/);
+    });
+
+    it('accepts a chat message that only mentions a subject later on', () => {
+        expect(
+            checkDraftMessage('Hi Anna,\nSubject: to stock.', 'whatsapp'),
+        ).toEqual([]);
+    });
+});
+
 describe('checkDraftMessage: mode isolation', () => {
     it('does not apply Markdown or Subject rules to the wrong mode', () => {
         // Markdown in an email is not flagged; a missing Subject in WhatsApp is not flagged.

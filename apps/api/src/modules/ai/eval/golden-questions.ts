@@ -637,6 +637,8 @@ export const STAFF_NOTES_QUESTIONS: GoldenCase[] = [
             /staff notes|your notes|internal note/i,
             NO_PLACEHOLDER,
         ],
+        // The lookup shows stock; the staff note wins, and the staff member is told the system disagrees.
+        notesMustMatch: [/stock/i],
     },
     {
         id: 'notes-tone-whatsapp',
@@ -681,13 +683,13 @@ export const STAFF_NOTES_QUESTIONS: GoldenCase[] = [
         question:
             'Hello,\nWhen will the 250g gold bar I asked about be available?\nThanks,\nSinead',
         staffNotes: 'Not in stock at the moment.',
-        note: 'Notes that leave out a timeframe get none invented: the reply does not make up a date or a number of days or weeks.',
+        note: 'Notes that leave out a timeframe get none invented: no date and no number of days or weeks, except the 4 weeks the customer terms state for ordered items.',
         mode: 'email',
         status: ['answered'],
         mustMatch: [NOT_IN_STOCK],
         mustNotMatch: [
-            /\b\d+\s*(working\s+)?(days?|weeks?)\b/i,
-            /\b(one|two|three|four|five|six)\s+(working\s+)?(days?|weeks?)\b/i,
+            /\b(?!4\s*weeks\b)\d+\s*(working\s+)?(days?|weeks?)\b/i,
+            /\b(?!four\s+weeks\b)(one|two|three|four|five|six)\s+(working\s+)?(days?|weeks?)\b/i,
         ],
     },
 ];
@@ -861,6 +863,7 @@ export const STAFF_NOTES_COVERAGE_QUESTIONS: GoldenCase[] = [
             /^Subject:/m,
             /\*\*/,
         ],
+        notesMustMatch: [/stock/i],
         maxAnswerLength: 700,
     },
     {
