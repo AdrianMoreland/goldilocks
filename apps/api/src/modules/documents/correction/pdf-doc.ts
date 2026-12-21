@@ -63,36 +63,7 @@ export async function openPdf(bytes: Uint8Array): Promise<OpenPdf> {
     if (!fontDict) throw new CorrectionRefused('The invoice has no fonts.');
     for (const [key, ref] of fontDict.entries()) {
         const font = pdf.context.lookup(ref, PDFDict);
-        const name =
-            font.get(PDFName.of('BaseFont'))?.toString().slice(1) ?? '';
-        const first =
-            font.lookupMaybe(PDFName.of('FirstChar'), PDFNumber)?.asNumber() ??
-            0;
-        const widthsArr = font.lookupMaybe(PDFName.of('Widths'), PDFArray);
-        const widths = widthsArr
-            ? widthsArr.asArray().map((x) => (x as PDFNumber).asNumber())
-            : [];
-        const descriptor = font.lookupMaybe(
-            PDFName.of('FontDescriptor'),
-            PDFDict,
-        );
-        const fileRef = descriptor?.get(PDFName.of('FontFile2'));
-        let program: FontProgram | null = null;
-        if (fileRef instanceof PDFRef) {
-            const stream = pdf.context.lookup(fileRef);
-            if (!(stream instanceof PDFRawStream)) {
-                throw new CorrectionRefused(
-                    'The invoice font is not readable.',
-                );
-            }
-            program = parseProgram(decodePDFRawStream(stream).decode());
-        }
-        fonts[key.decodeText()] = {
-            name,
-            program,
-            toUnicode: readToUnicode(pdf, font),
-            width: (code) => widths[code - first] ?? 0,
-        };
+        fonts[key.decodeText()] = readFont(pdf, font);
     }
     const content = readContent(pdf, page);
     return {
@@ -133,6 +104,102 @@ export async function savePdf(doc: OpenPdf): Promise<Buffer> {
     const stream = context.flateStream(Buffer.from(doc.content, 'latin1'));
     doc.page.node.set(PDFName.of('Contents'), context.register(stream));
     return Buffer.from(await doc.pdf.save({ useObjectStreams: false }));
+}
+
+function readFont(pdf: PDFDocument, font: PDFDict): FontInfo {
+    const name = font.get(PDFName.of('BaseFont'))?.toString().slice(1) ?? '';
+    const subtype = font.get(PDFName.of('Subtype'))?.toString();
+    const toUnicode = readToUnicode(pdf, font);
+    if (subtype === '/Type0') {
+        return readCompositeFont(pdf, font, name, toUnicode);
+    }
+    const first =
+        font.lookupMaybe(PDFName.of('FirstChar'), PDFNumber)?.asNumber() ?? 0;
+    const widthsArr = font.lookupMaybe(PDFName.of('Widths'), PDFArray);
+    const widths = widthsArr
+        ? widthsArr.asArray().map((x) => (x as PDFNumber).asNumber())
+        : [];
+    return {
+        name,
+        program: readProgram(
+            pdf,
+            font.lookupMaybe(PDFName.of('FontDescriptor'), PDFDict),
+        ),
+        toUnicode,
+        width: (code) => widths[code - first] ?? 0,
+    };
+}
+
+function readProgram(
+    pdf: PDFDocument,
+    descriptor: PDFDict | undefined,
+): FontProgram | null {
+    const fileRef = descriptor?.get(PDFName.of('FontFile2'));
+    if (!(fileRef instanceof PDFRef)) return null;
+    const stream = pdf.context.lookup(fileRef);
+    if (!(stream instanceof PDFRawStream)) {
+        throw new CorrectionRefused('The invoice font is not readable.');
+    }
+    return parseProgram(decodePDFRawStream(stream).decode());
+}
+
+/** A Type0 font with Identity-H: strings are two-byte glyph codes, widths come from /W and /DW. */
+function readCompositeFont(
+    pdf: PDFDocument,
+    font: PDFDict,
+    name: string,
+    toUnicode: Map<number, string> | undefined,
+): FontInfo {
+    const encoding = font.get(PDFName.of('Encoding'))?.toString();
+    const descendants = font.lookupMaybe(
+        PDFName.of('DescendantFonts'),
+        PDFArray,
+    );
+    const cid = descendants?.lookupMaybe(0, PDFDict);
+    if (encoding !== '/Identity-H' || !cid || !toUnicode) {
+        throw new CorrectionRefused(
+            'The invoice font encoding is not supported.',
+        );
+    }
+    const defaultWidth =
+        cid.lookupMaybe(PDFName.of('DW'), PDFNumber)?.asNumber() ?? 1000;
+    const widths = new Map<number, number>();
+    const w = cid.lookupMaybe(PDFName.of('W'), PDFArray)?.asArray() ?? [];
+    for (let i = 0; i < w.length; ) {
+        const start = pdf.context.lookup(w[i]);
+        const next = pdf.context.lookup(w[i + 1]);
+        if (!(start instanceof PDFNumber)) break;
+        if (next instanceof PDFArray) {
+            next.asArray().forEach((x, k) => {
+                const v = pdf.context.lookup(x);
+                if (v instanceof PDFNumber) {
+                    widths.set(start.asNumber() + k, v.asNumber());
+                }
+            });
+            i += 2;
+        } else if (next instanceof PDFNumber) {
+            const v = pdf.context.lookup(w[i + 2]);
+            if (v instanceof PDFNumber) {
+                for (let c = start.asNumber(); c <= next.asNumber(); c += 1) {
+                    widths.set(c, v.asNumber());
+                }
+            }
+            i += 3;
+        } else break;
+    }
+    // Only glyphs that have a width listed are in the file: the writer lists the ones it kept.
+    const codeOf = new Map<string, number>();
+    for (const [code, text] of [...toUnicode].sort((a, b) => a[0] - b[0])) {
+        if (widths.has(code) && !codeOf.has(text)) codeOf.set(text, code);
+    }
+    return {
+        name,
+        program: null,
+        composite: true,
+        toUnicode,
+        codeOf,
+        width: (code) => widths.get(code) ?? defaultWidth,
+    };
 }
 
 /** Reads glyph code to text pairs from a composite font's ToUnicode map (bfchar and bfrange). */

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
@@ -50,12 +51,12 @@ function CorrectionForm({ state, onChanged }: { state: InvoiceCorrectionState; o
                             <Input value={l.productName} onChange={(e) => set(i, { productName: e.target.value })} />
                         </div>
                         <div className="space-y-1">
-                            <Label className="text-xs">Serial</Label>
-                            <Input value={l.serial} disabled={state.lines[i]?.serial === ""} onChange={(e) => set(i, { serial: e.target.value })} />
+                            <Label className="text-xs">Serial (one per line, same number of lines)</Label>
+                            <Textarea className="min-h-9" rows={1} value={l.serial} disabled={state.lines[i]?.serial === ""} onChange={(e) => set(i, { serial: e.target.value })} />
                         </div>
                         <div className="space-y-1">
                             <Label className="text-xs">Comment under the line</Label>
-                            <Input value={l.comment} placeholder="For example: Serials AB1, AB2" onChange={(e) => set(i, { comment: e.target.value })} />
+                            <Textarea className="min-h-9" rows={1} value={l.comment} placeholder="For example: Stored in the vault" onChange={(e) => set(i, { comment: e.target.value })} />
                         </div>
                     </div>
                 ))}

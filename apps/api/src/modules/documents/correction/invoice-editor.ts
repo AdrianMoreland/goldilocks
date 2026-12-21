@@ -7,19 +7,18 @@ import fontkit from '@pdf-lib/fontkit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PDFName, type PDFFont } from 'pdf-lib';
+import { fmt, type FontProgram, type Span } from './content';
+import { readInvoice, type LineSpans } from './invoice-reader';
 import {
-    encodeLiteral,
-    fmt,
-    toByte,
-    type FontProgram,
-    type Span,
-} from './content';
-import { readInvoice } from './invoice-reader';
-import { CorrectionRefused, openPdf, savePdf, type OpenPdf } from './pdf-doc';
+    CorrectionRefused,
+    openPdf,
+    savePdf,
+    spansOf,
+    type OpenPdf,
+} from './pdf-doc';
 
 const SELAWIK = join(__dirname, '..', 'shell', 'assets', 'selawk.ttf');
 const FALLBACK_KEY = 'FSel';
-const COMMENT = { size: 8, grey: 0.45, pad: 1.5 };
 
 interface Fallback {
     font: PDFFont;
@@ -60,37 +59,49 @@ async function fallbackFor(
 interface Drawn {
     width: number;
     tj: string;
-    pre: string;
-    post: string;
+    /** Resource name of the font the text is drawn in. */
+    fontRes: string;
     usesFallback: boolean;
 }
+
+const hexOf = (codes: number[]): string =>
+    `<${codes.map((c) => c.toString(16).padStart(4, '0')).join('')}>`;
 
 /** Draws in the invoice's own font when it has every glyph, else in the open fallback, else refuses. */
 async function draw(
     doc: OpenPdf,
     cache: { value?: Fallback },
-    span: Span,
+    fontRes: string,
     size: number,
     text: string,
 ): Promise<Drawn> {
-    const original = doc.fonts[span.fontRes];
-    if (!original?.program || span.hasHex) {
+    const original = doc.fonts[fontRes];
+    if (!original?.composite || !original.codeOf) {
         throw new CorrectionRefused(
             'This text cannot be edited in place because of how its font is stored.',
         );
     }
-    if (missing(original.program, text).length === 0) {
-        let width = 0;
-        for (const ch of text) {
-            width += (original.width(toByte(ch) ?? 0) * size) / 1000;
-        }
+    const codes: number[] = [];
+    for (const ch of text) {
+        const code = original.codeOf.get(ch);
+        if (code === undefined) break;
+        codes.push(code);
+    }
+    if (codes.length === [...text].length) {
         return {
-            width,
-            tj: `[${encodeLiteral(text)}] TJ`,
-            pre: '',
-            post: '',
+            width: codes.reduce(
+                (w, c) => w + (original.width(c) * size) / 1000,
+                0,
+            ),
+            tj: `[${hexOf(codes)}] TJ`,
+            fontRes,
             usesFallback: false,
         };
+    }
+    if (fontRes === FALLBACK_KEY) {
+        throw new CorrectionRefused(
+            'Text that was already corrected with the fallback font cannot be changed again here.',
+        );
     }
     const fb = await fallbackFor(doc, cache);
     const lacking = missing(fb.program, text);
@@ -102,54 +113,83 @@ async function draw(
     return {
         width: fb.font.widthOfTextAtSize(text, size),
         tj: `[${fb.font.encodeText(text).toString()}] TJ`,
-        pre: `/${FALLBACK_KEY} ${size} Tf `,
-        post: ` /${span.fontRes} ${span.size} Tf`,
+        fontRes: FALLBACK_KEY,
         usesFallback: true,
     };
+}
+
+const GAP = 6;
+
+/** The left edge of whatever sits to the right of this span on its row, or Infinity. */
+function roomRightOf(span: Span, all: Span[]): number {
+    const others = all.filter(
+        (o) =>
+            o !== span &&
+            o.text.trim() !== '' &&
+            Math.abs(o.tm[5] - span.tm[5]) <= 0.6 &&
+            o.tm[4] > span.tm[4] + 1,
+    );
+    return others.length === 0
+        ? Infinity
+        : Math.min(...others.map((o) => o.tm[4])) - GAP;
 }
 
 /** Replaces the text of one left-aligned span, keeping its position, size and colour. */
 async function replaceText(
     doc: OpenPdf,
     cache: { value?: Fallback },
+    all: Span[],
     span: Span,
     newText: string,
 ): Promise<void> {
-    const drawn = await draw(doc, cache, span, span.size, newText);
-    const content =
+    const drawn = await draw(doc, cache, span.fontRes, span.size, newText);
+    if (span.tm[4] + drawn.width > roomRightOf(span, all)) {
+        throw new CorrectionRefused(
+            'The new text is too long for the space it has on the invoice.',
+        );
+    }
+    const pre = drawn.usesFallback ? `/${FALLBACK_KEY} ${span.size} Tf ` : '';
+    const post = drawn.usesFallback ? ` /${span.fontRes} ${span.size} Tf` : '';
+    doc.content =
         doc.content.slice(0, span.tjStart) +
-        drawn.pre +
+        pre +
         drawn.tj +
-        drawn.post +
+        post +
         doc.content.slice(span.tjEnd);
-    doc.content = content;
 }
 
+/** The text colour in force just before a position in the stream. */
+function colourBefore(content: string, pos: number): string {
+    const found = [
+        ...content
+            .slice(0, pos)
+            .matchAll(/(?:[\d.]+\s+){3}rg|[\d.]+\s+g(?=\s)/g),
+    ].pop();
+    return found ? found[0] : '0 g';
+}
+
+/** A comment goes on the row under the product name, on its left, where the quantity row leaves room. */
 async function addComment(
     doc: OpenPdf,
     cache: { value?: Fallback },
-    row: { item: Span; y: number },
-    all: Span[],
+    line: LineSpans,
     text: string,
 ): Promise<void> {
-    const y = row.y;
-    const below = all
-        .filter((s) => s.tm[5] > y + 0.5)
-        .sort((a, b) => a.tm[5] - b.tm[5])[0];
-    const top = y + row.item.size * 0.25;
-    const bottom = below ? below.tm[5] - below.size * 0.8 : Infinity;
-    const need = COMMENT.size + COMMENT.pad * 2;
-    if (bottom - top < need) {
+    const anchor = line.quantity[0];
+    if (!anchor) {
         throw new CorrectionRefused(
             'There is no room under this line for a comment.',
         );
     }
-    const drawn = await draw(doc, cache, row.item, COMMENT.size, text);
-    const fontOp = drawn.usesFallback
-        ? `/${FALLBACK_KEY} ${COMMENT.size} Tf`
-        : `/${row.item.fontRes} ${COMMENT.size} Tf`;
-    const base = top + COMMENT.pad + COMMENT.size * 0.8;
-    doc.content += `q 1 0 0 -1 0 ${fmt(doc.pageHeight)} cm\nBT ${fontOp} 1 0 0 -1 ${fmt(row.item.tm[4])} ${fmt(base)} Tm ${COMMENT.grey} g ${drawn.tj} ET Q\n`;
+    const drawn = await draw(doc, cache, anchor.fontRes, anchor.size, text);
+    const x = line.item.tm[4];
+    if (x + drawn.width > anchor.tm[4] - GAP) {
+        throw new CorrectionRefused(
+            'The comment is too long for the space under this line.',
+        );
+    }
+    const fontOp = `/${drawn.fontRes} ${anchor.size} Tf`;
+    doc.content += `q ${colourBefore(doc.content, anchor.tmStart)} BT ${fontOp} 1 0 0 1 ${fmt(x)} ${fmt(anchor.tm[5])} Tm ${drawn.tj} ET Q\n`;
 }
 
 export interface CorrectionResult {
@@ -158,20 +198,41 @@ export interface CorrectionResult {
     after: InvoiceModel;
 }
 
+const bag = (texts: string[]): Map<string, number> => {
+    const m = new Map<string, number>();
+    for (const t of texts) m.set(t, (m.get(t) ?? 0) + 1);
+    return m;
+};
+
+/** Every piece of text on the page, as a multiset, so the whole page can be compared before and after. */
+const pageTexts = (doc: OpenPdf): string[] =>
+    spansOf(doc)
+        .map((s) => s.text.trim())
+        .filter((t) => t !== '');
+
+const lines = (text: string): string[] => text.split('\n').map((l) => l.trim());
+
 /**
  * Applies text edits to an issued invoice. Each edit is checked against what is on the page now, and
- * the finished file is read back and compared with the original: if anything but wording changed,
- * nothing is returned.
+ * the finished file is read back and compared with the original twice: the fields are compared, and
+ * every piece of text on the page must be the original except for the lines that were edited.
+ * If either check fails, nothing is returned.
  */
 export async function applyEdits(
     bytes: Uint8Array,
     edits: CorrectionEdit[],
 ): Promise<CorrectionResult> {
     const doc = await openPdf(bytes);
-    const { model: before } = readInvoice(doc);
+    const { model: before, layout } = readInvoice(doc);
+    const textsBefore = pageTexts(doc);
     const cache: { value?: Fallback } = {};
+    const removed: string[] = [];
+    const added: string[] = [];
+    const replacements: { span: Span; text: string }[] = [];
+    const comments: { line: LineSpans; text: string }[] = [];
+    const touched = new Set<Span>();
+    // every edit is checked against the invoice as uploaded; nothing is read back mid-way
     for (const edit of edits) {
-        const { layout } = readInvoice(doc);
         const line = layout.lines[edit.lineIndex];
         if (!line) {
             throw new CorrectionRefused(
@@ -179,35 +240,80 @@ export async function applyEdits(
             );
         }
         if (edit.kind === 'ADD_LINE_COMMENT') {
-            if (line.comment) {
+            if (
+                line.notes.length > 0 ||
+                comments.some((c) => c.line === line)
+            ) {
                 throw new CorrectionRefused(
                     `Line ${edit.lineIndex + 1} already has a comment. Replace it instead.`,
                 );
             }
-            await addComment(doc, cache, line, layout.all, edit.text);
+            if (edit.text.includes('\n')) {
+                throw new CorrectionRefused(
+                    'A new comment must be on one line.',
+                );
+            }
+            comments.push({ line, text: edit.text.trim() });
+            added.push(edit.text.trim());
             continue;
         }
-        const target =
+        const targets =
             edit.role === 'PRODUCT_NAME'
-                ? line.item
+                ? [line.item]
                 : edit.role === 'SERIAL'
-                  ? line.serial
-                  : line.comment;
-        if (!target) {
+                  ? line.serials
+                  : line.notes;
+        if (targets.length === 0) {
             throw new CorrectionRefused(
                 `Line ${edit.lineIndex + 1} has no such text to replace.`,
             );
         }
-        if (target.text !== edit.oldText) {
+        const old = targets.map((t) => t.text.trim());
+        if (old.join('\n') !== edit.oldText.trim()) {
             throw new CorrectionRefused(
                 `Line ${edit.lineIndex + 1} has changed since it was read. Reload the invoice and try again.`,
             );
         }
-        await replaceText(doc, cache, target, edit.newText);
+        if (targets.some((t) => touched.has(t))) {
+            throw new CorrectionRefused(
+                `Line ${edit.lineIndex + 1} is edited twice in one correction.`,
+            );
+        }
+        const next = lines(edit.newText);
+        if (next.length !== targets.length || next.some((l) => l === '')) {
+            throw new CorrectionRefused(
+                `Line ${edit.lineIndex + 1} must keep ${targets.length === 1 ? 'one line' : `its ${targets.length} lines`} of text.`,
+            );
+        }
+        targets.forEach((t, i) => {
+            touched.add(t);
+            replacements.push({ span: t, text: next[i] });
+        });
+        removed.push(...old);
+        added.push(...next);
     }
+    // later spans first, so the earlier positions in the stream stay valid
+    replacements.sort((a, b) => b.span.tjStart - a.span.tjStart);
+    for (const r of replacements) {
+        await replaceText(doc, cache, layout.all, r.span, r.text);
+    }
+    for (const c of comments) await addComment(doc, cache, c.line, c.text);
     const out = await savePdf(doc);
-    const { model: after } = readInvoice(await openPdf(out));
+    const reopened = await openPdf(out);
+    const { model: after } = readInvoice(reopened);
     const verdict = classifyCorrection(before, after);
     if (!verdict.allowed) throw new CorrectionRefused(verdict.reason);
+    // nothing else on the page may differ: the original text, less what was replaced, plus what was written
+    const expected = bag(textsBefore);
+    for (const t of removed) expected.set(t, (expected.get(t) ?? 0) - 1);
+    for (const t of added) expected.set(t, (expected.get(t) ?? 0) + 1);
+    const actual = bag(pageTexts(reopened));
+    for (const key of new Set([...expected.keys(), ...actual.keys()])) {
+        if ((expected.get(key) ?? 0) !== (actual.get(key) ?? 0)) {
+            throw new CorrectionRefused(
+                'The corrected invoice differs from the original in more than the edited wording, so it was not saved.',
+            );
+        }
+    }
     return { bytes: out, before, after };
 }
