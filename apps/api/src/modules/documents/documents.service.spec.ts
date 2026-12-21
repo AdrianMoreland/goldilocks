@@ -421,7 +421,7 @@ describe('DocumentsService.lookupRecap', () => {
         expect(r.notes).toContain('Costs include VAT.');
     });
 
-    it("adds the product's VAT rate to Business Central sale amounts", async () => {
+    it('does not guess VAT on Business Central sales, and says the cost is before VAT', async () => {
         const { service, prisma } = setup();
         prisma.bcLedgerEntry.findMany.mockResolvedValue([
             {
@@ -449,8 +449,12 @@ describe('DocumentsService.lookupRecap', () => {
             name: 'Example Customer Ltd',
         });
         const r = await service.lookupRecap({ invoiceRefs: ['BC-TEST-1'] });
-        expect(r.lots[0].cost).toBe('123');
-        expect(r.notes).toContain('Costs include VAT.');
+        expect(r.lots[0].cost).toBe('100');
+        expect(r.notes).toEqual([
+            expect.stringContaining(
+                '"Silver Bar 100oz": the cost is before VAT',
+            ),
+        ]);
     });
 
     it('404s when an invoice number is unknown', async () => {

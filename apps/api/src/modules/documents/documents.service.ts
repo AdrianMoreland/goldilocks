@@ -270,18 +270,18 @@ export class DocumentsService {
             : null;
         if (!customer)
             throw new NotFoundException('That invoice has no customer linked');
-        // Business Central sales amounts are before VAT, and its ledger keeps none: the product's rate applies.
-        const notes = new Set<string>();
-        const withVat = (i: (typeof items)[number]) => {
-            const net = Math.abs(amount.get(i.itemNo) ?? 0);
-            const rate = toNumber(i.salesProduct?.pricingProduct?.vatRate);
-            if (rate === null && i.salesProduct?.metal === 'SILVER')
-                notes.add(
-                    `"${i.description}": the VAT rate is not known, so the cost is before VAT. Check it.`,
-                );
-            if (rate) notes.add(VAT_INCLUDED_NOTE);
-            return Math.round(net * (1 + (rate ?? 0)) * 100) / 100;
-        };
+        // Business Central sales amounts are before VAT and its ledger records none. The product's rate cannot
+        // stand in for it (silver sold into bonded storage carries none), so staff are told instead.
+        const notes = items
+            .filter(
+                (i) =>
+                    (qty.get(i.itemNo) ?? 0) > 0 &&
+                    Number(i.salesProduct?.pricingProduct?.vatRate ?? 0) > 0,
+            )
+            .map(
+                (i) =>
+                    `"${i.description}": the cost is before VAT. If VAT was charged, upload the invoice PDF instead, or add it to the cost.`,
+            );
         const lines = items
             .filter((i) => (qty.get(i.itemNo) ?? 0) > 0)
             .map((i) => ({
@@ -293,9 +293,10 @@ export class DocumentsService {
                 weightLabel: i.salesProduct?.weightLabel ?? null,
                 purityPermille: toNumber(i.salesProduct?.purityPermille),
                 // sale rows carry the amount as a positive number; the absolute value guards a sign convention change
-                cost: withVat(i),
+                // sale rows carry the amount as a positive number; the absolute value guards a sign convention change
+                cost: Math.abs(amount.get(i.itemNo) ?? 0),
             }));
-        return { customer, lines, notes: [...notes] };
+        return { customer, lines, notes };
     }
 
     private response(
