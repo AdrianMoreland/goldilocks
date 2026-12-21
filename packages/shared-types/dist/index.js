@@ -9355,7 +9355,10 @@ var productFields = {
 var CertificateProductDraftSchema = z36.object(productFields);
 var certificateFields = {
   kind: z36.literal("CERTIFICATE"),
-  customerId: z36.number().int().positive(),
+  /** The Goldilocks customer. Null for an imported document whose customer is not here: then customerName is typed. */
+  customerId: z36.number().int().positive().nullable(),
+  /** Only for a customer that is not in Goldilocks. A linked customer's name is read at render time, never stored here. */
+  customerName: z36.string().trim().max(120).optional(),
   invoiceRefs: z36.array(z36.string().trim().min(1).max(60)).min(1).max(20),
   verificationDate: DateOnly,
   /** Typed name of the person signing for the company. */
@@ -9376,6 +9379,9 @@ var CertificateReadySchema = z36.object({
       mint: z36.string().trim().min(1).max(120)
     })
   ).min(1).max(50)
+}).refine((d) => d.customerId !== null || (d.customerName ?? "").trim() !== "", {
+  message: "Enter the customer name.",
+  path: ["customerName"]
 });
 var COIN_WORDS = /coin|philharmoni|krugerrand|maple|britannia|eagle|sovereign|libertad|kangaroo|nugget|panda|buffalo/i;
 function parseUnitWeight(text4) {
@@ -9420,6 +9426,7 @@ function buildCertificateDraft(src) {
   return {
     kind: "CERTIFICATE",
     customerId: src.customerId,
+    ...src.customerId === null && src.customerName ? { customerName: src.customerName } : {},
     invoiceRefs: src.invoiceRefs,
     verificationDate: src.verificationDate,
     representative: "",
@@ -9434,7 +9441,16 @@ var CertificateLookupResponseSchema = z36.object({
   draft: CertificateDraftSchema,
   /** Shown on the review form for checking; never stored in the draft. */
   customerName: z36.string(),
-  source: z36.enum(["ZOHO", "BC"])
+  source: z36.enum(["ZOHO", "BC", "IMPORT"])
+});
+var CertificateImportResponseSchema = CertificateLookupResponseSchema.extend({
+  source: z36.literal("IMPORT"),
+  documentKind: z36.enum(["INVOICE", "SALES_ORDER"]),
+  documentNo: z36.string(),
+  /** True when the printed customer name matched one customer in Goldilocks. */
+  customerLinked: z36.boolean(),
+  /** What staff should look at: lines left out, products not recognised, values taken from the printed text. */
+  notes: z36.array(z36.string())
 });
 var DocumentSummarySchema = z36.object({
   id: z36.number().int(),
@@ -9969,6 +9985,7 @@ export {
   CarryForwardRequestSchema,
   CarryForwardResultSchema,
   CertificateDraftSchema,
+  CertificateImportResponseSchema,
   CertificateLookupRequestSchema,
   CertificateLookupResponseSchema,
   CertificateProductDraftSchema,

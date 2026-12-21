@@ -27,7 +27,10 @@ export const CertificateProductDraftSchema = z.object(productFields);
 
 const certificateFields = {
   kind: z.literal('CERTIFICATE'),
-  customerId: z.number().int().positive(),
+  /** The Goldilocks customer. Null for an imported document whose customer is not here: then customerName is typed. */
+  customerId: z.number().int().positive().nullable(),
+  /** Only for a customer that is not in Goldilocks. A linked customer's name is read at render time, never stored here. */
+  customerName: z.string().trim().max(120).optional(),
   invoiceRefs: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
   verificationDate: DateOnly,
   /** Typed name of the person signing for the company. */
@@ -42,21 +45,26 @@ export const CertificateDraftSchema = z.object({
 export type CertificateDraft = z.infer<typeof CertificateDraftSchema>;
 
 /** What the PDF is made from: every field the page prints is filled in. */
-export const CertificateReadySchema = z.object({
-  ...certificateFields,
-  representative: z.string().trim().min(1).max(80),
-  products: z
-    .array(
-      z.object({
-        ...productFields,
-        unitWeight: z.number().positive().max(1_000_000),
-        purityPermille: z.number().positive().max(1000),
-        mint: z.string().trim().min(1).max(120),
-      }),
-    )
-    .min(1)
-    .max(50),
-});
+export const CertificateReadySchema = z
+  .object({
+    ...certificateFields,
+    representative: z.string().trim().min(1).max(80),
+    products: z
+      .array(
+        z.object({
+          ...productFields,
+          unitWeight: z.number().positive().max(1_000_000),
+          purityPermille: z.number().positive().max(1000),
+          mint: z.string().trim().min(1).max(120),
+        }),
+      )
+      .min(1)
+      .max(50),
+  })
+  .refine((d) => d.customerId !== null || (d.customerName ?? '').trim() !== '', {
+    message: 'Enter the customer name.',
+    path: ['customerName'],
+  });
 export type CertificateReady = z.infer<typeof CertificateReadySchema>;
 
 /** The invoice behind a draft, as found in Goldilocks data. */
@@ -73,7 +81,9 @@ export interface CertificateSourceLine {
 }
 
 export interface CertificateSource {
-  customerId: number;
+  customerId: number | null;
+  /** The printed name, kept in the draft only when there is no Goldilocks customer. */
+  customerName?: string;
   invoiceRefs: string[];
   verificationDate: string;
   lines: CertificateSourceLine[];
@@ -129,6 +139,7 @@ export function buildCertificateDraft(src: CertificateSource): CertificateDraft 
   return {
     kind: 'CERTIFICATE',
     customerId: src.customerId,
+    ...(src.customerId === null && src.customerName ? { customerName: src.customerName } : {}),
     invoiceRefs: src.invoiceRefs,
     verificationDate: src.verificationDate,
     representative: '',
@@ -146,9 +157,21 @@ export const CertificateLookupResponseSchema = z.object({
   draft: CertificateDraftSchema,
   /** Shown on the review form for checking; never stored in the draft. */
   customerName: z.string(),
-  source: z.enum(['ZOHO', 'BC']),
+  source: z.enum(['ZOHO', 'BC', 'IMPORT']),
 });
 export type CertificateLookupResponse = z.infer<typeof CertificateLookupResponseSchema>;
+
+/** A statement drafted from an uploaded invoice or sales order. The file itself is read and dropped, never stored. */
+export const CertificateImportResponseSchema = CertificateLookupResponseSchema.extend({
+  source: z.literal('IMPORT'),
+  documentKind: z.enum(['INVOICE', 'SALES_ORDER']),
+  documentNo: z.string(),
+  /** True when the printed customer name matched one customer in Goldilocks. */
+  customerLinked: z.boolean(),
+  /** What staff should look at: lines left out, products not recognised, values taken from the printed text. */
+  notes: z.array(z.string()),
+});
+export type CertificateImportResponse = z.infer<typeof CertificateImportResponseSchema>;
 
 export const DocumentSummarySchema = z.object({
   id: z.number().int(),

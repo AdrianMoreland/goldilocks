@@ -85,6 +85,29 @@ describe('buildCertificateDraft', () => {
   });
 });
 
+describe('a customer that is not in Goldilocks', () => {
+  const lines = [{ itemName: 'Austrian Philharmonic 1oz Gold Coin', qty: 2, metal: 'GOLD', refinery: 'Austrian Mint', purityPermille: 999.9 }];
+  const unlinked = () =>
+    buildCertificateDraft({ customerId: null, customerName: 'Typed Name', invoiceRefs: ['SOR-1'], verificationDate: '2026-12-21', lines });
+
+  it('keeps the typed name in the draft', () => {
+    expect(unlinked()).toMatchObject({ customerId: null, customerName: 'Typed Name' });
+  });
+
+  it('never puts a name in the draft of a linked customer', () => {
+    const d = buildCertificateDraft({ customerId: 3, customerName: 'Ignored', invoiceRefs: ['SOR-1'], verificationDate: '2026-12-21', lines });
+    expect(d).not.toHaveProperty('customerName');
+  });
+
+  it('is ready to render only with a name', () => {
+    const ready = { ...unlinked(), representative: 'A. Person', products: [{ ...unlinked().products[0], unitWeight: 1 }] };
+    expect(CertificateReadySchema.safeParse(ready).success).toBe(true);
+    const nameless = { ...ready, customerName: '  ' };
+    const r = CertificateReadySchema.safeParse(nameless);
+    expect(r.success).toBe(false);
+  });
+});
+
 describe('schemas', () => {
   const draft = () =>
     buildCertificateDraft({

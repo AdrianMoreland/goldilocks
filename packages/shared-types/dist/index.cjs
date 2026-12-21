@@ -128,6 +128,7 @@ __export(index_exports, {
   CarryForwardRequestSchema: () => CarryForwardRequestSchema,
   CarryForwardResultSchema: () => CarryForwardResultSchema,
   CertificateDraftSchema: () => CertificateDraftSchema,
+  CertificateImportResponseSchema: () => CertificateImportResponseSchema,
   CertificateLookupRequestSchema: () => CertificateLookupRequestSchema,
   CertificateLookupResponseSchema: () => CertificateLookupResponseSchema,
   CertificateProductDraftSchema: () => CertificateProductDraftSchema,
@@ -10127,7 +10128,10 @@ var productFields = {
 var CertificateProductDraftSchema = import_zod36.z.object(productFields);
 var certificateFields = {
   kind: import_zod36.z.literal("CERTIFICATE"),
-  customerId: import_zod36.z.number().int().positive(),
+  /** The Goldilocks customer. Null for an imported document whose customer is not here: then customerName is typed. */
+  customerId: import_zod36.z.number().int().positive().nullable(),
+  /** Only for a customer that is not in Goldilocks. A linked customer's name is read at render time, never stored here. */
+  customerName: import_zod36.z.string().trim().max(120).optional(),
   invoiceRefs: import_zod36.z.array(import_zod36.z.string().trim().min(1).max(60)).min(1).max(20),
   verificationDate: DateOnly,
   /** Typed name of the person signing for the company. */
@@ -10148,6 +10152,9 @@ var CertificateReadySchema = import_zod36.z.object({
       mint: import_zod36.z.string().trim().min(1).max(120)
     })
   ).min(1).max(50)
+}).refine((d) => d.customerId !== null || (d.customerName ?? "").trim() !== "", {
+  message: "Enter the customer name.",
+  path: ["customerName"]
 });
 var COIN_WORDS = /coin|philharmoni|krugerrand|maple|britannia|eagle|sovereign|libertad|kangaroo|nugget|panda|buffalo/i;
 function parseUnitWeight(text4) {
@@ -10192,6 +10199,7 @@ function buildCertificateDraft(src) {
   return {
     kind: "CERTIFICATE",
     customerId: src.customerId,
+    ...src.customerId === null && src.customerName ? { customerName: src.customerName } : {},
     invoiceRefs: src.invoiceRefs,
     verificationDate: src.verificationDate,
     representative: "",
@@ -10206,7 +10214,16 @@ var CertificateLookupResponseSchema = import_zod36.z.object({
   draft: CertificateDraftSchema,
   /** Shown on the review form for checking; never stored in the draft. */
   customerName: import_zod36.z.string(),
-  source: import_zod36.z.enum(["ZOHO", "BC"])
+  source: import_zod36.z.enum(["ZOHO", "BC", "IMPORT"])
+});
+var CertificateImportResponseSchema = CertificateLookupResponseSchema.extend({
+  source: import_zod36.z.literal("IMPORT"),
+  documentKind: import_zod36.z.enum(["INVOICE", "SALES_ORDER"]),
+  documentNo: import_zod36.z.string(),
+  /** True when the printed customer name matched one customer in Goldilocks. */
+  customerLinked: import_zod36.z.boolean(),
+  /** What staff should look at: lines left out, products not recognised, values taken from the printed text. */
+  notes: import_zod36.z.array(import_zod36.z.string())
 });
 var DocumentSummarySchema = import_zod36.z.object({
   id: import_zod36.z.number().int(),
@@ -10742,6 +10759,7 @@ function parseViewAs(raw) {
   CarryForwardRequestSchema,
   CarryForwardResultSchema,
   CertificateDraftSchema,
+  CertificateImportResponseSchema,
   CertificateLookupRequestSchema,
   CertificateLookupResponseSchema,
   CertificateProductDraftSchema,
