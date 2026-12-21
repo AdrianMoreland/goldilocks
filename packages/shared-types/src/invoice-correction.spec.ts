@@ -18,6 +18,8 @@ const invoice = (): InvoiceModel => ({
   net: '11,545.00',
   vat: '79.35',
   gross: '11,624.35',
+  paid: '(-) 11,624.35',
+  balanceDue: '€0.00',
 });
 
 const edited = (fn: (i: InvoiceModel) => void): InvoiceModel => {
@@ -59,6 +61,8 @@ describe('classifyCorrection', () => {
     ['the net total', (i: InvoiceModel) => { i.net = '11,546.00'; }, 'net total'],
     ['the VAT total', (i: InvoiceModel) => { i.vat = '80.00'; }, 'VAT total'],
     ['the gross total', (i: InvoiceModel) => { i.gross = '11,700.00'; }, 'gross total'],
+    ['the payment made', (i: InvoiceModel) => { i.paid = '(-) 1.00'; }, 'payment made'],
+    ['the balance due', (i: InvoiceModel) => { i.balanceDue = '€10.00'; }, 'balance due'],
     ['the invoice date', (i: InvoiceModel) => { i.invoiceDate = '2026-11-04'; }, 'invoice date'],
     ['the due date', (i: InvoiceModel) => { i.dueDate = '2026-12-03'; }, 'due date'],
     ['the invoice number', (i: InvoiceModel) => { i.invoiceNo = 'INV-1002'; }, 'invoice number'],

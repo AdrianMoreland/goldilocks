@@ -10240,11 +10240,14 @@ var InvoiceModelSchema = import_zod37.z.object({
   lines: import_zod37.z.array(InvoiceLineSchema),
   net: import_zod37.z.string(),
   vat: import_zod37.z.string(),
-  gross: import_zod37.z.string()
+  gross: import_zod37.z.string(),
+  /** Payment made and balance due, when the invoice prints them. */
+  paid: import_zod37.z.string().optional(),
+  balanceDue: import_zod37.z.string().optional()
 });
 var NEXT_STEP = "Issue a credit note and a new invoice in Business Central instead.";
 function normaliseAmount(value) {
-  const cleaned = value.replace(/[,\s]/g, "");
+  const cleaned = value.replace(/[,\s€$£]/g, "").replace(/^\(-\)/, "-");
   if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return cleaned;
   const [whole = "0", fraction = ""] = cleaned.split(".");
   const trimmed = fraction.replace(/0+$/, "");
@@ -10279,6 +10282,8 @@ function classifyCorrection(before, after) {
   if (!sameAmount(before.net, after.net)) return blocked("net total");
   if (!sameAmount(before.vat, after.vat)) return blocked("VAT total");
   if (!sameAmount(before.gross, after.gross)) return blocked("gross total");
+  if (!sameAmount(before.paid ?? "", after.paid ?? "")) return blocked("payment made");
+  if (!sameAmount(before.balanceDue ?? "", after.balanceDue ?? "")) return blocked("balance due");
   for (let i = 0; i < after.lines.length; i += 1) {
     if (after.lines[i].productName.trim() === "") {
       return { allowed: false, field: `line ${i + 1} product name`, reason: "A product name cannot be left empty." };

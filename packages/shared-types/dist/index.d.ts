@@ -9455,6 +9455,8 @@ declare const InvoiceModelSchema: z.ZodObject<{
     net: z.ZodString;
     vat: z.ZodString;
     gross: z.ZodString;
+    paid: z.ZodOptional<z.ZodString>;
+    balanceDue: z.ZodOptional<z.ZodString>;
 }, z.core.$strip>;
 type InvoiceLine = z.infer<typeof InvoiceLineSchema>;
 type InvoiceModel = z.infer<typeof InvoiceModelSchema>;
