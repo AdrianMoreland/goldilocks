@@ -1,6 +1,9 @@
 import { ImportRefused, type PageText } from './pdf-text';
 import { readImportedDocument, serialsOfLine } from './import-reader';
-import { buildImportFixture } from '../testing/import-fixture';
+import {
+    buildImportFixture,
+    buildOlderInvoiceFixture,
+} from '../testing/import-fixture';
 import { readPdf } from '../testing/pdf-read';
 
 const pageOf = async (
@@ -14,7 +17,45 @@ const pageOf = async (
     };
 };
 
+const olderPage = async (serials?: string): Promise<PageText> => {
+    const p = readPdf(await buildOlderInvoiceFixture(serials)).pages[0];
+    return {
+        width: p.width,
+        height: p.height,
+        items: p.items.map((i) => ({ str: i.str.trim(), x: i.x, y: i.y })),
+    };
+};
+
 describe('readImportedDocument', () => {
+    it('reads the older invoice layout with Qty, Rate and Amount columns', async () => {
+        const doc = readImportedDocument(
+            await olderPage('XY A1001, A1002, A1003'),
+        );
+        expect(doc).toEqual({
+            kind: 'INVOICE',
+            documentNo: 'INV-000777',
+            customerName: 'Imaginary Customer',
+            lines: [
+                {
+                    name: 'Silver - 100 oz bar',
+                    description: [
+                        'Bonded Storage - Example Vault (storage fee to',
+                        'apply) - XY A1001, A1002, A1003',
+                    ],
+                    quantity: 3,
+                    unitPrice: '1,000.1234',
+                    amount: '3,000.37',
+                    serials: ['A1001', 'A1002', 'A1003'],
+                },
+            ],
+        });
+    });
+
+    it('takes no serials from a list that does not match the quantity', async () => {
+        const doc = readImportedDocument(await olderPage('XY A1001, A1002'));
+        expect(doc.lines[0]?.serials).toEqual([]);
+    });
+
     it('reads a sales order', async () => {
         const doc = readImportedDocument(await pageOf());
         expect(doc).toEqual({

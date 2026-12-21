@@ -53,6 +53,31 @@ const unrecognised = (what: string): ImportRefused =>
 const sameRow = (a: TextBox, b: TextBox): boolean =>
     Math.abs(a.y - b.y) <= SAME_ROW;
 
+const NUMBER = /^[\d,]+(?:\.\d+)?$/;
+/** Serials listed at the end of a description, after a vault's prefix: "... - AB E1001, E1002". */
+const TRAILING_SERIALS = /((?:[A-Z]{0,3}\d{4,}\s*,\s*)+[A-Z]{0,3}\d{4,})$/;
+
+/** Quantity, rate and amount from their own columns, on the older invoice layout. */
+function columnFigures(block: TextBox[], name: TextBox, left: number) {
+    const [qty, rate, amount] = block
+        .filter((t) => sameRow(t, name) && t.x > left && NUMBER.test(t.str))
+        .sort((a, b) => a.x - b.x);
+    if (!qty || !rate || !amount) return null;
+    // a long rate wraps: its last digits sit under it, in the same column
+    const rest = block
+        .filter(
+            (t) =>
+                t.y < rate.y - SAME_ROW &&
+                t.x >= rate.x - SAME_COLUMN &&
+                t.x < amount.x - SAME_COLUMN &&
+                /^\d+$/.test(t.str),
+        )
+        .sort((a, b) => b.y - a.y)
+        .map((t) => t.str)
+        .join('');
+    return { qty: qty.str, rate: rate.str + rest, amount: amount.str };
+}
+
 const MONEY = /^[^\d\s]?\s?[\d,]+\.\d{2}$/;
 
 /** The VAT rows and the total under the product table, when the VAT is not nothing. */
@@ -109,11 +134,19 @@ export function readImportedDocument(page: PageText): ImportedDocument {
     }
     const headingY = hItem.y;
 
-    const label = exact(/^(Invoice|Order|Quote|Estimate)#$/i);
+    // the older layout has columns for quantity and rate, and prints the number in one piece with its label
+    const columns = [/^Qty$/i, /^Rate$/i].every((re) =>
+        items.some((t) => re.test(t.str) && sameRow(t, hItem)),
+    );
+    const joined = /^((?:Invoice|Order|Quote|Estimate)#)\s*(\S+)$/i;
+    const label = exact(/^(Invoice|Order|Quote|Estimate)#$/i) ?? exact(joined);
     if (!label) throw unrecognised('no invoice or order number');
-    const value = items
-        .filter((t) => t !== label && sameRow(t, label) && t.x > label.x)
-        .sort((a, b) => a.x - b.x)[0];
+    const inLabel = joined.exec(label.str)?.[2];
+    const value = inLabel
+        ? { str: inLabel }
+        : items
+              .filter((t) => t !== label && sameRow(t, label) && t.x > label.x)
+              .sort((a, b) => a.x - b.x)[0];
     if (!value) throw unrecognised('the document number is empty');
 
     const labelled = /^order/i.test(label.str)
@@ -127,12 +160,17 @@ export function readImportedDocument(page: PageText): ImportedDocument {
     const titleBottom = title.length
         ? Math.min(...title.map((t) => t.y))
         : Infinity;
+    // with the seller's block printed above the customer's, only "Bill To" says which is which
+    const billTo = columns ? exact(/^Bill To$/i) : undefined;
     const customer = items
         .filter(
             (t) =>
                 t.x < page.width * 0.5 &&
                 t.y > headingY + SAME_ROW &&
-                t.y < titleBottom - SAME_ROW &&
+                (billTo
+                    ? t.y < billTo.y - SAME_ROW &&
+                      Math.abs(t.x - billTo.x) <= SAME_COLUMN
+                    : t.y < titleBottom - SAME_ROW) &&
                 !TITLE_WORDS.test(t.str) &&
                 t !== label,
         )
@@ -186,7 +224,12 @@ export function readImportedDocument(page: PageText): ImportedDocument {
                         .join(' '),
                 };
             });
-        const q = rowTexts.map((r) => QUANTITY.exec(r.right)).find(Boolean);
+        const printed = columns
+            ? columnFigures(block, name, hItem.x + page.width * 0.4)
+            : null;
+        const q = printed
+            ? ['', printed.qty, printed.rate]
+            : rowTexts.map((r) => QUANTITY.exec(r.right)).find(Boolean);
         if (!q) throw unrecognised('a product row has no quantity and price');
         const description: string[] = [];
         const serials: string[] = [];
@@ -201,8 +244,8 @@ export function readImportedDocument(page: PageText): ImportedDocument {
                 serials.push(r.left);
                 continue;
             }
-            const printed = serialsOfLine(r.left);
-            if (printed) serials.push(...printed);
+            const listed = serialsOfLine(r.left);
+            if (listed) serials.push(...listed);
             else description.push(r.left);
         }
         const amount = block
@@ -213,12 +256,19 @@ export function readImportedDocument(page: PageText): ImportedDocument {
                     /^[€$£]?\s?[\d,]+(?:\.\d+)?$/.test(t.str),
             )
             .sort((a, b) => b.x - a.x)[0];
+        const quantity = Number((q[1] ?? '0').replace(/,/g, ''));
+        if (columns && serials.length === 0) {
+            const end = TRAILING_SERIALS.exec(description.join(' '))?.[1];
+            const list = end?.split(',').map((t) => t.trim()) ?? [];
+            // only a list with one serial per item is trusted
+            if (list.length === quantity) serials.push(...list);
+        }
         return {
             name: name.str,
             description,
-            quantity: Number((q[1] ?? '0').replace(/,/g, '')),
+            quantity,
             unitPrice: q[2] ?? '',
-            amount: amount?.str ?? '',
+            amount: printed?.amount ?? amount?.str ?? '',
             serials,
         };
     });
