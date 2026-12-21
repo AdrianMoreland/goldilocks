@@ -65,6 +65,17 @@ describe('readDocument', () => {
         });
     });
 
+    it('keeps the VAT of each purchase line', async () => {
+        const bytes = await buildPurchaseOrderFixture({
+            vat: { rate: '23', amount: '176.18', gross: '942.18' },
+        });
+        const doc = await readDocument(reader, bytes);
+        expect(doc.lines[0]).toMatchObject({
+            amount: '766.00',
+            vat: '176.18',
+        });
+    });
+
     it('refuses a purchase order it cannot read as an import problem', async () => {
         const bytes = await buildPurchaseOrderFixture({
             overflow: 'a second description line',

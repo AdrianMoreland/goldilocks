@@ -233,6 +233,8 @@ export const RecapLookupResponseSchema = z.object({
   /** Always EUR: recaps are shown in euro. */
   currency: z.string(),
   lots: z.array(RecapLotCandidateSchema),
+  /** What staff should know about the costs, such as VAT being included. */
+  notes: z.array(z.string()).optional(),
 });
 export type RecapLookupResponse = z.infer<typeof RecapLookupResponseSchema>;
 

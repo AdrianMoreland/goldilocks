@@ -396,6 +396,63 @@ describe('DocumentsService.lookupRecap', () => {
         });
     });
 
+    it('shares the VAT in a Zoho invoice total over the lines it belongs to', async () => {
+        const { service, prisma } = setup();
+        prisma.zohoInvoice.findUnique.mockResolvedValue(
+            zohoInvoice('INV-TEST-1', 5, {
+                total: 123,
+                lines: [
+                    {
+                        id: 1,
+                        itemName: 'Silver Bar 100oz',
+                        qty: 1,
+                        lineTotal: 100,
+                        salesProduct: {
+                            metal: 'SILVER',
+                            weightLabel: '100oz',
+                            purityPermille: 999,
+                        },
+                    },
+                ],
+            }),
+        );
+        const r = await service.lookupRecap({ invoiceRefs: ['INV-TEST-1'] });
+        expect(r.lots[0].cost).toBe('123');
+        expect(r.notes).toContain('Costs include VAT.');
+    });
+
+    it("adds the product's VAT rate to Business Central sale amounts", async () => {
+        const { service, prisma } = setup();
+        prisma.bcLedgerEntry.findMany.mockResolvedValue([
+            {
+                itemNo: 'S1',
+                quantity: -1,
+                salesAmount: 100,
+                sourceNo: 'C0001',
+                serialNo: null,
+            },
+        ]);
+        prisma.bcItem.findMany.mockResolvedValue([
+            {
+                itemNo: 'S1',
+                description: 'Silver Bar 100oz',
+                salesProduct: {
+                    metal: 'SILVER',
+                    weightLabel: '100oz',
+                    purityPermille: 999,
+                    pricingProduct: { vatRate: 0.23 },
+                },
+            },
+        ]);
+        prisma.customer.findFirst.mockResolvedValue({
+            id: 5,
+            name: 'Example Customer Ltd',
+        });
+        const r = await service.lookupRecap({ invoiceRefs: ['BC-TEST-1'] });
+        expect(r.lots[0].cost).toBe('123');
+        expect(r.notes).toContain('Costs include VAT.');
+    });
+
     it('404s when an invoice number is unknown', async () => {
         const { service } = setup();
         await expect(

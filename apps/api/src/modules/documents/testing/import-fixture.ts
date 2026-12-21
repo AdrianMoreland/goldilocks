@@ -20,6 +20,8 @@ export interface ImportFixtureOptions {
     lines?: ImportFixtureLine[];
     /** Text of the ITEM & DESCRIPTION heading, to build an unrecognised layout. */
     itemHeading?: string;
+    /** A VAT row between the sub total and the total, with the printed figures. */
+    vat?: { label?: string; amount: string; total: string };
 }
 
 export const IMPORT_LINES: ImportFixtureLine[] = [
@@ -98,8 +100,14 @@ export async function buildImportFixture(
     });
     text('Sub Total', 362, y, 9);
     text('0.00', 548, y, 9, true);
-    text('Total', 379, y - 20, 9);
-    text('0.00', 548, y - 20, 9, true);
+    let totalY = y - 20;
+    if (options.vat) {
+        text(options.vat.label ?? 'VAT (23%)', 362, totalY, 9);
+        text(options.vat.amount, 548, totalY, 9, true);
+        totalY -= 20;
+    }
+    text('Total', 379, totalY, 9);
+    text(options.vat?.total ?? '0.00', 548, totalY, 9, true);
     text('Terms & Conditions', 40, 185, 10);
     return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }

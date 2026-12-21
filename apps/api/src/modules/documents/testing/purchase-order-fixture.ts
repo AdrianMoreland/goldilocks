@@ -11,6 +11,8 @@ import { PDFDocument, PDFName } from 'pdf-lib';
  */
 export interface PurchaseOrderOptions {
     description?: string;
+    /** VAT percentage of the line, the VAT total and the total including VAT. */
+    vat?: { rate: string; amount: string; gross: string };
     /** A second line under the description, to build an unrecognised layout. */
     overflow?: string;
     /** Extra text drawn on the page, to put a letter into the font. */
@@ -86,14 +88,14 @@ export async function buildPurchaseOrderFixture(
     if (o.overflow) put(o.overflow, 88.5, 360);
     put('1', 267.6, 347);
     putRight(rate, 380.9, 347);
-    putRight('0', 441.1, 347);
+    putRight(o.vat?.rate ?? '0', 441.1, 347);
     putRight(amount, 531.7, 347);
     put(invoice ? 'Total Excl. VAT' : 'Total EUR Excl. VAT', 352.4, 395, 11);
     putRight(amount, 531.7, 395, 11);
     put('VAT ', 423.2, 420, 11);
-    putRight('0.00', 531.7, 420, 11);
+    putRight(o.vat?.amount ?? '0.00', 531.7, 420, 11);
     put(invoice ? 'Total Incl. VAT' : 'Total EUR Incl. VAT', 354, 460, 11);
-    putRight(amount, 531.7, 460, 11);
+    putRight(o.vat?.gross ?? amount, 531.7, 460, 11);
     if (o.extra) put(o.extra, 28.4, 520, 9);
     const page1 = body;
     let page2 = '';

@@ -10441,7 +10441,9 @@ var RecapLookupResponseSchema = import_zod38.z.object({
   customerName: import_zod38.z.string(),
   /** Always EUR: recaps are shown in euro. */
   currency: import_zod38.z.string(),
-  lots: import_zod38.z.array(RecapLotCandidateSchema)
+  lots: import_zod38.z.array(RecapLotCandidateSchema),
+  /** What staff should know about the costs, such as VAT being included. */
+  notes: import_zod38.z.array(import_zod38.z.string()).optional()
 });
 var RecapImportResponseSchema = RecapLookupResponseSchema.extend({
   /** Null when the printed customer name did not match exactly one customer. */

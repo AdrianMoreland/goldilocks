@@ -20,6 +20,7 @@ import {
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { renderCertificate } from './certificate.renderer';
+import { splitVat, VAT_INCLUDED_NOTE } from './line-vat';
 import { renderRecap } from './recap.renderer';
 
 export interface GeneratedDocument {
@@ -150,6 +151,7 @@ export class DocumentsService {
     async lookupRecap(req: RecapLookupRequest): Promise<RecapLookupResponse> {
         const lines: RecapSourceLine[] = [];
         let customer: { id: number; name: string } | null = null;
+        const notes = new Set<string>();
         for (const ref of [...new Set(req.invoiceRefs.map((r) => r.trim()))]) {
             const found = await this.recapInvoice(ref);
             if (customer && customer.id !== found.customer.id)
@@ -158,6 +160,7 @@ export class DocumentsService {
                 );
             customer = found.customer;
             lines.push(...found.lines);
+            found.notes.forEach((n) => notes.add(n));
         }
         if (!customer)
             throw new NotFoundException('No invoice found with that number');
@@ -166,12 +169,14 @@ export class DocumentsService {
             customerName: customer.name,
             currency: 'EUR',
             lots: buildRecapLots(lines),
+            notes: [...notes],
         };
     }
 
     private async recapInvoice(ref: string): Promise<{
         customer: { id: number; name: string };
         lines: RecapSourceLine[];
+        notes: string[];
     }> {
         const zoho = await this.prisma.zohoInvoice.findUnique({
             where: { sourceKey: ref },
@@ -188,9 +193,36 @@ export class DocumentsService {
                 throw new NotFoundException(
                     'That invoice has no customer linked',
                 );
+            // Zoho keeps no VAT per line: it is whatever the invoice total has on top of the lines.
+            const nets = zoho.lines.map((l) => ({
+                net: Math.round((toNumber(l.lineTotal) ?? 0) * 100),
+                kind:
+                    l.salesProduct?.metal === 'GOLD'
+                        ? ('gold' as const)
+                        : l.salesProduct?.metal === 'SILVER'
+                          ? ('silver' as const)
+                          : ('other' as const),
+            }));
+            const total = toNumber(zoho.total);
+            const extra =
+                total === null
+                    ? 0
+                    : Math.round(total * 100) -
+                      nets.reduce((a, l) => a + l.net, 0);
+            const split = splitVat(nets, extra, null, 23);
+            const vat = Array.isArray(split) ? split : [];
+            const notes =
+                split === null
+                    ? [
+                          `${ref}: the invoice total is above its lines and the difference is not VAT at 23%, so the costs are before VAT. Check them.`,
+                      ]
+                    : vat.some((v) => v > 0)
+                      ? [VAT_INCLUDED_NOTE]
+                      : [];
             return {
                 customer: { id: zoho.customerId, ...zoho.customer },
-                lines: zoho.lines.map((l) => ({
+                notes,
+                lines: zoho.lines.map((l, i) => ({
                     key: `${ref}#${l.id}`,
                     invoiceRef: ref,
                     itemName: l.itemName,
@@ -198,7 +230,10 @@ export class DocumentsService {
                     metal: l.salesProduct?.metal ?? null,
                     weightLabel: l.salesProduct?.weightLabel ?? null,
                     purityPermille: toNumber(l.salesProduct?.purityPermille),
-                    cost: toNumber(l.lineTotal),
+                    cost:
+                        toNumber(l.lineTotal) === null
+                            ? null
+                            : ((nets[i]?.net ?? 0) + (vat[i] ?? 0)) / 100,
                 })),
             };
         }
@@ -224,7 +259,7 @@ export class DocumentsService {
         }
         const items = await this.prisma.bcItem.findMany({
             where: { itemNo: { in: [...qty.keys()] } },
-            include: { salesProduct: true },
+            include: { salesProduct: { include: { pricingProduct: true } } },
         });
         const customerNo = rows.find((r) => r.sourceNo)?.sourceNo;
         const customer = customerNo
@@ -235,22 +270,32 @@ export class DocumentsService {
             : null;
         if (!customer)
             throw new NotFoundException('That invoice has no customer linked');
-        return {
-            customer,
-            lines: items
-                .filter((i) => (qty.get(i.itemNo) ?? 0) > 0)
-                .map((i) => ({
-                    key: `${ref}#${i.itemNo}`,
-                    invoiceRef: ref,
-                    itemName: i.description,
-                    qty: qty.get(i.itemNo) ?? 0,
-                    metal: i.salesProduct?.metal ?? null,
-                    weightLabel: i.salesProduct?.weightLabel ?? null,
-                    purityPermille: toNumber(i.salesProduct?.purityPermille),
-                    // sale rows carry the amount as a positive number; the absolute value guards a sign convention change
-                    cost: Math.abs(amount.get(i.itemNo) ?? 0),
-                })),
+        // Business Central sales amounts are before VAT, and its ledger keeps none: the product's rate applies.
+        const notes = new Set<string>();
+        const withVat = (i: (typeof items)[number]) => {
+            const net = Math.abs(amount.get(i.itemNo) ?? 0);
+            const rate = toNumber(i.salesProduct?.pricingProduct?.vatRate);
+            if (rate === null && i.salesProduct?.metal === 'SILVER')
+                notes.add(
+                    `"${i.description}": the VAT rate is not known, so the cost is before VAT. Check it.`,
+                );
+            if (rate) notes.add(VAT_INCLUDED_NOTE);
+            return Math.round(net * (1 + (rate ?? 0)) * 100) / 100;
         };
+        const lines = items
+            .filter((i) => (qty.get(i.itemNo) ?? 0) > 0)
+            .map((i) => ({
+                key: `${ref}#${i.itemNo}`,
+                invoiceRef: ref,
+                itemName: i.description,
+                qty: qty.get(i.itemNo) ?? 0,
+                metal: i.salesProduct?.metal ?? null,
+                weightLabel: i.salesProduct?.weightLabel ?? null,
+                purityPermille: toNumber(i.salesProduct?.purityPermille),
+                // sale rows carry the amount as a positive number; the absolute value guards a sign convention change
+                cost: withVat(i),
+            }));
+        return { customer, lines, notes: [...notes] };
     }
 
     private response(

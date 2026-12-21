@@ -9608,6 +9608,7 @@ declare const RecapLookupResponseSchema: z.ZodObject<{
         included: z.ZodBoolean;
         serials: z.ZodArray<z.ZodString>;
     }, z.core.$strip>>;
+    notes: z.ZodOptional<z.ZodArray<z.ZodString>>;
 }, z.core.$strip>;
 type RecapLookupResponse = z.infer<typeof RecapLookupResponseSchema>;
 /** A recap read from an uploaded invoice or sales order: the same lots, plus what the file said. */

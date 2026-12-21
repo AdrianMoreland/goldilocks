@@ -15,7 +15,7 @@ import { PdfDrop } from "./pdf-drop"
 import { useAddPdfs } from "./use-add-pdfs"
 import { buildRecapReady, recapIssues, setLot, toggleLot } from "./recap-form"
 
-const notesOf = (found: Found): string[] => ("notes" in found ? found.notes : [])
+const notesOf = (found: Found): string[] => found.notes ?? []
 
 const today = () => new Date().toISOString().slice(0, 10)
 

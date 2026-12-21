@@ -9653,7 +9653,9 @@ var RecapLookupResponseSchema = z38.object({
   customerName: z38.string(),
   /** Always EUR: recaps are shown in euro. */
   currency: z38.string(),
-  lots: z38.array(RecapLotCandidateSchema)
+  lots: z38.array(RecapLotCandidateSchema),
+  /** What staff should know about the costs, such as VAT being included. */
+  notes: z38.array(z38.string()).optional()
 });
 var RecapImportResponseSchema = RecapLookupResponseSchema.extend({
   /** Null when the printed customer name did not match exactly one customer. */
