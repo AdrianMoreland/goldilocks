@@ -6,6 +6,10 @@ export interface ImportedLine {
     description: string[];
     quantity: number;
     unitPrice: string;
+    /** The printed line amount, which can differ by a cent from quantity x unit price. Empty when not found. */
+    amount: string;
+    /** Serial numbers, from a "Serial numbers" block or from a printed line like "A1 | A2 | A3". */
+    serials: string[];
 }
 
 export interface ImportedDocument {
@@ -22,6 +26,18 @@ const TITLE_WORDS = /^(SALES|ORDER|INVOICE|QUOTE|ESTIMATE|CREDIT|NOTE)$/i;
 const TOTALS = /^(Items in Total|Sub Total|Total Without VAT|Total|VAT|Tax)\b/i;
 const QUANTITY =
     /([\d,]+(?:\.\d+)?)\s*(?:[A-Za-z]+\s*)?x\s*[^\d\s]?\s*([\d,]+(?:\.\d+)?)/i;
+
+const SERIAL_TOKEN = /^(?=.*\d)[A-Za-z0-9][A-Za-z0-9\-/]{2,}$/;
+
+/** Reads a description line that holds only serial numbers ("A200696 | A335755" or "164618"), else null. */
+export function serialsOfLine(line: string): string[] | null {
+    const tokens = line
+        .split('|')
+        .map((t) => t.trim())
+        .filter((t) => t !== '');
+    if (tokens.length === 0) return null;
+    return tokens.every((t) => SERIAL_TOKEN.test(t)) ? tokens : null;
+}
 
 const unrecognised = (what: string): ImportRefused =>
     new ImportRefused(
@@ -125,15 +141,37 @@ export function readImportedDocument(page: PageText): ImportedDocument {
         const q = rowTexts.map((r) => QUANTITY.exec(r.right)).find(Boolean);
         if (!q) throw unrecognised('a product row has no quantity and price');
         const description: string[] = [];
+        const serials: string[] = [];
+        let inBlock = false;
         for (const r of rowTexts) {
-            if (/^Serial numbers?/i.test(r.left)) break;
-            if (r.left !== '' && !/^_+$/.test(r.left)) description.push(r.left);
+            if (/^Serial numbers?/i.test(r.left)) {
+                inBlock = true;
+                continue;
+            }
+            if (r.left === '' || /^_+$/.test(r.left)) continue;
+            if (inBlock) {
+                serials.push(r.left);
+                continue;
+            }
+            const printed = serialsOfLine(r.left);
+            if (printed) serials.push(...printed);
+            else description.push(r.left);
         }
+        const amount = block
+            .filter(
+                (t) =>
+                    sameRow(t, n) &&
+                    t.x > hItem.x + page.width * 0.4 &&
+                    /^[\d,]+(?:\.\d+)?$/.test(t.str),
+            )
+            .sort((a, b) => b.x - a.x)[0];
         return {
             name: name.str,
             description,
             quantity: Number((q[1] ?? '0').replace(/,/g, '')),
             unitPrice: q[2] ?? '',
+            amount: amount?.str ?? '',
+            serials,
         };
     });
 

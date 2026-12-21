@@ -1,5 +1,5 @@
 import { ImportRefused, type PageText } from './pdf-text';
-import { readImportedDocument } from './import-reader';
+import { readImportedDocument, serialsOfLine } from './import-reader';
 import { buildImportFixture } from '../testing/import-fixture';
 import { readPdf } from '../testing/pdf-read';
 
@@ -27,6 +27,8 @@ describe('readImportedDocument', () => {
                     description: ['0.999/.9999 Purity - 24 Carat - Gold'],
                     quantity: 30,
                     unitPrice: '3,660.00',
+                    amount: '109,800.00',
+                    serials: [],
                 },
             ],
         });
@@ -63,14 +65,76 @@ describe('readImportedDocument', () => {
                 description: ['Stored in the vault'],
                 quantity: 1,
                 unitPrice: '7,500.00',
+                amount: '7,500.00',
+                serials: ['AB-000101', 'AB-000102'],
             },
             {
                 name: 'Gold Bar 50 g',
                 description: [],
                 quantity: 2,
                 unitPrice: '1,490.00',
+                amount: '2,980.00',
+                serials: [],
             },
         ]);
+    });
+
+    it('reads serials printed as one grey line, and keeps them out of the description', async () => {
+        const doc = readImportedDocument(
+            await pageOf({
+                kind: 'INVOICE',
+                lines: [
+                    {
+                        name: '100oz Silver Bars',
+                        description: 'A200696 | A335755 | A251667',
+                        quantity: '3.00 PCS',
+                        unit: '3,983.10',
+                        amount: '11,949.30',
+                    },
+                    {
+                        name: '949oz Silver bar',
+                        description: '164618',
+                        quantity: '1.00 PCS',
+                        unit: '37,799.62',
+                        amount: '37,799.62',
+                    },
+                    {
+                        name: '1oz Gold Eagle',
+                        description: '0.916 Purity - 22 Carat - Gold',
+                        quantity: '1.00 PCS',
+                        unit: '3,472.12',
+                        amount: '3,472.12',
+                    },
+                ],
+            }),
+        );
+        expect(doc.lines.map((l) => l.serials)).toEqual([
+            ['A200696', 'A335755', 'A251667'],
+            ['164618'],
+            [],
+        ]);
+        expect(doc.lines.map((l) => l.description)).toEqual([
+            [],
+            [],
+            ['0.916 Purity - 22 Carat - Gold'],
+        ]);
+    });
+
+    it('reads the printed amount, which can differ by a cent from quantity x price', async () => {
+        const doc = readImportedDocument(
+            await pageOf({
+                kind: 'INVOICE',
+                lines: [
+                    {
+                        name: 'Silver coin 1oz',
+                        quantity: '6.00 PCS',
+                        unit: '39.83',
+                        amount: '238.99',
+                    },
+                ],
+            }),
+        );
+        expect(doc.lines[0]?.amount).toBe('238.99');
     });
 
     it('refuses a layout it does not recognise', async () => {
@@ -81,5 +145,14 @@ describe('readImportedDocument', () => {
                 ),
             ),
         ).rejects.toBeInstanceOf(ImportRefused);
+    });
+
+    it('does not mistake purity or plain words for serials', () => {
+        expect(serialsOfLine('Silver')).toBeNull();
+        expect(serialsOfLine('0.999')).toBeNull();
+        expect(
+            serialsOfLine('0.999/.9999 Purity - 24 Carat - Gold'),
+        ).toBeNull();
+        expect(serialsOfLine('A1B2C3')).toEqual(['A1B2C3']);
     });
 });

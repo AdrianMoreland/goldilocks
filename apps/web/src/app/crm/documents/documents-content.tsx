@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
 import { parseNumber, readinessIssues, setProduct } from "./certificate-form"
+import { HoldingsRecap } from "./holdings-recap"
 import { InvoiceCorrection } from "./invoice-correction"
 
 const FAMILY_LABEL = { GOLD_COIN: "Gold coin", GOLD_BAR: "Gold bar", SILVER_COIN: "Silver coin", SILVER_BAR: "Silver bar" } as const
@@ -197,6 +198,8 @@ export function DocumentsContent() {
                 </CardContent>
             </Card>
 
+            <HoldingsRecap />
+
             {can("documents.correct-invoice") && <InvoiceCorrection />}
 
             {found && <ReviewForm key={found.draft.invoiceRefs.join()} found={found} onDone={() => setFound(null)} />}
@@ -223,7 +226,7 @@ export function DocumentsContent() {
                                         <TableCell>{d.invoiceRefs.join(", ")}</TableCell>
                                         <TableCell>{d.createdBy}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button size="sm" variant="outline" disabled={again.isPending || d.kind !== "CERTIFICATE"} onClick={() => again.mutate(d.id)}>
+                                            <Button size="sm" variant="outline" disabled={again.isPending || (d.kind !== "CERTIFICATE" && d.kind !== "RECAP")} onClick={() => again.mutate(d.id)}>
                                                 Download
                                             </Button>
                                         </TableCell>

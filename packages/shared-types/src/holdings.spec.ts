@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { buildRecapLots, computeHoldings, parseSpotInput, RecapReadySchema } from './holdings';
+
+// Worked example (by hand): 100 oz cost 3,900.00 + 200 oz cost 8,550.50 = 300 oz, cost 12,450.50.
+const LOTS = [
+  { oz: '100', cost: '3900' },
+  { oz: '200', cost: '8550.50' },
+];
+
+describe('parseSpotInput', () => {
+  it.each([
+    ['39,47', '39.47'],
+    ['39.47', '39.47'],
+    ['EUR45.10', '45.10'],
+    ['1,234.50', '1234.50'],
+  ])('reads %s as %s', (raw, expected) => {
+    expect(parseSpotInput(raw)).toBe(expected);
+  });
+
+  it.each([[''], ['-5'], ['0'], ['abc'], ['0.00']])('rejects %j', (raw) => {
+    expect(parseSpotInput(raw)).toBeNull();
+  });
+});
+
+describe('computeHoldings', () => {
+  it('values the holdings at spot 45.10', () => {
+    const r = computeHoldings(LOTS, '45.10');
+    expect(r).not.toBeNull();
+    expect(r?.totalValue).toBe('13,530.00'); // 300 x 45.10
+    expect(r?.totalGain).toBe('+1,079.50'); // 13,530.00 - 12,450.50
+    expect(r?.totalGainPct).toBe('+8.7%'); // 1,079.50 / 12,450.50 = 8.67%
+    expect(r?.breakEven).toBe('Spot is above your break-even price'); // average cost 41.50 < 45.10
+    expect(r?.lots.map((l) => [l.value, l.gain])).toEqual([
+      ['4,510.00', '+610.00'],
+      ['9,020.00', '+469.50'],
+    ]);
+  });
+
+  it('shows a loss with a minus sign and the rise needed to break even', () => {
+    const r = computeHoldings(LOTS, '39,47');
+    expect(r?.totalValue).toBe('11,841.00'); // 300 x 39.47
+    expect(r?.totalGain).toBe('-609.50'); // 11,841.00 - 12,450.50
+    expect(r?.totalGainPct).toBe('-4.9%'); // 609.50 / 12,450.50 = 4.90%
+    expect(r?.breakEven).toBe('Spot needs to rise 5.1% to break even'); // 41.5017 / 39.47 = 1.0515
+  });
+
+  it('accepts a spot typed with a currency code and thousands separators', () => {
+    expect(computeHoldings(LOTS, 'EUR45.10')?.totalValue).toBe('13,530.00');
+    expect(computeHoldings(LOTS, '1,234.50')?.totalValue).toBe('370,350.00'); // 300 x 1,234.50
+  });
+
+  it('returns null for an empty, negative, zero or unreadable spot', () => {
+    for (const raw of ['', '-5', '0', 'abc']) expect(computeHoldings(LOTS, raw)).toBeNull();
+  });
+
+  it('returns null when there are no lots', () => {
+    expect(computeHoldings([], '45.10')).toBeNull();
+  });
+
+  it('keeps the cents exact where floating point drifts', () => {
+    // 0.1 + 0.2 style trap: 3 lots of 0.1 oz at spot 3.00 must total exactly 0.90.
+    const r = computeHoldings(
+      [
+        { oz: '0.1', cost: '0.10' },
+        { oz: '0.1', cost: '0.10' },
+        { oz: '0.1', cost: '0.10' },
+      ],
+      '3.00',
+    );
+    expect(r?.totalValue).toBe('0.90');
+    expect(r?.totalGain).toBe('+0.60');
+  });
+});
+
+describe('buildRecapLots', () => {
+  const base = { invoiceRef: 'INV-TEST-1', metal: 'GOLD', weightLabel: null, purityPermille: 999.9 };
+
+  it('turns a purchase line into fine ounces and cost', () => {
+    const [lot] = buildRecapLots([
+      { ...base, key: 'a', itemName: 'Austrian Philharmonic 1oz Gold Coin', qty: 2, cost: 4000.5 },
+    ]);
+    // 2 coins x 1 oz x 0.9999 = 1.9998 fine oz
+    expect(lot).toMatchObject({ key: 'a', fineOz: '1.9998', cost: '4000.5', included: true });
+  });
+
+  it('converts a 100 g bar to troy ounces', () => {
+    const [lot] = buildRecapLots([
+      { ...base, key: 'b', itemName: '100g Gold Bar', qty: 1, cost: 6000, purityPermille: 999.9 },
+    ]);
+    // known: 100 g = 3.2150747 troy oz; x 0.9999 = 3.2147532
+    expect(lot?.fineOz).toBe('3.214753');
+  });
+
+  it('leaves a lot out of the total until the missing purity or weight is filled in', () => {
+    const [noPurity, noWeight] = buildRecapLots([
+      { ...base, key: 'c', itemName: '1oz Silver Bar', qty: 1, cost: 30, metal: 'SILVER', purityPermille: null },
+      { ...base, key: 'd', itemName: 'Mystery bar', qty: 1, cost: 30 },
+    ]);
+    expect(noPurity).toMatchObject({ fineOz: null, included: false });
+    expect(noWeight).toMatchObject({ fineOz: null, included: false });
+  });
+
+  it('skips lines that are not gold or silver, and keeps a missing cost out', () => {
+    const lots = buildRecapLots([
+      { ...base, key: 'e', itemName: 'Delivery fee', qty: 1, cost: 10, metal: null },
+      { ...base, key: 'f', itemName: '1oz Gold Bar', qty: 1, cost: null },
+    ]);
+    expect(lots).toHaveLength(1);
+    expect(lots[0]).toMatchObject({ key: 'f', cost: null, included: false });
+  });
+
+  it('carries the serial numbers of the bars onto the lot', () => {
+    const [withSerials, without] = buildRecapLots([
+      { ...base, key: 'g', itemName: '100oz Silver Bar', qty: 3, cost: 11949.3, serials: ['A200696', 'A335755', 'A251667'] },
+      { ...base, key: 'h', itemName: '1oz Gold Bar', qty: 1, cost: 3000 },
+    ]);
+    expect(withSerials?.serials).toEqual(['A200696', 'A335755', 'A251667']);
+    expect(without?.serials).toEqual([]);
+  });
+});
+
+describe('RecapReadySchema customer', () => {
+  const ready = {
+    kind: 'RECAP',
+    invoiceRefs: ['INV-TEST-1'],
+    currency: 'EUR',
+    spot: '45.10',
+    date: '2026-12-21',
+    lots: [{ invoiceRef: 'INV-TEST-1', name: '1oz Gold Bar', metal: 'GOLD', fineOz: '1', cost: '3000' }],
+  };
+
+  it('accepts a linked customer, and a typed name when the customer is not in Goldilocks', () => {
+    expect(RecapReadySchema.safeParse({ ...ready, customerId: 4 }).success).toBe(true);
+    expect(RecapReadySchema.safeParse({ ...ready, customerId: null, customerName: 'Imaginary Customer' }).success).toBe(
+      true,
+    );
+  });
+
+  it('refuses an unlinked customer with no name', () => {
+    expect(RecapReadySchema.safeParse({ ...ready, customerId: null }).success).toBe(false);
+  });
+
+  it('defaults a lot with no serials to an empty list', () => {
+    const parsed = RecapReadySchema.parse({ ...ready, customerId: 4 });
+    expect(parsed.lots[0]?.serials).toEqual([]);
+  });
+});
