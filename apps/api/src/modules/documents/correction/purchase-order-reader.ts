@@ -1,6 +1,6 @@
 import type { InvoiceModel } from '@goldilocks/shared-types';
 import type { Span } from './content';
-import type { LineSpans, ReadInvoice } from './invoice-reader';
+import type { LineSpans, ReadInvoice } from './reader-types';
 import { CorrectionRefused, spansOf, type OpenPdf } from './pdf-doc';
 
 const SAME_ROW = 0.6;
