@@ -103,6 +103,32 @@ describe('checkDraftMessage: WhatsApp subject line', () => {
     });
 });
 
+describe('checkDraftMessage: text meant for the staff member', () => {
+    it.each([
+        'Hello, the staff notes ask me to apologise.',
+        'Hello, as per your notes it takes four weeks.',
+        'Hello, the lookup shows two in stock.',
+    ])('warns in both draft modes: %s', (message) => {
+        for (const [mode, text] of [
+            ['whatsapp', message],
+            ['email', `Subject: Your enquiry\n\n${message}`],
+        ] as const) {
+            const warnings = checkDraftMessage(text, mode);
+            expect(warnings).toHaveLength(1);
+            expect(warnings[0]).toMatch(/meant for you/);
+        }
+    });
+
+    it.each([
+        'Hello, please bring your bank notes and photo ID to the branch.',
+        'Hello, we can note your order number on the invoice.',
+        'Hello, thank you for the notes you sent. We will look up the price.',
+        'Hello, you can pay by bank draft or transfer.',
+    ])('accepts ordinary customer text: %s', (message) => {
+        expect(checkDraftMessage(message, 'whatsapp')).toEqual([]);
+    });
+});
+
 describe('checkDraftMessage: mode isolation', () => {
     it('does not apply Markdown or Subject rules to the wrong mode', () => {
         // Markdown in an email is not flagged; a missing Subject in WhatsApp is not flagged.

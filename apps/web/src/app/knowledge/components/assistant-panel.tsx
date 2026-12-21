@@ -6,10 +6,8 @@ import {
     ArrowUp,
     BadgeCheck,
     BookOpen,
-    Check,
     CircleHelp,
     Coins,
-    Copy,
     ThumbsDown,
     ThumbsUp,
     Loader2,
@@ -32,6 +30,8 @@ import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { cn } from '@/lib/utils';
 import { useAiApi } from '@/api/ai.api';
 import type { KnowledgeLibrary } from '../utils/library';
+import { checksToMake } from './draft-notes';
+import { DraftMessage, StaffNotes } from './draft-reply';
 import { MarkdownView } from './markdown-view';
 import { AskInputs, STAFF_NOTES_LABEL } from './ask-inputs';
 import { submissionFor } from './ask-submission';
@@ -326,6 +326,14 @@ function AssistantDockPanel({ modes }: { modes: AiMode[] }) {
 export function ExchangeView({ exchange, library, onNavigate }: { exchange: Exchange; library: KnowledgeLibrary; onNavigate: () => void }) {
     const { response, error, mode } = exchange;
     const info = MODES[mode];
+    const sources =
+        response && response.citations.length > 0
+            ? {
+                  count: response.citations.length,
+                  needsCheck: response.citations.some((citation) => isUnconfirmed(citation, library)),
+                  list: <Citations citations={response.citations} onNavigate={onNavigate} library={library} />,
+              }
+            : null;
 
     return (
         <div className="space-y-2">
@@ -359,23 +367,23 @@ export function ExchangeView({ exchange, library, onNavigate }: { exchange: Exch
                     </div>
                     <AiGeneratedLabel />
 
-                    {info.isDraft && response.status === 'answered' ? (
-                        <DraftBlock message={response.answer} label={info.label} />
+                    {info.isDraft ? (
+                        <>
+                            {response.status === 'answered' ? (
+                                <DraftMessage message={response.answer} label={info.label} checks={checksToMake(response, sources?.needsCheck ?? false)} />
+                            ) : (
+                                <MarkdownView markdown={response.answer} fromSlug="" library={library} className="text-sm [&_li]:text-sm [&_p]:text-sm" />
+                            )}
+                            <StaffNotes response={response} sources={sources} library={library} />
+                        </>
                     ) : (
-                        <MarkdownView markdown={response.answer} fromSlug="" library={library} className="text-sm [&_li]:text-sm [&_p]:text-sm" />
+                        <>
+                            <MarkdownView markdown={response.answer} fromSlug="" library={library} className="text-sm [&_li]:text-sm [&_p]:text-sm" />
+                            {response.spotNote && <SpotNote note={response.spotNote} />}
+                            {response.warnings.length > 0 && <Warnings warnings={response.warnings} />}
+                            {sources?.list}
+                        </>
                     )}
-
-                    {response.spotNote && <SpotNote note={response.spotNote} />}
-                    {response.warnings.length > 0 && <Warnings warnings={response.warnings} />}
-
-                    {response.notes && (
-                        <div className="space-y-1 border-t pt-2.5">
-                            <p className="text-xs font-medium text-muted-foreground">Notes for you</p>
-                            <MarkdownView markdown={response.notes} fromSlug="" library={library} className="text-sm [&_li]:text-sm [&_p]:text-sm" />
-                        </div>
-                    )}
-
-                    {response.citations.length > 0 && <Citations citations={response.citations} onNavigate={onNavigate} library={library} />}
                     {features.redesign && response.questionId !== null && <Feedback questionId={response.questionId} />}
                 </div>
             )}
@@ -412,37 +420,6 @@ function Feedback({ questionId }: { questionId: number }) {
                 <ThumbsDown className={cn(rated === false && 'fill-current')} aria-hidden />
             </Button>
             {failed && <span role="alert" className="text-destructive">Couldn&apos;t save that. Try again.</span>}
-        </div>
-    );
-}
-
-/** The message to send, kept apart from the notes so it can be copied as it is. */
-function DraftBlock({ message, label }: { message: string; label: string }) {
-    const [copied, setCopied] = useState(false);
-
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(message);
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 2000);
-        } catch {
-            // Clipboard access can be refused (e.g. an insecure origin); the text is still selectable.
-        }
-    };
-
-    return (
-        <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-muted-foreground">{label} reply</p>
-                <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
-                    {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-                    {copied ? 'Copied' : 'Copy'}
-                </Button>
-            </div>
-            <p className="rounded-md border bg-background px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap">{message}</p>
-            <span role="status" className="sr-only">
-                {copied ? 'Reply copied to the clipboard' : ''}
-            </span>
         </div>
     );
 }
@@ -489,6 +466,12 @@ function StatusBadge({ status, isDraft }: { status: AiAnswerStatus; isDraft: boo
     );
 }
 
+/** The answer leaned on a section that still has a fact to confirm. */
+function isUnconfirmed(citation: AiCitation, library: KnowledgeLibrary): boolean {
+    if (!citation.anchor) return false;
+    return Boolean(library.bySlug.get(citation.slug)?.sections.find((section) => section.anchor === citation.anchor)?.hasTodo);
+}
+
 /**
  * Each citation opens the article at that section, with the gold "You're here" frame.
  * A section that still has a fact to confirm is marked amber: the answer leaned on something nobody has signed off.
@@ -497,8 +480,7 @@ function Citations({ citations, onNavigate, library }: { citations: AiCitation[]
     return (
         <ul className="flex flex-wrap gap-1.5" aria-label="Sections used">
             {citations.map((citation) => {
-                const section = citation.anchor ? library.bySlug.get(citation.slug)?.sections.find((candidate) => candidate.anchor === citation.anchor) : undefined;
-                const unconfirmed = Boolean(section?.hasTodo);
+                const unconfirmed = isUnconfirmed(citation, library);
                 return (
                     <li key={`${citation.slug}#${citation.anchor ?? ''}`}>
                         <Link

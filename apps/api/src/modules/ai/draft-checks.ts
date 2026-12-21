@@ -2,8 +2,9 @@ import type { AiMode } from '@goldilocks/shared-types';
 
 /**
  * Deterministic checks on the finished reply of a drafted Email or WhatsApp
- * message (F-51). They only describe a problem for the staff member: the
- * draft itself is never changed, and no model is involved.
+ * message (F-51). They only describe a problem for the staff member: no check
+ * changes the draft, and no model is involved. (Text that is plainly for staff
+ * is moved out of the reply earlier, in draft-interpreter.ts.)
  *
  * Unrestored privacy tokens are reported by the correspondence mask (F-49),
  * and euro amounts by the amount check, so neither is repeated here.
@@ -27,6 +28,22 @@ const MARKDOWN_HEADING = /^[ \t]*#{1,6}[ \t]+\S/m;
 /** A line that starts with "- " or "* " is a Markdown bullet; a hyphen inside a sentence is not. */
 const MARKDOWN_BULLET = /^[ \t]*[-*][ \t]+\S/m;
 
+/**
+ * Text meant for the staff member that ended up in the customer message: a mention of the staff notes, of the
+ * lookup, or of the draft itself. Plain "notes" is not matched, because it can be ordinary customer text.
+ */
+const STAFF_TEXT = new RegExp(
+    [
+        String.raw`\b(?:staff|internal) notes?\b`,
+        String.raw`\b(?:your|the) notes? (?:say|says|said|state|states|mention|mentions|ask|asks)\b`,
+        String.raw`\b(?:follow|follows|following|per|from|to) your notes?\b`,
+        String.raw`\b(?:the|our) (?:price |product )?lookup\b`,
+        String.raw`\b(?:whatsapp|email|reply) draft\b`,
+        String.raw`\bdraft (?:reply|below)\b`,
+    ].join('|'),
+    'i',
+);
+
 const SUBJECT_LINE = /^subject:/i;
 
 export function hasLeftoverPlaceholder(message: string): boolean {
@@ -40,6 +57,10 @@ export function hasMarkdown(message: string): boolean {
         MARKDOWN_HEADING.test(message) ||
         MARKDOWN_BULLET.test(message)
     );
+}
+
+export function hasStaffText(message: string): boolean {
+    return STAFF_TEXT.test(message);
 }
 
 export function hasSubjectLine(message: string): boolean {
@@ -59,6 +80,11 @@ export function checkDraftMessage(message: string, mode: AiMode): string[] {
     if (hasLeftoverPlaceholder(message)) {
         warnings.push(
             'The reply still contains a placeholder such as [price] or {{name}}. Fill it in or remove it before sending.',
+        );
+    }
+    if (hasStaffText(message)) {
+        warnings.push(
+            'The reply may still contain a comment meant for you, such as a mention of your notes or the lookup. Remove it before sending.',
         );
     }
     if (mode === 'whatsapp' && hasMarkdown(message)) {
