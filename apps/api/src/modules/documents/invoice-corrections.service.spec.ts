@@ -104,9 +104,11 @@ const edit = {
     reason: 'Serial was missing on the original',
     edits: [
         {
-            kind: 'ADD_LINE_COMMENT' as const,
+            kind: 'REPLACE_TEXT' as const,
+            role: 'SERIAL' as const,
             lineIndex: 0,
-            text: 'Serials: AB000101',
+            oldText: 'AB-000101',
+            newText: 'AB-000199',
         },
     ],
 };
@@ -119,14 +121,14 @@ describe('InvoiceCorrectionsService.upload', () => {
             await buildInvoiceFixture(),
         );
         expect(state).toMatchObject({
-            invoiceNo: 'SPN-000123',
+            invoiceNo: 'INV-000123',
             version: 0,
             sameAsOriginal: true,
         });
         expect(state.lines[0]).toEqual({
-            productName: 'Silver Bar 100g',
-            serial: 'AB000101',
-            comment: '',
+            productName: 'Silver Bar 100 oz',
+            serial: 'AB-000101',
+            comment: 'Stored in the vault (annual fee applies)',
         });
         expect(stored).toHaveLength(1);
         expect(tx.invoiceCorrection.create).toHaveBeenCalledWith({
@@ -137,7 +139,7 @@ describe('InvoiceCorrectionsService.upload', () => {
         });
         const detail = audit.record.mock.calls[0][2] as string;
         expect(detail).toBe(
-            'INVOICE_CORRECTION record 100, invoice SPN-000123, version 0',
+            'INVOICE_CORRECTION record 100, invoice INV-000123, version 0',
         );
         expect(detail).not.toMatch(/Imaginary|Customer/);
     });
@@ -146,7 +148,7 @@ describe('InvoiceCorrectionsService.upload', () => {
         const { service, tx, stored } = setup();
         await service.upload('a@example.test', await buildInvoiceFixture());
         const other = await buildInvoiceFixture({
-            'r1-item': 'Silver Bar 100g Z',
+            lines: [{ name: 'Silver Bar 100 oz Z', amount: '€7,500.00' }],
         });
         const state = await service.upload('b@example.test', other);
         expect(tx.invoiceCorrection.create).toHaveBeenCalledTimes(1);
@@ -166,7 +168,7 @@ describe('InvoiceCorrectionsService.apply', () => {
     it('stores the next version, a follow-up and an audit row without the reason or text', async () => {
         const { service, tx, audit, stored } = setup();
         await service.upload('a@example.test', await buildInvoiceFixture());
-        const state = await service.apply('a@example.test', 'SPN-000123', edit);
+        const state = await service.apply('a@example.test', 'INV-000123', edit);
         expect(state.version).toBe(1);
         expect(stored).toHaveLength(2);
         expect(tx.bcFollowUp.create).toHaveBeenCalledWith({
@@ -175,18 +177,19 @@ describe('InvoiceCorrectionsService.apply', () => {
         const call = audit.record.mock.calls.at(-1) as unknown[];
         expect(call[1]).toBe('documents.correct-invoice');
         expect(call[2]).toBe(
-            'INVOICE_CORRECTION record 101, invoice SPN-000123, version 1',
+            'INVOICE_CORRECTION record 101, invoice INV-000123, version 1',
         );
         expect(String(call[2])).not.toContain('Serial was missing');
-        expect(String(call[2])).not.toContain('AB000101');
+        expect(String(call[2])).not.toContain('AB-000101');
+        expect(String(call[2])).not.toContain('AB-000199');
     });
 
     it('answers 409 when the version moved', async () => {
         const { service } = setup();
         await service.upload('a@example.test', await buildInvoiceFixture());
-        await service.apply('a@example.test', 'SPN-000123', edit);
+        await service.apply('a@example.test', 'INV-000123', edit);
         await expect(
-            service.apply('b@example.test', 'SPN-000123', edit),
+            service.apply('b@example.test', 'INV-000123', edit),
         ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -194,7 +197,7 @@ describe('InvoiceCorrectionsService.apply', () => {
         const { service } = setup();
         await service.upload('a@example.test', await buildInvoiceFixture());
         await expect(
-            service.apply('a@example.test', 'SPN-000123', {
+            service.apply('a@example.test', 'INV-000123', {
                 ...edit,
                 edits: [
                     {
@@ -210,7 +213,7 @@ describe('InvoiceCorrectionsService.apply', () => {
     it('turns an unknown invoice into 404 and a bad number into 400', async () => {
         const { service } = setup();
         await expect(
-            service.apply('a@example.test', 'SPN-000999', edit),
+            service.apply('a@example.test', 'INV-000999', edit),
         ).rejects.toBeInstanceOf(NotFoundException);
         await expect(
             service.apply('a@example.test', '../etc', edit),
@@ -222,20 +225,20 @@ describe('InvoiceCorrectionsService.download and follow-ups', () => {
     it('downloads a version and audits it', async () => {
         const { service, audit } = setup();
         await service.upload('a@example.test', await buildInvoiceFixture());
-        const file = await service.download('a@example.test', 'SPN-000123', 0);
-        expect(file.filename).toBe('invoice-SPN-000123-v0.pdf');
+        const file = await service.download('a@example.test', 'INV-000123', 0);
+        expect(file.filename).toBe('invoice-INV-000123-v0.pdf');
         expect(Buffer.from(file.bytes).subarray(0, 5).toString()).toBe('%PDF-');
         expect(audit.record).toHaveBeenLastCalledWith(
             'a@example.test',
             'documents.download',
-            'INVOICE_CORRECTION record 100, invoice SPN-000123, version 0',
+            'INVOICE_CORRECTION record 100, invoice INV-000123, version 0',
         );
     });
 
     it('404s a version that does not exist', async () => {
         const { service } = setup();
         await expect(
-            service.download('a@example.test', 'SPN-000123', 3),
+            service.download('a@example.test', 'INV-000123', 3),
         ).rejects.toBeInstanceOf(NotFoundException);
     });
 
@@ -244,7 +247,7 @@ describe('InvoiceCorrectionsService.download and follow-ups', () => {
         prisma.bcFollowUp.findUnique.mockResolvedValue({
             id: 3,
             state: 'BC_PENDING',
-            correction: { invoiceNo: 'SPN-000123', version: 1 },
+            correction: { invoiceNo: 'INV-000123', version: 1 },
         });
         prisma.bcFollowUp.findMany.mockResolvedValue([]);
         await service.markDone('a@example.test', 3);
@@ -258,7 +261,7 @@ describe('InvoiceCorrectionsService.download and follow-ups', () => {
         expect(audit.record).toHaveBeenCalledWith(
             'a@example.test',
             'documents.bc-follow-up',
-            'INVOICE_CORRECTION invoice SPN-000123, version 1, done in BC',
+            'INVOICE_CORRECTION invoice INV-000123, version 1, done in BC',
             expect.anything(),
         );
     });

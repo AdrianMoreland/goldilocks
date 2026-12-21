@@ -1,165 +1,157 @@
 import fontkit from '@pdf-lib/fontkit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PDFDocument, PDFName } from 'pdf-lib';
-import { encodeLiteral, fmt, type FontProgram } from '../correction/content';
+import { PDFDocument, rgb } from 'pdf-lib';
 
 /**
- * A synthetic invoice. Every name, number and serial is invented. It has the structure that matters:
- * a simple TrueType font that is a subset (so some letters are missing), text in kerned TJ arrays,
- * a flipped coordinate system, and left and right aligned columns.
+ * A synthetic invoice in the layout of the accounting system's PDF: a numbered row per product, one
+ * amount column, "1.00 x unit price" on the row under the name, then a divider and a serial block.
+ * Every name, number and serial is invented. The font is a composite (Type0, Identity-H) subset,
+ * so only the letters used on the page exist in it, which is what makes the fallback font testable.
  */
-export const PAGE = { w: 595.28, h: 841.89 };
-const LEFT = 56.7;
-const RIGHT = 538.6;
-const FONT_NAME = 'QKXMPT+Selawik';
-/** Letters the fixture font lacks, so a test can force the fallback font. */
-export const MISSING_LETTERS = 'FJKLQXZjqwz';
+export const PAGE = { w: 595.42, h: 841.69 };
 
-type Align = 'left' | 'right';
-type Row = [
-    id: string,
-    text: string,
-    align: Align,
-    anchor: number,
-    y: number,
-    size: number,
-];
-
-const ROWS: [number, string, string, string, string, string][] = [
-    [235, 'Silver Bar 100g', 'AB000101', '1', '1,250.00', '1,250.00'],
-    [265, 'Gold Bar 50g', 'AB000102', '1', '2,980.00', '2,980.00'],
-    [295, 'Platinum Bar 20g', 'AB000103', '1', '960.00', '960.00'],
-    // 13 pt under the row above: too tight for a comment under row 3
-    [308, 'Palladium Bar 10g', 'AB000104', '1', '410.00', '410.00'],
-];
-
-function spans(): Row[] {
-    const out: Row[] = [
-        ['title', 'INVOICE COPY', 'left', 240, 62, 16],
-        ['invoice-no', 'Invoice no. SPN-000123', 'left', LEFT, 118, 10],
-        ['customer', 'Imaginary Customer Co', 'left', LEFT, 134, 10],
-        ['date', 'Date: 10 Dec 2026', 'right', RIGHT, 118, 10],
-        ['due', 'Due: 10 Mar 2027', 'right', RIGHT, 134, 10],
-        ['currency', 'Currency: EUR', 'right', RIGHT, 150, 10],
-        ['h-item', 'Item', 'left', LEFT, 200, 9],
-        ['h-serial', 'Serial', 'left', 250, 200, 9],
-        ['h-count', 'Count', 'right', 400, 200, 9],
-        ['h-unit', 'Unit price', 'right', 470, 200, 9],
-        ['h-total', 'Total', 'right', RIGHT, 200, 9],
-    ];
-    ROWS.forEach(([y, item, serial, count, unit, total], i) => {
-        const n = i + 1;
-        out.push(
-            [`r${n}-item`, item, 'left', LEFT, y, 10],
-            [`r${n}-serial`, serial, 'left', 250, y, 10],
-            [`r${n}-count`, count, 'right', 400, y, 10],
-            [`r${n}-unit`, unit, 'right', 470, y, 10],
-            [`r${n}-total`, total, 'right', RIGHT, y, 10],
-        );
-    });
-    out.push(
-        ['l-net', 'Subtotal', 'right', 470, 345, 10],
-        ['net', '5,600.00', 'right', RIGHT, 345, 10],
-        ['l-vat', 'VAT 0%', 'right', 470, 360, 10],
-        ['vat', '0.00', 'right', RIGHT, 360, 10],
-        ['l-gross', 'Total due', 'right', 470, 375, 10],
-        ['gross', '5,600.00', 'right', RIGHT, 375, 10],
-    );
-    return out;
+export interface FixtureLine {
+    name: string;
+    /** Description lines under the name. */
+    notes?: string[];
+    serials?: string[];
+    quantity?: string;
+    unit?: string;
+    amount?: string;
 }
 
-/** A deterministic stand-in for pair kerning, which the open font does not carry. */
-function kern(a: string, b: string | undefined): number {
-    if (!b) return 0;
-    if (/[A-Z]/.test(a) && /[a-z]/.test(b)) {
-        return 8 + ((a.charCodeAt(0) + b.charCodeAt(0)) % 25);
-    }
-    if ('.,'.includes(a) && b === ' ') return 15;
-    return 0;
+export interface FixtureOptions {
+    lines?: FixtureLine[];
+    /** The text of the "ITEM & DESCRIPTION" heading, to build an unrecognised layout. */
+    itemHeading?: string;
+    /** Extra text drawn on the page, to put a letter into the invoice font. */
+    extra?: string;
+    /** A VAT row between the sub total and the total. */
+    vat?: string;
 }
 
-export function buildInvoiceFixture(
-    override: Record<string, string> = {},
+const LEFT = 39.6;
+const ITEM_X = 100.5;
+const NUMBER_X = 66.5;
+const AMOUNT_RIGHT = 547.9;
+const LABEL_RIGHT = 566;
+const ROW = 13.2;
+
+export const DEFAULT_LINES: FixtureLine[] = [
+    {
+        name: 'Silver Bar 100 oz',
+        notes: ['Stored in the vault (annual fee applies)'],
+        serials: ['AB-000101'],
+        quantity: '1.00',
+        unit: '7,500.00',
+        amount: '€7,500.00',
+    },
+    {
+        name: 'Gold Bar 50 g',
+        notes: [],
+        serials: ['AB-000102', 'AB-000103'],
+        quantity: '2.00',
+        unit: '1,490.00',
+        amount: '€2,980.00',
+    },
+];
+
+export async function buildInvoiceFixture(
+    options: FixtureOptions = {},
 ): Promise<Buffer> {
-    return build(override);
-}
-
-async function build(override: Record<string, string>): Promise<Buffer> {
-    const subset = readFileSync(join(__dirname, 'invoice-fixture-subset.ttf'));
-    const program = fontkit.create(subset) as unknown as FontProgram & {
-        unitsPerEm: number;
-        bbox: { minX: number; minY: number; maxX: number; maxY: number };
-        ascent: number;
-        descent: number;
-    };
-    const upm = program.unitsPerEm;
-    const widths: number[] = [];
-    for (let c = 32; c <= 255; c += 1) {
-        widths.push(
-            program.hasGlyphForCodePoint(c)
-                ? Math.round(
-                      (program.glyphForCodePoint(c).advanceWidth * 1000) / upm,
-                  )
-                : 0,
-        );
-    }
+    const lines = options.lines ?? DEFAULT_LINES;
     const pdf = await PDFDocument.create();
-    const ctx = pdf.context;
-    const fontFile = ctx.flateStream(subset, { Length1: subset.length });
-    const descriptor = ctx.obj({
-        Type: 'FontDescriptor',
-        FontName: FONT_NAME,
-        Flags: 32,
-        FontBBox: [-200, -250, 1200, 950],
-        ItalicAngle: 0,
-        Ascent: Math.round((program.ascent * 1000) / upm),
-        Descent: Math.round((program.descent * 1000) / upm),
-        CapHeight: 700,
-        StemV: 80,
-        FontFile2: ctx.register(fontFile),
-    });
-    const fontRef = ctx.register(
-        ctx.obj({
-            Type: 'Font',
-            Subtype: 'TrueType',
-            BaseFont: FONT_NAME,
-            FirstChar: 32,
-            LastChar: 255,
-            Widths: widths,
-            Encoding: 'WinAnsiEncoding',
-            FontDescriptor: ctx.register(descriptor),
-        }),
+    pdf.registerFontkit(fontkit);
+    const font = await pdf.embedFont(
+        readFileSync(join(__dirname, '..', 'shell', 'assets', 'selawk.ttf')),
+        { subset: true },
     );
     const page = pdf.addPage([PAGE.w, PAGE.h]);
-    page.node.normalizedEntries().Font.set(PDFName.of('F1'), fontRef);
+    // one font resource for the whole page, as an invoice from the accounting system has
+    page.setFont(font);
+    const text = (
+        value: string,
+        x: number,
+        y: number,
+        size: number,
+        align: 'left' | 'right' = 'left',
+    ): void => {
+        const at =
+            align === 'left' ? x : x - font.widthOfTextAtSize(value, size);
+        page.drawText(value, { x: at, y, size, color: rgb(0.1, 0.1, 0.1) });
+    };
 
-    let ops = `q 1 0 0 -1 0 ${PAGE.h} cm\n0.6 w 56.7 205 m 538.6 205 l S\n`;
-    for (const [id, defaultText, align, anchor, y, size] of spans()) {
-        const text = override[id] ?? defaultText;
-        let arr = '[';
-        let run = '';
-        let width = 0;
-        [...text].forEach((ch, i) => {
-            const w = widths[ch.charCodeAt(0) - 32] ?? 0;
-            const k = kern(ch, text[i + 1]);
-            run += ch;
-            width += (w * size) / 1000;
-            if (k !== 0 && i < text.length - 1) {
-                arr += encodeLiteral(run) + String(k);
-                run = '';
-                width -= (k * size) / 1000;
+    text('INVOICE', 245.1, 773, 30);
+    text('Example Metals Ltd', 566, 810.9, 9, 'right');
+    text('BALANCE DUE', 447.8, 713.1, 12);
+    text('€0.00', 530.6, 713.1, 12);
+    text('Imaginary Customer Co (EUR)', 40.4, 672.6, 15);
+    page.drawText('Invoice#', { x: 427.5, y: 675.9, size: 10 });
+    text('INV-000123', LABEL_RIGHT, 675.9, 10, 'right');
+    page.drawText('Invoice Date', { x: 409.4, y: 658.1, size: 10 });
+    text('10 Dec 2026', LABEL_RIGHT, 658.1, 10, 'right');
+    page.drawText('Terms', { x: 437.6, y: 622.6, size: 10 });
+    text('Paid via EFT', LABEL_RIGHT, 622.6, 10, 'right');
+    page.drawText('Due Date', { x: 423.2, y: 604.9, size: 10 });
+    text('10 Dec 2026', LABEL_RIGHT, 604.9, 10, 'right');
+
+    page.drawText('#', { x: NUMBER_X, y: 547.4, size: 11 });
+    page.drawText(options.itemHeading ?? 'ITEM & DESCRIPTION', {
+        x: ITEM_X,
+        y: 547.4,
+        size: 11,
+    });
+    text('AMOUNT', AMOUNT_RIGHT, 547.4, 11, 'right');
+
+    let y = 514.4;
+    let total = 0;
+    lines.forEach((line, i) => {
+        text(String(i + 1), 67.2, y, 10);
+        text(line.name, ITEM_X, y, 10);
+        text(line.amount ?? '€0.00', AMOUNT_RIGHT, y, 10, 'right');
+        total += Number((line.amount ?? '').replace(/[^\d.]/g, '')) || 0;
+        const sub = y - ROW;
+        (line.notes ?? []).forEach((note, k) =>
+            text(note, ITEM_X, sub - k * ROW, 8),
+        );
+        text(`${line.quantity ?? '1.00'} `, 483.4, sub, 8);
+        text('  x  ', 501.3, sub, 8);
+        text(line.unit ?? '0.00', 516.4, sub, 8);
+        let row = sub - Math.max(1, (line.notes ?? []).length) * ROW;
+        if ((line.serials ?? []).length > 0) {
+            text('_______________________', ITEM_X, row, 8);
+            row -= ROW;
+            text('Serial numbers: ', ITEM_X, row, 8);
+            for (const serial of line.serials ?? []) {
+                row -= ROW;
+                text(serial, ITEM_X, row, 8);
             }
-        });
-        arr += `${encodeLiteral(run)}]`;
-        const x = align === 'left' ? anchor : anchor - width;
-        ops += `BT /F1 ${size} Tf 1 0 0 -1 ${fmt(x)} ${y} Tm 0 g ${arr} TJ ET\n`;
+        }
+        y = row - 26;
+    });
+    const money = total.toLocaleString('en-IE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    text('Items in Total', 58.4, y, 9);
+    text('Sub Total', 362.4, y, 9);
+    text(money, 547.8, y, 9, 'right');
+    let rowY = y - 19.6;
+    if (options.vat) {
+        text('VAT (23%)', 362.4, rowY, 9);
+        text(options.vat, 547.8, rowY, 9, 'right');
+        rowY -= 19.6;
     }
-    ops += 'Q\n';
-    page.node.set(
-        PDFName.of('Contents'),
-        ctx.register(ctx.flateStream(Buffer.from(ops, 'latin1'))),
-    );
+    text('Total', 378.8, rowY, 9);
+    text(`€${money}`, 547.8, rowY, 9, 'right');
+    text('Payment Made', 338.5, rowY - 19.6, 9);
+    text(`(-) ${money}`, 547.8, rowY - 19.6, 9, 'right');
+    text('Balance Due', 331.7, rowY - 45.5, 12);
+    text('€0.00', 547.8, rowY - 45.5, 12, 'right');
+    text('Thank you for your payment.', LEFT, 322.2, 10);
+    text('Terms & Conditions', LEFT, 184.5, 10);
+    if (options.extra) text(options.extra, LEFT, 100, 9);
     pdf.setTitle('Synthetic invoice fixture');
     return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }
