@@ -96,13 +96,67 @@ const COIN_WORDS = /coin|philharmoni|krugerrand|maple|britannia|eagle|sovereign|
 export function parseUnitWeight(text: string): { unit: 'oz' | 'g'; value: number } | null {
   const frac = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text);
   if (frac) return { unit: 'oz', value: Math.round((Number(frac[1]) / Number(frac[2])) * 1e6) / 1e6 };
-  const m = /(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|grams?|g|(?:troy\s*)?oz|(?:troy\s*)?ounces?)\b/i.exec(text);
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|kilos?|kilograms?|grams?|g|(?:troy\s*)?oz|(?:troy\s*)?ounces?)\b/i.exec(text);
   if (!m) return null;
   const n = Number((m[1] ?? '').replace(',', '.'));
   const u = (m[2] ?? '').toLowerCase();
   if (u.startsWith('k')) return { unit: 'g', value: n * 1000 };
   if (u.startsWith('g')) return { unit: 'g', value: n };
   return { unit: 'oz', value: n };
+}
+
+type Weight = { unit: 'oz' | 'g'; value: number };
+type CoinSpec = {
+  name: RegExp;
+  gold?: number;
+  silver?: number;
+  /** Used when the name carries no weight. */
+  weight?: Weight;
+  /** The named ounces are the fine content, so the struck coin weighs more. */
+  namedIsFine?: boolean;
+};
+
+const ONE_OZ: Weight = { unit: 'oz', value: 1 };
+const COINS: CoinSpec[] = [
+  { name: /half[\s-]*sovereign/i, gold: 916.7, weight: { unit: 'g', value: 3.994 } },
+  { name: /sovereign/i, gold: 916.7, weight: { unit: 'g', value: 7.988 } },
+  { name: /krugerrand/i, gold: 916.7, silver: 999, weight: ONE_OZ, namedIsFine: true },
+  { name: /american (?:gold )?eagle|gold eagle/i, gold: 916.7, weight: ONE_OZ, namedIsFine: true },
+  { name: /silver eagle/i, silver: 999, weight: ONE_OZ },
+  { name: /britannia/i, gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /maple/i, gold: 999.9, silver: 999.9, weight: ONE_OZ },
+  { name: /philharmoni/i, gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /kangaroo|nugget/i, gold: 999.9, weight: ONE_OZ },
+];
+const BAR_PURITY = { GOLD: 999.9, SILVER: 999 };
+
+/**
+ * Weight and purity of a product line. What the product table or the printed text already says wins; a
+ * well-known coin or a bar fills the rest from its usual specification, and `assumed` names what was filled in.
+ */
+export function unitSpec(line: {
+  itemName: string;
+  metal: 'GOLD' | 'SILVER';
+  weightLabel?: string | null;
+  purityPermille?: number | null;
+}): { weight: Weight | null; purityPermille: number | null; assumed: ('weight' | 'purity')[] } {
+  const assumed: ('weight' | 'purity')[] = [];
+  const coin = COINS.find((c) => c.name.test(line.itemName));
+  const usual = coin ? coin[line.metal === 'GOLD' ? 'gold' : 'silver'] : /\bbars?\b/i.test(line.itemName) ? BAR_PURITY[line.metal] : undefined;
+  let weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+  if (!weight && coin?.weight && usual) {
+    weight = coin.weight;
+    assumed.push('weight');
+  }
+  let purityPermille = line.purityPermille ?? null;
+  if (purityPermille === null && usual) {
+    purityPermille = usual;
+    assumed.push('purity');
+  }
+  if (weight?.unit === 'oz' && coin?.namedIsFine && line.metal === 'GOLD' && purityPermille) {
+    weight = { unit: 'oz', value: Math.round((weight.value / (purityPermille / 1000)) * 1e6) / 1e6 };
+  }
+  return { weight, purityPermille, assumed };
 }
 
 const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
@@ -119,21 +173,21 @@ export function certificateTotals(p: { quantity: number; unit: 'oz' | 'g'; unitW
   };
 }
 
-/** Pure: turns an invoice's lines into the first draft. Purity comes from the product when it has one; it is never guessed, so staff fill it in when it is empty. */
+/** Pure: turns an invoice's lines into the first draft. Weight and purity come from unitSpec; staff can change them. */
 export function buildCertificateDraft(src: CertificateSource): CertificateDraft {
   const products: CertificateDraft['products'] = [];
   for (const line of src.lines) {
     const metal = line.metal?.toUpperCase();
     if (metal !== 'GOLD' && metal !== 'SILVER') continue;
     const coin = COIN_WORDS.test(line.itemName);
-    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    const { weight, purityPermille } = unitSpec({ ...line, metal });
     products.push({
       name: line.itemName,
       family: `${metal}_${coin ? 'COIN' : 'BAR'}` as ProductFamily,
       quantity: Math.max(1, Math.round(line.qty)),
       unit: weight?.unit ?? 'oz',
       unitWeight: weight?.value ?? null,
-      purityPermille: line.purityPermille ?? null,
+      purityPermille,
       mint: line.refinery?.trim() ?? '',
     });
   }

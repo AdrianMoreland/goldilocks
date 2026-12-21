@@ -84,7 +84,7 @@ describe('RecapImportService', () => {
         ]);
     });
 
-    it('takes the printed amount, keeps serials, and leaves an unknown-purity bar unticked with a note', async () => {
+    it('takes the printed amount, keeps serials, and fills a bar purity it assumes and says so', async () => {
         const { service } = setup(
             await pageOf({
                 kind: 'INVOICE',
@@ -117,9 +117,10 @@ describe('RecapImportService', () => {
         expect(out.lots).toHaveLength(2);
         expect(bars).toMatchObject({
             name: '100oz Silver Bars',
-            fineOz: null,
+            // 3 x 100 oz x 0.999
+            fineOz: '299.7',
             cost: '11949.3',
-            included: false,
+            included: true,
             serials: ['A200696', 'A335755', 'A251667'],
         });
         // the printed amount is 238.99 although 6 x 39.83 is 238.98
@@ -133,7 +134,7 @@ describe('RecapImportService', () => {
             expect.arrayContaining([
                 expect.stringContaining('"Delivery" is not gold or silver'),
                 expect.stringContaining(
-                    '"100oz Silver Bars": the fine ounces could not be worked out',
+                    '"100oz Silver Bars": purity 999 is assumed',
                 ),
             ]),
         );

@@ -63,13 +63,7 @@ export async function buildImportFixture(
         QUOTE: ['Quote#', 'SQT-000789'],
     }[kind] as [string, string];
     text(label, 427, 700, 10);
-    text(
-        options.documentNo ?? sample,
-        566,
-        700,
-        10,
-        true,
-    );
+    text(options.documentNo ?? sample, 566, 700, 10, true);
     text('Date', 440, 685, 10);
     text('December 9, 2026', 566, 685, 10, true);
     text(

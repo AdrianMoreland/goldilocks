@@ -5,6 +5,7 @@ import {
   buildCertificateDraft,
   certificateTotals,
   parseUnitWeight,
+  unitSpec,
 } from './documents';
 
 describe('parseUnitWeight', () => {
@@ -63,7 +64,7 @@ describe('buildCertificateDraft', () => {
         quantity: 2,
         unit: 'oz',
         unitWeight: 1,
-        purityPermille: null,
+        purityPermille: 999.9,
         mint: 'Austrian Mint',
       },
     ]);
@@ -119,7 +120,10 @@ describe('schemas', () => {
 
   it('accepts an incomplete draft but not as ready to render', () => {
     expect(CertificateDraftSchema.safeParse(draft()).success).toBe(true);
-    expect(CertificateReadySchema.safeParse({ ...draft(), representative: 'A. Person' }).success).toBe(false);
+    const incomplete = draft();
+    incomplete.products[0]!.purityPermille = null;
+    expect(CertificateDraftSchema.safeParse(incomplete).success).toBe(true);
+    expect(CertificateReadySchema.safeParse({ ...incomplete, representative: 'A. Person' }).success).toBe(false);
   });
 
   it('accepts a complete one', () => {
@@ -148,8 +152,41 @@ describe('buildCertificateDraft purity', () => {
     expect(buildCertificateDraft(source(999)).products[0]!.purityPermille).toBe(999);
   });
 
-  it('leaves purity empty when the product has none', () => {
-    expect(buildCertificateDraft(source(null)).products[0]!.purityPermille).toBeNull();
-    expect(buildCertificateDraft(source(undefined)).products[0]!.purityPermille).toBeNull();
+  it('fills the usual purity of a known coin when the product has none', () => {
+    expect(buildCertificateDraft(source(null)).products[0]!.purityPermille).toBe(999);
+    expect(buildCertificateDraft(source(undefined)).products[0]!.purityPermille).toBe(999);
+  });
+});
+
+describe('unitSpec: weight and purity filled in from the product name', () => {
+  const spec = (itemName: string, metal: 'GOLD' | 'SILVER', purityPermille: number | null = null) =>
+    unitSpec({ itemName, metal, weightLabel: null, purityPermille });
+
+  it.each([
+    ['Britannia', 'GOLD', 'oz', 1, 999.9],
+    ['Silver Britannia', 'SILVER', 'oz', 1, 999],
+    ['1/4 oz Britannia', 'GOLD', 'oz', 0.25, 999.9],
+    ['100oz Silver Bars', 'SILVER', 'oz', 100, 999],
+    ['1 kilo Gold Bar', 'GOLD', 'g', 1000, 999.9],
+    ['Gold Sovereign (Mixed Years)', 'GOLD', 'g', 7.988, 916.7],
+    ['Half Sovereign', 'GOLD', 'g', 3.994, 916.7],
+    ['1oz Maple Leaf', 'GOLD', 'oz', 1, 999.9],
+  ] as const)('%s', (name, metal, unit, value, purity) => {
+    expect(spec(name, metal)).toMatchObject({ weight: { unit, value }, purityPermille: purity });
+  });
+
+  it('reads the ounce on a Krugerrand as its fine content, so the coin weighs more', () => {
+    const out = spec('1oz Krugerrand', 'GOLD', 916.7);
+    expect(out.weight?.value).toBeCloseTo(1.0909, 4);
+    expect(out.purityPermille).toBe(916.7);
+  });
+
+  it('keeps a known purity and says what it assumed', () => {
+    expect(spec('1oz Gold Bar', 'GOLD', 995)).toMatchObject({ purityPermille: 995, assumed: [] });
+    expect(spec('1oz Gold Bar', 'GOLD').assumed).toEqual(['purity']);
+  });
+
+  it('leaves what it cannot know empty', () => {
+    expect(spec('Commemorative medallion', 'GOLD')).toEqual({ weight: null, purityPermille: null, assumed: [] });
   });
 });

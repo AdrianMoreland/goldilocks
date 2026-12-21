@@ -776,6 +776,7 @@ __export(index_exports, {
   toIsoDate: () => toIsoDate,
   toPlainText: () => toPlainText,
   totalCounted: () => totalCounted,
+  unitSpec: () => unitSpec,
   unredactTables: () => unredactTables,
   variantGrams: () => variantGrams,
   withoutOptionalColumns: () => withoutOptionalColumns
@@ -10195,13 +10196,45 @@ var COIN_WORDS = /coin|philharmoni|krugerrand|maple|britannia|eagle|sovereign|li
 function parseUnitWeight(text4) {
   const frac = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
   if (frac) return { unit: "oz", value: Math.round(Number(frac[1]) / Number(frac[2]) * 1e6) / 1e6 };
-  const m = /(\d+(?:[.,]\d+)?)\s*(kg|kilograms?|grams?|g|(?:troy\s*)?oz|(?:troy\s*)?ounces?)\b/i.exec(text4);
+  const m = /(\d+(?:[.,]\d+)?)\s*(kg|kilos?|kilograms?|grams?|g|(?:troy\s*)?oz|(?:troy\s*)?ounces?)\b/i.exec(text4);
   if (!m) return null;
   const n = Number((m[1] ?? "").replace(",", "."));
   const u = (m[2] ?? "").toLowerCase();
   if (u.startsWith("k")) return { unit: "g", value: n * 1e3 };
   if (u.startsWith("g")) return { unit: "g", value: n };
   return { unit: "oz", value: n };
+}
+var ONE_OZ = { unit: "oz", value: 1 };
+var COINS = [
+  { name: /half[\s-]*sovereign/i, gold: 916.7, weight: { unit: "g", value: 3.994 } },
+  { name: /sovereign/i, gold: 916.7, weight: { unit: "g", value: 7.988 } },
+  { name: /krugerrand/i, gold: 916.7, silver: 999, weight: ONE_OZ, namedIsFine: true },
+  { name: /american (?:gold )?eagle|gold eagle/i, gold: 916.7, weight: ONE_OZ, namedIsFine: true },
+  { name: /silver eagle/i, silver: 999, weight: ONE_OZ },
+  { name: /britannia/i, gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /maple/i, gold: 999.9, silver: 999.9, weight: ONE_OZ },
+  { name: /philharmoni/i, gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /kangaroo|nugget/i, gold: 999.9, weight: ONE_OZ }
+];
+var BAR_PURITY = { GOLD: 999.9, SILVER: 999 };
+function unitSpec(line) {
+  const assumed = [];
+  const coin = COINS.find((c) => c.name.test(line.itemName));
+  const usual = coin ? coin[line.metal === "GOLD" ? "gold" : "silver"] : /\bbars?\b/i.test(line.itemName) ? BAR_PURITY[line.metal] : void 0;
+  let weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+  if (!weight && coin?.weight && usual) {
+    weight = coin.weight;
+    assumed.push("weight");
+  }
+  let purityPermille = line.purityPermille ?? null;
+  if (purityPermille === null && usual) {
+    purityPermille = usual;
+    assumed.push("purity");
+  }
+  if (weight?.unit === "oz" && coin?.namedIsFine && line.metal === "GOLD" && purityPermille) {
+    weight = { unit: "oz", value: Math.round(weight.value / (purityPermille / 1e3) * 1e6) / 1e6 };
+  }
+  return { weight, purityPermille, assumed };
 }
 var round = (n, dp) => Math.round(n * 10 ** dp) / 10 ** dp;
 function certificateTotals(p) {
@@ -10220,14 +10253,14 @@ function buildCertificateDraft(src) {
     const metal = line.metal?.toUpperCase();
     if (metal !== "GOLD" && metal !== "SILVER") continue;
     const coin = COIN_WORDS.test(line.itemName);
-    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    const { weight, purityPermille } = unitSpec({ ...line, metal });
     products.push({
       name: line.itemName,
       family: `${metal}_${coin ? "COIN" : "BAR"}`,
       quantity: Math.max(1, Math.round(line.qty)),
       unit: weight?.unit ?? "oz",
       unitWeight: weight?.value ?? null,
-      purityPermille: line.purityPermille ?? null,
+      purityPermille,
       mint: line.refinery?.trim() ?? ""
     });
   }
@@ -10356,11 +10389,11 @@ function buildRecapLots(lines) {
   for (const line of lines) {
     const metal = line.metal?.toUpperCase();
     if (metal !== "GOLD" && metal !== "SILVER") continue;
-    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    const { weight, purityPermille } = unitSpec({ ...line, metal });
     let fineOz = null;
-    if (weight && line.purityPermille) {
+    if (weight && purityPermille) {
       const oz = weight.unit === "oz" ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
-      fineOz = plain(line.qty * oz * (line.purityPermille / 1e3));
+      fineOz = plain(line.qty * oz * (purityPermille / 1e3));
     }
     const cost = line.cost === null ? null : plain(line.cost);
     lots.push({
@@ -11599,6 +11632,7 @@ function parseViewAs(raw) {
   toIsoDate,
   toPlainText,
   totalCounted,
+  unitSpec,
   unredactTables,
   variantGrams,
   withoutOptionalColumns

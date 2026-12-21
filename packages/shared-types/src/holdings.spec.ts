@@ -93,7 +93,7 @@ describe('buildRecapLots', () => {
 
   it('leaves a lot out of the total until the missing purity or weight is filled in', () => {
     const [noPurity, noWeight] = buildRecapLots([
-      { ...base, key: 'c', itemName: '1oz Silver Bar', qty: 1, cost: 30, metal: 'SILVER', purityPermille: null },
+      { ...base, key: 'c', itemName: '1oz Silver round', qty: 1, cost: 30, metal: 'SILVER', purityPermille: null },
       { ...base, key: 'd', itemName: 'Mystery bar', qty: 1, cost: 30 },
     ]);
     expect(noPurity).toMatchObject({ fineOz: null, included: false });

@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { DocumentKindSchema } from './document-kind';
 import { GRAMS_PER_TROY_OUNCE } from './pricing-math';
-import { parseUnitWeight } from './documents';
+import { unitSpec } from './documents';
 
 /** Decimal places kept while multiplying (ounces and spot are read to 6 places). */
 const DP = 6;
@@ -164,19 +164,19 @@ function plain(n: number): string {
 }
 
 /**
- * Pure: purchase lines to recap lots. Fine ounces come from the product's weight and purity and
- * are never guessed: a missing weight or purity leaves the lot out until staff fill it in.
+ * Pure: purchase lines to recap lots. Fine ounces come from unitSpec's weight and purity; a line it
+ * cannot work out is left out until staff fill it in.
  */
 export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
   const lots: RecapLotCandidate[] = [];
   for (const line of lines) {
     const metal = line.metal?.toUpperCase();
     if (metal !== 'GOLD' && metal !== 'SILVER') continue;
-    const weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+    const { weight, purityPermille } = unitSpec({ ...line, metal });
     let fineOz: string | null = null;
-    if (weight && line.purityPermille) {
+    if (weight && purityPermille) {
       const oz = weight.unit === 'oz' ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
-      fineOz = plain(line.qty * oz * (line.purityPermille / 1000));
+      fineOz = plain(line.qty * oz * (purityPermille / 1000));
     }
     const cost = line.cost === null ? null : plain(line.cost);
     lots.push({

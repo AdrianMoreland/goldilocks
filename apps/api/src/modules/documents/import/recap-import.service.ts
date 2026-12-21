@@ -11,6 +11,7 @@ import type { ImportedDocument } from './import-reader';
 import { knownProducts, productKey } from './known-products';
 import { ImportRefused, PdfTextReader } from './pdf-text';
 import { kindNotes, readDocument } from './read-document';
+import { assumedNotes } from './spec-notes';
 
 const money = (s: string): number | null => {
     const n = Number(s.replace(/,/g, ''));
@@ -72,6 +73,14 @@ export class RecapImportService {
                     `"${line.name}": no amount could be read. Enter the cost.`,
                 );
             }
+            notes.push(
+                ...assumedNotes({
+                    itemName: line.name,
+                    metal,
+                    weightLabel: product?.weightLabel,
+                    purityPermille: purity,
+                }),
+            );
             sources.push({
                 key: `${ref}#${i + 1}`,
                 invoiceRef: ref,

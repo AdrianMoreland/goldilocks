@@ -11,6 +11,7 @@ import type { ImportedDocument } from './import-reader';
 import { knownProducts, productKey } from './known-products';
 import { ImportRefused, PdfTextReader } from './pdf-text';
 import { kindNotes, readDocument } from './read-document';
+import { assumedNotes } from './spec-notes';
 
 /**
  * Drafts a verification statement from an uploaded invoice, sales order, quote or purchase document. The file is read in memory and
@@ -66,6 +67,15 @@ export class CertificateImportService {
                     `"${line.name}" is not in the product table: its metal and refiner are read from the printed text.`,
                 );
             }
+            notes.push(
+                ...assumedNotes({
+                    itemName: line.name,
+                    metal,
+                    weightLabel:
+                        product?.weightLabel ?? line.description.join(' '),
+                    purityPermille: purity,
+                }),
+            );
             lines.push({
                 itemName: line.name,
                 qty: line.quantity,
