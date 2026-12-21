@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import { DOCUMENT_KIND_LABEL } from "@goldilocks/shared-types"
 import type { CertificateDraft, CertificateImportResponse, CertificateLookupResponse } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { useMyPermissions } from "@/api/permissions.api"
@@ -57,7 +58,7 @@ function ReviewForm({ found, onDone }: { found: CertificateLookupResponse | Cert
             <CardContent className="space-y-5 pt-6">
                 {"notes" in found && found.notes.length > 0 && (
                     <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                        <p className="font-medium">Read from {found.documentKind === "SALES_ORDER" ? "a sales order" : "an invoice"}. Please check:</p>
+                        <p className="font-medium">Read from {found.documentKind ? DOCUMENT_KIND_LABEL[found.documentKind] : "the document"}. Please check:</p>
                         <ul className="mt-1 list-disc space-y-0.5 pl-5">
                             {found.notes.map((n) => (
                                 <li key={n}>{n}</li>

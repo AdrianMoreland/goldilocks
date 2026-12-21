@@ -7,12 +7,13 @@ import {
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
 import { detectMetal, detectMint, printedPurityPermille } from './detect';
-import { readImportedDocument, type ImportedDocument } from './import-reader';
+import type { ImportedDocument } from './import-reader';
 import { knownProducts, productKey } from './known-products';
 import { ImportRefused, PdfTextReader } from './pdf-text';
+import { kindNotes, readDocument } from './read-document';
 
 /**
- * Drafts a verification statement from an uploaded invoice or sales order. The file is read in memory and
+ * Drafts a verification statement from an uploaded invoice, sales order, quote or purchase document. The file is read in memory and
  * dropped: nothing about it is stored, and the audit entry carries the document number only. Products are
  * matched to the product table; a line that is not there is read from its printed text, and every such
  * guess is listed in the notes for staff to check.
@@ -32,7 +33,7 @@ export class CertificateImportService {
     ): Promise<CertificateImportResponse> {
         let doc: ImportedDocument;
         try {
-            doc = readImportedDocument(await this.reader.read(bytes));
+            doc = await readDocument(this.reader, bytes);
         } catch (e) {
             if (e instanceof ImportRefused) {
                 throw new UnprocessableEntityException(e.message);
@@ -40,7 +41,7 @@ export class CertificateImportService {
             throw e;
         }
         const known = await knownProducts(this.prisma);
-        const notes: string[] = [];
+        const notes: string[] = kindNotes(doc);
         const lines: CertificateSourceLine[] = [];
         for (const line of doc.lines) {
             const text = [line.name, ...line.description].join(' ');

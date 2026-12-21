@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DocumentKindSchema } from './document-kind';
 import { GRAMS_PER_TROY_OUNCE } from './pricing-math';
 
 /** Customer documents (F-57). A document draft holds only what the PDF needs; the customer's name is read at render time. */
@@ -164,7 +165,7 @@ export type CertificateLookupResponse = z.infer<typeof CertificateLookupResponse
 /** A statement drafted from an uploaded invoice or sales order. The file itself is read and dropped, never stored. */
 export const CertificateImportResponseSchema = CertificateLookupResponseSchema.extend({
   source: z.literal('IMPORT'),
-  documentKind: z.enum(['INVOICE', 'SALES_ORDER']),
+  documentKind: DocumentKindSchema,
   documentNo: z.string(),
   /** True when the printed customer name matched one customer in Goldilocks. */
   customerLinked: z.boolean(),

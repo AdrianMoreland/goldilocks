@@ -14,7 +14,7 @@ export interface ImportFixtureLine {
 }
 
 export interface ImportFixtureOptions {
-    kind?: 'INVOICE' | 'SALES_ORDER';
+    kind?: 'INVOICE' | 'SALES_ORDER' | 'QUOTE';
     customer?: string;
     documentNo?: string;
     lines?: ImportFixtureLine[];
@@ -54,13 +54,17 @@ export async function buildImportFixture(
             font,
         });
     };
-    text(kind === 'INVOICE' ? 'INVOICE' : 'SALES', 37, 790, 28);
+    text(kind === 'SALES_ORDER' ? 'SALES' : kind, 37, 790, 28);
     if (kind === 'SALES_ORDER') text('ORDER', 37, 760, 28);
     text('Example Metals Limited', 566, 800, 10, true);
-    text(kind === 'INVOICE' ? 'Invoice#' : 'Order#', 427, 700, 10);
+    const [label, sample] = {
+        INVOICE: ['Invoice#', 'INV-000123'],
+        SALES_ORDER: ['Order#', 'SOR-000456'],
+        QUOTE: ['Quote#', 'SQT-000789'],
+    }[kind] as [string, string];
+    text(label, 427, 700, 10);
     text(
-        options.documentNo ??
-            (kind === 'INVOICE' ? 'INV-000123' : 'SOR-000456'),
+        options.documentNo ?? sample,
         566,
         700,
         10,

@@ -1,3 +1,4 @@
+import { documentKindOf, type DocumentKind } from '@goldilocks/shared-types';
 import { ImportRefused, type PageText, type TextBox } from './pdf-text';
 
 export interface ImportedLine {
@@ -13,7 +14,7 @@ export interface ImportedLine {
 }
 
 export interface ImportedDocument {
-    kind: 'INVOICE' | 'SALES_ORDER';
+    kind: DocumentKind;
     documentNo: string;
     /** The first line of the customer block, without a currency suffix such as "(EUR)". */
     customerName: string;
@@ -48,7 +49,7 @@ const sameRow = (a: TextBox, b: TextBox): boolean =>
     Math.abs(a.y - b.y) <= SAME_ROW;
 
 /**
- * Reads an invoice or sales order from the accounting system: a numbered row per product under an
+ * Reads an invoice, sales order or quote from the accounting system: a numbered row per product under an
  * "ITEM & DESCRIPTION" heading, with the quantity and unit price on the line under the name. It reads
  * positions, not fonts, so both generators of those PDFs work. Anything else is refused.
  */
@@ -67,13 +68,19 @@ export function readImportedDocument(page: PageText): ImportedDocument {
     }
     const headingY = hItem.y;
 
-    const label = exact(/^(Invoice|Order)#$/i);
+    const label = exact(/^(Invoice|Order|Quote|Estimate)#$/i);
     if (!label) throw unrecognised('no invoice or order number');
-    const kind = /^order/i.test(label.str) ? 'SALES_ORDER' : 'INVOICE';
     const value = items
         .filter((t) => t !== label && sameRow(t, label) && t.x > label.x)
         .sort((a, b) => a.x - b.x)[0];
     if (!value) throw unrecognised('the document number is empty');
+
+    const labelled = /^order/i.test(label.str)
+        ? 'SALES_ORDER'
+        : /^invoice/i.test(label.str)
+          ? 'INVOICE'
+          : 'QUOTE';
+    const kind = documentKindOf(value.str) ?? labelled;
 
     const title = items.filter((t) => TITLE_WORDS.test(t.str));
     const titleBottom = title.length

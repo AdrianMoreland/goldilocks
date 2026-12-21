@@ -7,9 +7,10 @@ import {
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
 import { detectMetal, printedPurityPermille } from './detect';
-import { readImportedDocument, type ImportedDocument } from './import-reader';
+import type { ImportedDocument } from './import-reader';
 import { knownProducts, productKey } from './known-products';
 import { ImportRefused, PdfTextReader } from './pdf-text';
+import { kindNotes, readDocument } from './read-document';
 
 const money = (s: string): number | null => {
     const n = Number(s.replace(/,/g, ''));
@@ -17,7 +18,7 @@ const money = (s: string): number | null => {
 };
 
 /**
- * Drafts a holdings recap from an uploaded invoice or sales order. The file is read in memory and dropped:
+ * Drafts a holdings recap from an uploaded invoice, sales order, quote or purchase document. The file is read in memory and dropped:
  * nothing about it is stored, and the audit entry carries the document number only. Cost is the printed line
  * amount (before VAT, as the document shows it); fine ounces come from the product's weight and purity and are
  * never guessed, so a line without them is offered unticked for staff to fill in.
@@ -36,7 +37,7 @@ export class RecapImportService {
     ): Promise<RecapImportResponse> {
         let doc: ImportedDocument;
         try {
-            doc = readImportedDocument(await this.reader.read(bytes));
+            doc = await readDocument(this.reader, bytes);
         } catch (e) {
             if (e instanceof ImportRefused) {
                 throw new UnprocessableEntityException(e.message);
@@ -45,7 +46,7 @@ export class RecapImportService {
         }
         const ref = doc.documentNo.slice(0, 60);
         const known = await knownProducts(this.prisma);
-        const notes: string[] = [];
+        const notes: string[] = kindNotes(doc);
         const sources: RecapSourceLine[] = [];
         doc.lines.forEach((line, i) => {
             const text = [line.name, ...line.description].join(' ');

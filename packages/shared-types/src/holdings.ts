@@ -5,6 +5,7 @@
  */
 
 import { z } from 'zod';
+import { DocumentKindSchema } from './document-kind';
 import { GRAMS_PER_TROY_OUNCE } from './pricing-math';
 import { parseUnitWeight } from './documents';
 
@@ -214,7 +215,7 @@ export const RecapImportResponseSchema = RecapLookupResponseSchema.extend({
   /** Null when the printed customer name did not match exactly one customer. */
   customerId: z.number().int().positive().nullable(),
   source: z.literal('IMPORT'),
-  documentKind: z.enum(['INVOICE', 'SALES_ORDER']),
+  documentKind: DocumentKindSchema,
   documentNo: z.string(),
   customerLinked: z.boolean(),
   /** What staff should look at: lines left out, products not recognised, values to check. */
