@@ -1202,6 +1202,8 @@ model SalesProduct {
   /// The workbook's product_norm for the generic version, e.g. "1oz bar".
   genericNorm      String
   weightLabel      String?
+  /// Fineness in parts per thousand (999.9), printed on customer documents. Null when not known: staff type it then.
+  purityPermille   Decimal?   @db.Decimal(5, 1)
   /// Normalised refinery; null for coins.
   refinery         String?
   pricingProductId Int?

@@ -9413,7 +9413,7 @@ function buildCertificateDraft(src) {
       quantity: Math.max(1, Math.round(line.qty)),
       unit: weight?.unit ?? "oz",
       unitWeight: weight?.value ?? null,
-      purityPermille: null,
+      purityPermille: line.purityPermille ?? null,
       mint: line.refinery?.trim() ?? ""
     });
   }

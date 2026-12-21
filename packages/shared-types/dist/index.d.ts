@@ -9330,6 +9330,8 @@ interface CertificateSourceLine {
     refinery?: string | null;
     /** Text to read the unit weight from when the item name has none. */
     weightLabel?: string | null;
+    /** Fineness stored on the product, in parts per thousand (999.9). Null or missing: staff fill it in. */
+    purityPermille?: number | null;
 }
 interface CertificateSource {
     customerId: number;
@@ -9354,7 +9356,7 @@ declare function certificateTotals(p: {
     fineOz: number;
     fineGrams: number;
 };
-/** Pure: turns an invoice's lines into the first draft. Purity is never guessed; staff fill it in on the review form. */
+/** Pure: turns an invoice's lines into the first draft. Purity comes from the product when it has one; it is never guessed, so staff fill it in when it is empty. */
 declare function buildCertificateDraft(src: CertificateSource): CertificateDraft;
 declare const CertificateLookupRequestSchema: z.ZodObject<{
     invoiceRef: z.ZodString;

@@ -16,6 +16,12 @@ export interface GeneratedDocument {
     filename: string;
 }
 
+/** A Prisma Decimal (or nothing) as a number. */
+const toNumber = (
+    d: { toString(): string } | null | undefined,
+): number | null =>
+    d === null || d === undefined ? null : Number(d.toString());
+
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 /** The invoice number as a safe file name part: letters and digits, one hyphen between runs. */
@@ -63,6 +69,7 @@ export class DocumentsService {
                 metal: l.salesProduct?.metal ?? null,
                 refinery: l.refinery ?? l.salesProduct?.refinery ?? null,
                 weightLabel: l.salesProduct?.weightLabel ?? null,
+                purityPermille: toNumber(l.salesProduct?.purityPermille),
             }));
             return this.response(
                 buildCertificateDraft({
@@ -102,6 +109,7 @@ export class DocumentsService {
                 metal: i.salesProduct?.metal ?? null,
                 refinery: i.refineryHint ?? i.salesProduct?.refinery ?? null,
                 weightLabel: i.salesProduct?.weightLabel ?? null,
+                purityPermille: toNumber(i.salesProduct?.purityPermille),
             }));
         const customerNo = rows.find((r) => r.sourceNo)?.sourceNo;
         const customer = customerNo
