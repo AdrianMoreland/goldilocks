@@ -27,7 +27,11 @@ export const queryKeys = {
         sessions: (userId: string) => ['settings', 'sessions', userId] as const,
     },
     notifications: (userId: string) => ['notifications', userId] as const,
-    documents: { list: ['documents', 'list'] as const },
+    documents: {
+        list: ['documents', 'list'] as const,
+        correction: (invoiceNo: string) => ['documents', 'correction', invoiceNo] as const,
+        followUps: ['documents', 'bc-follow-ups'] as const,
+    },
     customerOrders: {
         list: ['customer-orders', 'list'] as const,
         expected: ['customer-orders', 'expected'] as const,

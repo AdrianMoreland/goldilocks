@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { CertificateDraft, CertificateLookupResponse } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
+import { useMyPermissions } from "@/api/permissions.api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -11,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
 import { parseNumber, readinessIssues, setProduct } from "./certificate-form"
+import { InvoiceCorrection } from "./invoice-correction"
 
 const FAMILY_LABEL = { GOLD_COIN: "Gold coin", GOLD_BAR: "Gold bar", SILVER_COIN: "Silver coin", SILVER_BAR: "Silver bar" } as const
 const selectClass = "border-input bg-background h-9 rounded-md border px-2 text-sm"
@@ -123,6 +125,7 @@ function ReviewForm({ found, onDone }: { found: CertificateLookupResponse; onDon
 /** Customer documents. Today: the Gold Bullion Verification Statement, drafted from an invoice number and reviewed here before the PDF is made. */
 export function DocumentsContent() {
     const api = useDocumentsApi()
+    const { can } = useMyPermissions()
     const [ref, setRef] = useState("")
     const [found, setFound] = useState<CertificateLookupResponse | null>(null)
 
@@ -154,6 +157,8 @@ export function DocumentsContent() {
                     <p className="text-muted-foreground text-xs">Type the invoice number. The statement is filled in from that invoice; check it, then make the PDF.</p>
                 </CardContent>
             </Card>
+
+            {can("documents.correct-invoice") && <InvoiceCorrection />}
 
             {found && <ReviewForm key={found.draft.invoiceRefs.join()} found={found} onDone={() => setFound(null)} />}
 
