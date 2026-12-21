@@ -9508,6 +9508,14 @@ var CertificateImportResponseSchema = CertificateLookupResponseSchema.extend({
   /** What staff should look at: lines left out, products not recognised, values taken from the printed text. */
   notes: z37.array(z37.string())
 });
+var DocumentDetectResponseSchema = z37.object({
+  documentNo: z37.string(),
+  documentKind: DocumentKindSchema,
+  customerName: z37.string(),
+  lineCount: z37.number().int(),
+  /** False when the wording tool would refuse this file. */
+  correctable: z37.boolean()
+});
 var DocumentSummarySchema = z37.object({
   id: z37.number().int(),
   kind: z37.enum(["CERTIFICATE", "RECAP", "INVOICE_CORRECTION"]),
@@ -10268,6 +10276,7 @@ export {
   DbUpdateRequestSchema,
   DiscrepancyIssueTypeEnum,
   DiscrepancySchema,
+  DocumentDetectResponseSchema,
   DocumentKindSchema,
   DocumentListResponseSchema,
   DocumentSummarySchema,
