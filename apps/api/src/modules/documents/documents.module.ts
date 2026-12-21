@@ -3,6 +3,7 @@ import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
 import { CertificateImportService } from './import/certificate-import.service';
 import { RecapImportService } from './import/recap-import.service';
+import { DocumentDetectService } from './import/document-detect.service';
 import { PdfTextReader } from './import/pdf-text';
 import {
     BcFollowUpsController,
@@ -25,6 +26,7 @@ import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
         InvoiceCorrectionsService,
         CertificateImportService,
         RecapImportService,
+        DocumentDetectService,
         PdfTextReader,
     ],
 })

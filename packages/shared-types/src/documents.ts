@@ -230,6 +230,17 @@ export const CertificateImportResponseSchema = CertificateLookupResponseSchema.e
 });
 export type CertificateImportResponse = z.infer<typeof CertificateImportResponseSchema>;
 
+/** What an uploaded PDF is, read before staff choose what to make with it. Nothing is stored. */
+export const DocumentDetectResponseSchema = z.object({
+  documentNo: z.string(),
+  documentKind: DocumentKindSchema,
+  customerName: z.string(),
+  lineCount: z.number().int(),
+  /** False when the wording tool would refuse this file. */
+  correctable: z.boolean(),
+});
+export type DocumentDetectResponse = z.infer<typeof DocumentDetectResponseSchema>;
+
 export const DocumentSummarySchema = z.object({
   id: z.number().int(),
   kind: z.enum(['CERTIFICATE', 'RECAP', 'INVOICE_CORRECTION']),

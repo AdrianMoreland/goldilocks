@@ -25,7 +25,7 @@ export function PdfDrop({ label, hint, busy, onFiles }: { label: string; hint: s
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
-            className={cn("flex flex-wrap items-center gap-2 rounded-md border border-dashed p-3", dragging ? "border-primary bg-primary/5" : "border-border")}
+            className={cn("flex flex-col items-center gap-2 rounded-md border border-dashed px-4 py-8 text-center", dragging ? "border-primary bg-primary/5" : "border-border")}
         >
             <input
                 ref={input}

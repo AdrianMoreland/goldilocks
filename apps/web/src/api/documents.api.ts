@@ -6,6 +6,7 @@ import {
     BcFollowUpListResponseSchema,
     CertificateImportResponseSchema,
     CertificateLookupResponseSchema,
+    DocumentDetectResponseSchema,
     DocumentListResponseSchema,
     InvoiceCorrectionStateSchema,
     RecapImportResponseSchema,
@@ -62,6 +63,7 @@ export function useDocumentsApi() {
         list: () => client.get('/documents', DocumentListResponseSchema),
         lookupCertificate: (invoiceRef: string) =>
             client.post('/documents/certificate/lookup', { invoiceRef }, CertificateLookupResponseSchema),
+        detect: async (file: File) => DocumentDetectResponseSchema.parse(await postPdf('/documents/detect', file)),
         importCertificate: async (file: File) =>
             CertificateImportResponseSchema.parse(await postPdf('/documents/certificate/import', file)),
         makeCertificate: (draft: CertificateDraft) =>

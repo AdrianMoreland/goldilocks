@@ -5,24 +5,20 @@ import type { RecapLotCandidate } from "@goldilocks/shared-types"
 import { recapRowCount } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
-import { mergeRecap, type RecapFound as Found } from "./merge-imports"
-import { PdfDrop } from "./pdf-drop"
-import { useAddPdfs } from "./use-add-pdfs"
+import type { RecapFound as Found } from "./merge-imports"
+import { ReviewLayout } from "./review-layout"
 import { approvedMetals, recapDrafts, setLot, toggleLot, type Spots } from "./recap-form"
 
 const notesOf = (found: Found): string[] => found.notes ?? []
 
 const today = () => new Date().toISOString().slice(0, 10)
 
-/** Invoice numbers typed with commas, spaces or new lines. */
-const splitRefs = (text: string) => [...new Set(text.split(/[\s,;]+/).map((r) => r.trim()).filter(Boolean))]
-
-function Review({ found, onChange, onDone }: { found: Found; onChange: (found: Found) => void; onDone: () => void }) {
+/** The purchases to approve and today's spot, then the holdings recap. */
+export function RecapReview({ found, onChange, onDone }: { found: Found; onChange: (found: Found) => void; onDone: () => void }) {
     const api = useDocumentsApi()
     const queryClient = useQueryClient()
     const lots = found.lots
@@ -56,8 +52,30 @@ function Review({ found, onChange, onDone }: { found: Found; onChange: (found: F
     })
 
     return (
-        <Card>
-            <CardContent className="space-y-5 pt-6">
+        <ReviewLayout
+            aside={
+                <>
+                    <h2 className="text-sm font-semibold">Holdings recap</h2>
+                    <p className="text-muted-foreground text-sm">
+                        {[...new Set(lots.map((l) => l.invoiceRef))].join(", ")} · {found.currency}
+                    </p>
+                    {issues.length > 0 && (
+                        <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-sm">
+                            {issues.map((t) => (
+                                <li key={t}>{t}</li>
+                            ))}
+                        </ul>
+                    )}
+                    {make.isError && <p className="text-destructive text-sm">{make.error.message}</p>}
+                    <Button className="w-full" disabled={!drafts || make.isPending} onClick={() => make.mutate()}>
+                        {make.isPending ? "Making..." : metals.length > 1 ? `Make ${metals.length} PDFs` : "Make PDF"}
+                    </Button>
+                    <Button className="w-full" variant="outline" onClick={onDone}>
+                        Back to documents
+                    </Button>
+                </>
+            }
+        >
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="space-y-1">
                         <Label className="text-xs">Customer</Label>
@@ -113,11 +131,11 @@ function Review({ found, onChange, onDone }: { found: Found; onChange: (found: F
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1">
                                 <Label className="text-xs">Fine troy ounces</Label>
-                                <Input inputMode="decimal" value={l.fineOz ?? ""} onChange={(e) => setLots(setLot(lots, l.key, { fineOz: e.target.value.replace(",", ".") }))} />
+                                <Input className={l.fineOz ? undefined : "border-amber-500"} inputMode="decimal" value={l.fineOz ?? ""} onChange={(e) => setLots(setLot(lots, l.key, { fineOz: e.target.value.replace(",", ".") }))} />
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-xs">Cost ({found.currency})</Label>
-                                <Input inputMode="decimal" value={l.cost ?? ""} onChange={(e) => setLots(setLot(lots, l.key, { cost: e.target.value.replace(",", ".") }))} />
+                                <Input className={l.cost ? undefined : "border-amber-500"} inputMode="decimal" value={l.cost ?? ""} onChange={(e) => setLots(setLot(lots, l.key, { cost: e.target.value.replace(",", ".") }))} />
                             </div>
                         </div>
                     </div>
@@ -125,70 +143,6 @@ function Review({ found, onChange, onDone }: { found: Found; onChange: (found: F
                     </section>
                 ))}
 
-                {issues.length > 0 && (
-                    <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-sm">
-                        {issues.map((t) => (
-                            <li key={t}>{t}</li>
-                        ))}
-                    </ul>
-                )}
-                {make.isError && <p className="text-sm text-red-600">{make.error.message}</p>}
-                <div className="flex gap-2">
-                    <Button disabled={!drafts || make.isPending} onClick={() => make.mutate()}>
-                        {make.isPending ? "Making..." : metals.length > 1 ? `Make ${metals.length} PDFs` : "Make PDF"}
-                    </Button>
-                    <Button variant="outline" onClick={onDone}>
-                        Cancel
-                    </Button>
-                </div>
-            </CardContent>
-        </Card>
-    )
-}
-
-/** Holdings recap: find a customer's purchases by invoice numbers or from their PDFs, approve the lines, type today's spot, make the PDF. */
-export function HoldingsRecap() {
-    const api = useDocumentsApi()
-    const [text, setText] = useState("")
-    const [found, setFound] = useState<Found | null>(null)
-    const lookup = useMutation({ mutationFn: (refs: string[]) => api.lookupRecap(refs), onSuccess: setFound })
-    const importPdfs = useAddPdfs<Found>(found, (file) => api.importRecap(file), mergeRecap, setFound)
-    const refs = splitRefs(text)
-
-    return (
-        <>
-            <Card>
-                <CardContent className="space-y-3 pt-6">
-                    <h2 className="text-sm font-semibold">Holdings recap</h2>
-                    <form
-                        className="flex max-w-xl gap-2"
-                        onSubmit={(e) => {
-                            e.preventDefault()
-                            setFound(null)
-                            if (refs.length) lookup.mutate(refs)
-                        }}
-                    >
-                        <Input aria-label="Invoice numbers" placeholder="Invoice numbers, separated by commas" value={text} onChange={(e) => setText(e.target.value)} />
-                        <Button type="submit" disabled={refs.length === 0 || lookup.isPending}>
-                            {lookup.isPending ? "Looking..." : "Find purchases"}
-                        </Button>
-                    </form>
-                    <p className="text-muted-foreground text-xs">All invoices must belong to one customer. Approve the purchases to include, type today&apos;s spot price, then make the PDF. Gold and silver each get their own PDF and spot price.</p>
-                    <PdfDrop
-                        label="PDFs for the recap"
-                        hint="Drop or choose invoices and sales orders of one customer. Each is added to the recap. Files are read, not stored."
-                        busy={importPdfs.isPending}
-                        onFiles={(files) => importPdfs.mutate(files)}
-                    />
-                    {lookup.isError && <p className="text-sm text-red-600">{lookup.error.message}</p>}
-                    {importPdfs.data?.map((problem) => (
-                        <p key={problem} className="text-sm text-red-600">
-                            {problem}
-                        </p>
-                    ))}
-                </CardContent>
-            </Card>
-            {found && <Review found={found} onChange={setFound} onDone={() => setFound(null)} />}
-        </>
+        </ReviewLayout>
     )
 }
