@@ -120,6 +120,7 @@ export * from './bc-history';
 export * from './permissions';
 export * from './brand';
 export * from './documents';
+export * from './holdings';
 export * from './invoice-correction';
 export * from './analytics.schema';
 export * from './people.schema';

@@ -67,6 +67,8 @@ import {
     RecordSearchRequestSchema,
     CertificateLookupRequestSchema,
     CertificateReadySchema,
+    RecapLookupRequestSchema,
+    RecapReadySchema,
     CorrectionRequestSchema,
     LinkDecisionRequestSchema,
     CreateSalesProductRequestSchema,
@@ -779,6 +781,16 @@ export class CertificateLookupRequestDto extends createDto(
 export class CertificateReadyDto extends createDto(
     CertificateReadySchema,
     'CertificateReadyDto',
+) {}
+
+export class RecapLookupRequestDto extends createDto(
+    RecapLookupRequestSchema,
+    'RecapLookupRequestDto',
+) {}
+
+export class RecapReadyDto extends createDto(
+    RecapReadySchema,
+    'RecapReadyDto',
 ) {}
 
 export class CorrectionRequestDto extends createDto(

@@ -22,6 +22,8 @@ describe('DocumentsController permissions', () => {
         'list',
         'lookup',
         'certificate',
+        'recapLookup',
+        'recap',
         'importCertificate',
         'download',
     ];
@@ -97,5 +99,43 @@ describe('DocumentsController routes', () => {
         ) as Record<string, { data: string; pipes: unknown[] }>;
         const param = Object.values(pipes).find((a) => a.data === 'id');
         expect(param?.pipes).toHaveLength(1);
+    });
+});
+
+describe('DocumentsController recap routes', () => {
+    it('looks up lots by invoice numbers', async () => {
+        const lookupRecap = jest.fn().mockResolvedValue({ lots: [] });
+        const controller = new DocumentsController(
+            { lookupRecap } as never,
+            {} as never,
+        );
+        const body = { invoiceRefs: ['INV-TEST-1'] } as never;
+        await controller.recapLookup(body);
+        expect(lookupRecap).toHaveBeenCalledWith(body);
+    });
+
+    it('passes the signed-in email as actor and sends the recap PDF', async () => {
+        const generateRecap = jest.fn().mockResolvedValue({
+            bytes: new Uint8Array([37, 80, 68, 70]),
+            filename: 'holdings-recap-INV-TEST-1.pdf',
+        });
+        const controller = new DocumentsController(
+            { generateRecap } as never,
+            {} as never,
+        );
+        const res = { set: jest.fn() };
+        const draft = { invoiceRefs: ['INV-TEST-1'] } as never;
+        await controller.recap(
+            draft,
+            { user: { email: 'staff@example.test' } } as never,
+            res as never,
+        );
+        expect(generateRecap).toHaveBeenCalledWith('staff@example.test', draft);
+        expect(res.set).toHaveBeenCalledWith(
+            expect.objectContaining({
+                'Content-Disposition':
+                    'attachment; filename="holdings-recap-INV-TEST-1.pdf"',
+            }),
+        );
     });
 });

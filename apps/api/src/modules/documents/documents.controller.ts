@@ -17,6 +17,7 @@ import type {
     CertificateImportResponse,
     CertificateLookupResponse,
     DocumentListResponse,
+    RecapLookupResponse,
 } from '@goldilocks/shared-types';
 import { RequiresPermission } from '../../common/decorators/permission.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -25,6 +26,8 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import {
     CertificateLookupRequestDto,
     CertificateReadyDto,
+    RecapLookupRequestDto,
+    RecapReadyDto,
 } from '../../common/dto/dtos';
 import { DocumentsService, type GeneratedDocument } from './documents.service';
 import { CertificateImportService } from './import/certificate-import.service';
@@ -108,6 +111,36 @@ export class DocumentsController {
         return sendPdf(
             res,
             await this.documents.generateCertificate(req.user.email, body),
+        );
+    }
+
+    @Post('recap/lookup')
+    @HttpCode(200)
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary:
+            'Purchase lines of one customer for a holdings recap, from invoice numbers.',
+    })
+    recapLookup(
+        @Body() body: RecapLookupRequestDto,
+    ): Promise<RecapLookupResponse> {
+        return this.documents.lookupRecap(body);
+    }
+
+    @Post('recap')
+    @HttpCode(200)
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary: 'Make the holdings recap PDF from the approved lots and spot.',
+    })
+    async recap(
+        @Body() body: RecapReadyDto,
+        @Req() req: RequestWithUser,
+        @Res({ passthrough: true }) res: Response,
+    ): Promise<StreamableFile> {
+        return sendPdf(
+            res,
+            await this.documents.generateRecap(req.user.email, body),
         );
     }
 

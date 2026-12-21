@@ -1,7 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
 import {
     CertificateReadySchema,
+    RecapReadySchema,
+    type RecapReady,
     buildCertificateDraft,
+    buildRecapLots,
+    type RecapLookupRequest,
+    type RecapLookupResponse,
+    type RecapSourceLine,
     type CertificateLookupResponse,
     type CertificateReady,
     type CertificateSourceLine,
@@ -10,6 +20,7 @@ import {
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { renderCertificate } from './certificate.renderer';
+import { renderRecap } from './recap.renderer';
 
 export interface GeneratedDocument {
     bytes: Uint8Array;
@@ -27,6 +38,9 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 /** The invoice number as a safe file name part: letters and digits, one hyphen between runs. */
 const fileSafe = (s: string) =>
     s.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const recapFilename = (d: RecapReady) =>
+    `holdings-recap-${fileSafe(d.invoiceRefs[0] ?? 'document')}.pdf`;
 
 /**
  * Customer documents (F-57). A document returns only what it needs: the review form gets the customer's legal name
@@ -132,6 +146,117 @@ export class DocumentsService {
         );
     }
 
+    /** Purchase lines for a holdings recap: the invoices (Zoho-era or Business Central) of one customer, each gold or silver line offered for approval. */
+    async lookupRecap(req: RecapLookupRequest): Promise<RecapLookupResponse> {
+        const lines: RecapSourceLine[] = [];
+        let customer: {
+            id: number;
+            name: string;
+            currency: string | null;
+        } | null = null;
+        for (const ref of [...new Set(req.invoiceRefs.map((r) => r.trim()))]) {
+            const found = await this.recapInvoice(ref);
+            if (customer && customer.id !== found.customer.id)
+                throw new BadRequestException(
+                    'Those invoices belong to different customers',
+                );
+            customer = found.customer;
+            lines.push(...found.lines);
+        }
+        if (!customer)
+            throw new NotFoundException('No invoice found with that number');
+        return {
+            customerId: customer.id,
+            customerName: customer.name,
+            currency: customer.currency ?? 'EUR',
+            lots: buildRecapLots(lines),
+        };
+    }
+
+    private async recapInvoice(ref: string): Promise<{
+        customer: { id: number; name: string; currency: string | null };
+        lines: RecapSourceLine[];
+    }> {
+        const zoho = await this.prisma.zohoInvoice.findUnique({
+            where: { sourceKey: ref },
+            include: {
+                customer: { select: { name: true, currency: true } },
+                lines: {
+                    include: { salesProduct: true },
+                    orderBy: { lineNo: 'asc' },
+                },
+            },
+        });
+        if (zoho) {
+            if (!zoho.customerId || !zoho.customer)
+                throw new NotFoundException(
+                    'That invoice has no customer linked',
+                );
+            return {
+                customer: { id: zoho.customerId, ...zoho.customer },
+                lines: zoho.lines.map((l) => ({
+                    key: `${ref}#${l.id}`,
+                    invoiceRef: ref,
+                    itemName: l.itemName,
+                    qty: Number(l.qty ?? 0),
+                    metal: l.salesProduct?.metal ?? null,
+                    weightLabel: l.salesProduct?.weightLabel ?? null,
+                    purityPermille: toNumber(l.salesProduct?.purityPermille),
+                    cost: toNumber(l.lineTotal),
+                })),
+            };
+        }
+        const rows = await this.prisma.bcLedgerEntry.findMany({
+            where: { documentNo: ref, entryType: 'Sale' },
+            select: {
+                itemNo: true,
+                quantity: true,
+                salesAmount: true,
+                sourceNo: true,
+            },
+        });
+        if (rows.length === 0)
+            throw new NotFoundException('No invoice found with that number');
+        const qty = new Map<string, number>();
+        const amount = new Map<string, number>();
+        for (const r of rows) {
+            qty.set(r.itemNo, (qty.get(r.itemNo) ?? 0) - Number(r.quantity));
+            amount.set(
+                r.itemNo,
+                (amount.get(r.itemNo) ?? 0) + Number(r.salesAmount ?? 0),
+            );
+        }
+        const items = await this.prisma.bcItem.findMany({
+            where: { itemNo: { in: [...qty.keys()] } },
+            include: { salesProduct: true },
+        });
+        const customerNo = rows.find((r) => r.sourceNo)?.sourceNo;
+        const customer = customerNo
+            ? await this.prisma.customer.findFirst({
+                  where: { bcCustomerNo: customerNo },
+                  select: { id: true, name: true, currency: true },
+              })
+            : null;
+        if (!customer)
+            throw new NotFoundException('That invoice has no customer linked');
+        return {
+            customer,
+            lines: items
+                .filter((i) => (qty.get(i.itemNo) ?? 0) > 0)
+                .map((i) => ({
+                    key: `${ref}#${i.itemNo}`,
+                    invoiceRef: ref,
+                    itemName: i.description,
+                    qty: qty.get(i.itemNo) ?? 0,
+                    metal: i.salesProduct?.metal ?? null,
+                    weightLabel: i.salesProduct?.weightLabel ?? null,
+                    purityPermille: toNumber(i.salesProduct?.purityPermille),
+                    // sale rows carry the amount as a positive number; the absolute value guards a sign convention change
+                    cost: Math.abs(amount.get(i.itemNo) ?? 0),
+                })),
+        };
+    }
+
     private response(
         draft: CertificateLookupResponse['draft'],
         customerName: string,
@@ -189,25 +314,76 @@ export class DocumentsService {
         return customer.name;
     }
 
+    /** Renders the approved recap, keeps a record of it (ids, invoice numbers, lots and spot, never the name) and audits it. */
+    async generateRecap(
+        actor: string,
+        draft: RecapReady,
+    ): Promise<GeneratedDocument> {
+        const customerName = await this.customerNameById(draft.customerId);
+        const bytes = await renderRecap(draft, customerName);
+        await this.prisma.$transaction(async (tx) => {
+            const record = await tx.documentRecord.create({
+                data: {
+                    kind: 'RECAP',
+                    customerId: draft.customerId,
+                    invoiceRefs: draft.invoiceRefs,
+                    draft,
+                    createdBy: actor,
+                },
+            });
+            await this.audit.record(
+                actor,
+                'documents.generate',
+                `RECAP record ${record.id}, invoice ${draft.invoiceRefs.join(', ')}`,
+                tx,
+            );
+        });
+        return { bytes, filename: recapFilename(draft) };
+    }
+
+    private async customerNameById(id: number): Promise<string> {
+        const customer = await this.prisma.customer.findUnique({
+            where: { id },
+            select: { name: true },
+        });
+        if (!customer) throw new NotFoundException('Customer not found');
+        return customer.name;
+    }
+
     /** Makes the PDF again from a stored record. The name is read from the customer record at this moment. */
     async download(actor: string, id: number): Promise<GeneratedDocument> {
         const record = await this.prisma.documentRecord.findUnique({
             where: { id },
         });
-        if (!record || record.kind !== 'CERTIFICATE')
+        if (
+            !record ||
+            (record.kind !== 'CERTIFICATE' && record.kind !== 'RECAP')
+        )
             throw new NotFoundException('Document not found');
-        const draft = CertificateReadySchema.parse(record.draft);
-        const customerName = await this.customerNameFor(draft);
-        const bytes = await renderCertificate(draft, customerName);
+        let out: GeneratedDocument;
+        if (record.kind === 'RECAP') {
+            const draft = RecapReadySchema.parse(record.draft);
+            out = {
+                bytes: await renderRecap(
+                    draft,
+                    await this.customerNameById(draft.customerId),
+                ),
+                filename: recapFilename(draft),
+            };
+        } else {
+            const draft = CertificateReadySchema.parse(record.draft);
+            const customerName = await this.customerNameFor(draft);
+            out = {
+                bytes: await renderCertificate(draft, customerName),
+                filename: `verification-statement-${fileSafe(draft.invoiceRefs[0] ?? 'document')}.pdf`,
+            };
+        }
         await this.audit.record(
             actor,
             'documents.download',
-            `CERTIFICATE record ${record.id}`,
+            `${record.kind} record ${record.id}`,
         );
-        return {
-            bytes,
-            filename: `verification-statement-${fileSafe(draft.invoiceRefs[0] ?? 'document')}.pdf`,
-        };
+        return out;
     }
 
     async list(): Promise<DocumentListResponse> {

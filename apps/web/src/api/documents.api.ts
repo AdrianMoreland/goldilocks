@@ -8,7 +8,9 @@ import {
     CertificateLookupResponseSchema,
     DocumentListResponseSchema,
     InvoiceCorrectionStateSchema,
+    RecapLookupResponseSchema,
     type CertificateDraft,
+    type RecapReady,
     type CorrectionRequest,
     type InvoiceCorrectionState,
 } from '@goldilocks/shared-types';
@@ -63,6 +65,14 @@ export function useDocumentsApi() {
             CertificateImportResponseSchema.parse(await postPdf('/documents/certificate/import', file)),
         makeCertificate: (draft: CertificateDraft) =>
             pdf('/documents/certificate', `verification-statement-${draft.invoiceRefs[0] ?? 'document'}.pdf`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(draft),
+            }),
+        lookupRecap: (invoiceRefs: string[]) =>
+            client.post('/documents/recap/lookup', { invoiceRefs }, RecapLookupResponseSchema),
+        makeRecap: (draft: RecapReady) =>
+            pdf(`/documents/recap`, `holdings-recap-${draft.invoiceRefs[0] ?? 'document'}.pdf`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(draft),
