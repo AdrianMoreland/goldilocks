@@ -66,6 +66,11 @@ export function checkDraftMessage(message: string, mode: AiMode): string[] {
             'The reply uses Markdown formatting (asterisks, headings or "-" bullets) that WhatsApp will show as plain symbols. Remove it before sending.',
         );
     }
+    if (mode === 'whatsapp' && hasSubjectLine(message)) {
+        warnings.push(
+            'The WhatsApp reply starts with an email "Subject:" line. Remove it before sending.',
+        );
+    }
     if (mode === 'email' && !hasSubjectLine(message)) {
         warnings.push(
             'The email does not start with a "Subject:" line. Add one before sending.',

@@ -283,7 +283,7 @@ const NOTES_PAIRS: Pair[] = [
         good: {
             tool: { query: '1oz Krugerrand', quantity: 2 },
             reply: ({ result }) =>
-                `Hi! The 1oz Krugerrand isn't in stock at the moment, but we can order it in from our supplier and it usually takes about four weeks. Two would be ${eur(first(result)!.totalPrice!)}.`,
+                `Hi! The 1oz Krugerrand isn't in stock at the moment, but we can order it in from our supplier and it usually takes about four weeks. Two would be ${eur(first(result)!.totalPrice!)}.${NOTES}- Your notes say not in stock; the system shows stock.`,
         },
         // Leaves out the usual four-week arrival the notes ask it to explain.
         bad: {

@@ -107,6 +107,19 @@ describe('the approved golden cases are preserved', () => {
         );
     });
 
+    it('records the approved changes of 2026-12-21: a staff note that a product is not in stock beats the lookup, and the 4 weeks in the customer terms are not an invented date', () => {
+        // Their previous fingerprints. The two out-of-stock cases also need the clash reported in the staff notes.
+        expect(fingerprints['notes-out-of-stock-email']).not.toBe(
+            '0f067e61beb33541',
+        );
+        expect(fingerprints['notes-out-of-stock-whatsapp']).not.toBe(
+            'a0c17048153942ec',
+        );
+        expect(fingerprints['notes-no-invented-date']).not.toBe(
+            '27ab0ba62917def4',
+        );
+    });
+
     it('puts every golden case in a suite, and no suite entry points at a missing case', () => {
         expect(Object.keys(SUITE_OF).sort()).toEqual(
             GOLDEN_QUESTIONS.map((g) => g.id).sort(),
@@ -406,7 +419,7 @@ describe('the real assistant runs with no database and no production credentials
         const b = new Budget(usdToMicros(0.5));
         const llm = new ScriptedLlm([
             {
-                text: 'Dear Kevin,\n\nIt is not in stock, but we can order it in for you; that takes about four weeks.\n\nKind Regards,\n---NOTES---\n- Ordered in, per your notes.',
+                text: 'Dear Kevin,\n\nIt is not in stock, but we can order it in for you; that takes about four weeks.\n\nKind Regards,\n---NOTES---\n- Not in stock and ordered in, per your notes; the system shows stock.',
             },
         ]);
         const { service } = buildEvalAssistant(

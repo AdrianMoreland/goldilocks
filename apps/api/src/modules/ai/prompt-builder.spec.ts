@@ -238,6 +238,15 @@ describe('buildPrompt', () => {
             expect(email).toContain('"Kind Regards,"');
             expect(email).not.toContain('[Your name]');
             expect(modeInstructions('whatsapp')).toMatch(/no formal sign-off/);
+            expect(modeInstructions('whatsapp')).toMatch(
+                /never write a "Subject:" line/,
+            );
+            expect(modeInstructions('whatsapp')).not.toMatch(
+                /from the Subject line/,
+            );
+            expect(modeInstructions('email')).toMatch(
+                /from the Subject line to the sign-off/,
+            );
         });
 
         it('takes the cash and card fee from the procedure and never hard-codes an amount or a free method', () => {
@@ -293,6 +302,12 @@ describe('draftUserTurn (F-56)', () => {
         expect(STAFF_NOTES_RULES).toMatch(/never override the procedures/);
         expect(STAFF_NOTES_RULES).toMatch(/Never resolve a conflict silently/);
         expect(STAFF_NOTES_RULES).toMatch(/not a verified figure/);
+        expect(STAFF_NOTES_RULES).toMatch(
+            /notes say a product is NOT in stock and the tool says it is, the staff member is right/,
+        );
+        expect(STAFF_NOTES_RULES).toMatch(
+            /notes say it is in stock and the tool says it is not, follow the tool/,
+        );
         expect(STAFF_NOTES_RULES).toMatch(/Never invent/);
         expect(STAFF_NOTES_RULES).toMatch(
             /Never copy the staff notes word for word/,
