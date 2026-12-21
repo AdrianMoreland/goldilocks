@@ -7,7 +7,11 @@ describe('corsDecision', () => {
     it('gives the staff app credentialed access everywhere', () => {
         expect(
             corsDecision('https://app.example.ie', '/orders', staff, site),
-        ).toEqual({ origin: true, credentials: true });
+        ).toEqual({
+            origin: true,
+            credentials: true,
+            exposedHeaders: ['Content-Disposition'],
+        });
     });
 
     it('lets the shop use /public without credentials', () => {
