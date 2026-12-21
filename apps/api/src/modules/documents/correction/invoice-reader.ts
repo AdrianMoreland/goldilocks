@@ -59,6 +59,11 @@ const blank = (s: Span): boolean => s.text.trim() === '';
  */
 export function readInvoice(doc: OpenPdf): ReadInvoice {
     if (isPurchaseOrder(doc)) return readPurchaseOrder(doc);
+    if (doc.pageCount !== 1) {
+        throw new CorrectionRefused(
+            'Only single-page invoices can be corrected here.',
+        );
+    }
     const all = spansOf(doc);
     const spans = all.filter((s) => !blank(s));
     const exact = (label: string): Span | undefined =>

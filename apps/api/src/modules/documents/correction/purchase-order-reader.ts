@@ -16,9 +16,16 @@ const rightEdge = (s: Span): number => s.x + s.width;
 const sameRow = (a: Span, b: Span): boolean => Math.abs(a.y - b.y) <= SAME_ROW;
 const blank = (s: Span): boolean => s.text.trim() === '';
 
-/** The header text the accounting system prints on a purchase order: "Purchase Order# POR-100272". */
+/** The header the accounting system prints on a purchase order or purchase invoice: "Purchase Order# POR-100272". */
+const HEADER = /^Purchase (?:Order|Invoice)#\s*/;
 export const isPurchaseOrder = (doc: OpenPdf): boolean =>
-    spansOf(doc).some((s) => /^Purchase Order#\s*\S+/.test(s.text.trim()));
+    spansOf(doc).some((s) =>
+        new RegExp(`${HEADER.source}\\S+`).test(s.text.trim()),
+    );
+
+/** A later page may repeat the header and carry signatures and terms, but not a product table. */
+const TABLE_ON_LATER_PAGE =
+    /^(?:Description|Total (?:[A-Z]{3} )?(?:Excl|Incl)\. VAT)$/;
 
 /**
  * Reads a purchase order (the accounting system's layout: No., Description, Qty, Rate, VAT %, Line Amount)
@@ -47,31 +54,49 @@ export function readPurchaseOrder(doc: OpenPdf): ReadInvoice {
     const hDescription = exact('Description');
     const hQty = exact('Qty');
     const hRate = exact('Rate');
-    const hVat = exact('VAT %');
+    // "VAT %" on a purchase order; "VAT" over "Amount" on a purchase invoice, where Amount is the one on the heading row
+    const hVat =
+        exact('VAT %') ??
+        spans.find(
+            (s) =>
+                s.text.trim() === 'Amount' &&
+                Math.abs(s.y - (hNo?.y ?? Infinity)) > SAME_ROW &&
+                Math.abs(s.y - (hNo?.y ?? Infinity)) < 14 &&
+                s.x > (hRate?.x ?? Infinity),
+        );
     const hAmount = exact('Line Amount');
     if (!hNo || !hDescription || !hQty || !hRate || !hVat || !hAmount) {
         throw unrecognised('a column heading is missing');
     }
-    if (
-        ![hDescription, hQty, hRate, hVat, hAmount].every((h) =>
-            sameRow(h, hNo),
-        )
-    ) {
+    if (![hDescription, hQty, hRate, hAmount].every((h) => sameRow(h, hNo))) {
         throw unrecognised('column headings are not on one row');
     }
     const headerY = hNo.y;
+    if (
+        doc.laterSpans.some((page) =>
+            page.some((s) => TABLE_ON_LATER_PAGE.test(s.text.trim())),
+        )
+    ) {
+        throw unrecognised('the product table continues on a later page');
+    }
 
     const header = spans.find((s) =>
-        /^Purchase Order#\s*\S+/.test(s.text.trim()),
+        new RegExp(`${HEADER.source}\\S+`).test(s.text.trim()),
     );
     const date = exact('Date:');
     const net = spans.find((s) =>
-        /^Total [A-Z]{3} Excl\. VAT$/.test(s.text.trim()),
+        /^Total (?:[A-Z]{3} )?Excl\. VAT$/.test(s.text.trim()),
     );
     const gross = spans.find((s) =>
-        /^Total [A-Z]{3} Incl\. VAT$/.test(s.text.trim()),
+        /^Total (?:[A-Z]{3} )?Incl\. VAT$/.test(s.text.trim()),
     );
-    const vat = spans.find((s) => s.text.trim() === 'VAT' && s.x > 250);
+    const vat = spans.find(
+        (s) =>
+            s.text.trim() === 'VAT' &&
+            s.x > 250 &&
+            !!net &&
+            s.y < net.y - SAME_ROW,
+    );
     const vendorLabel = exact('Vendor Address');
     if (!header || !date || !net || !gross || !vat || !vendorLabel) {
         throw unrecognised('the number, date, vendor or totals are missing');
@@ -149,7 +174,7 @@ export function readPurchaseOrder(doc: OpenPdf): ReadInvoice {
     if (vendor === '') throw unrecognised('no vendor block');
 
     const model: InvoiceModel = {
-        invoiceNo: header.text.trim().replace(/^Purchase Order#\s*/, ''),
+        invoiceNo: header.text.trim().replace(HEADER, ''),
         invoiceDate: valueOf(date, 'the date'),
         dueDate: '',
         customerBlock: vendor,

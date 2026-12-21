@@ -17,6 +17,10 @@ export interface PurchaseOrderOptions {
     extra?: string;
     rate?: string;
     amount?: string;
+    /** `invoice` is the accounting system's purchase invoice: no currency in the totals, "VAT" over "Amount". */
+    variant?: 'order' | 'invoice';
+    /** A second page: signatures and terms (fine), or a repeat of the product table (refused). */
+    secondPage?: 'signatures' | 'table';
 }
 
 const SELAWIK = join(__dirname, '..', 'shell', 'assets', 'selawk.ttf');
@@ -53,8 +57,16 @@ export async function buildPurchaseOrderFixture(
     const putRight = (text: string, right: number, top: number, size = 10) =>
         put(text, right - widthOf(text, size), top, size);
 
-    put('Purchase Order', 425.8, 20, 18);
-    put('Purchase Order# POR-000123', 403.3, 50, 11);
+    const invoice = o.variant === 'invoice';
+    put(invoice ? 'Purchase Invoice' : 'Purchase Order', 425.8, 20, 18);
+    put(
+        invoice
+            ? 'Purchase Invoice# PPIN-000124'
+            : 'Purchase Order# POR-000123',
+        403.3,
+        50,
+        11,
+    );
     put('Date: ', 395.5, 120, 11);
     put('December 10, 2026', 451.2, 120, 11);
     put('Vendor Address', 28.4, 200, 11);
@@ -64,7 +76,10 @@ export async function buildPurchaseOrderFixture(
     put('Description', 88.5, 320, 9);
     put('Qty', 292.9, 320, 9);
     putRight('Rate', 380.9, 320, 9);
-    putRight('VAT %', 441.1, 320, 9);
+    if (invoice) {
+        putRight('VAT ', 441.1, 312, 9);
+        putRight('Amount', 441.1, 322, 9);
+    } else putRight('VAT %', 441.1, 320, 9);
     putRight('Line Amount', 531.7, 320, 9);
     put('2702', 33.8, 347);
     put(description, 88.5, 347);
@@ -73,13 +88,23 @@ export async function buildPurchaseOrderFixture(
     putRight(rate, 380.9, 347);
     putRight('0', 441.1, 347);
     putRight(amount, 531.7, 347);
-    put('Total EUR Excl. VAT', 352.4, 395, 11);
+    put(invoice ? 'Total Excl. VAT' : 'Total EUR Excl. VAT', 352.4, 395, 11);
     putRight(amount, 531.7, 395, 11);
     put('VAT ', 423.2, 420, 11);
     putRight('0.00', 531.7, 420, 11);
-    put('Total EUR Incl. VAT', 354, 460, 11);
+    put(invoice ? 'Total Incl. VAT' : 'Total EUR Incl. VAT', 354, 460, 11);
     putRight(amount, 531.7, 460, 11);
     if (o.extra) put(o.extra, 28.4, 520, 9);
+    const page1 = body;
+    let page2 = '';
+    if (o.secondPage) {
+        body = `1 0 0 -1 0 ${PAGE_H} cm\n`;
+        put('Purchase Invoice# PPIN-000124', 403.3, 50, 11);
+        if (o.secondPage === 'table') put('Description', 88.5, 320, 9);
+        else put('Staff Signature:', 28.4, 120, 9);
+        page2 = body;
+        body = page1;
+    }
 
     const used = new Set([...strings.join('')].map((c) => c.charCodeAt(0)));
     used.add(32);
@@ -132,5 +157,13 @@ export async function buildPurchaseOrderFixture(
         PDFName.of('Contents'),
         context.register(context.flateStream(Buffer.from(body, 'latin1'))),
     );
+    if (o.secondPage) {
+        const second = pdf.addPage([595.28, PAGE_H]);
+        second.node.normalizedEntries().Font.set(PDFName.of('F1'), font);
+        second.node.set(
+            PDFName.of('Contents'),
+            context.register(context.flateStream(Buffer.from(page2, 'latin1'))),
+        );
+    }
     return pdf.save({ useObjectStreams: false });
 }

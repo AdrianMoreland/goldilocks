@@ -2,7 +2,9 @@ import { applyEdits } from './invoice-editor';
 import { readInvoice } from './invoice-reader';
 import { CorrectionRefused, openPdf } from './pdf-doc';
 import { buildPurchaseOrderFixture } from '../testing/purchase-order-fixture';
+import { buildInvoiceFixture } from '../testing/invoice-fixture';
 import { pageText, readPdf } from '../testing/pdf-read';
+import { PDFDocument } from 'pdf-lib';
 
 const rename = (oldText: string, newText: string) =>
     ({
@@ -111,5 +113,56 @@ describe('correcting a purchase order', () => {
                 rename('Something else', 'Gold Sovereign'),
             ]),
         ).rejects.toThrow(/changed since it was read/);
+    });
+});
+
+describe('a purchase invoice', () => {
+    const build = (o: Parameters<typeof buildPurchaseOrderFixture>[0] = {}) =>
+        buildPurchaseOrderFixture({
+            variant: 'invoice',
+            secondPage: 'signatures',
+            ...o,
+        });
+
+    it('reads the layout with no currency in the totals and VAT over Amount', async () => {
+        const { model } = readInvoice(await openPdf(await build()));
+        expect(model).toMatchObject({
+            invoiceNo: 'PPIN-000124',
+            currency: '',
+            net: '766.00',
+            vat: '0.00',
+            gross: '766.00',
+        });
+        expect(model.lines[0]).toMatchObject({
+            quantity: '1',
+            vatRate: '0',
+            lineTotal: '766.00',
+        });
+    });
+
+    it('corrects the description and leaves the second page as it was', async () => {
+        const original = await build();
+        const r = await applyEdits(original, [
+            rename('Gold Sovereign (Mixed Years)', 'Gold Sovereign (Mixed)'),
+        ]);
+        const pages = readPdf(r.bytes).pages.map(pageText);
+        expect(pages).toHaveLength(2);
+        expect(pages[0]).toContain('Gold Sovereign (Mixed)');
+        expect(pages[1]).toContain('Staff Signature:');
+        expect(pages[1]).toContain('PPIN-000124');
+    });
+
+    it('refuses when the product table continues on a later page', async () => {
+        await expect(
+            openPdf(await build({ secondPage: 'table' })).then(readInvoice),
+        ).rejects.toThrow(/continues on a later page/);
+    });
+
+    it('still refuses a several-page invoice in the invoice layout', async () => {
+        const pdf = await PDFDocument.load(await buildInvoiceFixture());
+        pdf.addPage();
+        await expect(
+            openPdf(await pdf.save()).then(readInvoice),
+        ).rejects.toThrow(/single-page/);
     });
 });
