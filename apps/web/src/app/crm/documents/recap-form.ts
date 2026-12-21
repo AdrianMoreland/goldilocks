@@ -58,3 +58,27 @@ export function buildRecapReady(found: RecapFound, lots: RecapLotCandidate[], sp
     const parsed = RecapReadySchema.safeParse(ready)
     return parsed.success ? parsed.data : null
 }
+
+export type Metal = RecapLotCandidate["metal"]
+export type Spots = Partial<Record<Metal, string>>
+
+/** The metals with something approved, gold first: each gets its own recap. */
+export function approvedMetals(lots: RecapLotCandidate[]): Metal[] {
+    return (["GOLD", "SILVER"] as const).filter((m) => lots.some((l) => l.included && l.metal === m))
+}
+
+/** One request body per approved metal, each at that metal's spot; `drafts` is null while anything is missing. */
+export function recapDrafts(found: RecapFound, lots: RecapLotCandidate[], spots: Spots, date: string, typedName?: string): { issues: string[]; drafts: RecapReady[] | null } {
+    const name = found.customerId === null ? (typedName ?? found.customerName) : null
+    const metals = approvedMetals(lots)
+    if (metals.length === 0) return { issues: recapIssues(lots, "1", name), drafts: null }
+    const ofMetal = (m: Metal) => lots.filter((l) => l.metal === m)
+    const issues = metals.flatMap((m) =>
+        recapIssues(ofMetal(m), spots[m] ?? "", name).map((t) =>
+            metals.length > 1 && t === "Enter today's spot price." ? `Enter today's ${m.toLowerCase()} spot price.` : t,
+        ),
+    )
+    const drafts = metals.map((m) => buildRecapReady(found, ofMetal(m), spots[m] ?? "", date, typedName))
+    const ready = drafts.filter((d): d is RecapReady => d !== null)
+    return { issues: [...new Set(issues)], drafts: issues.length === 0 && ready.length === metals.length ? ready : null }
+}

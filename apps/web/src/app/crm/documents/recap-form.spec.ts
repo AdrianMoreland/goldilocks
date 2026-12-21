@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { RecapLookupResponse } from "@goldilocks/shared-types"
-import { buildRecapReady, recapIssues, setLot, toggleLot } from "./recap-form"
+import { buildRecapReady, recapDrafts, recapIssues, setLot, toggleLot } from "./recap-form"
 
 const found = (): RecapLookupResponse => ({
     customerId: 5,
@@ -92,5 +92,35 @@ describe("a document whose customer is not in Goldilocks", () => {
         const ready = buildRecapReady(found(), found().lots, "39,47", "2026-12-21", "ignored")
         expect(ready?.customerId).toBe(5)
         expect(ready).not.toHaveProperty("customerName")
+    })
+})
+
+describe("recapDrafts: one recap per metal", () => {
+    const mixed = () => setLot(found().lots, "b", { fineOz: "1.5" })
+
+    it("makes one draft per approved metal, each with its own spot and invoices", () => {
+        const out = recapDrafts(found(), mixed(), { GOLD: "3600", SILVER: "39,47" }, "2026-12-21")
+        expect(out.issues).toEqual([])
+        expect(out.drafts?.map((d) => [d.spot, d.invoiceRefs, d.lots.map((l) => l.metal)])).toEqual([
+            ["3600", ["INV-TEST-2"], ["GOLD"]],
+            ["39,47", ["INV-TEST-1"], ["SILVER"]],
+        ])
+    })
+
+    it("asks for the spot of each metal that is missing one, and makes nothing", () => {
+        const out = recapDrafts(found(), mixed(), { SILVER: "39,47" }, "2026-12-21")
+        expect(out.issues).toEqual(["Enter today's gold spot price."])
+        expect(out.drafts).toBeNull()
+    })
+
+    it("keeps the plain wording for a single metal", () => {
+        expect(recapDrafts(found(), found().lots, {}, "2026-12-21").issues).toEqual(["Enter today's spot price."])
+        expect(recapDrafts(found(), found().lots, { SILVER: "39" }, "2026-12-21").drafts).toHaveLength(1)
+    })
+
+    it("asks once for what both drafts share", () => {
+        const unlinked = { ...found(), customerId: null }
+        expect(recapDrafts(unlinked, mixed(), { GOLD: "1", SILVER: "1" }, "2026-12-21", "").issues).toEqual(["Enter the customer name."])
+        expect(recapDrafts(found(), toggleLot(found().lots, "a"), {}, "2026-12-21").issues).toEqual(["Approve at least one purchase."])
     })
 })

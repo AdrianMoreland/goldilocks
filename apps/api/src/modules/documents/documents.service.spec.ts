@@ -462,6 +462,32 @@ describe('DocumentsService.lookupRecap', () => {
 });
 
 describe('DocumentsService.generateRecap', () => {
+    it('refuses gold and silver at one spot price', async () => {
+        const { service, tx } = setup();
+        const lot = {
+            invoiceRef: 'INV-TEST-1',
+            name: 'Bar',
+            fineOz: '1',
+            cost: '1',
+            serials: [],
+        };
+        await expect(
+            service.generateRecap('staff@example.test', {
+                kind: 'RECAP',
+                customerId: 5,
+                invoiceRefs: ['INV-TEST-1'],
+                currency: 'EUR',
+                spot: '39.47',
+                date: '2026-12-21',
+                lots: [
+                    { ...lot, metal: 'GOLD' },
+                    { ...lot, metal: 'SILVER' },
+                ],
+            }),
+        ).rejects.toThrow('one metal');
+        expect(tx.documentRecord.create).not.toHaveBeenCalled();
+    });
+
     const recap = {
         kind: 'RECAP' as const,
         customerId: 5,
@@ -485,7 +511,7 @@ describe('DocumentsService.generateRecap', () => {
         const { service, tx, audit } = setup();
         const out = await service.generateRecap('staff@example.test', recap);
         expect(Buffer.from(out.bytes.subarray(0, 4)).toString()).toBe('%PDF');
-        expect(out.filename).toBe('holdings-recap-INV-TEST-1.pdf');
+        expect(out.filename).toBe('holdings-recap-INV-TEST-1-silver.pdf');
         const data = tx.documentRecord.create.mock.calls[0][0].data;
         expect(data).toMatchObject({
             kind: 'RECAP',
@@ -546,7 +572,7 @@ describe('DocumentsService.generateRecap', () => {
             draft: recap,
         });
         const out = await service.download('staff@example.test', 41);
-        expect(out.filename).toBe('holdings-recap-INV-TEST-1.pdf');
+        expect(out.filename).toBe('holdings-recap-INV-TEST-1-silver.pdf');
         expect(audit.record).toHaveBeenCalledWith(
             'staff@example.test',
             'documents.download',

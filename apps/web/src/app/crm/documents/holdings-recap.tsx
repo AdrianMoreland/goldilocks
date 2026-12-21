@@ -13,7 +13,7 @@ import { queryKeys } from "@/lib/query-keys"
 import { mergeRecap, type RecapFound as Found } from "./merge-imports"
 import { PdfDrop } from "./pdf-drop"
 import { useAddPdfs } from "./use-add-pdfs"
-import { buildRecapReady, recapIssues, setLot, toggleLot } from "./recap-form"
+import { approvedMetals, recapDrafts, setLot, toggleLot, type Spots } from "./recap-form"
 
 const notesOf = (found: Found): string[] => found.notes ?? []
 
@@ -27,23 +27,32 @@ function Review({ found, onChange, onDone }: { found: Found; onChange: (found: F
     const queryClient = useQueryClient()
     const lots = found.lots
     const setLots = (next: RecapLotCandidate[]) => onChange({ ...found, lots: next })
-    const [spot, setSpot] = useState("")
+    const [spots, setSpots] = useState<Spots>({})
     const [name, setName] = useState(found.customerName)
     const unlinked = found.customerId === null
-    const issues = recapIssues(lots, spot, unlinked ? name : null)
-    const ready = buildRecapReady(found, lots, spot, today(), name)
+    const metals = approvedMetals(lots)
+    const { issues, drafts } = recapDrafts(found, lots, spots, today(), name)
 
     const make = useMutation({
-        mutationFn: () => {
-            if (!ready) throw new Error("The recap is not ready.")
-            return api.makeRecap(ready)
+        mutationFn: async () => {
+            if (!drafts) throw new Error("The recap is not ready.")
+            let left = lots
+            for (const draft of drafts) {
+                const { blob, filename } = await api.makeRecap(draft)
+                downloadBlob(filename, blob)
+                // untick what is done, so trying again after a failure does not record it twice
+                if (drafts.length > 1) {
+                    left = left.map((l) => (l.metal === draft.lots[0]?.metal ? { ...l, included: false } : l))
+                    setLots(left)
+                }
+            }
+            return drafts.length
         },
-        onSuccess: ({ blob, filename }) => {
-            downloadBlob(filename, blob)
-            void queryClient.invalidateQueries({ queryKey: queryKeys.documents.list })
-            toast.success("Holdings recap made.")
+        onSuccess: (made) => {
+            toast.success(made > 1 ? `${made} holdings recaps made, one per metal.` : "Holdings recap made.")
             onDone()
         },
+        onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.documents.list }),
     })
 
     return (
@@ -62,11 +71,15 @@ function Review({ found, onChange, onDone }: { found: Found; onChange: (found: F
                         <Label className="text-xs">Currency</Label>
                         <p className="text-sm font-medium">{found.currency}</p>
                     </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="recap-spot" className="text-xs">
-                            Spot price per troy oz today
-                        </Label>
-                        <Input id="recap-spot" inputMode="decimal" value={spot} onChange={(e) => setSpot(e.target.value)} />
+                    <div className="space-y-2">
+                        {metals.map((m) => (
+                            <div key={m} className="space-y-1">
+                                <Label htmlFor={`recap-spot-${m}`} className="text-xs">
+                                    {metals.length > 1 ? `${m === "GOLD" ? "Gold" : "Silver"} spot` : "Spot price"} per troy oz today
+                                </Label>
+                                <Input id={`recap-spot-${m}`} inputMode="decimal" value={spots[m] ?? ""} onChange={(e) => setSpots({ ...spots, [m]: e.target.value })} />
+                            </div>
+                        ))}
                     </div>
                 </div>
 
@@ -121,8 +134,8 @@ function Review({ found, onChange, onDone }: { found: Found; onChange: (found: F
                 )}
                 {make.isError && <p className="text-sm text-red-600">{make.error.message}</p>}
                 <div className="flex gap-2">
-                    <Button disabled={!ready || make.isPending} onClick={() => make.mutate()}>
-                        {make.isPending ? "Making the PDF..." : "Make PDF"}
+                    <Button disabled={!drafts || make.isPending} onClick={() => make.mutate()}>
+                        {make.isPending ? "Making..." : metals.length > 1 ? `Make ${metals.length} PDFs` : "Make PDF"}
                     </Button>
                     <Button variant="outline" onClick={onDone}>
                         Cancel
@@ -160,7 +173,7 @@ export function HoldingsRecap() {
                             {lookup.isPending ? "Looking..." : "Find purchases"}
                         </Button>
                     </form>
-                    <p className="text-muted-foreground text-xs">All invoices must belong to one customer. Approve the purchases to include, type today&apos;s spot price, then make the PDF.</p>
+                    <p className="text-muted-foreground text-xs">All invoices must belong to one customer. Approve the purchases to include, type today&apos;s spot price, then make the PDF. Gold and silver each get their own PDF and spot price.</p>
                     <PdfDrop
                         label="PDFs for the recap"
                         hint="Drop or choose invoices and sales orders of one customer. Each is added to the recap. Files are read, not stored."

@@ -41,7 +41,7 @@ const fileSafe = (s: string) =>
     s.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const recapFilename = (d: RecapReady) =>
-    `holdings-recap-${fileSafe(d.invoiceRefs[0] ?? 'document')}.pdf`;
+    `holdings-recap-${fileSafe(d.invoiceRefs[0] ?? 'document')}-${(d.lots[0]?.metal ?? '').toLowerCase()}.pdf`;
 
 /**
  * Customer documents (F-57). A document returns only what it needs: the review form gets the customer's legal name
@@ -360,6 +360,11 @@ export class DocumentsService {
         actor: string,
         draft: RecapReady,
     ): Promise<GeneratedDocument> {
+        // a recap is valued at one spot price; records stored before this still download
+        if (new Set(draft.lots.map((l) => l.metal)).size > 1)
+            throw new BadRequestException(
+                'A recap holds one metal: make one for gold and one for silver.',
+            );
         const customerName = await this.recapCustomerName(draft);
         const bytes = await renderRecap(draft, customerName);
         await this.prisma.$transaction(async (tx) => {

@@ -273,7 +273,9 @@ export async function renderRecap(
 
     // spot input
     let y = cursorY;
-    label(`Spot price per troy oz (${draft.currency})`, margin, y);
+    const metals = new Set(draft.lots.map((l) => l.metal));
+    const metal = metals.size === 1 ? `${draft.lots[0]?.metal} ` : '';
+    label(`${metal}Spot price per troy oz (${draft.currency})`, margin, y);
     specs.push({
         page,
         name: 'spot',
