@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parseRoadmap, parseScopeFile } from "@goldilocks/shared-types"
+import { parseRoadmap, parseScopeFile, type RoadmapSection } from "@goldilocks/shared-types"
 import { buildHistory } from "./history-model"
 import { sectionsFromScope } from "./scope-sections"
 import type { DoneDate } from "./done-dates"
@@ -78,5 +78,17 @@ describe("sectionsFromScope", () => {
         const history = buildHistory(sectionsFromScope(view()), ENTRIES)
         const done = history.items.filter((i) => i.sectionId.startsWith("F-"))
         expect(done.map((i) => [i.sectionId, i.text, i.date, i.group.key])).toEqual([["F-48", "Assistant SOP scope enforced", "2026-12-19", "other"]])
+        // The finished item's title is its own text, so the card heading is the bare ID, not "F-48 F-48".
+        expect(done.map((i) => i.sectionTitle)).toEqual([""])
+    })
+
+    it("puts tasks that share a date in PR order, using the PR number their note names", () => {
+        const section = (id: string, text: string): RoadmapSection => ({
+            key: id, id, title: "", note: null, depends: null, priority: null, group: "features", headingLine: 0, body: "",
+            tasks: [{ line: 0, checked: true, text, notes: [], children: [] }],
+        })
+        // The later PR comes first in file order, as an open item's subtask does ahead of the Done list.
+        const history = buildHistory([section("F-57", "S1 Brand module *(done 2026-12-20: PR #306)*"), section("F-56", "Draft notes *(done 2026-12-20: PR #299, eval coverage #300)*")], [])
+        expect(history.items.map((i) => i.sectionId)).toEqual(["F-56", "F-57"])
     })
 })
