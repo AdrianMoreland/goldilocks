@@ -16,6 +16,7 @@ export function setProduct(draft: CertificateDraft, index: number, patch: Partia
 /** What still needs doing before the PDF can be made, in plain words. Empty means ready. */
 export function readinessIssues(draft: CertificateDraft): string[] {
     const issues: string[] = []
+    if (draft.customerId === null && !(draft.customerName ?? "").trim()) issues.push("Enter the customer's name.")
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.verificationDate)) issues.push("Enter the verification date.")
     if (!draft.representative.trim()) issues.push("Enter the authorised representative's name.")
     for (const p of draft.products) {
