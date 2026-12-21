@@ -294,7 +294,7 @@ export class InvoiceCorrectionsService {
         );
         return {
             bytes: new Uint8Array(row.record.file.content),
-            filename: `invoice-${invoiceNo}-v${version}.pdf`,
+            filename: `${/^POR-/i.test(invoiceNo) ? 'purchase-order' : 'invoice'}-${invoiceNo}-v${version}.pdf`,
         };
     }
 

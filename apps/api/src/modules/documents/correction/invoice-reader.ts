@@ -1,6 +1,7 @@
 import type { InvoiceModel } from '@goldilocks/shared-types';
 import type { Span } from './content';
 import { CorrectionRefused, spansOf, type OpenPdf } from './pdf-doc';
+import { isPurchaseOrder, readPurchaseOrder } from './purchase-order-reader';
 
 export interface LineSpans {
     /** The row number at the left of the product row. */
@@ -15,6 +16,8 @@ export interface LineSpans {
     quantity: Span[];
     /** Baseline of the product row. */
     y: number;
+    /** Other spans of the row that a layout reads (a purchase order's quantity, rate and VAT). */
+    extras?: { quantity: Span; rate: Span; vatRate: Span };
 }
 
 export interface InvoiceLayout {
@@ -55,6 +58,7 @@ const blank = (s: Span): boolean => s.text.trim() === '';
  * than guessed at.
  */
 export function readInvoice(doc: OpenPdf): ReadInvoice {
+    if (isPurchaseOrder(doc)) return readPurchaseOrder(doc);
     const all = spansOf(doc);
     const spans = all.filter((s) => !blank(s));
     const exact = (label: string): Span | undefined =>

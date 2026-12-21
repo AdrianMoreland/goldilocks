@@ -81,7 +81,7 @@ export function useDocumentsApi() {
         downloadVersion: (invoiceNo: string, version: number) =>
             pdf(
                 `/documents/invoice-corrections/${encodeURIComponent(invoiceNo)}/versions/${version}/download`,
-                `invoice-${invoiceNo}-v${version}.pdf`,
+                `${/^POR-/i.test(invoiceNo) ? 'purchase-order' : 'invoice'}-${invoiceNo}-v${version}.pdf`,
             ),
         followUps: () => client.get('/documents/bc-follow-ups', BcFollowUpListResponseSchema),
         markFollowUpDone: (id: number) => client.post(`/documents/bc-follow-ups/${id}/done`, {}, BcFollowUpListResponseSchema),
