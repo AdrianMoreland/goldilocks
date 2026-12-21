@@ -1,5 +1,6 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Readable } from 'node:stream';
 import { PERMISSION_KEYS, type PermissionKey } from '@goldilocks/shared-types';
 import { PermissionGuard } from '../../common/guards/permission.guard';
 import { DocumentsController } from './documents.controller';
@@ -24,6 +25,7 @@ describe('DocumentsController permissions', () => {
         'certificate',
         'recapLookup',
         'recap',
+        'importRecap',
         'importCertificate',
         'download',
     ];
@@ -69,6 +71,7 @@ describe('DocumentsController routes', () => {
         const controller = new DocumentsController(
             { generateCertificate } as never,
             {} as never,
+            {} as never,
         );
         const res = { set: jest.fn() };
         const draft = { invoiceRefs: ['INV-TEST-1'] } as never;
@@ -108,6 +111,7 @@ describe('DocumentsController recap routes', () => {
         const controller = new DocumentsController(
             { lookupRecap } as never,
             {} as never,
+            {} as never,
         );
         const body = { invoiceRefs: ['INV-TEST-1'] } as never;
         await controller.recapLookup(body);
@@ -121,6 +125,7 @@ describe('DocumentsController recap routes', () => {
         });
         const controller = new DocumentsController(
             { generateRecap } as never,
+            {} as never,
             {} as never,
         );
         const res = { set: jest.fn() };
@@ -136,6 +141,27 @@ describe('DocumentsController recap routes', () => {
                 'Content-Disposition':
                     'attachment; filename="holdings-recap-INV-TEST-1.pdf"',
             }),
+        );
+    });
+
+    it('reads an uploaded PDF into a recap draft for the signed-in user', async () => {
+        const importRecap = jest.fn().mockResolvedValue({ lots: [] });
+        const controller = new DocumentsController(
+            {} as never,
+            {} as never,
+            { importRecap } as never,
+        );
+        const req = Object.assign(
+            Readable.from([Buffer.from('%PDF-1.4 test')]),
+            {
+                user: { email: 'staff@example.test' },
+                is: () => 'application/pdf',
+            },
+        );
+        await controller.importRecap(req as never);
+        expect(importRecap).toHaveBeenCalledWith(
+            'staff@example.test',
+            expect.any(Uint8Array),
         );
     });
 });

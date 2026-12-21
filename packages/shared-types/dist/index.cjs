@@ -394,6 +394,7 @@ __export(index_exports, {
   RawProductSchema: () => RawProductSchema,
   RawSpotPriceSchema: () => RawSpotPriceSchema,
   RecalculateOverridesSchema: () => RecalculateOverridesSchema,
+  RecapImportResponseSchema: () => RecapImportResponseSchema,
   RecapLookupRequestSchema: () => RecapLookupRequestSchema,
   RecapLookupResponseSchema: () => RecapLookupResponseSchema,
   RecapLotCandidateSchema: () => RecapLotCandidateSchema,
@@ -10316,7 +10317,9 @@ var RecapLotCandidateSchema = import_zod37.z.object({
   /** Cost as a decimal string, null when unknown. */
   cost: import_zod37.z.string().nullable(),
   /** On by default only when both fineOz and cost are known. */
-  included: import_zod37.z.boolean()
+  included: import_zod37.z.boolean(),
+  /** Serial numbers of the bars on the line; empty when the document lists none. */
+  serials: import_zod37.z.array(import_zod37.z.string())
 });
 function plain(n) {
   return n.toFixed(DP).replace(/\.?0+$/, "");
@@ -10341,7 +10344,8 @@ function buildRecapLots(lines) {
       qty: line.qty,
       fineOz,
       cost,
-      included: fineOz !== null && cost !== null
+      included: fineOz !== null && cost !== null,
+      serials: line.serials ?? []
     });
   }
   return lots;
@@ -10358,10 +10362,22 @@ var RecapLookupResponseSchema = import_zod37.z.object({
   currency: import_zod37.z.string(),
   lots: import_zod37.z.array(RecapLotCandidateSchema)
 });
+var RecapImportResponseSchema = RecapLookupResponseSchema.extend({
+  /** Null when the printed customer name did not match exactly one customer. */
+  customerId: import_zod37.z.number().int().positive().nullable(),
+  source: import_zod37.z.literal("IMPORT"),
+  documentKind: import_zod37.z.enum(["INVOICE", "SALES_ORDER"]),
+  documentNo: import_zod37.z.string(),
+  customerLinked: import_zod37.z.boolean(),
+  /** What staff should look at: lines left out, products not recognised, values to check. */
+  notes: import_zod37.z.array(import_zod37.z.string())
+});
 var Decimal = import_zod37.z.string().regex(/^\d+(\.\d{1,6})?$/, "Use a plain number");
 var RecapReadySchema = import_zod37.z.object({
   kind: import_zod37.z.literal("RECAP"),
-  customerId: import_zod37.z.number().int().positive(),
+  /** Null for an imported document whose customer is not in Goldilocks; the typed name is then in customerName. */
+  customerId: import_zod37.z.number().int().positive().nullable(),
+  customerName: import_zod37.z.string().trim().min(1).max(200).optional(),
   invoiceRefs: import_zod37.z.array(import_zod37.z.string().trim().min(1).max(60)).min(1).max(20),
   /** ISO currency code taken from the customer's invoices. */
   currency: import_zod37.z.string().regex(/^[A-Z]{3}$/),
@@ -10374,10 +10390,14 @@ var RecapReadySchema = import_zod37.z.object({
       name: import_zod37.z.string().trim().min(1).max(200),
       metal: import_zod37.z.enum(["GOLD", "SILVER"]),
       fineOz: Decimal,
-      cost: Decimal
+      cost: Decimal,
+      serials: import_zod37.z.array(import_zod37.z.string().trim().min(1).max(40)).max(200).default([])
     })
   ).min(1).max(12)
-}).refine((d) => parseSpotInput(d.spot) !== null, { message: "Enter the spot price.", path: ["spot"] });
+}).refine((d) => parseSpotInput(d.spot) !== null, { message: "Enter the spot price.", path: ["spot"] }).refine((d) => d.customerId !== null || d.customerName !== void 0, {
+  message: "Enter the customer name.",
+  path: ["customerName"]
+});
 
 // src/invoice-correction.ts
 var import_zod38 = require("zod");
@@ -11170,6 +11190,7 @@ function parseViewAs(raw) {
   RawProductSchema,
   RawSpotPriceSchema,
   RecalculateOverridesSchema,
+  RecapImportResponseSchema,
   RecapLookupRequestSchema,
   RecapLookupResponseSchema,
   RecapLotCandidateSchema,

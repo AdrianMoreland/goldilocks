@@ -419,6 +419,7 @@ describe('DocumentsService.generateRecap', () => {
                 metal: 'SILVER' as const,
                 fineOz: '100',
                 cost: '3900',
+                serials: [],
             },
         ],
     };
@@ -450,6 +451,22 @@ describe('DocumentsService.generateRecap', () => {
         expect(pageText(readPdf(out.bytes).pages[0])).toContain(
             'Example Customer Ltd',
         );
+    });
+
+    it('prints the typed name for an imported document whose customer is not in Goldilocks', async () => {
+        const { service, prisma, tx } = setup();
+        const out = await service.generateRecap('staff@example.test', {
+            ...recap,
+            customerId: null,
+            customerName: 'Typed Name Ltd',
+        });
+        expect(pageText(readPdf(out.bytes).pages[0])).toContain(
+            'Typed Name Ltd',
+        );
+        expect(prisma.customer.findUnique).not.toHaveBeenCalled();
+        expect(
+            tx.documentRecord.create.mock.calls[0][0].data.customerId,
+        ).toBeNull();
     });
 
     it('404s when the customer is gone', async () => {

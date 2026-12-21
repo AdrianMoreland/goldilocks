@@ -1,4 +1,11 @@
-import { RecapReadySchema, parseSpotInput, type RecapLookupResponse, type RecapLotCandidate, type RecapReady } from "@goldilocks/shared-types"
+import { RecapReadySchema, parseSpotInput, type RecapLotCandidate, type RecapReady } from "@goldilocks/shared-types"
+
+/** What the review needs from a lookup or an import: who the customer is and the currency. */
+export interface RecapFound {
+    customerId: number | null
+    customerName: string
+    currency: string
+}
 
 const MAX_LOTS = 12
 /** A plain decimal as the server expects it ("1.5", not "1,5" or "abc"). */
@@ -20,8 +27,9 @@ export function setLot(lots: RecapLotCandidate[], key: string, patch: Partial<Pi
 }
 
 /** What still needs doing before the recap can be made, in plain words. Empty means ready. */
-export function recapIssues(lots: RecapLotCandidate[], spot: string): string[] {
+export function recapIssues(lots: RecapLotCandidate[], spot: string, typedName: string | null = null): string[] {
     const issues: string[] = []
+    if (typedName !== null && typedName.trim() === "") issues.push("Enter the customer name.")
     const approved = lots.filter((l) => l.included)
     if (parseSpotInput(spot) === null) issues.push("Enter today's spot price.")
     if (approved.length === 0) issues.push("Approve at least one purchase.")
@@ -34,17 +42,19 @@ export function recapIssues(lots: RecapLotCandidate[], spot: string): string[] {
 }
 
 /** The request body for the PDF, or null while anything is missing. */
-export function buildRecapReady(found: RecapLookupResponse, lots: RecapLotCandidate[], spot: string, date: string): RecapReady | null {
-    if (recapIssues(lots, spot).length > 0) return null
+export function buildRecapReady(found: RecapFound, lots: RecapLotCandidate[], spot: string, date: string, typedName?: string): RecapReady | null {
+    const name = found.customerId === null ? (typedName ?? found.customerName) : null
+    if (recapIssues(lots, spot, name).length > 0) return null
     const approved = lots.filter((l) => l.included)
     const ready = {
         kind: "RECAP" as const,
         customerId: found.customerId,
+        ...(name !== null ? { customerName: name.trim() } : {}),
         invoiceRefs: [...new Set(approved.map((l) => l.invoiceRef))],
         currency: found.currency,
         spot,
         date,
-        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string })),
+        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string, serials: l.serials })),
     }
     const parsed = RecapReadySchema.safeParse(ready)
     return parsed.success ? parsed.data : null

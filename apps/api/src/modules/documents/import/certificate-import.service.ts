@@ -8,20 +8,8 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
 import { detectMetal, detectMint, printedPurityPermille } from './detect';
 import { readImportedDocument, type ImportedDocument } from './import-reader';
+import { knownProducts, productKey } from './known-products';
 import { ImportRefused, PdfTextReader } from './pdf-text';
-
-interface KnownProduct {
-    metal: string;
-    refinery: string | null;
-    weightLabel: string | null;
-    purityPermille: number | null;
-}
-
-const key = (s: string): string => s.trim().replace(/\s+/g, ' ').toLowerCase();
-const toNumber = (
-    d: { toString(): string } | null | undefined,
-): number | null =>
-    d === null || d === undefined ? null : Number(d.toString());
 
 /**
  * Drafts a verification statement from an uploaded invoice or sales order. The file is read in memory and
@@ -51,12 +39,12 @@ export class CertificateImportService {
             }
             throw e;
         }
-        const known = await this.knownProducts();
+        const known = await knownProducts(this.prisma);
         const notes: string[] = [];
         const lines: CertificateSourceLine[] = [];
         for (const line of doc.lines) {
             const text = [line.name, ...line.description].join(' ');
-            const product = known.get(key(line.name));
+            const product = known.get(productKey(line.name));
             const metal = product?.metal ?? detectMetal(text);
             if (metal !== 'GOLD' && metal !== 'SILVER') {
                 notes.push(
@@ -129,55 +117,5 @@ export class CertificateImportService {
             customerLinked: linked !== undefined,
             notes,
         };
-    }
-
-    /** The product table by name and by confirmed alias, in the form names are compared in. */
-    private async knownProducts(): Promise<Map<string, KnownProduct>> {
-        const [products, aliases] = await Promise.all([
-            this.prisma.salesProduct.findMany({
-                select: {
-                    name: true,
-                    metal: true,
-                    refinery: true,
-                    weightLabel: true,
-                    purityPermille: true,
-                },
-            }),
-            this.prisma.productAlias.findMany({
-                where: { salesProductId: { not: null }, noProduct: false },
-                select: {
-                    alias: true,
-                    salesProduct: {
-                        select: {
-                            metal: true,
-                            refinery: true,
-                            weightLabel: true,
-                            purityPermille: true,
-                        },
-                    },
-                },
-            }),
-        ]);
-        const map = new Map<string, KnownProduct>();
-        const add = (
-            name: string,
-            p: {
-                metal: string;
-                refinery: string | null;
-                weightLabel: string | null;
-                purityPermille: { toString(): string } | null;
-            },
-        ): void => {
-            map.set(key(name), {
-                metal: p.metal,
-                refinery: p.refinery,
-                weightLabel: p.weightLabel,
-                purityPermille: toNumber(p.purityPermille),
-            });
-        };
-        for (const a of aliases)
-            if (a.salesProduct) add(a.alias, a.salesProduct);
-        for (const p of products) add(p.name, p);
-        return map;
     }
 }

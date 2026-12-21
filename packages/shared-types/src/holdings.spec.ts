@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRecapLots, computeHoldings, parseSpotInput } from './holdings';
+import { buildRecapLots, computeHoldings, parseSpotInput, RecapReadySchema } from './holdings';
 
 // Worked example (by hand): 100 oz cost 3,900.00 + 200 oz cost 8,550.50 = 300 oz, cost 12,450.50.
 const LOTS = [
@@ -107,5 +107,41 @@ describe('buildRecapLots', () => {
     ]);
     expect(lots).toHaveLength(1);
     expect(lots[0]).toMatchObject({ key: 'f', cost: null, included: false });
+  });
+
+  it('carries the serial numbers of the bars onto the lot', () => {
+    const [withSerials, without] = buildRecapLots([
+      { ...base, key: 'g', itemName: '100oz Silver Bar', qty: 3, cost: 11949.3, serials: ['A200696', 'A335755', 'A251667'] },
+      { ...base, key: 'h', itemName: '1oz Gold Bar', qty: 1, cost: 3000 },
+    ]);
+    expect(withSerials?.serials).toEqual(['A200696', 'A335755', 'A251667']);
+    expect(without?.serials).toEqual([]);
+  });
+});
+
+describe('RecapReadySchema customer', () => {
+  const ready = {
+    kind: 'RECAP',
+    invoiceRefs: ['INV-TEST-1'],
+    currency: 'EUR',
+    spot: '45.10',
+    date: '2026-12-21',
+    lots: [{ invoiceRef: 'INV-TEST-1', name: '1oz Gold Bar', metal: 'GOLD', fineOz: '1', cost: '3000' }],
+  };
+
+  it('accepts a linked customer, and a typed name when the customer is not in Goldilocks', () => {
+    expect(RecapReadySchema.safeParse({ ...ready, customerId: 4 }).success).toBe(true);
+    expect(RecapReadySchema.safeParse({ ...ready, customerId: null, customerName: 'Imaginary Customer' }).success).toBe(
+      true,
+    );
+  });
+
+  it('refuses an unlinked customer with no name', () => {
+    expect(RecapReadySchema.safeParse({ ...ready, customerId: null }).success).toBe(false);
+  });
+
+  it('defaults a lot with no serials to an empty list', () => {
+    const parsed = RecapReadySchema.parse({ ...ready, customerId: 4 });
+    expect(parsed.lots[0]?.serials).toEqual([]);
   });
 });

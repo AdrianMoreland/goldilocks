@@ -319,7 +319,7 @@ export class DocumentsService {
         actor: string,
         draft: RecapReady,
     ): Promise<GeneratedDocument> {
-        const customerName = await this.customerNameById(draft.customerId);
+        const customerName = await this.recapCustomerName(draft);
         const bytes = await renderRecap(draft, customerName);
         await this.prisma.$transaction(async (tx) => {
             const record = await tx.documentRecord.create({
@@ -339,6 +339,12 @@ export class DocumentsService {
             );
         });
         return { bytes, filename: recapFilename(draft) };
+    }
+
+    /** A linked customer's name is read from their record; an imported document's typed name is in its draft. */
+    private async recapCustomerName(draft: RecapReady): Promise<string> {
+        if (draft.customerId === null) return (draft.customerName ?? '').trim();
+        return this.customerNameById(draft.customerId);
     }
 
     private async customerNameById(id: number): Promise<string> {
@@ -366,7 +372,7 @@ export class DocumentsService {
             out = {
                 bytes: await renderRecap(
                     draft,
-                    await this.customerNameById(draft.customerId),
+                    await this.recapCustomerName(draft),
                 ),
                 filename: recapFilename(draft),
             };

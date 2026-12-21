@@ -25,6 +25,7 @@ const draft: RecapReady = {
             metal: 'SILVER',
             fineOz: '100',
             cost: '3900',
+            serials: [],
         },
         {
             invoiceRef: 'INV-TEST-2',
@@ -32,6 +33,7 @@ const draft: RecapReady = {
             metal: 'SILVER',
             fineOz: '200',
             cost: '8550.50',
+            serials: [],
         },
     ],
 };
@@ -148,5 +150,61 @@ describe('renderRecap', () => {
         );
         for (const f of fields.filter((x) => x.js))
             expect(f.js).toContain('\\B');
+    });
+});
+
+describe('renderRecap bar register', () => {
+    const withSerials = (a: string[], b: string[] = []): RecapReady => ({
+        ...draft,
+        lots: [
+            { ...draft.lots[0], serials: a },
+            { ...draft.lots[1], serials: b },
+        ],
+    });
+
+    it('stays one page when no lot has serial numbers', async () => {
+        const out = readPdf(await renderRecap(draft, 'Example Customer Ltd'));
+        expect(out.pages).toHaveLength(1);
+        expect(pageText(out.pages[0])).not.toContain('BAR REGISTER');
+    });
+
+    it('lists the serials per purchase on a second page, and keeps the form on page one', async () => {
+        const bytes = await renderRecap(
+            withSerials(['A200696', 'A335755', 'A251667'], ['164618']),
+            'Example Customer Ltd',
+        );
+        const out = readPdf(bytes);
+        expect(out.pages).toHaveLength(2);
+        const reg = pageText(out.pages[1]);
+        expect(reg).toContain('BAR REGISTER');
+        expect(reg).toContain('Silver Bar 100oz · INV-TEST-1 · 3 bars');
+        expect(reg).toContain('Silver Bar 200oz · INV-TEST-2 · 1 bar');
+        for (const s of ['A200696', 'A335755', 'A251667', '164618'])
+            expect(reg).toContain(s);
+        expect(pageText(out.pages[0])).not.toContain('A200696');
+        const names = (await fieldsOf(bytes)).map((f) => f.name);
+        expect(names).toContain('spot');
+        expect(names).toContain('tot_val');
+    });
+
+    it('continues onto more pages for a long list and loses none', async () => {
+        const many = Array.from(
+            { length: 200 },
+            (_, i) => `SN${String(i + 1).padStart(5, '0')}`,
+        );
+        const out = readPdf(
+            await renderRecap(
+                withSerials(
+                    many,
+                    many.map((m) => `B${m}`),
+                ),
+                'Example Customer Ltd',
+            ),
+        );
+        expect(out.pages.length).toBeGreaterThan(2);
+        const all = out.pages.map(pageText).join(' ');
+        for (const s of [many[0], many[99], many[199], 'BSN00001', 'BSN00200'])
+            expect(all).toContain(s);
+        expect(pageText(out.pages[2])).toContain('BAR REGISTER (CONTINUED)');
     });
 });

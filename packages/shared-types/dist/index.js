@@ -9536,7 +9536,9 @@ var RecapLotCandidateSchema = z37.object({
   /** Cost as a decimal string, null when unknown. */
   cost: z37.string().nullable(),
   /** On by default only when both fineOz and cost are known. */
-  included: z37.boolean()
+  included: z37.boolean(),
+  /** Serial numbers of the bars on the line; empty when the document lists none. */
+  serials: z37.array(z37.string())
 });
 function plain(n) {
   return n.toFixed(DP).replace(/\.?0+$/, "");
@@ -9561,7 +9563,8 @@ function buildRecapLots(lines) {
       qty: line.qty,
       fineOz,
       cost,
-      included: fineOz !== null && cost !== null
+      included: fineOz !== null && cost !== null,
+      serials: line.serials ?? []
     });
   }
   return lots;
@@ -9578,10 +9581,22 @@ var RecapLookupResponseSchema = z37.object({
   currency: z37.string(),
   lots: z37.array(RecapLotCandidateSchema)
 });
+var RecapImportResponseSchema = RecapLookupResponseSchema.extend({
+  /** Null when the printed customer name did not match exactly one customer. */
+  customerId: z37.number().int().positive().nullable(),
+  source: z37.literal("IMPORT"),
+  documentKind: z37.enum(["INVOICE", "SALES_ORDER"]),
+  documentNo: z37.string(),
+  customerLinked: z37.boolean(),
+  /** What staff should look at: lines left out, products not recognised, values to check. */
+  notes: z37.array(z37.string())
+});
 var Decimal = z37.string().regex(/^\d+(\.\d{1,6})?$/, "Use a plain number");
 var RecapReadySchema = z37.object({
   kind: z37.literal("RECAP"),
-  customerId: z37.number().int().positive(),
+  /** Null for an imported document whose customer is not in Goldilocks; the typed name is then in customerName. */
+  customerId: z37.number().int().positive().nullable(),
+  customerName: z37.string().trim().min(1).max(200).optional(),
   invoiceRefs: z37.array(z37.string().trim().min(1).max(60)).min(1).max(20),
   /** ISO currency code taken from the customer's invoices. */
   currency: z37.string().regex(/^[A-Z]{3}$/),
@@ -9594,10 +9609,14 @@ var RecapReadySchema = z37.object({
       name: z37.string().trim().min(1).max(200),
       metal: z37.enum(["GOLD", "SILVER"]),
       fineOz: Decimal,
-      cost: Decimal
+      cost: Decimal,
+      serials: z37.array(z37.string().trim().min(1).max(40)).max(200).default([])
     })
   ).min(1).max(12)
-}).refine((d) => parseSpotInput(d.spot) !== null, { message: "Enter the spot price.", path: ["spot"] });
+}).refine((d) => parseSpotInput(d.spot) !== null, { message: "Enter the spot price.", path: ["spot"] }).refine((d) => d.customerId !== null || d.customerName !== void 0, {
+  message: "Enter the customer name.",
+  path: ["customerName"]
+});
 
 // src/invoice-correction.ts
 import { z as z38 } from "zod";
@@ -10389,6 +10408,7 @@ export {
   RawProductSchema,
   RawSpotPriceSchema,
   RecalculateOverridesSchema,
+  RecapImportResponseSchema,
   RecapLookupRequestSchema,
   RecapLookupResponseSchema,
   RecapLotCandidateSchema,

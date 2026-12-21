@@ -17,6 +17,7 @@ import type {
     CertificateImportResponse,
     CertificateLookupResponse,
     DocumentListResponse,
+    RecapImportResponse,
     RecapLookupResponse,
 } from '@goldilocks/shared-types';
 import { RequiresPermission } from '../../common/decorators/permission.decorator';
@@ -31,6 +32,7 @@ import {
 } from '../../common/dto/dtos';
 import { DocumentsService, type GeneratedDocument } from './documents.service';
 import { CertificateImportService } from './import/certificate-import.service';
+import { RecapImportService } from './import/recap-import.service';
 import { readPdfBody } from './pdf-body';
 
 function sendPdf(res: Response, doc: GeneratedDocument): StreamableFile {
@@ -56,6 +58,7 @@ export class DocumentsController {
     constructor(
         private readonly documents: DocumentsService,
         private readonly imports: CertificateImportService,
+        private readonly recapImports: RecapImportService,
     ) {}
 
     @Get()
@@ -94,6 +97,22 @@ export class DocumentsController {
             req.user.email,
             await readPdfBody(req),
             new Date(),
+        );
+    }
+
+    @Post('recap/import')
+    @HttpCode(200)
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary:
+            'First draft of a holdings recap from an uploaded invoice or sales order (PDF, 5 MB). The file is read and not stored.',
+    })
+    async importRecap(
+        @Req() req: RequestWithUser,
+    ): Promise<RecapImportResponse> {
+        return this.recapImports.importRecap(
+            req.user.email,
+            await readPdfBody(req),
         );
     }
 

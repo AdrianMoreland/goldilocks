@@ -7,8 +7,8 @@ const found = (): RecapLookupResponse => ({
     customerName: "Example Customer Ltd",
     currency: "GBP",
     lots: [
-        { key: "a", invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", qty: 1, fineOz: "100", cost: "3900", included: true },
-        { key: "b", invoiceRef: "INV-TEST-2", name: "Gold Bar", metal: "GOLD", qty: 1, fineOz: null, cost: "2000", included: false },
+        { key: "a", invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", qty: 1, fineOz: "100", cost: "3900", included: true, serials: ["A1", "A2"] },
+        { key: "b", invoiceRef: "INV-TEST-2", name: "Gold Bar", metal: "GOLD", qty: 1, fineOz: null, cost: "2000", included: false, serials: [] },
     ],
 })
 
@@ -64,12 +64,33 @@ describe("buildRecapReady", () => {
             currency: "GBP",
             spot: "39,47",
             date: "2026-12-21",
-            lots: [{ invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", fineOz: "100", cost: "3900" }],
+            lots: [{ invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", fineOz: "100", cost: "3900", serials: ["A1", "A2"] }],
         })
     })
 
     it("returns null while something is missing", () => {
         const f = found()
         expect(buildRecapReady(f, f.lots, "", "2026-12-21")).toBeNull()
+    })
+})
+
+describe("a document whose customer is not in Goldilocks", () => {
+    const unlinked = { ...found(), customerId: null }
+
+    it("needs a customer name", () => {
+        expect(recapIssues(unlinked.lots, "39,47", "  ")).toEqual(["Enter the customer name."])
+        expect(buildRecapReady(unlinked, unlinked.lots, "39,47", "2026-12-21", "")).toBeNull()
+    })
+
+    it("sends the typed name instead of an id, and the serial numbers with each lot", () => {
+        const ready = buildRecapReady(unlinked, unlinked.lots, "39,47", "2026-12-21", " Typed Name Ltd ")
+        expect(ready).toMatchObject({ customerId: null, customerName: "Typed Name Ltd" })
+        expect(ready?.lots[0].serials).toEqual(["A1", "A2"])
+    })
+
+    it("sends no name for a linked customer", () => {
+        const ready = buildRecapReady(found(), found().lots, "39,47", "2026-12-21", "ignored")
+        expect(ready?.customerId).toBe(5)
+        expect(ready).not.toHaveProperty("customerName")
     })
 })

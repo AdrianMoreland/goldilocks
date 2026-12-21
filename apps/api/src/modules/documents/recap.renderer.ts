@@ -423,5 +423,86 @@ export async function renderRecap(
     );
 
     await addForm(shell, page, specs);
+    drawRegister(shell, draft.lots);
     return shell.finish();
+}
+
+const REGISTER_COL_W = 118;
+const REGISTER_BOTTOM = 56;
+
+/**
+ * Bar register: the serial numbers printed on the invoice, listed per purchase, on as many continuation pages as
+ * they need. Nothing is drawn when no lot has serials.
+ */
+function drawRegister(shell: Shell, lots: Lot[]): void {
+    const withSerials = lots.filter((l) => l.serials.length > 0);
+    if (withSerials.length === 0) return;
+    const { fonts } = shell;
+    const perRow = Math.max(1, Math.floor((RIGHT - margin) / REGISTER_COL_W));
+    let { page, cursorY: y } = shell.addPage();
+    const text = (
+        t: string,
+        x: number,
+        yy: number,
+        o: {
+            size?: number;
+            weight?: 'regular' | 'semibold';
+            color?: string;
+        } = {},
+    ) =>
+        drawText(page, t, {
+            font: fonts.pick(t, o.weight ?? 'regular'),
+            size: o.size ?? BRAND.sizes.body,
+            color: o.color ?? BRAND.colors.ink,
+            x,
+            y: yy,
+        });
+    const fresh = () => {
+        ({ page, cursorY: y } = shell.addPage());
+        text('BAR REGISTER (CONTINUED)', margin, y, {
+            size: BRAND.sizes.section,
+            weight: 'semibold',
+            color: BRAND.colors.goldText,
+        });
+        y -= 22;
+    };
+    text('BAR REGISTER', margin, y, {
+        size: BRAND.sizes.section,
+        weight: 'semibold',
+        color: BRAND.colors.goldText,
+    });
+    y -= 14;
+    text('Serial numbers as printed on the invoice.', margin, y, {
+        size: 7.5,
+        color: BRAND.colors.muted,
+    });
+    y -= 22;
+    for (const lot of withSerials) {
+        if (y < REGISTER_BOTTOM + 40) fresh();
+        const count = lot.serials.length;
+        text(
+            `${lot.name} · ${lot.invoiceRef} · ${count} ${count === 1 ? 'bar' : 'bars'}`,
+            margin,
+            y,
+            { weight: 'semibold', size: BRAND.sizes.table },
+        );
+        y -= 6;
+        page.drawLine({
+            start: { x: margin, y },
+            end: { x: RIGHT, y },
+            thickness: 0.4,
+            color: hex(BRAND.colors.line),
+        });
+        y -= 14;
+        lot.serials.forEach((serial, i) => {
+            if (i > 0 && i % perRow === 0) y -= 13;
+            if (y < REGISTER_BOTTOM) {
+                fresh();
+            }
+            text(serial, margin + (i % perRow) * REGISTER_COL_W, y, {
+                size: BRAND.sizes.table,
+            });
+        });
+        y -= 26;
+    }
 }

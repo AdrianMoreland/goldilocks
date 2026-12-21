@@ -8,6 +8,7 @@ import {
     CertificateLookupResponseSchema,
     DocumentListResponseSchema,
     InvoiceCorrectionStateSchema,
+    RecapImportResponseSchema,
     RecapLookupResponseSchema,
     type CertificateDraft,
     type RecapReady,
@@ -69,6 +70,7 @@ export function useDocumentsApi() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(draft),
             }),
+        importRecap: async (file: File) => RecapImportResponseSchema.parse(await postPdf('/documents/recap/import', file)),
         lookupRecap: (invoiceRefs: string[]) =>
             client.post('/documents/recap/lookup', { invoiceRefs }, RecapLookupResponseSchema),
         makeRecap: (draft: RecapReady) =>

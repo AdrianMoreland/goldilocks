@@ -135,6 +135,8 @@ export interface RecapSourceLine {
   purityPermille: number | null;
   /** What was paid for the line. Null when the data has no amount. */
   cost: number | null;
+  /** Serial numbers of the bars on the line, when the document lists them. */
+  serials?: string[];
 }
 
 /** A purchase line offered for the recap; staff approve or exclude it. */
@@ -150,6 +152,8 @@ export const RecapLotCandidateSchema = z.object({
   cost: z.string().nullable(),
   /** On by default only when both fineOz and cost are known. */
   included: z.boolean(),
+  /** Serial numbers of the bars on the line; empty when the document lists none. */
+  serials: z.array(z.string()),
 });
 export type RecapLotCandidate = z.infer<typeof RecapLotCandidateSchema>;
 
@@ -183,6 +187,7 @@ export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
       fineOz,
       cost,
       included: fineOz !== null && cost !== null,
+      serials: line.serials ?? [],
     });
   }
   return lots;
@@ -204,13 +209,28 @@ export const RecapLookupResponseSchema = z.object({
 });
 export type RecapLookupResponse = z.infer<typeof RecapLookupResponseSchema>;
 
+/** A recap read from an uploaded invoice or sales order: the same lots, plus what the file said. */
+export const RecapImportResponseSchema = RecapLookupResponseSchema.extend({
+  /** Null when the printed customer name did not match exactly one customer. */
+  customerId: z.number().int().positive().nullable(),
+  source: z.literal('IMPORT'),
+  documentKind: z.enum(['INVOICE', 'SALES_ORDER']),
+  documentNo: z.string(),
+  customerLinked: z.boolean(),
+  /** What staff should look at: lines left out, products not recognised, values to check. */
+  notes: z.array(z.string()),
+});
+export type RecapImportResponse = z.infer<typeof RecapImportResponseSchema>;
+
 const Decimal = z.string().regex(/^\d+(\.\d{1,6})?$/, 'Use a plain number');
 
 /** What the recap PDF is made from: the lots staff approved and the spot price typed at generation. */
 export const RecapReadySchema = z
   .object({
     kind: z.literal('RECAP'),
-    customerId: z.number().int().positive(),
+    /** Null for an imported document whose customer is not in Goldilocks; the typed name is then in customerName. */
+    customerId: z.number().int().positive().nullable(),
+    customerName: z.string().trim().min(1).max(200).optional(),
     invoiceRefs: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
     /** ISO currency code taken from the customer's invoices. */
     currency: z.string().regex(/^[A-Z]{3}$/),
@@ -225,10 +245,15 @@ export const RecapReadySchema = z
           metal: z.enum(['GOLD', 'SILVER']),
           fineOz: Decimal,
           cost: Decimal,
+          serials: z.array(z.string().trim().min(1).max(40)).max(200).default([]),
         }),
       )
       .min(1)
       .max(12),
   })
-  .refine((d) => parseSpotInput(d.spot) !== null, { message: 'Enter the spot price.', path: ['spot'] });
+  .refine((d) => parseSpotInput(d.spot) !== null, { message: 'Enter the spot price.', path: ['spot'] })
+  .refine((d) => d.customerId !== null || d.customerName !== undefined, {
+    message: 'Enter the customer name.',
+    path: ['customerName'],
+  });
 export type RecapReady = z.infer<typeof RecapReadySchema>;

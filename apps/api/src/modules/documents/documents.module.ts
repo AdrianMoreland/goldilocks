@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
 import { CertificateImportService } from './import/certificate-import.service';
+import { RecapImportService } from './import/recap-import.service';
 import { PdfTextReader } from './import/pdf-text';
 import {
     BcFollowUpsController,
@@ -23,6 +24,7 @@ import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
         DocumentsService,
         InvoiceCorrectionsService,
         CertificateImportService,
+        RecapImportService,
         PdfTextReader,
     ],
 })
