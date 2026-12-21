@@ -111,3 +111,41 @@ export async function buildImportFixture(
     text('Terms & Conditions', 40, 185, 10);
     return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }
+
+/**
+ * The older invoice layout: "Invoice# X" in one piece, the customer under "Bill To", and Qty, Rate and Amount
+ * columns. A long rate wraps onto the next line. Every name and number is invented.
+ */
+export async function buildOlderInvoiceFixture(
+    serials = 'XY 100001, 100002, 100003',
+): Promise<Buffer> {
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const page = pdf.addPage([595.35, 841.95]);
+    const text = (s: string, x: number, y: number, size = 9): void =>
+        page.drawText(s, { x, y, size, font });
+    text('INVOICE', 452, 755, 28);
+    text('Invoice# INV-000777', 459, 737);
+    text('Example Metals Limited', 46, 591);
+    text('Company ID : 000000', 46, 579);
+    text('Bill To', 46, 401);
+    text('Imaginary Customer (EUR)', 46, 389);
+    text('#', 57, 355);
+    text('Item & Description', 86, 355);
+    text('Qty', 405, 355);
+    text('Rate', 457, 355);
+    text('Amount', 519, 355);
+    text('1', 58, 330);
+    text('Silver - 100 oz bar', 86, 330);
+    text('3.00', 401, 330);
+    text('1,000.123', 435, 330);
+    text('4', 471, 318);
+    text('3,000.37', 513, 330);
+    text('Bonded Storage - Example Vault (storage fee to', 86, 318, 8);
+    text(`apply) - ${serials}`, 86, 306, 8);
+    text('Sub Total', 413, 278);
+    text('3,000.37', 513, 278);
+    text('Total', 429, 251);
+    text('3,000.37', 507, 251);
+    return Buffer.from(await pdf.save({ useObjectStreams: false }));
+}
