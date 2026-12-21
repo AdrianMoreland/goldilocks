@@ -168,6 +168,33 @@ describe('DocumentsService.generateCertificate', () => {
         expect(txArg).toBe(tx);
     });
 
+    it('prints the typed name for a customer that is not in Goldilocks, and stores it in the draft', async () => {
+        const { service, tx, prisma } = setup();
+        const unlinked = {
+            ...ready,
+            customerId: null,
+            customerName: 'Typed Customer',
+        };
+        const out = await service.generateCertificate('a', unlinked);
+        expect(prisma.customer.findUnique).not.toHaveBeenCalled();
+        expect(pageText(readPdf(out.bytes).pages[0])).toContain(
+            'Typed Customer',
+        );
+        const data = tx.documentRecord.create.mock.calls[0][0].data;
+        expect(data.customerId).toBeNull();
+        expect(data.draft.customerName).toBe('Typed Customer');
+    });
+
+    it('never stores a name for a linked customer even if one is sent', async () => {
+        const { service, tx } = setup();
+        await service.generateCertificate('a', {
+            ...ready,
+            customerName: 'Sent Anyway',
+        });
+        const stored = tx.documentRecord.create.mock.calls[0][0].data.draft;
+        expect(JSON.stringify(stored)).not.toContain('Sent Anyway');
+    });
+
     it('404s when the customer is gone', async () => {
         const { service, prisma } = setup();
         prisma.customer.findUnique.mockResolvedValue(null);
@@ -203,6 +230,24 @@ describe('DocumentsService.regenerate', () => {
             'documents.download',
             'CERTIFICATE record 41',
         );
+    });
+
+    it('rebuilds an imported statement from the name kept in its draft', async () => {
+        const { service, prisma } = setup();
+        prisma.documentRecord.findUnique.mockResolvedValue({
+            id: 42,
+            kind: 'CERTIFICATE',
+            draft: {
+                ...ready,
+                customerId: null,
+                customerName: 'Typed Customer',
+            },
+        });
+        const out = await service.download('staff@example.test', 42);
+        expect(pageText(readPdf(out.bytes).pages[0])).toContain(
+            'Typed Customer',
+        );
+        expect(prisma.customer.findUnique).not.toHaveBeenCalled();
     });
 
     it('404s for an unknown record', async () => {

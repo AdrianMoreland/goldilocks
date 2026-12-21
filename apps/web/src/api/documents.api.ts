@@ -4,6 +4,7 @@ import { API_URL } from '@/api/base';
 import { authorizedFetch } from '@/lib/session';
 import {
     BcFollowUpListResponseSchema,
+    CertificateImportResponseSchema,
     CertificateLookupResponseSchema,
     DocumentListResponseSchema,
     InvoiceCorrectionStateSchema,
@@ -29,9 +30,9 @@ async function pdf(path: string, init?: RequestInit): Promise<{ blob: Blob; file
     return { blob: await res.blob(), filename: named?.[1] ?? 'document.pdf' };
 }
 
-/** Sends an invoice PDF as the raw request body and reads the JSON answer. */
-async function uploadInvoice(file: File): Promise<InvoiceCorrectionState> {
-    const res = await authorizedFetch(`${API_URL}/documents/invoice-corrections`, {
+/** Sends a PDF as the raw request body and returns the JSON answer. */
+async function postPdf(path: string, file: File): Promise<unknown> {
+    const res = await authorizedFetch(`${API_URL}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/pdf' },
         body: file,
@@ -40,7 +41,11 @@ async function uploadInvoice(file: File): Promise<InvoiceCorrectionState> {
     if (!res.ok) {
         throw new ApiError(typeof body.message === 'string' ? body.message : `Request failed (${res.status})`, res.status, '');
     }
-    return InvoiceCorrectionStateSchema.parse(body);
+    return body;
+}
+
+async function uploadInvoice(file: File): Promise<InvoiceCorrectionState> {
+    return InvoiceCorrectionStateSchema.parse(await postPdf('/documents/invoice-corrections', file));
 }
 
 /** Customer documents. Needs the Documents page and the generate permission on the server. */
@@ -50,6 +55,8 @@ export function useDocumentsApi() {
         list: () => client.get('/documents', DocumentListResponseSchema),
         lookupCertificate: (invoiceRef: string) =>
             client.post('/documents/certificate/lookup', { invoiceRef }, CertificateLookupResponseSchema),
+        importCertificate: async (file: File) =>
+            CertificateImportResponseSchema.parse(await postPdf('/documents/certificate/import', file)),
         makeCertificate: (draft: CertificateDraft) =>
             pdf('/documents/certificate', {
                 method: 'POST',

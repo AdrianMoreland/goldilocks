@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type {
+    CertificateImportResponse,
     CertificateLookupResponse,
     DocumentListResponse,
 } from '@goldilocks/shared-types';
@@ -26,6 +27,8 @@ import {
     CertificateReadyDto,
 } from '../../common/dto/dtos';
 import { DocumentsService, type GeneratedDocument } from './documents.service';
+import { CertificateImportService } from './import/certificate-import.service';
+import { readPdfBody } from './pdf-body';
 
 function sendPdf(res: Response, doc: GeneratedDocument): StreamableFile {
     res.set({
@@ -47,7 +50,10 @@ function sendPdf(res: Response, doc: GeneratedDocument): StreamableFile {
 @UseGuards(JwtAuthGuard, RolesGuard)
 @RequiresPermission('page.documents')
 export class DocumentsController {
-    constructor(private readonly documents: DocumentsService) {}
+    constructor(
+        private readonly documents: DocumentsService,
+        private readonly imports: CertificateImportService,
+    ) {}
 
     @Get()
     @RequiresPermission('documents.generate')
@@ -69,6 +75,23 @@ export class DocumentsController {
         @Body() body: CertificateLookupRequestDto,
     ): Promise<CertificateLookupResponse> {
         return this.documents.lookupCertificate(body.invoiceRef, new Date());
+    }
+
+    @Post('certificate/import')
+    @HttpCode(200)
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary:
+            'First draft of a verification statement from an uploaded invoice or sales order (PDF, 5 MB). The file is read and not stored.',
+    })
+    async importCertificate(
+        @Req() req: RequestWithUser,
+    ): Promise<CertificateImportResponse> {
+        return this.imports.importCertificate(
+            req.user.email,
+            await readPdfBody(req),
+            new Date(),
+        );
     }
 
     @Post('certificate')

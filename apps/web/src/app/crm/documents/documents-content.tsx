@@ -1,7 +1,7 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import type { CertificateDraft, CertificateLookupResponse } from "@goldilocks/shared-types"
+import type { CertificateDraft, CertificateImportResponse, CertificateLookupResponse } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { useMyPermissions } from "@/api/permissions.api"
 import { Button } from "@/components/ui/button"
@@ -35,7 +35,7 @@ function NumberField({ label, value, onChange }: { label: string; value: number 
     )
 }
 
-function ReviewForm({ found, onDone }: { found: CertificateLookupResponse; onDone: () => void }) {
+function ReviewForm({ found, onDone }: { found: CertificateLookupResponse | CertificateImportResponse; onDone: () => void }) {
     const api = useDocumentsApi()
     const queryClient = useQueryClient()
     const [draft, setDraft] = useState<CertificateDraft>(found.draft)
@@ -54,10 +54,26 @@ function ReviewForm({ found, onDone }: { found: CertificateLookupResponse; onDon
     return (
         <Card>
             <CardContent className="space-y-5 pt-6">
+                {"notes" in found && found.notes.length > 0 && (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                        <p className="font-medium">Read from {found.documentKind === "SALES_ORDER" ? "a sales order" : "an invoice"}. Please check:</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                            {found.notes.map((n) => (
+                                <li key={n}>{n}</li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
                 <div className="grid gap-4 sm:grid-cols-3">
                     <div className="space-y-1">
-                        <Label className="text-xs">Customer</Label>
-                        <p className="text-sm font-medium">{found.customerName}</p>
+                        <Label htmlFor="customer-name" className="text-xs">
+                            Customer
+                        </Label>
+                        {draft.customerId === null ? (
+                            <Input id="customer-name" value={draft.customerName ?? ""} onChange={(e) => setDraft({ ...draft, customerName: e.target.value })} />
+                        ) : (
+                            <p className="text-sm font-medium">{found.customerName}</p>
+                        )}
                     </div>
                     <div className="space-y-1">
                         <Label className="text-xs">Invoice</Label>
@@ -127,9 +143,11 @@ export function DocumentsContent() {
     const api = useDocumentsApi()
     const { can } = useMyPermissions()
     const [ref, setRef] = useState("")
-    const [found, setFound] = useState<CertificateLookupResponse | null>(null)
+    const [found, setFound] = useState<CertificateLookupResponse | CertificateImportResponse | null>(null)
+    const fileInput = useRef<HTMLInputElement>(null)
 
     const lookup = useMutation({ mutationFn: (r: string) => api.lookupCertificate(r), onSuccess: setFound })
+    const importPdf = useMutation({ mutationFn: (file: File) => api.importCertificate(file), onSuccess: setFound })
     const recent = useQuery({ queryKey: queryKeys.documents.list, queryFn: () => api.list() })
     const again = useMutation({
         mutationFn: (id: number) => api.download(id),
@@ -155,6 +173,27 @@ export function DocumentsContent() {
                         </Button>
                     </form>
                     <p className="text-muted-foreground text-xs">Type the invoice number. The statement is filled in from that invoice; check it, then make the PDF.</p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                            ref={fileInput}
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            className="hidden"
+                            aria-label="Invoice or sales order PDF"
+                            onChange={(e) => {
+                                const file = e.target.files?.[0]
+                                e.target.value = ""
+                                if (!file) return
+                                setFound(null)
+                                importPdf.mutate(file)
+                            }}
+                        />
+                        <Button type="button" variant="outline" disabled={importPdf.isPending} onClick={() => fileInput.current?.click()}>
+                            {importPdf.isPending ? "Reading the PDF..." : "Import a PDF"}
+                        </Button>
+                        <span className="text-muted-foreground text-xs">For an invoice or sales order that is not in Goldilocks. The file is read, not stored.</span>
+                    </div>
+                    {importPdf.isError && <p className="text-sm text-red-600">{importPdf.error.message}</p>}
                 </CardContent>
             </Card>
 

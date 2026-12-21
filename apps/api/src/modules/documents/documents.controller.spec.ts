@@ -22,6 +22,7 @@ describe('DocumentsController permissions', () => {
         'list',
         'lookup',
         'certificate',
+        'importCertificate',
         'download',
     ];
 
@@ -63,9 +64,10 @@ describe('DocumentsController routes', () => {
 
     it('passes the signed-in email to the service as actor and sends a PDF download', async () => {
         const generateCertificate = jest.fn().mockResolvedValue(doc);
-        const controller = new DocumentsController({
-            generateCertificate,
-        } as never);
+        const controller = new DocumentsController(
+            { generateCertificate } as never,
+            {} as never,
+        );
         const res = { set: jest.fn() };
         const draft = { invoiceRefs: ['INV-TEST-1'] } as never;
         const out = await controller.certificate(

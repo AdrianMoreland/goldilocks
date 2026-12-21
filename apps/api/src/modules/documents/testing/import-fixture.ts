@@ -1,0 +1,107 @@
+import { PDFDocument, StandardFonts } from 'pdf-lib';
+
+/**
+ * Synthetic documents in the two layouts the accounting system produces: an invoice and a sales order.
+ * Every name and number is invented.
+ */
+export interface ImportFixtureLine {
+    name: string;
+    description?: string;
+    quantity: string;
+    unit: string;
+    amount: string;
+    serials?: string[];
+}
+
+export interface ImportFixtureOptions {
+    kind?: 'INVOICE' | 'SALES_ORDER';
+    customer?: string;
+    documentNo?: string;
+    lines?: ImportFixtureLine[];
+    /** Text of the ITEM & DESCRIPTION heading, to build an unrecognised layout. */
+    itemHeading?: string;
+}
+
+export const IMPORT_LINES: ImportFixtureLine[] = [
+    {
+        name: 'Imaginary Refinery 1oz bar',
+        description: '0.999/.9999 Purity - 24 Carat - Gold',
+        quantity: '30.00 PCS',
+        unit: '3,660.00',
+        amount: '109,800.00',
+    },
+];
+
+export async function buildImportFixture(
+    options: ImportFixtureOptions = {},
+): Promise<Buffer> {
+    const kind = options.kind ?? 'SALES_ORDER';
+    const lines = options.lines ?? IMPORT_LINES;
+    const pdf = await PDFDocument.create();
+    const font = await pdf.embedFont(StandardFonts.Helvetica);
+    const page = pdf.addPage([595.35, 841.95]);
+    const text = (
+        s: string,
+        x: number,
+        y: number,
+        size = 10,
+        right = false,
+    ): void => {
+        page.drawText(s, {
+            x: right ? x - font.widthOfTextAtSize(s, size) : x,
+            y,
+            size,
+            font,
+        });
+    };
+    text(kind === 'INVOICE' ? 'INVOICE' : 'SALES', 37, 790, 28);
+    if (kind === 'SALES_ORDER') text('ORDER', 37, 760, 28);
+    text('Example Metals Limited', 566, 800, 10, true);
+    text(kind === 'INVOICE' ? 'Invoice#' : 'Order#', 427, 700, 10);
+    text(
+        options.documentNo ??
+            (kind === 'INVOICE' ? 'INV-000123' : 'SOR-000456'),
+        566,
+        700,
+        10,
+        true,
+    );
+    text('Date', 440, 685, 10);
+    text('December 9, 2026', 566, 685, 10, true);
+    text(
+        options.customer ?? 'Imaginary Customer',
+        40,
+        kind === 'INVOICE' ? 672 : 700,
+        12,
+    );
+    if (kind === 'INVOICE') text('(EUR)', 160, 672, 12);
+    text('#', 66, 547, 10);
+    text(options.itemHeading ?? 'ITEM & DESCRIPTION', 100, 547, 10);
+    text('AMOUNT', 548, 547, 10, true);
+    let y = 515;
+    lines.forEach((line, i) => {
+        text(String(i + 1), 67, y, 10);
+        text(line.name, 100, y, 10);
+        text(line.amount, 548, y, 10, true);
+        y -= 13;
+        if (line.description) text(line.description, 100, y, 8);
+        text(`${line.quantity} x ${line.unit}`, 548, y, 8, true);
+        y -= 13;
+        if (line.serials?.length) {
+            text('_______________________', 100, y, 8);
+            y -= 13;
+            text('Serial numbers:', 100, y, 8);
+            for (const s of line.serials) {
+                y -= 13;
+                text(s, 100, y, 8);
+            }
+        }
+        y -= 26;
+    });
+    text('Sub Total', 362, y, 9);
+    text('0.00', 548, y, 9, true);
+    text('Total', 379, y - 20, 9);
+    text('0.00', 548, y - 20, 9, true);
+    text('Terms & Conditions', 40, 185, 10);
+    return Buffer.from(await pdf.save({ useObjectStreams: false }));
+}

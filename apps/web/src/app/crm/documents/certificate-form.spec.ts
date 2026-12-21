@@ -57,6 +57,13 @@ describe("readinessIssues", () => {
         expect(readinessIssues({ ...d, representative: "Pat Example" })).toEqual([])
     })
 
+    it("asks for a customer name only when the customer is not in Goldilocks", () => {
+        const d = { ...setProduct(draft(), 0, { purityPermille: 999.9, mint: "Austrian Mint" }), representative: "Pat Example" }
+        const unlinked = { ...d, customerId: null }
+        expect(readinessIssues(unlinked)).toEqual(["Enter the customer's name."])
+        expect(readinessIssues({ ...unlinked, customerName: "Typed Name" })).toEqual([])
+    })
+
     it("rejects a purity above 1000 and a bad date", () => {
         const d = setProduct(draft(), 0, { purityPermille: 1200, mint: "Austrian Mint" })
         const issues = readinessIssues({ ...d, representative: "Pat Example", verificationDate: "" })
