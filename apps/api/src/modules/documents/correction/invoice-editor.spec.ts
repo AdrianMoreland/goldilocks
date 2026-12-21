@@ -5,9 +5,8 @@ import { buildInvoiceFixture } from '../testing/invoice-fixture';
 import { pageText, readPdf } from '../testing/pdf-read';
 
 describe('the newer layouts', () => {
-    const read = async (
-        options: Parameters<typeof buildInvoiceFixture>[0],
-    ) => readInvoice(await openPdf(await buildInvoiceFixture(options))).model;
+    const read = async (options: Parameters<typeof buildInvoiceFixture>[0]) =>
+        readInvoice(await openPdf(await buildInvoiceFixture(options))).model;
 
     it('reads an invoice whose text runs onto a second page', async () => {
         const model = await read({ overflow: ['Stored in the vault'] });

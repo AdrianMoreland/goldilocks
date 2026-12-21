@@ -114,19 +114,21 @@ type CoinSpec = {
   weight?: Weight;
   /** The named ounces are the fine content, so the struck coin weighs more. */
   namedIsFine?: boolean;
+  /** Set only where one mint strikes the coin. */
+  mint?: string;
 };
 
 const ONE_OZ: Weight = { unit: 'oz', value: 1 };
 const COINS: CoinSpec[] = [
   { name: /half[\s-]*sovereign/i, gold: 916.7, weight: { unit: 'g', value: 3.994 } },
   { name: /sovereign/i, gold: 916.7, weight: { unit: 'g', value: 7.988 } },
-  { name: /krugerrand/i, gold: 916.7, silver: 999, weight: ONE_OZ, namedIsFine: true },
-  { name: /american (?:gold )?eagle|gold eagle/i, gold: 916.7, weight: ONE_OZ, namedIsFine: true },
-  { name: /silver eagle/i, silver: 999, weight: ONE_OZ },
-  { name: /britannia/i, gold: 999.9, silver: 999, weight: ONE_OZ },
-  { name: /maple/i, gold: 999.9, silver: 999.9, weight: ONE_OZ },
-  { name: /philharmoni/i, gold: 999.9, silver: 999, weight: ONE_OZ },
-  { name: /kangaroo|nugget/i, gold: 999.9, weight: ONE_OZ },
+  { name: /krugerrand/i, mint: 'South African Mint', gold: 916.7, silver: 999, weight: ONE_OZ, namedIsFine: true },
+  { name: /american (?:gold )?eagle|gold eagle/i, mint: 'United States Mint', gold: 916.7, weight: ONE_OZ, namedIsFine: true },
+  { name: /silver eagle/i, mint: 'United States Mint', silver: 999, weight: ONE_OZ },
+  { name: /britannia/i, mint: 'Royal Mint', gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /maple/i, mint: 'Royal Canadian Mint', gold: 999.9, silver: 999.9, weight: ONE_OZ },
+  { name: /philharmoni/i, mint: 'Austrian Mint', gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /kangaroo|nugget/i, mint: 'Perth Mint', gold: 999.9, weight: ONE_OZ },
 ];
 const BAR_PURITY = { GOLD: 999.9, SILVER: 999 };
 
@@ -188,7 +190,7 @@ export function buildCertificateDraft(src: CertificateSource): CertificateDraft 
       unit: weight?.unit ?? 'oz',
       unitWeight: weight?.value ?? null,
       purityPermille,
-      mint: line.refinery?.trim() ?? '',
+      mint: line.refinery?.trim() || COINS.find((c) => c.name.test(line.itemName))?.mint || '',
     });
   }
   return {

@@ -1,8 +1,8 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { DOCUMENT_KIND_LABEL } from "@goldilocks/shared-types"
-import type { CertificateDraft, CertificateImportResponse, CertificateLookupResponse } from "@goldilocks/shared-types"
+import type { CertificateDraft } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { useMyPermissions } from "@/api/permissions.api"
 import { Button } from "@/components/ui/button"
@@ -15,6 +15,9 @@ import { queryKeys } from "@/lib/query-keys"
 import { parseNumber, readinessIssues, setProduct } from "./certificate-form"
 import { HoldingsRecap } from "./holdings-recap"
 import { InvoiceCorrection } from "./invoice-correction"
+import { mergeCertificate, type CertificateFound } from "./merge-imports"
+import { PdfDrop } from "./pdf-drop"
+import { useAddPdfs } from "./use-add-pdfs"
 
 const FAMILY_LABEL = { GOLD_COIN: "Gold coin", GOLD_BAR: "Gold bar", SILVER_COIN: "Silver coin", SILVER_BAR: "Silver bar" } as const
 const selectClass = "border-input bg-background h-9 rounded-md border px-2 text-sm"
@@ -37,10 +40,11 @@ function NumberField({ label, value, onChange }: { label: string; value: number 
     )
 }
 
-function ReviewForm({ found, onDone }: { found: CertificateLookupResponse | CertificateImportResponse; onDone: () => void }) {
+function ReviewForm({ found, onChange, onDone }: { found: CertificateFound; onChange: (found: CertificateFound) => void; onDone: () => void }) {
     const api = useDocumentsApi()
     const queryClient = useQueryClient()
-    const [draft, setDraft] = useState<CertificateDraft>(found.draft)
+    const draft = found.draft
+    const setDraft = (next: CertificateDraft) => onChange({ ...found, draft: next })
     const issues = readinessIssues(draft)
 
     const make = useMutation({
@@ -145,11 +149,10 @@ export function DocumentsContent() {
     const api = useDocumentsApi()
     const { can } = useMyPermissions()
     const [ref, setRef] = useState("")
-    const [found, setFound] = useState<CertificateLookupResponse | CertificateImportResponse | null>(null)
-    const fileInput = useRef<HTMLInputElement>(null)
+    const [found, setFound] = useState<CertificateFound | null>(null)
 
     const lookup = useMutation({ mutationFn: (r: string) => api.lookupCertificate(r), onSuccess: setFound })
-    const importPdf = useMutation({ mutationFn: (file: File) => api.importCertificate(file), onSuccess: setFound })
+    const importPdfs = useAddPdfs<CertificateFound>(found, (file) => api.importCertificate(file), mergeCertificate, setFound)
     const recent = useQuery({ queryKey: queryKeys.documents.list, queryFn: () => api.list() })
     const again = useMutation({
         mutationFn: (id: number) => api.download(id),
@@ -175,27 +178,17 @@ export function DocumentsContent() {
                         </Button>
                     </form>
                     <p className="text-muted-foreground text-xs">Type the invoice number. The statement is filled in from that invoice; check it, then make the PDF.</p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <input
-                            ref={fileInput}
-                            type="file"
-                            accept="application/pdf,.pdf"
-                            className="hidden"
-                            aria-label="Invoice or sales order PDF"
-                            onChange={(e) => {
-                                const file = e.target.files?.[0]
-                                e.target.value = ""
-                                if (!file) return
-                                setFound(null)
-                                importPdf.mutate(file)
-                            }}
-                        />
-                        <Button type="button" variant="outline" disabled={importPdf.isPending} onClick={() => fileInput.current?.click()}>
-                            {importPdf.isPending ? "Reading the PDF..." : "Import a PDF"}
-                        </Button>
-                        <span className="text-muted-foreground text-xs">For an invoice or sales order that is not in Goldilocks. The file is read, not stored.</span>
-                    </div>
-                    {importPdf.isError && <p className="text-sm text-red-600">{importPdf.error.message}</p>}
+                    <PdfDrop
+                        label="PDFs for the statement"
+                        hint="Drop or choose invoices and sales orders that are not in Goldilocks. Each is added to the statement. Files are read, not stored."
+                        busy={importPdfs.isPending}
+                        onFiles={(files) => importPdfs.mutate(files)}
+                    />
+                    {importPdfs.data?.map((problem) => (
+                        <p key={problem} className="text-sm text-red-600">
+                            {problem}
+                        </p>
+                    ))}
                 </CardContent>
             </Card>
 
@@ -203,7 +196,7 @@ export function DocumentsContent() {
 
             {can("documents.correct-invoice") && <InvoiceCorrection />}
 
-            {found && <ReviewForm key={found.draft.invoiceRefs.join()} found={found} onDone={() => setFound(null)} />}
+            {found && <ReviewForm found={found} onChange={setFound} onDone={() => setFound(null)} />}
 
             <Card>
                 <CardContent className="pt-6">

@@ -1,7 +1,7 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import type { RecapImportResponse, RecapLookupResponse, RecapLotCandidate } from "@goldilocks/shared-types"
+import type { RecapLotCandidate } from "@goldilocks/shared-types"
 import { recapRowCount } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { Button } from "@/components/ui/button"
@@ -10,9 +10,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
+import { mergeRecap, type RecapFound as Found } from "./merge-imports"
+import { PdfDrop } from "./pdf-drop"
+import { useAddPdfs } from "./use-add-pdfs"
 import { buildRecapReady, recapIssues, setLot, toggleLot } from "./recap-form"
-
-type Found = RecapLookupResponse | RecapImportResponse
 
 const notesOf = (found: Found): string[] => ("notes" in found ? found.notes : [])
 
@@ -21,10 +22,11 @@ const today = () => new Date().toISOString().slice(0, 10)
 /** Invoice numbers typed with commas, spaces or new lines. */
 const splitRefs = (text: string) => [...new Set(text.split(/[\s,;]+/).map((r) => r.trim()).filter(Boolean))]
 
-function Review({ found, onDone }: { found: Found; onDone: () => void }) {
+function Review({ found, onChange, onDone }: { found: Found; onChange: (found: Found) => void; onDone: () => void }) {
     const api = useDocumentsApi()
     const queryClient = useQueryClient()
-    const [lots, setLots] = useState<RecapLotCandidate[]>(found.lots)
+    const lots = found.lots
+    const setLots = (next: RecapLotCandidate[]) => onChange({ ...found, lots: next })
     const [spot, setSpot] = useState("")
     const [name, setName] = useState(found.customerName)
     const unlinked = found.customerId === null
@@ -131,14 +133,13 @@ function Review({ found, onDone }: { found: Found; onDone: () => void }) {
     )
 }
 
-/** Holdings recap: find a customer's purchases by invoice numbers or from an invoice or sales order PDF, approve the lines, type today's spot, make the PDF. */
+/** Holdings recap: find a customer's purchases by invoice numbers or from their PDFs, approve the lines, type today's spot, make the PDF. */
 export function HoldingsRecap() {
     const api = useDocumentsApi()
     const [text, setText] = useState("")
     const [found, setFound] = useState<Found | null>(null)
-    const fileInput = useRef<HTMLInputElement>(null)
     const lookup = useMutation({ mutationFn: (refs: string[]) => api.lookupRecap(refs), onSuccess: setFound })
-    const importPdf = useMutation({ mutationFn: (file: File) => api.importRecap(file), onSuccess: setFound })
+    const importPdfs = useAddPdfs<Found>(found, (file) => api.importRecap(file), mergeRecap, setFound)
     const refs = splitRefs(text)
 
     return (
@@ -160,31 +161,21 @@ export function HoldingsRecap() {
                         </Button>
                     </form>
                     <p className="text-muted-foreground text-xs">All invoices must belong to one customer. Approve the purchases to include, type today&apos;s spot price, then make the PDF.</p>
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <input
-                            ref={fileInput}
-                            type="file"
-                            accept="application/pdf,.pdf"
-                            className="hidden"
-                            aria-label="Invoice or sales order PDF for the recap"
-                            onChange={(e) => {
-                                const file = e.target.files?.[0]
-                                e.target.value = ""
-                                if (!file) return
-                                setFound(null)
-                                importPdf.mutate(file)
-                            }}
-                        />
-                        <Button type="button" variant="outline" disabled={importPdf.isPending} onClick={() => fileInput.current?.click()}>
-                            {importPdf.isPending ? "Reading the PDF..." : "Import a PDF"}
-                        </Button>
-                        <span className="text-muted-foreground text-xs">An invoice or sales order from Business Central. The file is read, not stored.</span>
-                    </div>
+                    <PdfDrop
+                        label="PDFs for the recap"
+                        hint="Drop or choose invoices and sales orders of one customer. Each is added to the recap. Files are read, not stored."
+                        busy={importPdfs.isPending}
+                        onFiles={(files) => importPdfs.mutate(files)}
+                    />
                     {lookup.isError && <p className="text-sm text-red-600">{lookup.error.message}</p>}
-                    {importPdf.isError && <p className="text-sm text-red-600">{importPdf.error.message}</p>}
+                    {importPdfs.data?.map((problem) => (
+                        <p key={problem} className="text-sm text-red-600">
+                            {problem}
+                        </p>
+                    ))}
                 </CardContent>
             </Card>
-            {found && <Review key={found.lots.map((l) => l.key).join()} found={found} onDone={() => setFound(null)} />}
+            {found && <Review found={found} onChange={setFound} onDone={() => setFound(null)} />}
         </>
     )
 }

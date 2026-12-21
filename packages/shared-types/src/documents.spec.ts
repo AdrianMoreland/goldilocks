@@ -190,3 +190,10 @@ describe('unitSpec: weight and purity filled in from the product name', () => {
     expect(spec('Commemorative medallion', 'GOLD')).toEqual({ weight: null, purityPermille: null, assumed: [] });
   });
 });
+
+describe('buildCertificateDraft mint', () => {
+  it('fills the mint of a coin that only one mint strikes', () => {
+    const draft = buildCertificateDraft({ customerId: 1, invoiceRefs: ['INV-TEST-9'], verificationDate: '2026-12-21', lines: [{ itemName: '1oz Britannia', qty: 1, metal: 'GOLD' }] });
+    expect(draft.products[0]!.mint).toBe('Royal Mint');
+  });
+});

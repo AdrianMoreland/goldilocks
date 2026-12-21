@@ -223,7 +223,9 @@ export async function renderRecap(
         kind: 'RECAP',
         style: 'band',
     });
-    let { page, cursorY } = shell.addPage();
+    const start = shell.addPage();
+    let page = start.page;
+    const { cursorY } = start;
     const { fonts } = shell;
     const T = (
         t: string,
