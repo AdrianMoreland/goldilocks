@@ -1960,7 +1960,8 @@ model DocumentRecord {
   /// Invoice date plus 6 years (to be confirmed with the accountant). Tax records are kept, not erased on request.
   retainUntil DateTime?    @db.Date
 
-  file DocumentFile?
+  file       DocumentFile?
+  correction InvoiceCorrection?
 
   @@index([customerId, createdAt(sort: Desc)])
   @@index([retainUntil])
@@ -1979,4 +1980,46 @@ model DocumentFile {
   createdAt DateTime       @default(now()) @db.Timestamptz(6)
 
   @@map("document_files")
+}
+
+enum BcFollowUpState {
+  BC_PENDING
+  BC_DONE
+}
+
+/// One version of an issued invoice kept in Goldilocks (roadmap F-57, S2). Version 0 is the invoice exactly as uploaded
+/// and is never changed; each correction adds the next version. The PDF bytes live in DocumentFile through the record.
+/// `reason` and `edits` hold wording only (never a customer name) and stay out of the audit detail and the logs.
+model InvoiceCorrection {
+  id        Int             @id @default(autoincrement())
+  invoiceNo String
+  version   Int
+  recordId  Int             @unique
+  record    DocumentRecord  @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  reason    String
+  /// The text edits applied to the previous version: role, line, old text, new text.
+  edits     Json
+  sha256    String
+  /// Who made this version, as the audit log names people.
+  createdBy String
+  createdAt DateTime        @default(now()) @db.Timestamptz(6)
+  followUp  BcFollowUp?
+
+  @@unique([invoiceNo, version])
+  @@index([createdAt(sort: Desc)])
+  @@map("invoice_corrections")
+}
+
+/// The "fix it in Business Central too" reminder for one correction. Business Central stays the system of record.
+model BcFollowUp {
+  id           Int               @id @default(autoincrement())
+  correctionId Int               @unique
+  correction   InvoiceCorrection @relation(fields: [correctionId], references: [id], onDelete: Cascade)
+  state        BcFollowUpState   @default(BC_PENDING)
+  doneBy       String?
+  doneAt       DateTime?         @db.Timestamptz(6)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(6)
+
+  @@index([state, createdAt])
+  @@map("bc_follow_ups")
 }
