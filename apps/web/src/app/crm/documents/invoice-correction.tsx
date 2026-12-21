@@ -11,12 +11,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
-import { PdfDrop } from "./pdf-drop"
 import { buildCorrectionEdits, correctionIssues, type LineDraft } from "./correction-form"
+import { ReviewLayout } from "./review-layout"
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IE", { dateStyle: "medium", timeStyle: "short" })
 
-function CorrectionForm({ state, onChanged }: { state: InvoiceCorrectionState; onChanged: (next: InvoiceCorrectionState) => void }) {
+/** Correct the wording of an issued invoice. Needs the documents.correct-invoice permission, checked again on the server. */
+export function CorrectionForm({ state, onChanged, onDone }: { state: InvoiceCorrectionState; onChanged: (next: InvoiceCorrectionState) => void; onDone: () => void }) {
     const api = useDocumentsApi()
     const queryClient = useQueryClient()
     const [draft, setDraft] = useState<LineDraft[]>(state.lines.map((l) => ({ ...l })))
@@ -36,8 +37,29 @@ function CorrectionForm({ state, onChanged }: { state: InvoiceCorrectionState; o
     const set = (i: number, patch: Partial<LineDraft>) => setDraft(draft.map((l, j) => (j === i ? { ...l, ...patch } : l)))
 
     return (
-        <Card>
-            <CardContent className="space-y-4 pt-6">
+        <ReviewLayout
+            aside={
+                <>
+                    <h2 className="text-sm font-semibold">
+                        {state.invoiceNo}, version {state.version}
+                    </h2>
+                    <div className="space-y-1">
+                        <Label htmlFor="correction-reason" className="text-xs">
+                            Why is it being corrected?
+                        </Label>
+                        <Input id="correction-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+                    </div>
+                    {apply.error && <p className="text-destructive text-sm">{apply.error.message}</p>}
+                    {issues.length > 0 && edits.length + reason.length > 0 && <p className="text-muted-foreground text-xs">{issues.join(" ")}</p>}
+                    <Button className="w-full" disabled={issues.length > 0 || apply.isPending} onClick={() => apply.mutate()}>
+                        {apply.isPending ? "Saving..." : "Save corrected version"}
+                    </Button>
+                    <Button className="w-full" variant="outline" onClick={onDone}>
+                        Back to documents
+                    </Button>
+                </>
+            }
+        >
                 <p className="text-sm">
                     <span className="font-medium">{state.invoiceNo}</span>, version {state.version}.{" "}
                     <span className="text-muted-foreground">Only wording can change: product name, serial and a comment. Amounts, VAT, dates and the customer stay as issued.</span>
@@ -61,18 +83,6 @@ function CorrectionForm({ state, onChanged }: { state: InvoiceCorrectionState; o
                         </div>
                     </div>
                 ))}
-                <div className="space-y-1">
-                    <Label htmlFor="correction-reason" className="text-xs">
-                        Why is it being corrected?
-                    </Label>
-                    <Input id="correction-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-                </div>
-                {apply.error && <p className="text-destructive text-sm">{apply.error.message}</p>}
-                {issues.length > 0 && edits.length + reason.length > 0 && <p className="text-muted-foreground text-xs">{issues.join(" ")}</p>}
-                <Button disabled={issues.length > 0 || apply.isPending} onClick={() => apply.mutate()}>
-                    {apply.isPending ? "Saving..." : "Save corrected version"}
-                </Button>
-
                 <div>
                     <h3 className="mb-2 text-sm font-semibold">Versions</h3>
                     <Table>
@@ -100,8 +110,7 @@ function CorrectionForm({ state, onChanged }: { state: InvoiceCorrectionState; o
                         </TableBody>
                     </Table>
                 </div>
-            </CardContent>
-        </Card>
+        </ReviewLayout>
     )
 }
 
@@ -118,7 +127,7 @@ function DownloadVersion({ invoiceNo, version }: { invoiceNo: string; version: n
     )
 }
 
-function FollowUps() {
+export function FollowUps() {
     const api = useDocumentsApi()
     const queryClient = useQueryClient()
     const list = useQuery({ queryKey: queryKeys.documents.followUps, queryFn: () => api.followUps() })
@@ -162,54 +171,5 @@ function FollowUps() {
                 </Table>
             </CardContent>
         </Card>
-    )
-}
-
-/** Correct the wording of an issued invoice. Needs the documents.correct-invoice permission, checked again on the server. */
-export function InvoiceCorrection() {
-    const api = useDocumentsApi()
-    const queryClient = useQueryClient()
-    const [states, setStates] = useState<InvoiceCorrectionState[]>([])
-    /** One form per document number; a new upload of the same one replaces it. */
-    const put = (next: InvoiceCorrectionState) => setStates((all) => (all.some((s) => s.invoiceNo === next.invoiceNo) ? all.map((s) => (s.invoiceNo === next.invoiceNo ? next : s)) : [...all, next]))
-
-    const upload = useMutation({
-        mutationFn: async (files: File[]) => {
-            const problems: string[] = []
-            for (const file of files) {
-                try {
-                    const next = await api.uploadInvoice(file)
-                    queryClient.setQueryData(queryKeys.documents.correction(next.invoiceNo), next)
-                    put(next)
-                } catch (e) {
-                    problems.push(`${file.name}: ${e instanceof Error ? e.message : "could not be read."}`)
-                }
-            }
-            return problems
-        },
-    })
-
-    return (
-        <>
-            <Card>
-                <CardContent className="space-y-3 pt-6">
-                    <h2 className="text-sm font-semibold">Correct an issued invoice or purchase order</h2>
-                    <PdfDrop label="Invoice PDFs" hint="Drop or choose one or more." busy={upload.isPending} onFiles={(files) => upload.mutate(files)} />
-                    <p className="text-muted-foreground text-xs">
-                        Each invoice or purchase order PDF (up to 5 MB) gets its own form below. If you need to change an amount, VAT, date or customer, issue a credit note and a new invoice in Business Central instead. On a purchase order only the product description can be corrected.
-                    </p>
-                    {upload.isPending && <p className="text-muted-foreground text-sm">Reading the invoice...</p>}
-                    {upload.data?.map((problem) => (
-                        <p key={problem} className="text-destructive text-sm">
-                            {problem}
-                        </p>
-                    ))}
-                </CardContent>
-            </Card>
-            {states.map((state) => (
-                <CorrectionForm key={`${state.invoiceNo}-${state.version}`} state={state} onChanged={put} />
-            ))}
-            <FollowUps />
-        </>
     )
 }

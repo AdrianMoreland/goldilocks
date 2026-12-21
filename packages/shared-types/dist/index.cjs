@@ -173,6 +173,7 @@ __export(index_exports, {
   DbUpdateRequestSchema: () => DbUpdateRequestSchema,
   DiscrepancyIssueTypeEnum: () => DiscrepancyIssueTypeEnum,
   DiscrepancySchema: () => DiscrepancySchema,
+  DocumentDetectResponseSchema: () => DocumentDetectResponseSchema,
   DocumentKindSchema: () => DocumentKindSchema,
   DocumentListResponseSchema: () => DocumentListResponseSchema,
   DocumentSummarySchema: () => DocumentSummarySchema,
@@ -10296,6 +10297,14 @@ var CertificateImportResponseSchema = CertificateLookupResponseSchema.extend({
   /** What staff should look at: lines left out, products not recognised, values taken from the printed text. */
   notes: import_zod37.z.array(import_zod37.z.string())
 });
+var DocumentDetectResponseSchema = import_zod37.z.object({
+  documentNo: import_zod37.z.string(),
+  documentKind: DocumentKindSchema,
+  customerName: import_zod37.z.string(),
+  lineCount: import_zod37.z.number().int(),
+  /** False when the wording tool would refuse this file. */
+  correctable: import_zod37.z.boolean()
+});
 var DocumentSummarySchema = import_zod37.z.object({
   id: import_zod37.z.number().int(),
   kind: import_zod37.z.enum(["CERTIFICATE", "RECAP", "INVOICE_CORRECTION"]),
@@ -11057,6 +11066,7 @@ function parseViewAs(raw) {
   DbUpdateRequestSchema,
   DiscrepancyIssueTypeEnum,
   DiscrepancySchema,
+  DocumentDetectResponseSchema,
   DocumentKindSchema,
   DocumentListResponseSchema,
   DocumentSummarySchema,

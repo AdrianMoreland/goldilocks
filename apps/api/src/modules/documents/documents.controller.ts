@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type {
     CertificateImportResponse,
+    DocumentDetectResponse,
     CertificateLookupResponse,
     DocumentListResponse,
     RecapImportResponse,
@@ -33,6 +34,7 @@ import {
 import { DocumentsService, type GeneratedDocument } from './documents.service';
 import { CertificateImportService } from './import/certificate-import.service';
 import { RecapImportService } from './import/recap-import.service';
+import { DocumentDetectService } from './import/document-detect.service';
 import { readPdfBody } from './pdf-body';
 
 function sendPdf(res: Response, doc: GeneratedDocument): StreamableFile {
@@ -59,6 +61,7 @@ export class DocumentsController {
         private readonly documents: DocumentsService,
         private readonly imports: CertificateImportService,
         private readonly recapImports: RecapImportService,
+        private readonly detector: DocumentDetectService,
     ) {}
 
     @Get()
@@ -81,6 +84,17 @@ export class DocumentsController {
         @Body() body: CertificateLookupRequestDto,
     ): Promise<CertificateLookupResponse> {
         return this.documents.lookupCertificate(body.invoiceRef, new Date());
+    }
+
+    @Post('detect')
+    @HttpCode(200)
+    @RequiresPermission('documents.generate')
+    @ApiOperation({
+        summary:
+            'What an uploaded PDF is: number, type, name and line count (PDF, 5 MB). The file is read and not stored.',
+    })
+    async detect(@Req() req: RequestWithUser): Promise<DocumentDetectResponse> {
+        return this.detector.detect(req.user.email, await readPdfBody(req));
     }
 
     @Post('certificate/import')

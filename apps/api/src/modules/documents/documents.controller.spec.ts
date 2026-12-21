@@ -27,6 +27,7 @@ describe('DocumentsController permissions', () => {
         'recap',
         'importRecap',
         'importCertificate',
+        'detect',
         'download',
     ];
 
@@ -72,6 +73,7 @@ describe('DocumentsController routes', () => {
             { generateCertificate } as never,
             {} as never,
             {} as never,
+            {} as never,
         );
         const res = { set: jest.fn() };
         const draft = { invoiceRefs: ['INV-TEST-1'] } as never;
@@ -112,6 +114,7 @@ describe('DocumentsController recap routes', () => {
             { lookupRecap } as never,
             {} as never,
             {} as never,
+            {} as never,
         );
         const body = { invoiceRefs: ['INV-TEST-1'] } as never;
         await controller.recapLookup(body);
@@ -125,6 +128,7 @@ describe('DocumentsController recap routes', () => {
         });
         const controller = new DocumentsController(
             { generateRecap } as never,
+            {} as never,
             {} as never,
             {} as never,
         );
@@ -150,6 +154,7 @@ describe('DocumentsController recap routes', () => {
             {} as never,
             {} as never,
             { importRecap } as never,
+            {} as never,
         );
         const req = Object.assign(
             Readable.from([Buffer.from('%PDF-1.4 test')]),
