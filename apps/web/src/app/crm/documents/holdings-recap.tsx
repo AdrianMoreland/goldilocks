@@ -2,6 +2,7 @@ import { useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { RecapImportResponse, RecapLookupResponse, RecapLotCandidate } from "@goldilocks/shared-types"
+import { recapRowCount } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -79,11 +80,20 @@ function Review({ found, onDone }: { found: Found; onDone: () => void }) {
                 )}
 
                 {lots.length === 0 && <p className="text-muted-foreground text-sm">Those invoices have no gold or silver purchases.</p>}
-                {lots.map((l) => (
+                {[...new Set(lots.map((l) => l.invoiceRef))].map((ref) => (
+                    <section key={ref} className="space-y-3" aria-label={`Invoice ${ref}`}>
+                        <h3 className="text-sm font-semibold">{ref}</h3>
+                        {lots
+                            .filter((l) => l.invoiceRef === ref)
+                            .map((l) => (
                     <div key={l.key} className="border-border space-y-2 rounded-md border p-3">
                         <label className="flex items-center gap-2 text-sm font-medium">
                             <input type="checkbox" checked={l.included} onChange={() => setLots(toggleLot(lots, l.key))} aria-label={`Include ${l.name}`} />
-                            {l.name} <span className="text-muted-foreground font-normal">· {l.invoiceRef} · {l.qty} pcs{l.serials.length > 0 ? ` · ${l.serials.length} serial numbers` : ""}</span>
+                            {l.name}{" "}
+                            <span className="text-muted-foreground font-normal">
+                                · {recapRowCount(l)} {recapRowCount(l) === 1 ? "row" : "rows"}
+                                {l.serials.length > 0 ? ` · ${l.serials.join(", ")}` : ""}
+                            </span>
                         </label>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1">
@@ -96,6 +106,8 @@ function Review({ found, onDone }: { found: Found; onDone: () => void }) {
                             </div>
                         </div>
                     </div>
+                            ))}
+                    </section>
                 ))}
 
                 {issues.length > 0 && (

@@ -149,11 +149,7 @@ export class DocumentsService {
     /** Purchase lines for a holdings recap: the invoices (Zoho-era or Business Central) of one customer, each gold or silver line offered for approval. */
     async lookupRecap(req: RecapLookupRequest): Promise<RecapLookupResponse> {
         const lines: RecapSourceLine[] = [];
-        let customer: {
-            id: number;
-            name: string;
-            currency: string | null;
-        } | null = null;
+        let customer: { id: number; name: string } | null = null;
         for (const ref of [...new Set(req.invoiceRefs.map((r) => r.trim()))]) {
             const found = await this.recapInvoice(ref);
             if (customer && customer.id !== found.customer.id)
@@ -168,19 +164,19 @@ export class DocumentsService {
         return {
             customerId: customer.id,
             customerName: customer.name,
-            currency: customer.currency ?? 'EUR',
+            currency: 'EUR',
             lots: buildRecapLots(lines),
         };
     }
 
     private async recapInvoice(ref: string): Promise<{
-        customer: { id: number; name: string; currency: string | null };
+        customer: { id: number; name: string };
         lines: RecapSourceLine[];
     }> {
         const zoho = await this.prisma.zohoInvoice.findUnique({
             where: { sourceKey: ref },
             include: {
-                customer: { select: { name: true, currency: true } },
+                customer: { select: { name: true } },
                 lines: {
                     include: { salesProduct: true },
                     orderBy: { lineNo: 'asc' },
@@ -234,7 +230,7 @@ export class DocumentsService {
         const customer = customerNo
             ? await this.prisma.customer.findFirst({
                   where: { bcCustomerNo: customerNo },
-                  select: { id: true, name: true, currency: true },
+                  select: { id: true, name: true },
               })
             : null;
         if (!customer)

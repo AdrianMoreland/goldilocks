@@ -109,7 +109,7 @@ export class RecapImportService {
 
         const matches = await this.prisma.customer.findMany({
             where: { name: { equals: doc.customerName, mode: 'insensitive' } },
-            select: { id: true, name: true, currency: true },
+            select: { id: true, name: true },
             take: 2,
         });
         const linked = matches.length === 1 ? matches[0] : undefined;
@@ -130,7 +130,7 @@ export class RecapImportService {
         return {
             customerId: linked?.id ?? null,
             customerName: linked?.name ?? doc.customerName,
-            currency: linked?.currency ?? 'EUR',
+            currency: 'EUR',
             lots,
             source: 'IMPORT',
             documentKind: doc.kind,

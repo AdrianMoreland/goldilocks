@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRecapLots, computeHoldings, parseSpotInput, RecapReadySchema } from './holdings';
+import { buildRecapLots, recapRows, computeHoldings, parseSpotInput, RecapReadySchema } from './holdings';
 
 // Worked example (by hand): 100 oz cost 3,900.00 + 200 oz cost 8,550.50 = 300 oz, cost 12,450.50.
 const LOTS = [
@@ -143,5 +143,30 @@ describe('RecapReadySchema customer', () => {
   it('defaults a lot with no serials to an empty list', () => {
     const parsed = RecapReadySchema.parse({ ...ready, customerId: 4 });
     expect(parsed.lots[0]?.serials).toEqual([]);
+  });
+});
+
+describe('recapRows: one row per bar', () => {
+  const lot = { invoiceRef: 'INV-TEST-1', name: '100oz Silver Bar', metal: 'SILVER' as const, fineOz: '299.7', cost: '11949.31' };
+
+  it('splits a line of three bars into three rows that add up to the line', () => {
+    const rows = recapRows([{ ...lot, qty: 3, serials: ['A1', 'A2', 'A3'] }]);
+    expect(rows.map((r) => [r.serial, r.fineOz, r.cost])).toEqual([
+      ['A1', '99.9', '3983.11'],
+      ['A2', '99.9', '3983.1'],
+      ['A3', '99.9', '3983.1'],
+    ]);
+  });
+
+  it('counts items without serials, and keeps a part quantity as one row', () => {
+    expect(recapRows([{ ...lot, qty: 2, serials: [] }]).map((r) => r.serial)).toEqual(['', '']);
+    expect(recapRows([{ ...lot, qty: 2.5, serials: [] }])).toHaveLength(1);
+    expect(recapRows([{ ...lot, serials: ['A1', 'A2'] }])).toHaveLength(2);
+  });
+
+  it('refuses more rows than a recap holds', () => {
+    const ready = { kind: 'RECAP', customerId: 4, invoiceRefs: ['INV-TEST-1'], currency: 'EUR', spot: '30', date: '2026-12-21' };
+    expect(RecapReadySchema.safeParse({ ...ready, lots: [{ ...lot, qty: 200 }] }).success).toBe(true);
+    expect(RecapReadySchema.safeParse({ ...ready, lots: [{ ...lot, qty: 201 }] }).success).toBe(false);
   });
 });

@@ -194,6 +194,32 @@ export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
   return lots;
 }
 
+/** The most rows one recap PDF holds: one per bar or item. */
+export const MAX_RECAP_ROWS = 200;
+
+/** How many rows a purchase line takes: one per bar or item. A part quantity (weight sold loose) is one row. */
+export function recapRowCount(line: { qty?: number; serials?: string[] }): number {
+  const whole = line.qty !== undefined && Number.isInteger(line.qty) ? line.qty : 1;
+  return Math.max(whole, line.serials?.length ?? 0, 1);
+}
+
+/** Splits a total into n parts that add up to it again, in steps of 1/scale. */
+function shares(total: string, n: number, scale: number): string[] {
+  const units = Math.round(Number(total) * scale);
+  const base = Math.floor(units / n);
+  return Array.from({ length: n }, (_, i) => plain((base + (i < units - base * n ? 1 : 0)) / scale));
+}
+
+/** Pure: one row per bar, with the line's fine ounces and cost shared equally between its bars. */
+export function recapRows<L extends { fineOz: string; cost: string; qty?: number; serials?: string[] }>(lines: L[]) {
+  return lines.flatMap((line) => {
+    const n = recapRowCount(line);
+    const oz = shares(line.fineOz, n, 10 ** DP);
+    const cost = shares(line.cost, n, 100);
+    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i]!, serial: line.serials?.[i] ?? '' }));
+  });
+}
+
 export const RecapLookupRequestSchema = z.object({
   /** Invoice numbers (Zoho-era or Business Central document numbers) of one customer. */
   invoiceRefs: z.array(z.string().trim().min(1).max(60)).min(1).max(20),
@@ -204,7 +230,7 @@ export const RecapLookupResponseSchema = z.object({
   customerId: z.number().int().positive(),
   /** For the review screen only; never stored in a record or logged. */
   customerName: z.string(),
-  /** ISO currency code from the customer; EUR only when the customer has none. */
+  /** Always EUR: recaps are shown in euro. */
   currency: z.string(),
   lots: z.array(RecapLotCandidateSchema),
 });
@@ -246,11 +272,17 @@ export const RecapReadySchema = z
           metal: z.enum(['GOLD', 'SILVER']),
           fineOz: Decimal,
           cost: Decimal,
+          /** Bars or items on the line; absent on recaps stored before rows were per bar. */
+          qty: z.number().positive().max(10_000).optional(),
           serials: z.array(z.string().trim().min(1).max(40)).max(200).default([]),
         }),
       )
       .min(1)
-      .max(12),
+      .max(MAX_RECAP_ROWS),
+  })
+  .refine((d) => d.lots.reduce((a, l) => a + recapRowCount(l), 0) <= MAX_RECAP_ROWS, {
+    message: `A recap holds up to ${MAX_RECAP_ROWS} rows.`,
+    path: ['lots'],
   })
   .refine((d) => parseSpotInput(d.spot) !== null, { message: 'Enter the spot price.', path: ['spot'] })
   .refine((d) => d.customerId !== null || d.customerName !== undefined, {

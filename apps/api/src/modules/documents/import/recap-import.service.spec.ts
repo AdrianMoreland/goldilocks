@@ -158,11 +158,11 @@ describe('RecapImportService', () => {
         expect(two.notes.join(' ')).toContain('More than one customer');
     });
 
-    it("uses the linked customer's currency", async () => {
+    it('is in EUR whatever the customer is billed in', async () => {
         const out = await setup(await pageOf(), [
             { id: 3, name: 'Imaginary Customer', currency: 'GBP' },
         ]).service.importRecap('staff@x', new Uint8Array());
-        expect(out.currency).toBe('GBP');
+        expect(out.currency).toBe('EUR');
     });
 
     it('audits the document number only, never the customer', async () => {

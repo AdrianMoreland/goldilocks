@@ -298,6 +298,7 @@ __export(index_exports, {
   LoginSchema: () => LoginSchema,
   LowThresholdRequestSchema: () => LowThresholdRequestSchema,
   MAX_LISTED_ISSUES: () => MAX_LISTED_ISSUES,
+  MAX_RECAP_ROWS: () => MAX_RECAP_ROWS,
   MELT_CATEGORIES: () => MELT_CATEGORIES,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
   MarkNotificationsReadSchema: () => MarkNotificationsReadSchema,
@@ -739,6 +740,8 @@ __export(index_exports, {
   readForeignCoin: () => readForeignCoin,
   readImportWorkbook: () => readImportWorkbook,
   readProduct: () => readProduct,
+  recapRowCount: () => recapRowCount,
+  recapRows: () => recapRows,
   referenceMatchKey: () => referenceMatchKey,
   refineryInText: () => refineryInText,
   refineryMatch: () => refineryMatch,
@@ -10410,6 +10413,24 @@ function buildRecapLots(lines) {
   }
   return lots;
 }
+var MAX_RECAP_ROWS = 200;
+function recapRowCount(line) {
+  const whole = line.qty !== void 0 && Number.isInteger(line.qty) ? line.qty : 1;
+  return Math.max(whole, line.serials?.length ?? 0, 1);
+}
+function shares(total, n, scale) {
+  const units = Math.round(Number(total) * scale);
+  const base = Math.floor(units / n);
+  return Array.from({ length: n }, (_, i) => plain((base + (i < units - base * n ? 1 : 0)) / scale));
+}
+function recapRows(lines) {
+  return lines.flatMap((line) => {
+    const n = recapRowCount(line);
+    const oz = shares(line.fineOz, n, 10 ** DP);
+    const cost = shares(line.cost, n, 100);
+    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i], serial: line.serials?.[i] ?? "" }));
+  });
+}
 var RecapLookupRequestSchema = import_zod38.z.object({
   /** Invoice numbers (Zoho-era or Business Central document numbers) of one customer. */
   invoiceRefs: import_zod38.z.array(import_zod38.z.string().trim().min(1).max(60)).min(1).max(20)
@@ -10418,7 +10439,7 @@ var RecapLookupResponseSchema = import_zod38.z.object({
   customerId: import_zod38.z.number().int().positive(),
   /** For the review screen only; never stored in a record or logged. */
   customerName: import_zod38.z.string(),
-  /** ISO currency code from the customer; EUR only when the customer has none. */
+  /** Always EUR: recaps are shown in euro. */
   currency: import_zod38.z.string(),
   lots: import_zod38.z.array(RecapLotCandidateSchema)
 });
@@ -10451,9 +10472,14 @@ var RecapReadySchema = import_zod38.z.object({
       metal: import_zod38.z.enum(["GOLD", "SILVER"]),
       fineOz: Decimal,
       cost: Decimal,
+      /** Bars or items on the line; absent on recaps stored before rows were per bar. */
+      qty: import_zod38.z.number().positive().max(1e4).optional(),
       serials: import_zod38.z.array(import_zod38.z.string().trim().min(1).max(40)).max(200).default([])
     })
-  ).min(1).max(12)
+  ).min(1).max(MAX_RECAP_ROWS)
+}).refine((d) => d.lots.reduce((a, l) => a + recapRowCount(l), 0) <= MAX_RECAP_ROWS, {
+  message: `A recap holds up to ${MAX_RECAP_ROWS} rows.`,
+  path: ["lots"]
 }).refine((d) => parseSpotInput(d.spot) !== null, { message: "Enter the spot price.", path: ["spot"] }).refine((d) => d.customerId !== null || d.customerName !== void 0, {
   message: "Enter the customer name.",
   path: ["customerName"]
@@ -11154,6 +11180,7 @@ function parseViewAs(raw) {
   LoginSchema,
   LowThresholdRequestSchema,
   MAX_LISTED_ISSUES,
+  MAX_RECAP_ROWS,
   MELT_CATEGORIES,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
@@ -11595,6 +11622,8 @@ function parseViewAs(raw) {
   readForeignCoin,
   readImportWorkbook,
   readProduct,
+  recapRowCount,
+  recapRows,
   referenceMatchKey,
   refineryInText,
   refineryMatch,

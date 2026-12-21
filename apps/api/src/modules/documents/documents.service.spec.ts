@@ -314,14 +314,14 @@ describe('DocumentsService.lookupRecap', () => {
         ...over,
     });
 
-    it('offers each gold and silver line of the invoices, with the customer and currency read from them', async () => {
+    it('offers each gold and silver line of the invoices, with the customer read from them, in EUR', async () => {
         const { service, prisma } = setup();
         prisma.zohoInvoice.findUnique.mockResolvedValue(
             zohoInvoice('INV-TEST-1', 5),
         );
         const r = await service.lookupRecap({ invoiceRefs: ['INV-TEST-1'] });
         expect(r.customerId).toBe(5);
-        expect(r.currency).toBe('GBP');
+        expect(r.currency).toBe('EUR');
         expect(r.lots).toHaveLength(1);
         expect(r.lots[0]).toMatchObject({
             invoiceRef: 'INV-TEST-1',
@@ -331,7 +331,7 @@ describe('DocumentsService.lookupRecap', () => {
         });
     });
 
-    it('uses EUR when the customer has no currency', async () => {
+    it('is in EUR when the customer has no currency', async () => {
         const { service, prisma } = setup();
         prisma.zohoInvoice.findUnique.mockResolvedValue(
             zohoInvoice('INV-TEST-1', 5, {

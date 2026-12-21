@@ -1,6 +1,7 @@
 import {
     BRAND,
     computeHoldings,
+    recapRows,
     type HoldingsResult,
     type RecapReady,
 } from '@goldilocks/shared-types';
@@ -18,7 +19,7 @@ import { createShell, type Shell } from './shell/pdf-shell';
 const { margin, width: PAGE_W } = BRAND.page;
 const RIGHT = PAGE_W - margin;
 
-type Lot = RecapReady['lots'][number];
+type Row = ReturnType<typeof recapRows<RecapReady['lots'][number]>>[number];
 
 /**
  * Form script prefix: reads the spot field the way parseSpotInput does ("39,47", "39.47", "EUR45.10", "1,234.50";
@@ -45,7 +46,7 @@ interface CalcField {
 }
 
 /** The calculated fields and their scripts; the figures are the same ones computeHoldings returns. */
-function calcFields(lots: Lot[], r: HoldingsResult): CalcField[] {
+function calcFields(lots: Row[], r: HoldingsResult): CalcField[] {
     const fields: CalcField[] = [];
     lots.forEach((l, i) => {
         const oz = Number(l.fineOz);
@@ -98,6 +99,7 @@ const lit = (t: string) =>
     );
 
 interface FieldSpec {
+    page: PDFPage;
     name: string;
     rect: [number, number, number, number];
     value: string;
@@ -108,17 +110,14 @@ interface FieldSpec {
     formatJs?: string;
 }
 
-/** Adds text fields on one page: static value in /V and in the appearance, calculate scripts in /AA, calculation order in /CO. */
-async function addForm(
-    shell: Shell,
-    page: PDFPage,
-    specs: FieldSpec[],
-): Promise<void> {
+/** Adds the text fields to their pages: static value in /V and in the appearance, calculate scripts in /AA, calculation order in /CO. */
+async function addForm(shell: Shell, specs: FieldSpec[]): Promise<void> {
     const pdf: PDFDocument = shell.pdf;
     const ctx = pdf.context;
     const helv = await pdf.embedFont(StandardFonts.Helvetica);
     const all: ReturnType<typeof ctx.register>[] = [];
     const calc: ReturnType<typeof ctx.register>[] = [];
+    const perPage = new Map<PDFPage, ReturnType<typeof ctx.register>[]>();
     for (const f of specs) {
         const [x1, y1, x2, y2] = f.rect;
         const w = x2 - x1;
@@ -142,7 +141,7 @@ async function addForm(
             T: PDFString.of(f.name),
             Rect: f.rect,
             F: 4,
-            P: page.ref,
+            P: f.page.ref,
             V: lit(f.value),
             DA: PDFString.of(`/Helv ${size} Tf 0 g`),
             Q: f.align ?? 0,
@@ -157,6 +156,7 @@ async function addForm(
         if (Object.keys(aa).length) dict.AA = aa;
         const ref = ctx.register(ctx.obj(dict as never));
         all.push(ref);
+        perPage.set(f.page, [...(perPage.get(f.page) ?? []), ref]);
         if (f.js) calc.push(ref);
     }
     pdf.catalog.set(
@@ -171,7 +171,8 @@ async function addForm(
             }),
         ),
     );
-    page.node.set(PDFName.of('Annots'), ctx.obj(all));
+    for (const [page, refs] of perPage)
+        page.node.set(PDFName.of('Annots'), ctx.obj(refs));
 }
 
 /** Shortens text to a width with "..." when it does not fit. */
@@ -196,17 +197,21 @@ const fmtDate = (iso: string) => {
     });
 };
 
+/** Rows stop here, above the footer and the note on page one. */
+const ROWS_BOTTOM = 96;
+
 /**
- * One-page holdings recap with an editable spot field. The page already shows every figure at the spot typed when it
- * was made (so a reader that runs no form scripts still prints correct numbers); readers that do run them recalculate
- * when the spot is changed.
+ * Holdings recap with an editable spot field and one row per bar, on as many pages as the rows need. Every figure is
+ * printed at the spot typed when it was made (so a reader that runs no form scripts still prints correct numbers);
+ * readers that do run them recalculate when the spot is changed.
  */
 export async function renderRecap(
     draft: RecapReady,
     customerName: string,
 ): Promise<Uint8Array> {
+    const rows = recapRows(draft.lots);
     const result = computeHoldings(
-        draft.lots.map((l) => ({ oz: l.fineOz, cost: l.cost })),
+        rows.map((l) => ({ oz: l.fineOz, cost: l.cost })),
         draft.spot,
     );
     if (!result) throw new Error('Spot price is not usable');
@@ -218,7 +223,7 @@ export async function renderRecap(
         kind: 'RECAP',
         style: 'band',
     });
-    const { page, cursorY } = shell.addPage();
+    let { page, cursorY } = shell.addPage();
     const { fonts } = shell;
     const T = (
         t: string,
@@ -247,7 +252,7 @@ export async function renderRecap(
         });
 
     const specs: FieldSpec[] = [];
-    const calc = calcFields(draft.lots, result);
+    const calc = calcFields(rows, result);
     const cf = (name: string) => calc.find((c) => c.name === name) as CalcField;
     const calcSpec = (
         name: string,
@@ -255,6 +260,7 @@ export async function renderRecap(
         size: number,
         align: 0 | 2 = 0,
     ): FieldSpec => ({
+        page,
         name,
         rect,
         size,
@@ -267,6 +273,7 @@ export async function renderRecap(
     let y = cursorY;
     label(`Spot price per troy oz (${draft.currency})`, margin, y);
     specs.push({
+        page,
         name: 'spot',
         rect: [margin, y - 26, margin + 110, y - 8],
         value: draft.spot,
@@ -298,41 +305,68 @@ export async function renderRecap(
     y -= 50;
     specs.push(calcSpec('breakeven', [margin, y - 4, margin + 330, y + 12], 9));
 
-    // purchases
+    // purchases, one row per bar
     y -= 34;
     const cols = {
-        oz: RIGHT - 235,
-        cost: RIGHT - 160,
-        valL: RIGHT - 150,
-        valR: RIGHT - 78,
-        gainL: RIGHT - 70,
+        serial: margin + 72,
+        product: margin + 148,
+        oz: RIGHT - 190,
+        cost: RIGHT - 130,
+        valL: RIGHT - 126,
+        valR: RIGHT - 66,
+        gainL: RIGHT - 62,
     };
-    page.drawLine({
-        start: { x: margin, y: y + 12 },
-        end: { x: RIGHT, y: y + 12 },
-        thickness: 0.8,
-        color: hex(BRAND.colors.gold),
-    });
-    label('Invoice', margin, y);
-    label('Product', margin + 78, y);
-    T('FINE OZ', cols.oz, y, {
-        size: BRAND.sizes.section,
-        weight: 'semibold',
-        color: BRAND.colors.goldText,
-        align: 'right',
-    });
-    T('COST', cols.cost, y, {
-        size: BRAND.sizes.section,
-        weight: 'semibold',
-        color: BRAND.colors.goldText,
-        align: 'right',
-    });
-    label('Value', cols.valL + 30, y);
-    label('Gain / loss', cols.gainL + 8, y);
-    y -= 8;
-    let ozTotal = 0;
-    let costTotal = 0;
-    draft.lots.forEach((l, i) => {
+    const size = BRAND.sizes.table;
+    const heading = (t: string, x: number, align?: 'right') =>
+        T(t, x, y, {
+            size: BRAND.sizes.section,
+            weight: 'semibold',
+            color: BRAND.colors.goldText,
+            align,
+        });
+    const headings = () => {
+        page.drawLine({
+            start: { x: margin, y: y + 12 },
+            end: { x: RIGHT, y: y + 12 },
+            thickness: 0.8,
+            color: hex(BRAND.colors.gold),
+        });
+        heading('INVOICE', margin);
+        heading('SERIAL', cols.serial);
+        heading('PRODUCT', cols.product);
+        heading('FINE OZ', cols.oz, 'right');
+        heading('COST', cols.cost, 'right');
+        heading('VALUE', cols.valR, 'right');
+        heading('GAIN / LOSS', RIGHT, 'right');
+        y -= 8;
+    };
+    /** Starts a new page when the next row would not fit. */
+    const room = (height: number) => {
+        if (y - height >= ROWS_BOTTOM) return;
+        ({ page, cursorY: y } = shell.addPage());
+        label('Purchases (continued)', margin, y);
+        y -= 28;
+        headings();
+    };
+    const cell = (text: string, x: number, width: number) => {
+        const font = fonts.pick(text, 'regular');
+        T(
+            fit(text, width, (t) => font.widthOfTextAtSize(t, size)),
+            x,
+            y,
+            { size },
+        );
+    };
+    const num = (n: number) =>
+        n.toLocaleString('en-IE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+
+    headings();
+    rows.forEach((l, i) => {
+        // the total stays with the last row, so it never starts a page alone
+        room(i === rows.length - 1 ? 42 : 20);
         y -= 20;
         page.drawLine({
             start: { x: margin, y: y - 6 },
@@ -340,46 +374,16 @@ export async function renderRecap(
             thickness: 0.4,
             color: hex(BRAND.colors.line),
         });
-        const font = fonts.pick(l.name, 'regular');
-        T(
-            fit(l.invoiceRef, 72, (t) =>
-                font.widthOfTextAtSize(t, BRAND.sizes.table),
-            ),
-            margin,
-            y,
-            { size: BRAND.sizes.table },
-        );
-        T(
-            fit(l.name, cols.oz - margin - 78 - 60, (t) =>
-                font.widthOfTextAtSize(t, BRAND.sizes.table),
-            ),
-            margin + 78,
-            y,
-            {
-                size: BRAND.sizes.table,
-            },
-        );
-        T(Number(l.fineOz).toFixed(3), cols.oz, y, {
-            size: BRAND.sizes.table,
-            align: 'right',
-        });
-        T(
-            Number(l.cost).toLocaleString('en-IE', {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-            }),
-            cols.cost,
-            y,
-            {
-                size: BRAND.sizes.table,
-                align: 'right',
-            },
-        );
+        cell(l.invoiceRef, margin, cols.serial - margin - 6);
+        cell(l.serial, cols.serial, cols.product - cols.serial - 6);
+        cell(l.name, cols.product, cols.oz - cols.product - 44);
+        T(Number(l.fineOz).toFixed(3), cols.oz, y, { size, align: 'right' });
+        T(num(Number(l.cost)), cols.cost, y, { size, align: 'right' });
         specs.push(
             calcSpec(
                 `lot${i + 1}_val`,
                 [cols.valL, y - 4, cols.valR, y + 10],
-                9,
+                8,
                 2,
             ),
         );
@@ -387,122 +391,37 @@ export async function renderRecap(
             calcSpec(
                 `lot${i + 1}_gain`,
                 [cols.gainL, y - 4, RIGHT, y + 10],
-                9,
+                8,
                 2,
             ),
         );
-        ozTotal += Number(l.fineOz);
-        costTotal += Number(l.cost);
     });
     y -= 22;
-    T('Total', margin + 78, y, { weight: 'semibold', size: BRAND.sizes.table });
-    T(ozTotal.toFixed(3), cols.oz, y, {
-        weight: 'semibold',
-        size: BRAND.sizes.table,
+    const total = { weight: 'semibold', size } as const;
+    T('Total', cols.product, y, total);
+    T(rows.reduce((a, l) => a + Number(l.fineOz), 0).toFixed(3), cols.oz, y, {
+        ...total,
         align: 'right',
     });
-    T(
-        costTotal.toLocaleString('en-IE', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        }),
-        cols.cost,
-        y,
-        {
-            weight: 'semibold',
-            size: BRAND.sizes.table,
-            align: 'right',
-        },
-    );
+    T(num(rows.reduce((a, l) => a + Number(l.cost), 0)), cols.cost, y, {
+        ...total,
+        align: 'right',
+    });
 
-    // notes
+    // notes, on page one under the table
+    const first = shell.pdf.getPage(0);
     const note = `Figures are shown at the spot price of ${draft.spot} ${draft.currency} per troy oz used when this recap was made. Readers that run form scripts (Adobe Reader and similar) recalculate when you change the spot field; other readers keep these figures.`;
     wrapText(note, fonts.pick(note, 'regular'), 7, RIGHT - margin).forEach(
         (line, i) =>
-            T(line, margin, 74 - i * 9, { size: 7, color: BRAND.colors.muted }),
+            drawText(first, line, {
+                font: fonts.pick(line, 'regular'),
+                size: 7,
+                color: BRAND.colors.muted,
+                x: margin,
+                y: 74 - i * 9,
+            }),
     );
 
-    await addForm(shell, page, specs);
-    drawRegister(shell, draft.lots);
+    await addForm(shell, specs);
     return shell.finish();
-}
-
-const REGISTER_COL_W = 118;
-const REGISTER_BOTTOM = 56;
-
-/**
- * Bar register: the serial numbers printed on the invoice, listed per purchase, on as many continuation pages as
- * they need. Nothing is drawn when no lot has serials.
- */
-function drawRegister(shell: Shell, lots: Lot[]): void {
-    const withSerials = lots.filter((l) => l.serials.length > 0);
-    if (withSerials.length === 0) return;
-    const { fonts } = shell;
-    const perRow = Math.max(1, Math.floor((RIGHT - margin) / REGISTER_COL_W));
-    let { page, cursorY: y } = shell.addPage();
-    const text = (
-        t: string,
-        x: number,
-        yy: number,
-        o: {
-            size?: number;
-            weight?: 'regular' | 'semibold';
-            color?: string;
-        } = {},
-    ) =>
-        drawText(page, t, {
-            font: fonts.pick(t, o.weight ?? 'regular'),
-            size: o.size ?? BRAND.sizes.body,
-            color: o.color ?? BRAND.colors.ink,
-            x,
-            y: yy,
-        });
-    const fresh = () => {
-        ({ page, cursorY: y } = shell.addPage());
-        text('BAR REGISTER (CONTINUED)', margin, y, {
-            size: BRAND.sizes.section,
-            weight: 'semibold',
-            color: BRAND.colors.goldText,
-        });
-        y -= 22;
-    };
-    text('BAR REGISTER', margin, y, {
-        size: BRAND.sizes.section,
-        weight: 'semibold',
-        color: BRAND.colors.goldText,
-    });
-    y -= 14;
-    text('Serial numbers as printed on the invoice.', margin, y, {
-        size: 7.5,
-        color: BRAND.colors.muted,
-    });
-    y -= 22;
-    for (const lot of withSerials) {
-        if (y < REGISTER_BOTTOM + 40) fresh();
-        const count = lot.serials.length;
-        text(
-            `${lot.name} · ${lot.invoiceRef} · ${count} ${count === 1 ? 'bar' : 'bars'}`,
-            margin,
-            y,
-            { weight: 'semibold', size: BRAND.sizes.table },
-        );
-        y -= 6;
-        page.drawLine({
-            start: { x: margin, y },
-            end: { x: RIGHT, y },
-            thickness: 0.4,
-            color: hex(BRAND.colors.line),
-        });
-        y -= 14;
-        lot.serials.forEach((serial, i) => {
-            if (i > 0 && i % perRow === 0) y -= 13;
-            if (y < REGISTER_BOTTOM) {
-                fresh();
-            }
-            text(serial, margin + (i % perRow) * REGISTER_COL_W, y, {
-                size: BRAND.sizes.table,
-            });
-        });
-        y -= 26;
-    }
 }

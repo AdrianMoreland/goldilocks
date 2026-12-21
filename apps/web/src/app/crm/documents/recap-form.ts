@@ -1,4 +1,4 @@
-import { RecapReadySchema, parseSpotInput, type RecapLotCandidate, type RecapReady } from "@goldilocks/shared-types"
+import { MAX_RECAP_ROWS, RecapReadySchema, parseSpotInput, recapRowCount, type RecapLotCandidate, type RecapReady } from "@goldilocks/shared-types"
 
 /** What the review needs from a lookup or an import: who the customer is and the currency. */
 export interface RecapFound {
@@ -7,7 +7,6 @@ export interface RecapFound {
     currency: string
 }
 
-const MAX_LOTS = 12
 /** A plain decimal as the server expects it ("1.5", not "1,5" or "abc"). */
 const DECIMAL = /^\d+(\.\d{1,6})?$/
 
@@ -33,7 +32,7 @@ export function recapIssues(lots: RecapLotCandidate[], spot: string, typedName: 
     const approved = lots.filter((l) => l.included)
     if (parseSpotInput(spot) === null) issues.push("Enter today's spot price.")
     if (approved.length === 0) issues.push("Approve at least one purchase.")
-    if (approved.length > MAX_LOTS) issues.push(`A recap holds up to ${MAX_LOTS} purchases: untick some.`)
+    if (approved.reduce((n, l) => n + recapRowCount(l), 0) > MAX_RECAP_ROWS) issues.push(`A recap holds up to ${MAX_RECAP_ROWS} bars or items: untick some.`)
     for (const l of approved) {
         if (l.fineOz === null || !DECIMAL.test(l.fineOz)) issues.push(`${l.name}: enter the fine ounces.`)
         if (l.cost === null || !DECIMAL.test(l.cost)) issues.push(`${l.name}: enter the cost.`)
@@ -54,7 +53,7 @@ export function buildRecapReady(found: RecapFound, lots: RecapLotCandidate[], sp
         currency: found.currency,
         spot,
         date,
-        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string, serials: l.serials })),
+        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string, qty: l.qty > 0 ? l.qty : undefined, serials: l.serials })),
     }
     const parsed = RecapReadySchema.safeParse(ready)
     return parsed.success ? parsed.data : null

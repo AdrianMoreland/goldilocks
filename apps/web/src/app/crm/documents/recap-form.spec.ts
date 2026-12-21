@@ -47,9 +47,9 @@ describe("recapIssues", () => {
         expect(recapIssues(setLot(lots, "b", { fineOz: "x" }), "39.47")).toEqual(["Gold Bar: enter the fine ounces."])
     })
 
-    it("limits a recap to 12 lots", () => {
-        const lots = Array.from({ length: 13 }, (_, i) => ({ ...found().lots[0], key: `k${i}` }))
-        expect(recapIssues(lots, "39.47")).toContain("A recap holds up to 12 purchases: untick some.")
+    it("limits a recap to 200 bars or items", () => {
+        const lots = [{ ...found().lots[0], qty: 201, serials: [] }]
+        expect(recapIssues(lots, "39.47")).toContain("A recap holds up to 200 bars or items: untick some.")
     })
 })
 
@@ -64,7 +64,7 @@ describe("buildRecapReady", () => {
             currency: "GBP",
             spot: "39,47",
             date: "2026-12-21",
-            lots: [{ invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", fineOz: "100", cost: "3900", serials: ["A1", "A2"] }],
+            lots: [{ invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", fineOz: "100", cost: "3900", qty: 1, serials: ["A1", "A2"] }],
         })
     })
 

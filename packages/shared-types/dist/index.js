@@ -9625,6 +9625,24 @@ function buildRecapLots(lines) {
   }
   return lots;
 }
+var MAX_RECAP_ROWS = 200;
+function recapRowCount(line) {
+  const whole = line.qty !== void 0 && Number.isInteger(line.qty) ? line.qty : 1;
+  return Math.max(whole, line.serials?.length ?? 0, 1);
+}
+function shares(total, n, scale) {
+  const units = Math.round(Number(total) * scale);
+  const base = Math.floor(units / n);
+  return Array.from({ length: n }, (_, i) => plain((base + (i < units - base * n ? 1 : 0)) / scale));
+}
+function recapRows(lines) {
+  return lines.flatMap((line) => {
+    const n = recapRowCount(line);
+    const oz = shares(line.fineOz, n, 10 ** DP);
+    const cost = shares(line.cost, n, 100);
+    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i], serial: line.serials?.[i] ?? "" }));
+  });
+}
 var RecapLookupRequestSchema = z38.object({
   /** Invoice numbers (Zoho-era or Business Central document numbers) of one customer. */
   invoiceRefs: z38.array(z38.string().trim().min(1).max(60)).min(1).max(20)
@@ -9633,7 +9651,7 @@ var RecapLookupResponseSchema = z38.object({
   customerId: z38.number().int().positive(),
   /** For the review screen only; never stored in a record or logged. */
   customerName: z38.string(),
-  /** ISO currency code from the customer; EUR only when the customer has none. */
+  /** Always EUR: recaps are shown in euro. */
   currency: z38.string(),
   lots: z38.array(RecapLotCandidateSchema)
 });
@@ -9666,9 +9684,14 @@ var RecapReadySchema = z38.object({
       metal: z38.enum(["GOLD", "SILVER"]),
       fineOz: Decimal,
       cost: Decimal,
+      /** Bars or items on the line; absent on recaps stored before rows were per bar. */
+      qty: z38.number().positive().max(1e4).optional(),
       serials: z38.array(z38.string().trim().min(1).max(40)).max(200).default([])
     })
-  ).min(1).max(12)
+  ).min(1).max(MAX_RECAP_ROWS)
+}).refine((d) => d.lots.reduce((a, l) => a + recapRowCount(l), 0) <= MAX_RECAP_ROWS, {
+  message: `A recap holds up to ${MAX_RECAP_ROWS} rows.`,
+  path: ["lots"]
 }).refine((d) => parseSpotInput(d.spot) !== null, { message: "Enter the spot price.", path: ["spot"] }).refine((d) => d.customerId !== null || d.customerName !== void 0, {
   message: "Enter the customer name.",
   path: ["customerName"]
@@ -10368,6 +10391,7 @@ export {
   LoginSchema,
   LowThresholdRequestSchema,
   MAX_LISTED_ISSUES,
+  MAX_RECAP_ROWS,
   MELT_CATEGORIES,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
@@ -10809,6 +10833,8 @@ export {
   readForeignCoin,
   readImportWorkbook,
   readProduct,
+  recapRowCount,
+  recapRows,
   referenceMatchKey,
   refineryInText,
   refineryMatch,
