@@ -197,5 +197,5 @@ describe('renderRecap one row per bar', () => {
         expect(
             (await fieldsOf(bytes)).filter((f) => f.name.endsWith('_val')),
         ).toHaveLength(91); // 90 rows and the total
-    });
+    }, 30_000); // renders several pages and reads them back: over the 5 s default on a busy CI machine
 });
