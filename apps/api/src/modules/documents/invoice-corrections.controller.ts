@@ -5,16 +5,14 @@ import {
     HttpCode,
     Param,
     ParseIntPipe,
-    PayloadTooLargeException,
     Post,
     Req,
     Res,
     StreamableFile,
-    UnsupportedMediaTypeException,
     UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import type {
     BcFollowUpListResponse,
     InvoiceCorrectionState,
@@ -24,27 +22,8 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import type { RequestWithUser } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CorrectionRequestDto } from '../../common/dto/dtos';
-import { MAX_PDF_BYTES } from './correction/pdf-doc';
+import { readPdfBody } from './pdf-body';
 import { InvoiceCorrectionsService } from './invoice-corrections.service';
-
-/** Reads the request body as PDF bytes, stopping as soon as it passes the cap. */
-async function readPdfBody(req: Request): Promise<Buffer> {
-    if (!req.is('application/pdf')) {
-        throw new UnsupportedMediaTypeException(
-            'Send the invoice as application/pdf.',
-        );
-    }
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const chunk of req as AsyncIterable<Buffer>) {
-        size += chunk.length;
-        if (size > MAX_PDF_BYTES) {
-            throw new PayloadTooLargeException('The file is larger than 5 MB.');
-        }
-        chunks.push(chunk);
-    }
-    return Buffer.concat(chunks);
-}
 
 /**
  * Corrections to issued invoices. The most sensitive documents route: it needs the Documents page and the

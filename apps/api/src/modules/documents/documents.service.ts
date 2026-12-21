@@ -149,19 +149,19 @@ export class DocumentsService {
         actor: string,
         draft: CertificateReady,
     ): Promise<GeneratedDocument> {
-        const customer = await this.prisma.customer.findUnique({
-            where: { id: draft.customerId },
-            select: { name: true },
-        });
-        if (!customer) throw new NotFoundException('Customer not found');
-        const bytes = await renderCertificate(draft, customer.name);
+        const customerName = await this.customerNameFor(draft);
+        const bytes = await renderCertificate(draft, customerName);
         await this.prisma.$transaction(async (tx) => {
             const record = await tx.documentRecord.create({
                 data: {
                     kind: 'CERTIFICATE',
                     customerId: draft.customerId,
                     invoiceRefs: draft.invoiceRefs,
-                    draft,
+                    // a linked customer's name is never kept in the record
+                    draft:
+                        draft.customerId === null
+                            ? draft
+                            : { ...draft, customerName: undefined },
                     createdBy: actor,
                 },
             });
@@ -178,6 +178,17 @@ export class DocumentsService {
         };
     }
 
+    /** A linked customer's name is read from their record now; an imported document's typed name is in its draft. */
+    private async customerNameFor(draft: CertificateReady): Promise<string> {
+        if (draft.customerId === null) return (draft.customerName ?? '').trim();
+        const customer = await this.prisma.customer.findUnique({
+            where: { id: draft.customerId },
+            select: { name: true },
+        });
+        if (!customer) throw new NotFoundException('Customer not found');
+        return customer.name;
+    }
+
     /** Makes the PDF again from a stored record. The name is read from the customer record at this moment. */
     async download(actor: string, id: number): Promise<GeneratedDocument> {
         const record = await this.prisma.documentRecord.findUnique({
@@ -186,12 +197,8 @@ export class DocumentsService {
         if (!record || record.kind !== 'CERTIFICATE')
             throw new NotFoundException('Document not found');
         const draft = CertificateReadySchema.parse(record.draft);
-        const customer = await this.prisma.customer.findUnique({
-            where: { id: draft.customerId },
-            select: { name: true },
-        });
-        if (!customer) throw new NotFoundException('Customer not found');
-        const bytes = await renderCertificate(draft, customer.name);
+        const customerName = await this.customerNameFor(draft);
+        const bytes = await renderCertificate(draft, customerName);
         await this.audit.record(
             actor,
             'documents.download',

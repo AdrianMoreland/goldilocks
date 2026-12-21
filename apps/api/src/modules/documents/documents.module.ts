@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
+import { CertificateImportService } from './import/certificate-import.service';
+import { PdfTextReader } from './import/pdf-text';
 import {
     BcFollowUpsController,
     InvoiceCorrectionsController,
@@ -17,6 +19,11 @@ import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
         InvoiceCorrectionsController,
         BcFollowUpsController,
     ],
-    providers: [DocumentsService, InvoiceCorrectionsService],
+    providers: [
+        DocumentsService,
+        InvoiceCorrectionsService,
+        CertificateImportService,
+        PdfTextReader,
+    ],
 })
 export class DocumentsModule {}
