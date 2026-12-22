@@ -21,6 +21,7 @@ import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
+import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
 import { SessionsService } from '../../modules/settings/sessions.service';
 import { NotificationsService } from '../../modules/settings/notifications.service';
@@ -108,6 +109,7 @@ import { TradesheetImportController } from '../../modules/tradesheet-import/trad
 
 const CONTROLLERS: Type<unknown>[] = [
     NotebookController,
+    NotebookLinksController,
     AppController,
     AdminController,
     AnalyticsController,
