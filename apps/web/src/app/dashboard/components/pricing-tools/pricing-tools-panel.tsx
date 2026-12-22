@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react"
 import { Settings } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -13,6 +14,7 @@ import { formatMetalName } from "../../utils/formatters"
 import { features } from "@/config/features"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
 import { UNDERLINE_TAB } from "@/lib/underline-tabs"
+import { serveNotebook } from "@/lib/notebook-channel"
 
 // Settings isn't one of the row's tabs — it's a distinct "configure this
 // panel" action rather than a workflow tab, so it gets its own icon button
@@ -23,6 +25,41 @@ const TABS: { value: PricingToolTab; label: string }[] = [
     { value: "portfolio", label: "Portfolio" },
     { value: "calculators", label: "Calculators" },
 ]
+
+/** Answers the notebook window while the dashboard is open. */
+function useNotebookBridge() {
+    const { tradeListRef, openTradeList } = usePricingTools()
+    const lastUsedAt = useRef(0)
+
+    useEffect(() => {
+        const touch = () => {
+            lastUsedAt.current = Date.now()
+        }
+        if (document.hasFocus()) touch()
+        const events = ["focus", "pointerdown", "keydown"] as const
+        events.forEach((event) => window.addEventListener(event, touch))
+        const stop = serveNotebook({
+            lastUsedAt: () => lastUsedAt.current,
+            getTradeList: () => tradeListRef.current,
+            openTradeList,
+        })
+        return () => {
+            events.forEach((event) => window.removeEventListener(event, touch))
+            stop()
+        }
+    }, [tradeListRef, openTradeList])
+}
+
+/** The Trade tab stays mounted (hidden) once it has been opened, so its lists survive a visit to another tab. */
+function TradeTabContent({ activeTab, className }: { activeTab: PricingToolTab; className?: string }) {
+    const [visited, setVisited] = useState(false)
+    if (activeTab === "trade" && !visited) setVisited(true)
+    return (
+        <TabsContent value="trade" forceMount={visited || undefined} className={cn("data-[state=inactive]:hidden", className)}>
+            <TradeTab />
+        </TabsContent>
+    )
+}
 
 /**
  * Pricing tools panel — fills the full (fixed) viewport height alongside the
@@ -36,6 +73,7 @@ export function PricingToolsPanel() {
     // The assistant takes this panel's slot while it is open; the tools' own open/closed choice is kept for when it closes.
     const assistantOpen = useAssistantDock().open
     const phone = useMediaQuery("(max-width: 900px)")
+    useNotebookBridge()
 
     if (features.redesign) {
         return <RedesignedPanel phone={phone} shown={open && !assistantOpen} onClose={toggleOpen} activeTab={activeTab} onTab={setActiveTab} />
@@ -84,9 +122,7 @@ export function PricingToolsPanel() {
                         <TabsContent value="product" className="pt-4">
                             <ProductTab />
                         </TabsContent>
-                        <TabsContent value="trade" className="pt-4">
-                            <TradeTab />
-                        </TabsContent>
+                        <TradeTabContent activeTab={activeTab} className="pt-4" />
                         <TabsContent value="portfolio" className="pt-4">
                             <PortfolioTab />
                         </TabsContent>
@@ -147,7 +183,7 @@ function RedesignedPanel({
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto py-4">
                 <TabsContent value="product"><ProductTab /></TabsContent>
-                <TabsContent value="trade"><TradeTab /></TabsContent>
+                <TradeTabContent activeTab={activeTab} />
                 <TabsContent value="portfolio"><PortfolioTab /></TabsContent>
                 <TabsContent value="calculators"><CalculatorsTab /></TabsContent>
                 <TabsContent value="settings"><SettingsTab /></TabsContent>

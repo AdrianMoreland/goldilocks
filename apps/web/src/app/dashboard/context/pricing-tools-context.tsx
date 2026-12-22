@@ -3,6 +3,7 @@ import { features } from "@/config/features"
 import type { MetalType, Product } from "@/lib/types"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import type { TradeTransactionType } from "@goldilocks/shared-types"
+import type { TradeList } from "@/lib/notebook-channel"
 import type { DisplayProduct } from "../components/table/product-grouping"
 
 /** Element id of the first quantity field in the Trade tab — the "jump to quantity" shortcut focuses it. */
@@ -49,6 +50,12 @@ interface PricingToolsContextValue {
     tableCopySource: React.MutableRefObject<{ selectedProducts: DisplayProduct[]; visibleColumnIds: string[] } | null>
     /** Opens the Trade tab and puts the cursor in its first quantity field. */
     focusTradeQuantity: () => void
+    /** What the Trade tool is quoting for the metal on screen, published by it for the notebook window. */
+    tradeListRef: React.MutableRefObject<TradeList | null>
+    /** A list sent back by the notebook ("Open in Trade tool"), waiting for the Trade tool to take it. */
+    pendingTradeList: TradeList | null
+    openTradeList: (list: TradeList) => void
+    clearPendingTradeList: () => void
 }
 
 const PricingToolsContext = React.createContext<PricingToolsContextValue | null>(null)
@@ -139,6 +146,21 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
 
     const clearPendingTradeProduct = React.useCallback(() => setPendingTradeProductId(null), [])
 
+    const tradeListRef = React.useRef<TradeList | null>(null)
+    const [pendingTradeList, setPendingTradeList] = React.useState<TradeList | null>(null)
+
+    const openTradeList = React.useCallback((list: TradeList) => {
+        // Ticked table rows would replace the opened list, so they are unticked first.
+        setRowSelection({})
+        setActiveMetal(list.metal)
+        setTransactionType(list.side)
+        setPendingTradeList(list)
+        setActiveTab("trade")
+        setOpen(true)
+    }, [setOpen])
+
+    const clearPendingTradeList = React.useCallback(() => setPendingTradeList(null), [])
+
     const value = React.useMemo<PricingToolsContextValue>(
         () => ({
             open,
@@ -163,12 +185,17 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
             clearSelection,
             focusTradeQuantity,
             tableCopySource,
+            tradeListRef,
+            pendingTradeList,
+            openTradeList,
+            clearPendingTradeList,
         }),
         [
             open, activeTab, activeMetal, selectedProduct, rowSelection, selectedProductIds,
             toggleOpen, openTools, deselectProductId, openWithProduct,
             pendingTradeProductId, openInTrade, clearPendingTradeProduct,
             transactionType, flipTransactionType, clearSelection, focusTradeQuantity,
+            pendingTradeList, openTradeList, clearPendingTradeList,
         ],
     )
 

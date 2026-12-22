@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useTradeApi } from '@/api/trade.api';
 import { queryKeys } from '@/lib/query-keys';
 import type { MetalType } from '@/lib/types';
@@ -62,7 +63,13 @@ export function useTradeTools(
     const api = useTradeApi();
     const { getAdjustmentDelta } = usePricingSettings();
     const { spot, detached: spotDetached, setSpot, reset: resetSpot } = useToolSpot('trade', metal);
-    const { transactionType, setTransactionType: setTransactionTypeState } = usePricingTools();
+    const {
+        transactionType,
+        setTransactionType: setTransactionTypeState,
+        tradeListRef,
+        pendingTradeList,
+        clearPendingTradeList,
+    } = usePricingTools();
 
     // Cart + spot are kept per metal, not reset on every switch - leaving
     // metal X's quote and looking at metal Y (or its dashboard card) must
@@ -184,11 +191,16 @@ export function useTradeTools(
 
     // Price/Buyback lives in the pricing-tools context so a keyboard shortcut
     // can flip it from anywhere - so re-default the cart's premium/discount
-    // whenever it changes, not just when this tab's own toggle is clicked.
-    const lastTransactionType = useRef(transactionType);
+    // whenever it changes, not just when this tab's own toggle is clicked. The
+    // same applies to a market mode switched on or off in the Settings tab.
+    // Remembered per metal: a list you come back to is never left on the other side's percentages.
+    const pricedOn = useRef<Partial<Record<MetalType, string>>>({});
     useEffect(() => {
-        if (lastTransactionType.current === transactionType) return;
-        lastTransactionType.current = transactionType;
+        if (!products.length) return;
+        const basis = `${transactionType}|${adjustmentDeltaPct}`;
+        const previous = pricedOn.current[metal];
+        pricedOn.current[metal] = basis;
+        if (previous === undefined || previous === basis) return;
 
         setItemsForMetal((current) =>
             current.map((item) => ({
@@ -196,8 +208,29 @@ export function useTradeTools(
                 percent: defaultPercentFor(products, item.productId, transactionType, adjustmentDeltaPct),
             })),
         );
+    }, [metal, transactionType, products, adjustmentDeltaPct, setItemsForMetal]);
+
+    useEffect(() => {
         if (transactionType === 'buying') setSubTab('products'); // melt only makes sense when selling
-    }, [transactionType, products, adjustmentDeltaPct, setItemsForMetal]);
+    }, [transactionType]);
+
+    // "Open in Trade tool" from the notebook: its list replaces this metal's, at its own percentages and spot.
+    // Declared after the re-default above, so the list's percentages win. The spot is this tool's own, never the card's.
+    useEffect(() => {
+        const list = pendingTradeList;
+        if (!list || list.metal !== metal || list.side !== transactionType || !products.length) return;
+
+        const known = list.items.filter((item) => products.some((p) => p.id === item.productId));
+        if (known.length) {
+            setItemsForMetal(() =>
+                known.map(({ productId, quantity, percent }) => ({ id: newItemId(), productId, quantity, percent })),
+            );
+            setSpot(list.spot);
+            setSubTab('products');
+        }
+        if (known.length < list.items.length) toast.error('Some products are no longer available and were left out');
+        clearPendingTradeList();
+    }, [pendingTradeList, metal, transactionType, products, newItemId, setItemsForMetal, setSpot, clearPendingTradeList]);
 
     const setTransactionType = setTransactionTypeState;
 
@@ -292,6 +325,14 @@ export function useTradeTools(
             })),
         [items, products],
     );
+
+    useEffect(() => {
+        const lines = itemsView.flatMap(({ product, quantity, percent }) =>
+            product ? [{ productId: product.id, productName: product.name, quantity, percent }] : [],
+        );
+        tradeListRef.current =
+            spot && spot > 0 && lines.length ? { metal, side: transactionType, spot, items: lines } : null;
+    }, [itemsView, metal, transactionType, spot, tradeListRef]);
 
     // ── Cart pricing (debounced) ────────────────────────────────────────────
     const [cartPayload, setCartPayload] = useState<TradeCartRequest | null>(null);

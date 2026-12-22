@@ -1,6 +1,7 @@
 import { toast } from "sonner"
 import { useMarketDataApi } from "@/api/market-data.api"
-import { ArrowLeftRight, Flame, X, Plus } from "lucide-react"
+import { ArrowLeftRight, Flame, X, Plus, NotebookPen } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { TRADE_FIRST_QTY_ID, usePricingTools } from "../../context/pricing-tools-context"
@@ -15,6 +16,8 @@ import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/tr
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
+import { useAuth } from "@/contexts/auth-context"
+import { NOTEBOOK_SEND_ENABLED, sendToNotebook } from "@/lib/notebook-channel"
 import { tabThemeStyle } from "./tab-theme"
 import { FieldLabel, SectionLabel, ErrorBanner, ResultHighlight } from "./tab-widgets"
 import { cn } from "@/lib/utils"
@@ -96,7 +99,8 @@ export function TradeTab() {
 type TradeTools = ReturnType<typeof useTradeTools>
 
 function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectProductId: (id: number) => void }) {
-    const { activeMetal, tableCopySource, selectedProductIds } = usePricingTools()
+    const { activeMetal, tableCopySource, selectedProductIds, tradeListRef } = usePricingTools()
+    const { isAdmin } = useAuth()
     const { recalculate } = useMarketDataApi()
     const { displayPrices } = useSpotPrices()
     const percentLabel = trade.transactionType === "buying" ? "Premium %" : "Discount %"
@@ -310,6 +314,23 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     quotedSpot={trade.spot}
                     beforeOpen={staleSpot.guard}
                 />
+                {/* Admin-only until the notebook has its own permission. */}
+                {NOTEBOOK_SEND_ENABLED && isAdmin && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="cursor-pointer"
+                        disabled={!trade.cartResult?.lines.length}
+                        onClick={() => {
+                            if (!tradeListRef.current) return
+                            void sendToNotebook(tradeListRef.current).then((sent) =>
+                                sent ? toast.success("Sent to the notebook") : toast.error("Open the notebook first"),
+                            )
+                        }}
+                    >
+                        <NotebookPen className="size-4" /> Send to notebook
+                    </Button>
+                )}
                 {staleSpot.dialog}
             </div>
         </div>
