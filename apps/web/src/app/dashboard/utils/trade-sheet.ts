@@ -1,7 +1,34 @@
 import type { TradeCartResponse } from "@goldilocks/shared-types"
 
-/** Who and where the trade sheet rows are filed under. Fixed for now; one person, one branch. */
+/** Who and where the trade sheet rows are filed under when a person has not set their own. */
 export const TRADE_SHEET_DEFAULTS = { initials: "AM", branch: "DU" } as const
+
+/** Optional details for the rows. Anything left out or empty keeps the default (customer: blank). */
+export interface TradeSheetParty {
+    customer?: string
+    initials?: string
+    branch?: string
+}
+
+/**
+ * Typed text made safe to paste as one spreadsheet cell: tabs, line breaks and other control characters become
+ * spaces, and leading characters that would start a formula or a quoted field are dropped.
+ */
+function textCell(value: string | undefined): string {
+    return (value ?? "")
+        .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ")
+        .replace(/^[\s=+\-@'"\uFF1D\uFF0B\uFF0D\uFF20]+/, "")
+        .trim()
+}
+
+/** Columns A to C: branch, initials, customer. */
+function partyCells(party: TradeSheetParty): string[] {
+    return [
+        textCell(party.branch) || TRADE_SHEET_DEFAULTS.branch,
+        textCell(party.initials) || TRADE_SHEET_DEFAULTS.initials,
+        textCell(party.customer),
+    ]
+}
 
 const QUOTE_ONLY = "Quote Only"
 /** Columns I to M stay empty on a quote row. */
@@ -66,18 +93,21 @@ function spotCell(spot: number): string {
 
 /**
  * One tab-separated row per cart line, columns A to N of the IE Gold / IE Silver trade sheet:
- * branch, initials, customer (left blank), qty, product, date, spot, "Quote Only", I–M blank, "Quote Only".
+ * branch, initials, customer (blank unless given), qty, product, date, spot, "Quote Only", I–M blank, "Quote Only".
  * Pasted into column A of the next free row, it fills that many rows.
  */
-export function buildTradeSheetRows(cart: Pick<TradeCartResponse, "lines" | "spot" | "metalType">, date: Date = new Date()): string {
+export function buildTradeSheetRows(
+    cart: Pick<TradeCartResponse, "lines" | "spot" | "metalType">,
+    date: Date = new Date(),
+    party: TradeSheetParty = {},
+): string {
     const day = tradeSheetDate(date)
     const spot = spotCell(cart.spot)
+    const who = partyCells(party)
     return cart.lines
         .map((line) =>
             [
-                TRADE_SHEET_DEFAULTS.branch,
-                TRADE_SHEET_DEFAULTS.initials,
-                "",
+                ...who,
                 String(line.quantity),
                 tradeSheetProductName(line.product, cart.metalType),
                 day,
@@ -101,19 +131,21 @@ const PRICE_PAID_FORMULA = "=INDEX(D:D,ROW())*INDEX(I:I,ROW())"
 
 /**
  * One tab-separated row per cart line, columns A to I of the IE Gold / IE Silver PURCHASES tab:
- * A branch, B initials, C client (blank), D qty, E product, F spot price, G received (blank),
+ * A branch, B initials, C client (blank unless given), D qty, E product, F spot price, G received (blank),
  * H price paid (the sheet's formula), I price per item.
  * The row stops at I so the formula columns after it (Gold Oz and the rest) are left as they are.
  * The tab already says the metal, so the product is not prefixed with it.
  */
-export function buildTradeSheetPurchaseRows(cart: Pick<TradeCartResponse, "lines" | "spot" | "metalType">): string {
+export function buildTradeSheetPurchaseRows(
+    cart: Pick<TradeCartResponse, "lines" | "spot" | "metalType">,
+    party: TradeSheetParty = {},
+): string {
     const spot = spotCell(cart.spot)
+    const who = partyCells(party)
     return cart.lines
         .map((line) =>
             [
-                TRADE_SHEET_DEFAULTS.branch,
-                TRADE_SHEET_DEFAULTS.initials,
-                "",
+                ...who,
                 String(line.quantity),
                 tradeSheetProductName(line.product, cart.metalType),
                 spot,

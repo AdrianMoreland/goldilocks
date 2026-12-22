@@ -129,3 +129,4 @@ export * from './activity.schema';
 export * from './settings.schema';
 export * from './view-as';
 export * from './notebook.schema';
+export * from './notebook-parse';

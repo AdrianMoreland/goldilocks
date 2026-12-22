@@ -1,48 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useTradeApi } from '@/api/trade.api';
 import { queryKeys } from '@/lib/query-keys';
 import type { MetalType } from '@/lib/types';
 import { usePricingSettings } from '@/app/dashboard/context/pricing-settings-context';
 import { useToolSpot } from '@/app/dashboard/context/tool-spots-context';
-import { usePricingTools } from '@/app/dashboard/context/pricing-tools-context';
+import { usePricingTools, useTradeStore, type CartItemState } from '@/app/dashboard/context/pricing-tools-context';
+import { defaultPercentFor, repriceItems } from '@/lib/trade-percent';
 import { useMeltCalculator } from './use-melt-calculator.hook';
 import { findDefaultProduct } from '@/lib/default-product';
 import {
     MeltCategoryKeyEnum,
     type TradeCartRequest,
-    type TradeProduct,
     type TradeTransactionType,
 } from '@goldilocks/shared-types';
 
 const DEBOUNCE_MS = 150;
 
 export const MELT_CATEGORY_OPTIONS = MeltCategoryKeyEnum.options;
-
-interface CartItemState {
-    id: number;
-    productId: number | null;
-    /** The product this line started as (the ticked table row); differs from productId once a variant is picked. */
-    baseId?: number | null;
-    quantity: number;
-    percent: number;
-}
-
-// transactionType 'buying' = customer buys from us (our sell side, premium);
-// 'selling' = customer sells to us (our buy side, discount) - see
-// pricing-settings-context's getAdjustmentDelta, which speaks in those terms.
-function defaultPercentFor(
-    products: TradeProduct[],
-    productId: number | null,
-    transactionType: TradeTransactionType,
-    adjustmentDeltaPct = 0,
-): number {
-    const product = products.find((p) => p.id === productId);
-    if (!product) return 0;
-    const base = transactionType === 'buying' ? product.premiumPct : product.discountPct;
-    // Rounded: premium (5.9) plus a mode delta (0.5) carries float noise otherwise.
-    return Math.round(Math.max(0, base + adjustmentDeltaPct) * 1e4) / 1e4;
-}
 
 /**
  * Trade tab state + calculations - buy/sell cart and melt/scrap calculator,
@@ -62,28 +38,33 @@ export function useTradeTools(
     const api = useTradeApi();
     const { getAdjustmentDelta } = usePricingSettings();
     const { spot, detached: spotDetached, setSpot, reset: resetSpot } = useToolSpot('trade', metal);
-    const { transactionType, setTransactionType: setTransactionTypeState } = usePricingTools();
+    const {
+        transactionType,
+        setTransactionType: setTransactionTypeState,
+        tradeListRef,
+        pendingTradeList,
+        clearPendingTradeList,
+    } = usePricingTools();
 
     // Cart + spot are kept per metal, not reset on every switch - leaving
     // metal X's quote and looking at metal Y (or its dashboard card) must
     // not discard what was being built for X, so the panel can work like a
     // running quote per metal instead of a single throwaway scratchpad.
-    const [cartsByMetal, setCartsByMetal] = useState<Partial<Record<MetalType, CartItemState[]>>>({});
-    const initializedMetals = useRef<Set<MetalType>>(new Set());
+    // They are held by the provider, so they also outlive this component.
+    const { cartsByMetal, setCartsByMetal, memory } = useTradeStore();
 
     const items = cartsByMetal[metal] ?? [];
 
     // A ref rather than state: syncing the product-table selection can add
     // several items in one pass (see the effect below), which needs several
     // fresh ids synchronously - state's next-render-only update can't do that.
-    const nextItemIdRef = useRef(1);
-    const newItemId = useCallback(() => nextItemIdRef.current++, []);
+    const newItemId = useCallback(() => memory.current.nextItemId++, [memory]);
 
     const setItemsForMetal = useCallback(
         (updater: (current: CartItemState[]) => CartItemState[]) => {
             setCartsByMetal((prev) => ({ ...prev, [metal]: updater(prev[metal] ?? []) }));
         },
-        [metal],
+        [metal, setCartsByMetal],
     );
 
     const [subTab, setSubTab] = useState<'products' | 'melt'>('products');
@@ -107,8 +88,8 @@ export function useTradeTools(
     // Seed a metal's quote the FIRST time it's ever visited in this session
     // only - switching away and back later leaves whatever's there alone.
     useEffect(() => {
-        if (!bootstrapQuery.data || initializedMetals.current.has(metal)) return;
-        initializedMetals.current.add(metal);
+        if (!bootstrapQuery.data || memory.current.seeded.has(metal)) return;
+        memory.current.seeded.add(metal);
 
         const defaultProduct = findDefaultProduct(metal, bootstrapQuery.data!.products);
         setCartsByMetal((prev) => ({
@@ -165,7 +146,14 @@ export function useTradeTools(
     // An item keeps the table row it came from (baseId) even when its variant is switched in the Trade tab, so the
     // sync below still recognises it and does not reset it.
     useEffect(() => {
-        if (!relevantSelectedIds.length) return;
+        if (!relevantSelectedIds.length) {
+            delete memory.current.synced[metal];
+            return;
+        }
+        // Unchanged since it was last copied: this is a remount, and rebuilding would drop lines added by hand.
+        const selection = `${relevantSelectedIds}|${transactionType}|${adjustmentDeltaPct}`;
+        if (memory.current.synced[metal] === selection) return;
+        memory.current.synced[metal] = selection;
 
         setItemsForMetal((current) => {
             const existingByBaseId = new Map(current.map((item) => [item.baseId ?? item.productId, item]));
@@ -180,24 +168,42 @@ export function useTradeTools(
                 };
             });
         });
-    }, [relevantSelectedIds, products, transactionType, adjustmentDeltaPct, newItemId, setItemsForMetal]);
+    }, [relevantSelectedIds, products, transactionType, adjustmentDeltaPct, newItemId, setItemsForMetal, metal, memory]);
 
     // Price/Buyback lives in the pricing-tools context so a keyboard shortcut
     // can flip it from anywhere - so re-default the cart's premium/discount
-    // whenever it changes, not just when this tab's own toggle is clicked.
-    const lastTransactionType = useRef(transactionType);
+    // whenever it changes, not just when this tab's own toggle is clicked. A
+    // market mode switched on or off moves the lines still on the default.
+    // Remembered per metal: a list you come back to is never left on the other side's percentages.
     useEffect(() => {
-        if (lastTransactionType.current === transactionType) return;
-        lastTransactionType.current = transactionType;
+        if (!products.length) return;
+        const basis = { side: transactionType, delta: adjustmentDeltaPct };
+        const previous = memory.current.pricedOn[metal];
+        memory.current.pricedOn[metal] = basis;
+        if (previous) setItemsForMetal((current) => repriceItems(current, products, previous, basis));
+    }, [metal, transactionType, products, adjustmentDeltaPct, setItemsForMetal, memory]);
 
-        setItemsForMetal((current) =>
-            current.map((item) => ({
-                ...item,
-                percent: defaultPercentFor(products, item.productId, transactionType, adjustmentDeltaPct),
-            })),
-        );
+    useEffect(() => {
         if (transactionType === 'buying') setSubTab('products'); // melt only makes sense when selling
-    }, [transactionType, products, adjustmentDeltaPct, setItemsForMetal]);
+    }, [transactionType]);
+
+    // "Open in Trade tool" from the notebook: its list replaces this metal's, at its own percentages and spot.
+    // Declared after the re-default above, so the list's percentages win. The spot is this tool's own, never the card's.
+    useEffect(() => {
+        const list = pendingTradeList;
+        if (!list || list.metal !== metal || list.side !== transactionType || !products.length) return;
+
+        const known = list.items.filter((item) => products.some((p) => p.id === item.productId));
+        if (known.length) {
+            setItemsForMetal(() =>
+                known.map(({ productId, quantity, percent }) => ({ id: newItemId(), productId, quantity, percent })),
+            );
+            setSpot(list.spot);
+            setSubTab('products');
+        }
+        if (known.length < list.items.length) toast.error('Some products are no longer available and were left out');
+        clearPendingTradeList();
+    }, [pendingTradeList, metal, transactionType, products, newItemId, setItemsForMetal, setSpot, clearPendingTradeList]);
 
     const setTransactionType = setTransactionTypeState;
 
@@ -292,6 +298,17 @@ export function useTradeTools(
             })),
         [items, products],
     );
+
+    useEffect(() => {
+        const lines = itemsView.flatMap(({ product, quantity, percent }) =>
+            product ? [{ productId: product.id, productName: product.name, quantity, percent }] : [],
+        );
+        tradeListRef.current =
+            spot && spot > 0 && lines.length ? { metal, side: transactionType, spot, items: lines } : null;
+        return () => {
+            tradeListRef.current = null;
+        };
+    }, [itemsView, metal, transactionType, spot, tradeListRef]);
 
     // ── Cart pricing (debounced) ────────────────────────────────────────────
     const [cartPayload, setCartPayload] = useState<TradeCartRequest | null>(null);
