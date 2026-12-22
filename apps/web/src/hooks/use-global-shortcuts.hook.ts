@@ -6,6 +6,8 @@ interface GlobalShortcutsOptions {
     onToggleChart: () => void
     /** a - go to the admin console (admins only). */
     onOpenAdmin?: () => void
+    /** n - open the Notebook window (those with the page). */
+    onOpenNotebook?: () => void
     /** 1–4 - jump to Gold / Silver / Platinum / Palladium. */
     onSelectMetal: (metal: MetalType) => void
     /** p - flip the Trade tab between Price and Buyback. */
@@ -63,6 +65,7 @@ export function useGlobalShortcuts({
     onToggleTools,
     onToggleChart,
     onOpenAdmin,
+    onOpenNotebook,
     onSelectMetal,
     onFlipTransaction,
     onFocusQuantity,
@@ -104,6 +107,11 @@ export function useGlobalShortcuts({
                 case "a":
                     onOpenAdmin?.()
                     break
+                case "n":
+                    if (!onOpenNotebook) break
+                    event.preventDefault()
+                    onOpenNotebook()
+                    break
                 case "p":
                     onFlipTransaction()
                     break
@@ -117,5 +125,5 @@ export function useGlobalShortcuts({
 
         window.addEventListener("keydown", handleKeyDown)
         return () => window.removeEventListener("keydown", handleKeyDown)
-    }, [onToggleTools, onToggleChart, onOpenAdmin, onSelectMetal, onFlipTransaction, onFocusQuantity, onResetAll, singleKeys])
+    }, [onToggleTools, onToggleChart, onOpenAdmin, onOpenNotebook, onSelectMetal, onFlipTransaction, onFocusQuantity, onResetAll, singleKeys])
 }

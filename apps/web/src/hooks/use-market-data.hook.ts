@@ -25,13 +25,14 @@ function pricesAsOfMessage(snapshotAt?: string | null): string | null {
  * each other because they came from the same backend response.
  */
 /** `quiet` skips the "prices as of" toast on first load, for screens that show the price time themselves (the price board). Warnings and errors still toast. */
-export function useMarketData({ quiet = false }: { quiet?: boolean } = {}) {
+/** `silentErrors`: a failed load raises no toast; the screen says so itself. */
+export function useMarketData({ quiet = false, silentErrors = false }: { quiet?: boolean; silentErrors?: boolean } = {}) {
     const { getMarketData, getSpotStatus, recalculate, refreshMarketData } = useMarketDataApi();
     const queryClient = useQueryClient();
 
     const query = useQuery<MarketDataResponse>({
         queryKey: queryKeys.marketData.all,
-        queryFn: getMarketData,
+        queryFn: () => getMarketData({ quiet: silentErrors }),
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
