@@ -1,5 +1,6 @@
 import type { AiCitation } from '@goldilocks/shared-types';
 import { checkCitations } from './answer-interpreter';
+import { hasStaffText } from './draft-checks';
 import { NOTES_MARKER, type BuiltPrompt } from './prompt-builder';
 
 export interface InterpretedDraft {
@@ -18,10 +19,93 @@ const MARKER_LINE = new RegExp(
 const NOTES_AFTER_REPLY = /^[ \t]*(?:-{3,}|notes\b[^\n]*:?)[ \t]*$/im;
 const ANY_LINK = /[ \t]?\[\[[^\]]*\]\]/g;
 
+const SUBJECT_AT_LINE_START = /^[ \t]*subject:/im;
+/** The first greeting, at the start of a line or straight after a sentence ("... follows your notes. Hello, ..."). */
+const GREETING =
+    /(?:^|[.!?:])[ \t]*(?=(?:hello|hi|hey|dear|good (?:morning|afternoon|evening|day)|hola|buenos d[ií]as|buenas (?:tardes|noches)|estimad[oa]|bonjour|bonsoir|hallo|guten (?:morgen|tag|abend)|ciao|buongiorno|buonasera|olá|bom dia|boa tarde)(?:[\s,!.]|$))/im;
+/** A line that says its text is for staff. "Notes for you" is not matched: it could be written to the customer. */
+const STAFF_LABEL =
+    /^[ \t]*[*#([]*[ \t]*(?:(?:staff|internal)[ \t]+notes?|notes?[ \t]+(?:for|to)[ \t]+(?:the[ \t]+)?(?:staff|colleagues?)(?:[ \t]+member)?)\b[ \t*)\]]*:?[ \t*]*/i;
+
+interface SplitMessage {
+    message: string;
+    /** Staff text taken out of the message, as Markdown for the notes. */
+    moved: string[];
+}
+
+const asNote = (text: string) =>
+    `- Taken out of the reply: ${text.replace(/\s+/g, ' ').trim()}`;
+
+/**
+ * Takes text that is plainly for the staff member out of the reply, so that
+ * what is copied is what the customer should read. Only whole passages move,
+ * and only in three clear cases: anything before the email's Subject line, a
+ * comment about the draft before the greeting, and a passage labelled as staff
+ * notes. A mention in the middle of the reply stays, because removing it could
+ * drop something the customer needs; checkDraftMessage warns about it instead.
+ */
+function takeOutStaffText(raw: string): SplitMessage {
+    const moved: string[] = [];
+    let text = raw.trim();
+
+    // A label on its own line heads a list of notes: everything after it is for staff.
+    const lines = text.split('\n');
+    const heading = lines.findIndex(
+        (line) =>
+            STAFF_LABEL.test(line) && !line.replace(STAFF_LABEL, '').trim(),
+    );
+    if (heading > 0) {
+        const rest = lines
+            .slice(heading + 1)
+            .join('\n')
+            .trim();
+        if (rest) moved.push(rest);
+        text = lines.slice(0, heading).join('\n').trim();
+    }
+
+    const kept = text.split(/\n[ \t]*\n/).filter((paragraph) => {
+        if (!STAFF_LABEL.test(paragraph)) return true;
+        const note = paragraph.replace(STAFF_LABEL, '').trim();
+        if (note) moved.push(asNote(note));
+        return false;
+    });
+    text = kept.join('\n\n').trim();
+
+    const subject = SUBJECT_AT_LINE_START.exec(text);
+    const greeting = GREETING.exec(text);
+    if (
+        subject &&
+        subject.index > 0 &&
+        (!greeting || greeting.index > subject.index)
+    ) {
+        moved.unshift(asNote(text.slice(0, subject.index)));
+        text = text.slice(subject.index).trim();
+    }
+
+    // The Subject line stays; only what stands between it and the greeting can be a comment.
+    const subjectLine = /^subject:[^\n]*/i.exec(text)?.[0] ?? '';
+    const body = text.slice(subjectLine.length);
+    const start = GREETING.exec(body);
+    if (start) {
+        const from = start.index + start[0].length;
+        const before = body.slice(0, from).trim();
+        if (before && hasStaffText(before)) {
+            moved.unshift(asNote(before));
+            text = [subjectLine, body.slice(from).trim()]
+                .filter(Boolean)
+                .join('\n\n');
+        }
+    }
+
+    // Never leave the staff member with nothing to send: then the reply stands as written, and is warned about.
+    return text ? { message: text, moved } : { message: raw, moved: [] };
+}
+
 /**
  * Splits a drafted reply at the notes marker into the message to send and
  * the notes for the staff member. Citations are validated in the notes only;
- * any link the model leaked into the message itself is removed.
+ * any link the model leaked into the message itself is removed. Staff text
+ * the model wrote inside the message is moved to the notes, never dropped.
  */
 export function interpretDraft(
     raw: string,
@@ -44,12 +128,15 @@ export function interpretDraft(
         }
     }
 
-    const message = messagePart
+    const split = takeOutStaffText(messagePart);
+    const message = split.message
         .replace(ANY_LINK, '')
         .replace(/[ \t]+([.,;:!?])/g, '$1')
         .trim();
 
-    const trimmedNotes = notesPart.trim();
+    const trimmedNotes = [...split.moved, notesPart.trim()]
+        .filter(Boolean)
+        .join('\n');
     if (!trimmedNotes) return { message, notes: null, citations: [] };
 
     const { cleaned, citations } = checkCitations(trimmedNotes, prompt);

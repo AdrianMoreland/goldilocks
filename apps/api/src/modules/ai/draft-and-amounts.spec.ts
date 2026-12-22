@@ -111,6 +111,85 @@ Notes for staff:
     });
 });
 
+describe('interpretDraft: staff text the model wrote inside the message', () => {
+    const COMMENT =
+        'Subject-free WhatsApp draft below. The lookup shows the Krugerrand as in stock, but your notes say it is not, so the message follows your notes.';
+    const REPLY = 'Hello, two coins are €7134.\n\nThey take about four weeks.';
+
+    it.each([
+        ['on its own paragraph', `${COMMENT}\n\n${REPLY}`],
+        ['on the line above', `${COMMENT}\n${REPLY}`],
+        ['on the same line as the greeting', `${COMMENT} ${REPLY}`],
+    ])('moves a comment before the greeting to the notes (%s)', (_, text) => {
+        const result = interpretDraft(
+            `${text}\n${NOTES_MARKER}\n- Customer wants two coins.`,
+            PROMPT,
+        );
+
+        expect(result.message).toBe(REPLY);
+        expect(result.notes).toBe(
+            `- Taken out of the reply: ${COMMENT}\n- Customer wants two coins.`,
+        );
+    });
+
+    it('moves it when the model wrote no notes of its own', () => {
+        const result = interpretDraft(`${COMMENT}\n\n${REPLY}`, PROMPT);
+
+        expect(result.message).toBe(REPLY);
+        expect(result.notes).toContain('The lookup shows the Krugerrand');
+    });
+
+    it('starts an email at its Subject line, and keeps that line when the comment follows it', () => {
+        const email = 'Subject: Your enquiry\n\nDear Anna,\n\nYes.';
+
+        const before = interpretDraft(`Here is the reply:\n\n${email}`, PROMPT);
+        expect(before.message).toBe(email);
+        expect(before.notes).toBe(
+            '- Taken out of the reply: Here is the reply:',
+        );
+
+        const after = interpretDraft(
+            `Subject: Your enquiry\n\nThis follows your notes.\n\nDear Anna,\n\nYes.`,
+            PROMPT,
+        );
+        expect(after.message).toBe(email);
+        expect(after.notes).toContain('This follows your notes.');
+    });
+
+    it('moves passages labelled as staff notes, with their citations', () => {
+        const paragraph = interpretDraft(
+            `Hello Anna, yes.\n\n(Note for staff: check the fee [[payment#accepted-payment-methods]].)\n\nSee you soon.`,
+            PROMPT,
+        );
+        expect(paragraph.message).toBe('Hello Anna, yes.\n\nSee you soon.');
+        expect(paragraph.notes).toContain('check the fee');
+        expect(paragraph.citations).toHaveLength(1);
+
+        const heading = interpretDraft(
+            'Hello Anna, yes.\n\n**Staff notes:**\n\n- Wants a price.\n- Check the fee.',
+            PROMPT,
+        );
+        expect(heading.message).toBe('Hello Anna, yes.');
+        expect(heading.notes).toBe('- Wants a price.\n- Check the fee.');
+    });
+
+    it.each([
+        'Hello, as per your notes it takes four weeks.',
+        'Thank you for your message. Hi again from the team.',
+        'Hello, thank you for the notes you sent.\n\nNotes and coins can be paid in at the branch.',
+        'Staff notes: nothing to send.',
+    ])(
+        'leaves a reply alone when moving could lose customer text: %s',
+        (text) => {
+            expect(interpretDraft(text, PROMPT)).toEqual({
+                message: text,
+                notes: null,
+                citations: [],
+            });
+        },
+    );
+});
+
 describe('modeInstructions', () => {
     it('tells the model how to split a drafted reply, and that the email must not carry citations', () => {
         for (const mode of ['email', 'whatsapp'] as const) {
