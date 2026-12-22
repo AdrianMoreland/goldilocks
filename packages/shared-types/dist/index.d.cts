@@ -11427,6 +11427,7 @@ interface NotebookTarget extends NotebookTargetPrice {
 }
 /**
  * "wants 5 krugerrands if gold drops below 3,400". Only read when the direction is written; gold when no metal is.
+ * "it" is the one metal the text names; a price falling under 100 with none named can only be silver.
  */
 declare function readTargetPrice(text: string): NotebookTargetPrice | null;
 

@@ -11516,7 +11516,7 @@ var import_zod45 = require("zod");
 var id2 = import_zod45.z.number().int().positive().max(2147483647);
 var NotebookStockRequestSchema = import_zod45.z.object({ productIds: import_zod45.z.array(id2).min(1).max(100) });
 var NotebookHandOverSchema = import_zod45.z.object({ toUserId: import_zod45.z.string().min(1).max(64) });
-var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
+var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 function readTargetPrice(text4) {
   const match = TARGET_RE.exec(text4);
   if (!match) return null;
@@ -11524,7 +11524,13 @@ function readTargetPrice(text4) {
   const word = (preposition && preposition.toLowerCase() !== "to" ? preposition : verb)?.toLowerCase() ?? "";
   const direction = /^(below|under|drop|fall|dip)/.test(word) ? "below" : /^(above|over|rise|climb)/.test(word) ? "above" : null;
   const price = Math.round(Number(figure.replace(/,/g, "")) * (thousands ? 1e3 : 1) * 100) / 100;
-  const metalType = metal?.toUpperCase() ?? "GOLD";
+  let named = metal?.toLowerCase();
+  if (named === "it") {
+    const others = new Set(text4.toLowerCase().match(/\b(?:gold|silver|platinum|palladium)\b/g));
+    const moves = /^(drop|fall|dip|rise|climb)/i.test(verb ?? "");
+    named = others.size === 1 ? [...others][0] : others.size === 0 && moves && price < 100 ? "silver" : void 0;
+  }
+  const metalType = named?.toUpperCase() ?? "GOLD";
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
 }

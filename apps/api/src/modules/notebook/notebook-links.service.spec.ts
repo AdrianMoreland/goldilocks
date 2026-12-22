@@ -354,6 +354,9 @@ describe('target prices', () => {
         ['ring if under 3.4k', 'GOLD', 'below', 3400],
         ['ring if under 3.4k.', 'GOLD', 'below', 3400],
         ['once silver is over 30, call', 'SILVER', 'above', 30],
+        ['if it drops below 28', 'SILVER', 'below', 28],
+        ['wants silver coins, ring if it goes over 40', 'SILVER', 'above', 40],
+        ['gold bar, ring if it drops below 3400', 'GOLD', 'below', 3400],
     ])('reads "%s"', (text, metalType, direction, price) => {
         expect(readTargetPrice(text)).toEqual({ metalType, direction, price });
     });
@@ -364,6 +367,8 @@ describe('target prices', () => {
         'if it is over 10% say no',
         'can open an account once over 18',
         'if under 3.4kg in the safe',
+        'he can open an account if it is over 18',
+        'gold buyer, if it drops below 28',
     ])('ignores "%s"', (text) => {
         expect(readTargetPrice(text)).toBeNull();
     });
