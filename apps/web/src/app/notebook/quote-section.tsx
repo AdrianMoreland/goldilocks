@@ -285,7 +285,10 @@ function Quotes({ session, parsed }: QuoteProps) {
                 <section aria-label="Quote" className="border-border flex flex-col gap-2 rounded-md border p-2">
                     <p className="flex justify-between gap-2 font-medium">
                         <span>
-                            {latest.side === "buying" ? "Price" : "Buyback"} at {when(latest.createdAt)}
+                            <span className={latest.side === "buying" ? "text-[var(--price-text)]" : "text-[var(--buyback-text)]"}>
+                                {latest.side === "buying" ? "Price" : "Buyback"}
+                            </span>{" "}
+                            at {when(latest.createdAt)}
                         </span>
                         <span className="tabular-nums">{formatPrice(latest.total)}</span>
                     </p>

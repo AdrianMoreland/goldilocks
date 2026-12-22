@@ -87,7 +87,7 @@ function ProductRow({
                         max={1000}
                         step={0.1}
                         placeholder="usual"
-                        className={`${controlClass} w-20 tabular-nums`}
+                        className={`${controlClass} w-24 tabular-nums`}
                         value={item.percent ?? ""}
                         onChange={(e) => onChange({ percent: e.target.value === "" ? null : Number(e.target.value) })}
                     />

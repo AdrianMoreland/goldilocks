@@ -25,7 +25,7 @@ test("imports from the Trade tool in one window, saves, reopens and copies the t
 
     // Closed and opened again: everything comes back from the server.
     await notebook.reload()
-    await notebook.getByRole("button", { name: "All notes" }).click()
+    await notebook.getByRole("button", { name: "All notes", exact: true }).click()
     await notebook.getByRole("button", { name: /Jane Sample/ }).first().click()
     await expect(note).toHaveValue(/Jane Sample/)
 

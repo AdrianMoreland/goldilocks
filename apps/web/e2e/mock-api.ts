@@ -8,9 +8,9 @@ import type { NotebookNote, NotebookQuote, NotebookTodayResponse } from "@goldil
 const SPOT = 2000
 const now = () => new Date().toISOString()
 
-const product = (id: number, name: string, category: "BAR" | "COIN", weight: number) => ({
+const product = (id: number, sku: string, name: string, category: "BAR" | "COIN", weight: number) => ({
     id,
-    sku: `TEST-${id}`,
+    sku,
     name,
     metalType: "GOLD" as const,
     weight,
@@ -29,7 +29,10 @@ const product = (id: number, name: string, category: "BAR" | "COIN", weight: num
     updatedAt: now(),
     createdAt: now(),
 })
-const PRODUCTS = [product(1, "1oz Gold Bar", "BAR", 31.1035), product(2, "1oz Gold Krugerrand", "COIN", 31.1035)]
+const PRODUCTS = [
+    product(1, "GOLD-1OZ-BAR", "1oz Gold Bar", "BAR", 31.1035),
+    product(2, "GOLD-1OZ-KRUGERRAND-COIN", "1oz Krugerrand", "COIN", 31.1035),
+]
 
 export interface MockState {
     notes: NotebookNote[]
@@ -88,6 +91,7 @@ export async function mockApi(context: BrowserContext, state: MockState = { note
         if (path === "/auth/me") {
             return json({ id: "test-user", email: "test@example.com", firstName: "Sam", lastName: "Sample", role: "ADMIN", admin: true, uiSettings: { mode: state.theme, look: null } })
         }
+        if (path === "/auth/me/ui-settings") return route.fulfill({ status: 204, headers })
         if (path === "/permissions/me") return json(["page.dashboard", "page.notebook", "feature.stock-levels"])
         if (path === "/settings/me") return json({ tradeSheet: { initials: "SS", branch: "DU" } })
         if (path === "/settings/quote-template") return json({ opening: "", closingNote: "" })
@@ -164,7 +168,7 @@ export async function mockApi(context: BrowserContext, state: MockState = { note
             const note = state.notes.find((n) => /drops below/.test(n.text))
             return json(note ? [{ noteId: note.id, contactName: note.contact?.name ?? null, metalType: "GOLD", direction: "below", price: 1950, spot: SPOT, spotAt: now(), reached: false }] : [])
         }
-        if (path === "/notebook/requested") return json([{ productId: 2, product: "1oz Gold Krugerrand", notes: 2, quantity: 7, noteId: state.notes[0]?.id ?? 1, lastAsked: now() }])
+        if (path === "/notebook/requested") return json([{ productId: 2, product: "1oz Krugerrand", notes: 2, quantity: 7, noteId: state.notes[0]?.id ?? 1, lastAsked: now() }])
         if (path === "/notebook/contacts/lookup" || path === "/notebook/customers/lookup") return json([])
         // Anything else the dashboard asks for is not part of these journeys.
         return json({ message: "Not mocked" }, 404)
