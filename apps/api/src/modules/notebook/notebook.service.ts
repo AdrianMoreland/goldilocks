@@ -656,15 +656,17 @@ export class NotebookService {
         if (customers.length === 0) return [];
         const ids = customers.map((c) => c.id);
         const sales = { customerId: { in: ids }, missingFromImport: false };
+        // A quote on the trade sheet is not an order.
+        const trades = { ...sales, state: { not: 'QUOTE' as const } };
         const [open, lastSale, lastInvoice] = await Promise.all([
             this.prisma.trade.groupBy({
                 by: ['customerId'],
-                where: { ...sales, collected: false },
+                where: { ...trades, collected: false },
                 _count: { _all: true },
             }),
             this.prisma.trade.groupBy({
                 by: ['customerId'],
-                where: sales,
+                where: trades,
                 _max: { date: true },
             }),
             this.prisma.zohoInvoice.groupBy({

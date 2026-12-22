@@ -77,7 +77,7 @@ export function OrderLinks({
                                 size="sm"
                                 variant="outline"
                                 className="self-start"
-                                disabled={added}
+                                disabled={added || last.lines.length === 0}
                                 onClick={() => {
                                     session.change((d) => appendLastOrder(d, last, catalogue, session.getState().writtenAt))
                                     setAdded(true)

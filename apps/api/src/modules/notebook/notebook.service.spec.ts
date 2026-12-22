@@ -418,6 +418,18 @@ describe('NotebookService for the author', () => {
         ).rejects.toThrow(BadRequestException);
     });
 
+    it("leaves the trade sheet's quote rows out of the last order", async () => {
+        const { service, prisma, tables } = build();
+        tables.customer.push({ id: 5, name: 'Test Customer' });
+
+        await service.findCustomers('Test');
+
+        for (const [args] of prisma.trade.groupBy.mock.calls) {
+            expect(args.where.state).toEqual({ not: 'QUOTE' });
+        }
+        expect(prisma.trade.groupBy).toHaveBeenCalledTimes(2);
+    });
+
     it('prices through calculateCart, keeps the old version on re-price and marks a sent quote', async () => {
         const { service, trade, note, quote } = await withNote();
         expect(quote).toMatchObject({ version: 1, total: 300.3, sentAt: null });

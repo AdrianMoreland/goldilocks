@@ -11,6 +11,7 @@ import {
     type NotebookClosedQuotes,
     type NotebookColleague,
     type NotebookCorrections,
+    type NotebookLastOrder,
     type NotebookNoteLinks,
     type NotebookRequestedItem,
     type NotebookStockResponse,
@@ -211,7 +212,12 @@ export class NotebookLinksService {
             missingFromImport: false,
             state: { not: 'QUOTE' as const },
         };
-        const [open, last] = await Promise.all([
+        const invoiced = {
+            customerId,
+            missingFromImport: false,
+            status: { notIn: ['Draft', 'Void'] },
+        };
+        const [open, lastTrade, lastInvoice] = await Promise.all([
             this.prisma.trade.findMany({
                 where: { ...sales, collected: false },
                 select: {
@@ -237,19 +243,68 @@ export class NotebookLinksService {
                 orderBy: [{ date: 'desc' }, { id: 'desc' }],
                 select: { date: true },
             }),
+            this.prisma.zohoInvoice.findFirst({
+                where: { ...invoiced, date: { not: null } },
+                orderBy: [{ date: 'desc' }, { id: 'desc' }],
+                select: { date: true },
+            }),
         ]);
-        const lines = last?.date
-            ? await this.prisma.trade.findMany({
-                  where: { ...sales, date: last.date },
-                  select: {
-                      productId: true,
-                      productText: true,
-                      qty: true,
-                      product: { select: { name: true, metalType: true } },
-                  },
-                  orderBy: { id: 'asc' },
-              })
-            : [];
+        // The same two sources as the customer's "last order" beside the note; the trade sheet wins a tie.
+        const fromInvoice =
+            !!lastInvoice?.date &&
+            (!lastTrade?.date || lastInvoice.date > lastTrade.date);
+        const date = fromInvoice ? lastInvoice.date : lastTrade?.date;
+        let lines: NotebookLastOrder['lines'] = [];
+        if (date && fromInvoice) {
+            const rows = await this.prisma.zohoInvoiceLine.findMany({
+                where: {
+                    missingFromImport: false,
+                    invoice: { ...invoiced, date },
+                },
+                select: {
+                    itemName: true,
+                    qty: true,
+                    salesProduct: {
+                        select: {
+                            pricingProduct: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                    metalType: true,
+                                },
+                            },
+                        },
+                    },
+                },
+                orderBy: [{ invoiceId: 'asc' }, { lineNo: 'asc' }],
+            });
+            lines = rows.map((l) => {
+                const product = l.salesProduct?.pricingProduct;
+                return {
+                    productId: product?.id ?? null,
+                    product: product?.name ?? l.itemName,
+                    metalType: product?.metalType ?? null,
+                    quantity: Math.max(1, Math.round(Number(l.qty ?? 1))),
+                };
+            });
+        } else if (date) {
+            const rows = await this.prisma.trade.findMany({
+                where: { ...sales, date },
+                select: {
+                    productId: true,
+                    productText: true,
+                    qty: true,
+                    product: { select: { name: true, metalType: true } },
+                },
+                orderBy: { id: 'asc' },
+            });
+            lines = rows.map((l) => ({
+                productId: l.productId,
+                product: l.product?.name ?? l.productText,
+                metalType: l.product?.metalType ?? null,
+                quantity: l.qty ?? 1,
+            }));
+        }
         return {
             openOrders: open.map((t) => ({
                 reference: t.reference,
@@ -258,17 +313,7 @@ export class NotebookLinksService {
                 quantity: t.qty,
                 allocated: t.events.length > 0 || t.orderItems.length > 0,
             })),
-            lastOrder: last?.date
-                ? {
-                      date: day(last.date),
-                      lines: lines.map((l) => ({
-                          productId: l.productId,
-                          product: l.product?.name ?? l.productText,
-                          metalType: l.product?.metalType ?? null,
-                          quantity: l.qty ?? 1,
-                      })),
-                  }
-                : null,
+            lastOrder: date ? { date: day(date), lines } : null,
         };
     }
 

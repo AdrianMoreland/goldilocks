@@ -21,6 +21,8 @@ function build() {
             deleteMany: jest.fn(),
         },
         trade: { findMany: jest.fn(), findFirst: jest.fn() },
+        zohoInvoice: { findFirst: jest.fn() },
+        zohoInvoiceLine: { findMany: jest.fn() },
         user: {
             findMany: jest.fn().mockResolvedValue([
                 { id: 'ann', firstName: 'Ann', lastName: 'Test', admin: false },
@@ -123,6 +125,45 @@ describe('NotebookLinksService.links', () => {
         const { openOrders } = await service.links(me, 4);
 
         expect(openOrders[0].allocated).toBe(allocated);
+    });
+});
+
+describe('NotebookLinksService.links last order', () => {
+    const withDates = (trade: string | null, invoice: string | null) => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findFirst.mockResolvedValue({
+            contact: { customerId: 5 },
+        });
+        prisma.trade.findFirst.mockResolvedValue(trade && { date: at(trade) });
+        prisma.zohoInvoice.findFirst.mockResolvedValue(
+            invoice && { date: at(invoice) },
+        );
+        prisma.trade.findMany.mockImplementation(
+            ({ where }: { where: { date?: Date } }) =>
+                Promise.resolve(
+                    where.date
+                        ? [{ productId: 1, productText: 'Sheet bar', qty: 2 }]
+                        : [],
+                ),
+        );
+        prisma.zohoInvoiceLine.findMany.mockResolvedValue([
+            { itemName: 'Invoiced coin', qty: '3.0000', salesProduct: null },
+        ]);
+        return service.links(me, 4);
+    };
+
+    it.each([
+        ['a newer invoice', '2026-10-01', '2026-10-09', 'Invoiced coin', 3],
+        ['an invoice alone', null, '2026-10-09', 'Invoiced coin', 3],
+        ['a newer trade row', '2026-10-09', '2026-10-01', 'Sheet bar', 2],
+        ['the same day', '2026-10-09', '2026-10-09', 'Sheet bar', 2],
+    ])('takes %s', async (_, trade, invoice, product, quantity) => {
+        const { lastOrder } = await withDates(trade, invoice);
+
+        expect(lastOrder).toMatchObject({
+            date: '2026-10-09',
+            lines: [{ product, quantity }],
+        });
     });
 });
 
