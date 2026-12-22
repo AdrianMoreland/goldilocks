@@ -60,6 +60,25 @@ describe("note session", () => {
         expect(api.update.mock.calls[0]![1].contact).not.toHaveProperty("customerId")
     })
 
+    it("keeps saving when a delete fails", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "hello" }))
+        await vi.advanceTimersByTimeAsync(1000)
+        api.remove.mockRejectedValueOnce(new Error("offline"))
+        await expect(session.remove()).rejects.toThrow("offline")
+        session.change(() => ({ text: "hello again" }))
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(api.update.mock.calls.at(-1)![1].text).toBe("hello again")
+    })
+
+    it("counts a note the server no longer has as deleted", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "hello" }))
+        await vi.advanceTimersByTimeAsync(1000)
+        api.remove.mockRejectedValueOnce(Object.assign(new Error("Note not found."), { status: 404 }))
+        await expect(session.remove()).resolves.toBeUndefined()
+    })
+
     it("deletes a note that was saved", async () => {
         const { api, session } = setup()
         session.change(() => ({ text: "hello" }))

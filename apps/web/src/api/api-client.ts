@@ -28,14 +28,18 @@ function parseResponse<TSchema extends z.ZodTypeAny>(schema: TSchema, result: un
     throw new ApiError('Unexpected response shape', null, reference);
 }
 
+/** `quiet`: no toast and no error-log entry when the request fails. */
+type Quiet = { quiet?: boolean };
+
 export function useApiClient() {
     const { request } = useApi();
 
     async function get<TSchema extends z.ZodTypeAny>(
         url: string,
         schema: TSchema,
+        quiet?: Quiet,
     ): Promise<z.infer<TSchema>> {
-        const result = await request(url);
+        const result = await request(url, undefined, quiet);
         return parseResponse(schema, result, 'GET', url);
     }
 
@@ -43,11 +47,12 @@ export function useApiClient() {
         url: string,
         body: unknown,
         schema: TSchema,
+        quiet?: Quiet,
     ): Promise<z.infer<TSchema>> {
         const result = await request(url, {
             method: 'POST',
             body: JSON.stringify(body),
-        });
+        }, quiet);
 
         return parseResponse(schema, result, 'POST', url);
     }
@@ -69,18 +74,19 @@ export function useApiClient() {
         url: string,
         body: unknown,
         schema: TSchema,
+        quiet?: Quiet,
     ): Promise<z.infer<TSchema>> {
         const result = await request(url, {
             method: 'PATCH',
             body: JSON.stringify(body),
-        });
+        }, quiet);
 
         return parseResponse(schema, result, 'PATCH', url);
     }
 
     // No body parameter on purpose: proxies often drop a DELETE body, so ids go in the URL.
-    async function del<TSchema extends z.ZodTypeAny>(url: string, schema: TSchema): Promise<z.infer<TSchema>> {
-        const result = await request(url, { method: 'DELETE' });
+    async function del<TSchema extends z.ZodTypeAny>(url: string, schema: TSchema, quiet?: Quiet): Promise<z.infer<TSchema>> {
+        const result = await request(url, { method: 'DELETE' }, quiet);
 
         return parseResponse(schema, result, 'DELETE', url);
     }

@@ -18,7 +18,7 @@ const VIEWS = [
 
 /** The Notebook window: no app menu, only the notebook. */
 export default function NotebookPage() {
-    const { current, newNote, openNote, deleteNote, products, catalogue } = useNotebook()
+    const { current, newNote, openNote, deleteNote, products, catalogue, pricesUnavailable } = useNotebook()
     const [view, setView] = React.useState<(typeof VIEWS)[number]["id"]>("write")
     const [filters, setFilters] = React.useState<NoteFilters>(NO_FILTERS)
     const keepOnTop = useKeepOnTop()
@@ -86,6 +86,11 @@ export default function NotebookPage() {
                     )}
                 </div>
             </header>
+            {pricesUnavailable && (
+                <p role="status" className="border-border text-muted-foreground border-b px-4 py-1 text-xs">
+                    Prices and products are unavailable, so products in your notes are not matched.
+                </p>
+            )}
             {view === "write" ? (
                 <WriteView
                     key={current.getState().key}

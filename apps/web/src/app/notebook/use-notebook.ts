@@ -11,7 +11,8 @@ import { createNoteSession, type NoteSession } from "./note-session"
 export function useNotebook() {
     const api = useNotebookApi()
     const queryClient = useQueryClient()
-    const { products: market } = useMarketData({ quiet: true })
+    // Not everyone with the notebook may see prices: the window says so instead of a toast.
+    const { products: market, error: marketError } = useMarketData({ quiet: true, silentErrors: true })
     const products: readonly Product[] = React.useMemo(() => market ?? [], [market])
     const catalogue = React.useMemo(() => catalogueFrom(products), [products])
 
@@ -90,5 +91,7 @@ export function useNotebook() {
         }
     }, [])
 
-    return { current, newNote, openNote, deleteNote, products, catalogue }
+    const pricesUnavailable = !!marketError && products.length === 0
+
+    return { current, newNote, openNote, deleteNote, products, catalogue, pricesUnavailable }
 }

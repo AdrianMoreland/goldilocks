@@ -17,9 +17,15 @@ export interface NoteDraft {
     customerId?: number | null
 }
 
-/** What one save sends. Name, email and phone always go together; the ids only when the person just chose them. */
-export function noteBody(draft: NoteDraft, parsed: ParsedNote): NotebookNoteUpdate {
+/**
+ * What one save sends. Name, email and phone always go together; a contact id only when the person just chose it.
+ * A customer already linked is named on every save, because the server drops the link of a renamed contact and a
+ * corrected typo is not another person.
+ */
+export function noteBody(draft: NoteDraft, parsed: ParsedNote, linkedCustomerId?: number): NotebookNoteUpdate {
     const type = parsed.type ?? "note"
+    const kept = draft.contactId || !parsed.name ? undefined : linkedCustomerId
+    const customerId = draft.customerId !== undefined ? draft.customerId : kept
     return {
         type,
         status: statusFor(type, draft.status, parsed.missing.length),
@@ -30,7 +36,7 @@ export function noteBody(draft: NoteDraft, parsed: ParsedNote): NotebookNoteUpda
             name: parsed.name?.slice(0, 200) ?? null,
             email: parsed.email?.slice(0, 254) ?? null,
             phone: parsed.phone?.slice(0, 40) ?? null,
-            ...(draft.customerId !== undefined ? { customerId: draft.customerId } : {}),
+            ...(customerId !== undefined ? { customerId } : {}),
         },
         tasks: toTaskInputs(mergeTasks(parsed.todos, draft.tasks, draft.ticks, draft.corrections)),
     }

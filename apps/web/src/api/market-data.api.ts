@@ -15,7 +15,7 @@ export function useMarketDataApi() {
     const client = useApiClient();
 
     return {
-        getMarketData: () => client.get('/market-data', MarketDataResponseSchema),
+        getMarketData: (options?: { quiet?: boolean }) => client.get('/market-data', MarketDataResponseSchema, options),
 
         /** Today's points since midnight (Dublin): the chart's 1D range. */
         getIntraday: () => client.get('/market-data/intraday', IntradaySpotResponseSchema),

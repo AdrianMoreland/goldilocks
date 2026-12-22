@@ -44,6 +44,18 @@ describe("createAutosave", () => {
         expect(save).toHaveBeenCalledTimes(2)
     })
 
+    it("saves what was typed while stopped once resumed", async () => {
+        const save = vi.fn(async () => {})
+        const auto = createAutosave(save, () => {})
+        auto.stop()
+        auto.touch()
+        await vi.advanceTimersByTimeAsync(10_000)
+        expect(save).not.toHaveBeenCalled()
+        auto.resume()
+        await vi.advanceTimersByTimeAsync(700)
+        expect(save).toHaveBeenCalledTimes(1)
+    })
+
     it("stops", async () => {
         const save = vi.fn(async () => {})
         const auto = createAutosave(save, () => {})

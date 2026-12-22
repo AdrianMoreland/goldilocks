@@ -7,8 +7,10 @@ export interface Autosave {
     flush: () => void
     /** True while something typed has not reached the server. */
     pending: () => boolean
-    /** Drops what is waiting (the note was deleted). */
+    /** Holds back what is waiting (the note is being deleted). */
     stop: () => void
+    /** Saving goes on after all (the delete did not go through). */
+    resume: () => void
 }
 
 /**
@@ -52,8 +54,9 @@ export function createAutosave(
 
     return {
         touch: () => {
-            if (stopped) return
+            // Remembered also while stopped, so resume() saves what was typed meanwhile.
             dirty = true
+            if (stopped) return
             if (!failed) onState("saving")
             schedule(delay)
         },
@@ -62,6 +65,12 @@ export function createAutosave(
         stop: () => {
             stopped = true
             clearTimeout(timer)
+        },
+        resume: () => {
+            stopped = false
+            if (!dirty) return
+            onState(failed ? "failed" : "saving")
+            schedule(delay)
         },
     }
 }

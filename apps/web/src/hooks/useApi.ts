@@ -38,7 +38,8 @@ async function readErrorBody(res: Response): Promise<{ message: string; referenc
  * Provides a `request` function to make HTTP requests.
  */
 export function useApi() {
-    const request = async <T = any>(url: string, options?: RequestInit): Promise<T> => {
+    /** `quiet`: no toast and no error-log entry, for calls whose screen shows the failure itself. */
+    const request = async <T = any>(url: string, options?: RequestInit, { quiet = false } = {}): Promise<T> => {
         const headers = new Headers(options?.headers || {});
         const isFormData = options?.body instanceof FormData;
         if (!isFormData && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -54,6 +55,7 @@ export function useApi() {
                 // network dropped, CORS, DNS. (It used to share one catch with
                 // HTTP errors, so a server 500 also showed "Connection error".)
                 if (err instanceof DOMException && err.name === 'AbortError') throw err;
+                if (quiet) throw new ApiError("Couldn't reach the server", null, '');
                 const reference = recordClientError({
                     kind: 'network',
                     message: "Couldn't reach the server",
@@ -72,6 +74,7 @@ export function useApi() {
 
         if (!res.ok) {
             const { message, reference: serverReference, raw } = await readErrorBody(res);
+            if (quiet) throw new ApiError(message || `HTTP ${res.status}`, res.status, serverReference ?? '');
             const serverFault = res.status >= 500;
             const reference = recordClientError({
                 kind: 'http',

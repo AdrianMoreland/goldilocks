@@ -1,8 +1,9 @@
+import * as React from "react"
 import { X } from "lucide-react"
 import type { NoteDue, NoteProduct, ParsedNote, Product } from "@goldilocks/shared-types"
 import { Button } from "@/components/ui/button"
 import { controlClass } from "./card-fields"
-import { correctItem, formatDue, isoToDue, mergeTasks } from "./note-model"
+import { correctItem, formatDue, isCompleteDay, isoToDue, mergeTasks } from "./note-model"
 import type { NoteSession, NoteSessionState } from "./note-session"
 
 const METALS = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"] as const
@@ -118,6 +119,30 @@ export function CardProducts({
     )
 }
 
+/** Keeps what is being typed on screen and reports only a whole day, or an emptied field. */
+function DayInput({ label, value, onPick }: { label: string; value: string; onPick: (day: string) => void }) {
+    const [typed, setTyped] = React.useState(value)
+    const [shown, setShown] = React.useState(value)
+    if (shown !== value) {
+        setShown(value)
+        setTyped(value)
+    }
+    return (
+        <input
+            type="date"
+            aria-label={label}
+            className={`${controlClass} h-8 text-xs`}
+            value={typed}
+            onChange={(e) => {
+                const day = e.target.value
+                setTyped(day)
+                if (!day || isCompleteDay(day)) onPick(day)
+            }}
+            onBlur={() => setTyped(value)}
+        />
+    )
+}
+
 export function CardTodos({ session, state, parsed }: { session: NoteSession; state: NoteSessionState; parsed: ParsedNote }) {
     const { draft } = state
     const rows = mergeTasks(parsed.todos, draft.tasks, draft.ticks, draft.corrections)
@@ -160,12 +185,10 @@ export function CardTodos({ session, state, parsed }: { session: NoteSession; st
                                 </Button>
                             </div>
                             <div className="flex items-center gap-2 pl-6">
-                                <input
-                                    type="date"
-                                    aria-label={`Day for ${row.text}`}
-                                    className={`${controlClass} h-8 text-xs`}
+                                <DayInput
+                                    label={`Day for ${row.text}`}
                                     value={due?.date ?? ""}
-                                    onChange={(e) => setDue(row.key, e.target.value ? { date: e.target.value, time: due?.time ?? null } : null)}
+                                    onPick={(date) => setDue(row.key, date ? { date, time: due?.time ?? null } : null)}
                                 />
                                 <input
                                     type="time"

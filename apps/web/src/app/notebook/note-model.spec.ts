@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { MatchCatalogue } from "@goldilocks/shared-types"
-import { correctItem, dueToIso, isoToDue, mergeTasks, readNote, statusFor, storedKey, toTaskInputs } from "./note-model"
+import { correctItem, dueToIso, isCompleteDay, isoToDue, mergeTasks, pickStatus, readNote, statusFor, storedKey, toTaskInputs } from "./note-model"
 
 const catalogue: MatchCatalogue = { pricing: [{ id: 1, sku: "AU-1OZ-BAR", name: "1oz Gold Bar", metal: "GOLD", category: "BAR" }] }
 const now = new Date(2026, 11, 22, 10, 0)
@@ -36,6 +36,20 @@ describe("to-dos", () => {
         expect(toTaskInputs(mergeTasks(reworded.todos, saved, {}))[0]).toMatchObject({ id: 7, text: "check the safe" })
     })
 
+    it("does not move a tick onto other text written over the line", () => {
+        const over = readNote("task\nring the bank", {}, catalogue, now)
+        expect(mergeTasks(over.todos, saved, {})[0]).toMatchObject({ id: 7, done: false })
+        const started = readNote("task\nc", {}, catalogue, now)
+        expect(mergeTasks(started.todos, saved, {})[0]!.done).toBe(false)
+        const reworded = readNote("task\ncheck the safe", {}, catalogue, now)
+        expect(mergeTasks(reworded.todos, saved, {})[0]!.done).toBe(true)
+    })
+
+    it("takes no day while its year is still being typed", () => {
+        for (const day of ["0002-12-22", "0020-12-22", "0202-12-22"]) expect(isCompleteDay(day)).toBe(false)
+        expect(isCompleteDay("2026-12-22")).toBe(true)
+    })
+
     it("round-trips a day with and without a time", () => {
         for (const due of [{ date: "2026-12-23", time: "15:00" }, { date: "2026-12-23", time: null }]) {
             expect(isoToDue(dueToIso(due))).toEqual(due)
@@ -49,6 +63,15 @@ describe("status", () => {
         expect(statusFor("quote", "missing", 0)).toBe("ready")
         expect(statusFor("quote", "sent", 2)).toBe("sent")
         expect(statusFor("task", "sent", 0)).toBe("open")
+    })
+})
+
+describe("a status set by hand", () => {
+    it("survives later typing that would read as another type", () => {
+        const { status, corrections } = pickStatus({}, "quote", "won")
+        const later = readNote("call\nJane Sample", corrections, catalogue, now)
+        expect(later.type).toBe("quote")
+        expect(statusFor(later.type!, status, later.missing.length)).toBe("won")
     })
 })
 

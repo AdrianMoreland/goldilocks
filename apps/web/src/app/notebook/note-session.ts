@@ -79,7 +79,8 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
         const sent = state.draft
         // Nothing typed on a note the server has never seen: no empty notes.
         if (state.id === null && !sent.text.trim() && Object.keys(sent.corrections).length === 0) return
-        const body = noteBody(sent, readNote(sent.text, sent.corrections, catalogue(), state.writtenAt))
+        const parsed = readNote(sent.text, sent.corrections, catalogue(), state.writtenAt)
+        const body = noteBody(sent, parsed, state.saved?.customer?.id)
         const result = await (state.id === null ? api.create(body) : api.update(state.id, body))
         const now = state.draft
         set({
@@ -122,7 +123,15 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
         remove: async () => {
             autosave.stop()
             await inFlight
-            if (state.id !== null) await api.remove(state.id)
+            try {
+                if (state.id !== null) await api.remove(state.id)
+            } catch (error) {
+                // Not found: it is already gone, for instance when the answer to an earlier delete was lost.
+                if ((error as { status?: number }).status !== 404) {
+                    autosave.resume()
+                    throw error
+                }
+            }
             onSaved()
         },
     }

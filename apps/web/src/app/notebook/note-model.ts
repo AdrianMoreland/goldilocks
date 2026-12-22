@@ -77,6 +77,9 @@ export function correctItem(
 
 // --- days and times ----------------------------------------------------------------------------
 
+/** A date field reports the years 0002, 0020 and 0202 while 2026 is being typed; those are not days yet. */
+export const isCompleteDay = (day: string): boolean => Number(day.slice(0, day.indexOf("-"))) >= 2000
+
 const pad = (n: number) => String(n).padStart(2, "0")
 
 /** A day with no time is stored as local midnight. */
@@ -117,7 +120,7 @@ export interface TaskRow {
 
 /**
  * The note's to-dos as read now, each keeping the saved id and tick of the to-do it was. Matched by wording first;
- * a reworded line then takes over the unmatched one at the same position.
+ * a changed line then takes over the unmatched one at the same position, and its tick only when it is a rewording.
  */
 export function mergeTasks(
     todos: readonly NoteTodo[],
@@ -138,15 +141,26 @@ export function mergeTasks(
             i = position
         }
         const was = i === undefined ? undefined : saved[i]
+        const text = todo.text.slice(0, 500)
         return {
             key: todo.key,
             ...(was ? { id: was.id } : {}),
-            text: todo.text.slice(0, 500),
+            text,
             // A time set elsewhere (Today) stays when the line itself names none, unless a person cleared it.
             dueAt: dueToIso(todo.due) ?? (timeCleared(corrections, todo.key) ? null : (was?.dueAt ?? null)),
-            done: ticks[todo.key] ?? was?.done ?? false,
+            done: ticks[todo.key] ?? (was !== undefined && isRewording(was.text, text) && was.done),
         }
     })
+}
+
+/** Mostly the same start and end: a typo fixed or a word added, not another to-do written over the line. */
+function isRewording(was: string, now: string): boolean {
+    const [short, long] = was.length < now.length ? [was, now] : [now, was]
+    let start = 0
+    while (start < short.length && short[start] === long[start]) start++
+    let end = 0
+    while (end < short.length - start && short[short.length - 1 - end] === long[long.length - 1 - end]) end++
+    return start + end >= Math.max((short.length * 2) / 3, long.length / 2)
 }
 
 const timeCleared = (corrections: NotebookCorrections, key: string) =>
@@ -175,4 +189,12 @@ export function statusFor(type: NotebookNoteType, current: NotebookStatus | null
         return missing > 0 ? "missing" : "ready"
     }
     return held
+}
+
+/**
+ * A status set by hand also fixes the type it belongs to, so later typing cannot turn the note into another type and
+ * lose that status.
+ */
+export function pickStatus(corrections: NotebookCorrections, type: NotebookNoteType, status: NotebookStatus) {
+    return { status, corrections: { ...corrections, type: type === "note" ? null : type } }
 }

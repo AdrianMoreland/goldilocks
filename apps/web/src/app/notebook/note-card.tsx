@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { CardContact } from "./card-contact"
 import { controlClass, Field } from "./card-fields"
 import { CardProducts, CardTodos } from "./card-items"
-import { STATUS_LABELS, statusFor, TYPE_LABELS } from "./note-model"
+import { pickStatus, STATUS_LABELS, statusFor, TYPE_LABELS } from "./note-model"
 import type { NoteSession, NoteSessionState } from "./note-session"
 import { QuoteSection } from "./quote-section"
 
@@ -56,7 +56,7 @@ export function NoteCard({
                         value={status}
                         onChange={(e) => {
                             const next = NOTEBOOK_STATUSES[type].find((s) => s === e.target.value)
-                            if (next) session.change(() => ({ status: next }))
+                            if (next) session.change((d) => pickStatus(d.corrections, type, next))
                         }}
                     >
                         {NOTEBOOK_STATUSES[type].map((value) => (

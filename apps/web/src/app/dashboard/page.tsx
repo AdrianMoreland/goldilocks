@@ -199,7 +199,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                     {!features.redesign && <Separator orientation="vertical" className="mx-1 hidden data-[orientation=vertical]:h-5 sm:block"/>}
                     {/* Next to the product table so prices can be asked for while looking at them; the assistant quotes the same spot the table does. */}
                     <AssistantToggle/>
-                    <NotebookButton/>
+                    <NotebookButton shortcut/>
                     <Button
                         variant={toolsOpen && !assistant.open ? "default" : "outline"}
                         size="icon"
