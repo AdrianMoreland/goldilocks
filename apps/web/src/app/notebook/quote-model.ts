@@ -6,9 +6,11 @@ import type {
     ParsedNote,
     Product,
     TradeCartResponse,
+    TradeProduct,
     TradeTransactionType,
 } from "@goldilocks/shared-types"
 import type { TradeList } from "@/lib/notebook-channel"
+import { defaultPercentFor } from "@/lib/trade-percent"
 
 /** The note's products as quote requests, and saved quotes as what the Trade tool and the sheet take. Pure. */
 
@@ -24,14 +26,25 @@ export function typedSpot(corrections: NotebookCorrections, metal: MetalType): n
 
 export const sideOf = (parsed: ParsedNote): TradeTransactionType => (parsed.type === "buyback" ? "selling" : "buying")
 
-/** The product's own premium (Price) or discount (Buyback), as the Trade tool starts it. */
-export const usualPercent = (product: Product, side: TradeTransactionType) =>
-    Math.round(Math.abs(side === "buying" ? product.spreadSell : product.spreadBuy) * 10000) / 100
+/** The pricing settings' `getAdjustmentDelta`: the active market modes, as a fraction for one side. */
+export type AdjustmentDelta = (metal: MetalType, side: "buy" | "sell") => number
+
+/** The product's premium (Price) or discount (Buyback) plus any market mode, exactly as the Trade tool starts it. */
+export function usualPercent(product: Product, side: TradeTransactionType, adjustment: AdjustmentDelta): number {
+    const delta = adjustment(product.metalType, side === "buying" ? "sell" : "buy") * 100
+    const percents = { id: product.id, premiumPct: product.spreadSell * 100, discountPct: Math.abs(product.spreadBuy) * 100 }
+    return defaultPercentFor([percents as TradeProduct], product.id, side, delta)
+}
 
 export type Carts = NotebookQuoteCreate["carts"]
 
-/** One cart per metal. A string says why the note cannot be priced yet. */
-export function cartsFrom(parsed: ParsedNote, products: readonly Product[], corrections: NotebookCorrections): Carts | string {
+/** One cart per metal. A string says why the note cannot be priced yet. A typed percent stays as typed. */
+export function cartsFrom(
+    parsed: ParsedNote,
+    products: readonly Product[],
+    corrections: NotebookCorrections,
+    adjustment: AdjustmentDelta,
+): Carts | string {
     const side = sideOf(parsed)
     const carts: Carts = []
     for (const item of parsed.products) {
@@ -44,7 +57,7 @@ export function cartsFrom(parsed: ParsedNote, products: readonly Product[], corr
             cart = { metalType, ...(customSpot ? { customSpot } : {}), items: [] }
             carts.push(cart)
         }
-        cart.items.push({ productId: product.id, quantity: item.quantity, percent: item.percent ?? usualPercent(product, side) })
+        cart.items.push({ productId: product.id, quantity: item.quantity, percent: item.percent ?? usualPercent(product, side, adjustment) })
     }
     return carts.length ? carts : "No products in the note."
 }

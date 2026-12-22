@@ -9,6 +9,8 @@ const product = (id: number, name: string, metalType: "GOLD" | "SILVER") =>
 const products = [product(5, "1oz Gold Bar", "GOLD"), product(9, "1oz Silver Bar", "SILVER")]
 const read = (text: string) => readNote(text, {}, catalogueFrom(products), new Date(2026, 11, 22, 10, 0))
 
+const noModes = () => 0
+
 const quote: NotebookQuote = {
     id: 1,
     noteId: 2,
@@ -25,7 +27,7 @@ const quote: NotebookQuote = {
 
 describe("cartsFrom", () => {
     it("makes one cart per metal with the usual percent and any typed spot", () => {
-        const carts = cartsFrom(read("quote\n3x 1oz bar\n2x silver 1oz bar 5"), products, { [spotKey("GOLD")]: "2000" })
+        const carts = cartsFrom(read("quote\n3x 1oz bar\n2x silver 1oz bar 5"), products, { [spotKey("GOLD")]: "2000" }, noModes)
         expect(carts).toEqual([
             { metalType: "GOLD", customSpot: 2000, items: [{ productId: 5, quantity: 3, percent: 3.5 }] },
             { metalType: "SILVER", items: [{ productId: 9, quantity: 2, percent: 5 }] },
@@ -33,17 +35,27 @@ describe("cartsFrom", () => {
     })
 
     it("uses the discount on a buyback", () => {
-        expect(cartsFrom(read("buyback\n1oz bar"), products, {})).toMatchObject([{ items: [{ percent: 2 }] }])
+        expect(cartsFrom(read("buyback\n1oz bar"), products, {}, noModes)).toMatchObject([{ items: [{ percent: 2 }] }])
+    })
+
+    it("adds the market mode like the Trade tool, but leaves a typed percent alone", () => {
+        const weekend = (metal: string, side: "buy" | "sell") => (metal === "GOLD" ? (side === "sell" ? 0.025 : -0.05) : 0)
+        expect(cartsFrom(read("quote\n1oz bar\n2x silver 1oz bar 5"), products, {}, weekend)).toMatchObject([
+            { items: [{ percent: 6 }] },
+            { items: [{ percent: 5 }] },
+        ])
+        // Never below zero, as in the Trade tool.
+        expect(cartsFrom(read("buyback\n1oz bar"), products, {}, weekend)).toMatchObject([{ items: [{ percent: 0 }] }])
     })
 
     it("says why it cannot price", () => {
-        expect(cartsFrom(read("quote\nJane Sample"), products, {})).toBe("No products in the note.")
+        expect(cartsFrom(read("quote\nJane Sample"), products, {}, noModes)).toBe("No products in the note.")
     })
 })
 
 describe("quoteMatches", () => {
     const note = read("quote\n3x 1oz bar 3.5\n2x silver 1oz bar 3.5")
-    const carts = cartsFrom(note, products, {})
+    const carts = cartsFrom(note, products, {}, noModes)
     it("holds until the side, a line or a typed spot changes", () => {
         if (typeof carts === "string") throw new Error(carts)
         expect(quoteMatches(quote, carts, "buying")).toBe(true)

@@ -8,6 +8,7 @@ import {
     type ParsedNote,
 } from "@goldilocks/shared-types"
 import { useNotebookApi } from "@/api/notebook.api"
+import { useMarketModeApi } from "@/api/market-mode.api"
 import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
 import { Button } from "@/components/ui/button"
 import { features } from "@/config/features"
@@ -15,6 +16,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { useMarketData } from "@/hooks/use-market-data.hook"
 import { openInTradeTool, requestTradeList } from "@/lib/notebook-channel"
 import { queryKeys } from "@/lib/query-keys"
+import { PricingSettingsProvider, usePricingSettings } from "../dashboard/context/pricing-settings-context"
 import { buildCustomerMessage, type MessageChannel } from "../dashboard/utils/customer-message"
 import { formatPrice, formatSpot } from "../dashboard/utils/formatters"
 import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../dashboard/utils/trade-sheet"
@@ -44,16 +46,31 @@ const when = (iso: string) => {
 /** The clipboard of the window the button is in; the main window's refuses without focus. */
 const clipboardOf = (element: Element) => (element.ownerDocument.defaultView ?? window).navigator.clipboard
 
+type QuoteProps = { session: NoteSession; parsed: ParsedNote }
+
+/** The notebook is outside the dashboard, so it brings the Trade tool's pricing settings with it. */
+export function QuoteSection(props: QuoteProps) {
+    return (
+        <PricingSettingsProvider>
+            <Quotes {...props} />
+        </PricingSettingsProvider>
+    )
+}
+
 /**
  * Prices and saved quotes for the note's products. Messages show inline: toasts would open in the wrong window when
  * the notebook floats.
  */
-export function QuoteSection({ session, parsed }: { session: NoteSession; parsed: ParsedNote }) {
+function Quotes({ session, parsed }: QuoteProps) {
     const state = React.useSyncExternalStore(session.subscribe, session.getState)
     const api = useNotebookApi()
     const settingsApi = useSettingsApi()
     const { prefs } = useMyPreferences()
     const { user } = useAuth()
+    const { getAdjustmentDelta } = usePricingSettings()
+    const marketModeApi = useMarketModeApi()
+    // Same cache entry as the pricing settings': no price is worked out before the market mode is known.
+    const marketMode = useQuery({ queryKey: queryKeys.marketMode, queryFn: marketModeApi.getMarketMode })
     const { products, spotPrices, freshness, snapshotAt } = useMarketData({ quiet: true, silentErrors: true })
     const template = useQuery({
         queryKey: queryKeys.settings.quoteTemplate,
@@ -70,7 +87,11 @@ export function QuoteSection({ session, parsed }: { session: NoteSession; parsed
 
     const { corrections } = state.draft
     const side = sideOf(parsed)
-    const carts = cartsFrom(parsed, products, corrections)
+    const carts = marketMode.data
+        ? cartsFrom(parsed, products, corrections, getAdjustmentDelta)
+        : marketMode.isError
+          ? "Could not load the market mode, so this cannot be priced. Reload and try again."
+          : "Loading the market mode..."
     const quotes = state.saved?.quotes ?? []
     const latest = quotes[0]
     const current = latest && typeof carts !== "string" && quoteMatches(latest, carts, side) ? latest : undefined
@@ -116,9 +137,14 @@ export function QuoteSection({ session, parsed }: { session: NoteSession; parsed
         })
     }
 
+    /** From the note, not the old quote's lines, so untyped percentages follow today's market mode. */
     const reprice = (quote: NotebookQuote) =>
         run("Could not price the quote again.", async () => {
-            const next = await api.reprice(quote.id, {})
+            if (typeof carts === "string") return carts
+            const noteId = await session.save()
+            if (noteId === null) return "The note is not saved yet. Try again in a moment."
+            const live = carts.map(({ metalType, items }) => ({ metalType, items }))
+            const next = await api.createQuote(noteId, { side, carts: live })
             session.quoteSaved(next)
             // The new version is at the live spot, so a typed one no longer applies.
             session.change((d) => ({
@@ -295,7 +321,13 @@ export function QuoteSection({ session, parsed }: { session: NoteSession; parsed
                             </Button>
                         </div>
                     ))}
-                    <Button size="sm" variant="outline" className="self-start" disabled={busy} onClick={() => void reprice(latest)}>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="self-start"
+                        disabled={busy || typeof carts === "string"}
+                        onClick={() => void reprice(latest)}
+                    >
                         Re-price at live spot
                     </Button>
                     {quotes.length > 1 && (
