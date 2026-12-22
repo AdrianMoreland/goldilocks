@@ -54,3 +54,39 @@ describe("buildTradeSheetPurchaseRows", () => {
         expect(text.split("\t")).toHaveLength(9)
     })
 })
+
+describe("customer, initials and branch", () => {
+    const date = new Date(2026, 11, 18)
+    const cart = { metalType: "GOLD" as const, spot: 3404, lines: [line(3, "1oz Gold Bar", 3250), line(1, "Coin", 900)] }
+    const party = { customer: "Test Customer", initials: "XY", branch: "CO" }
+
+    it("fills columns A to C of every row, for sales and purchases", () => {
+        for (const text of [buildTradeSheetRows(cart, date, party), buildTradeSheetPurchaseRows(cart, party)]) {
+            for (const row of text.split("\n")) expect(row.split("\t").slice(0, 3)).toEqual(["CO", "XY", "Test Customer"])
+        }
+    })
+
+    it("changes nothing when nothing is set", () => {
+        const empty = { customer: "", initials: " ", branch: "" }
+        expect(buildTradeSheetRows(cart, date, empty)).toBe(buildTradeSheetRows(cart, date))
+        expect(buildTradeSheetPurchaseRows(cart, empty)).toBe(buildTradeSheetPurchaseRows(cart))
+    })
+
+    it("keeps the premium out of the row", () => {
+        const premium = { ...cart, lines: cart.lines.map((l) => ({ ...l, percent: 3.5 })) }
+        expect(buildTradeSheetRows(premium, date, party)).toBe(buildTradeSheetRows(cart, date, party))
+        expect(buildTradeSheetPurchaseRows(premium, party)).toBe(buildTradeSheetPurchaseRows(cart, party))
+    })
+
+    it("cannot break a row or start a formula", () => {
+        const bad = { customer: "Ann\tExample\r\nTwo\u2028Three", initials: "=1+1", branch: ' "@DU' }
+        const rows = buildTradeSheetRows(cart, date, bad).split("\n")
+        expect(rows).toHaveLength(2)
+        expect(rows[0].split("\t")).toHaveLength(14)
+        expect(rows[0].split("\t").slice(0, 3)).toEqual(["DU", "1+1", "Ann Example Two Three"])
+        for (const start of ["=", "+", "-", "@", "\t=", " '=", "\uFF1D"]) {
+            const cell = buildTradeSheetPurchaseRows(cart, { customer: `${start}SUM(A1)` }).split("\t")[2]
+            expect(cell).toBe("SUM(A1)")
+        }
+    })
+})
