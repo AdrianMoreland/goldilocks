@@ -11,8 +11,8 @@ import { createNoteSession, type NoteSession } from "./note-session"
 export function useNotebook() {
     const api = useNotebookApi()
     const queryClient = useQueryClient()
-    const { data } = useMarketData({ quiet: true })
-    const products: readonly Product[] = React.useMemo(() => data?.products ?? [], [data])
+    const { products: market } = useMarketData({ quiet: true })
+    const products: readonly Product[] = React.useMemo(() => market ?? [], [market])
     const catalogue = React.useMemo(() => catalogueFrom(products), [products])
 
     // Sessions outlive renders and views; they read the latest api and catalogue through this ref.
