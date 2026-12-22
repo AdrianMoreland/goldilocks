@@ -28,6 +28,13 @@ export default function NotebookPage() {
     const keepOnTop = useKeepOnTop()
     const [notice, setNotice] = React.useState("")
     useClosePaid(sessionFor, setNotice)
+    // About the note on screen, so it goes when another note does.
+    const [warning, setWarning] = React.useState("")
+    const [warned, setWarned] = React.useState(current)
+    if (warned !== current) {
+        setWarned(current)
+        setWarning("")
+    }
 
     React.useEffect(() => {
         document.title = "Notebook"
@@ -40,7 +47,7 @@ export default function NotebookPage() {
                 const { id, draft, writtenAt } = current.getState()
                 const was = id === null && !draft.text ? null : readNote(draft.text, draft.corrections, catalogue, writtenAt).type
                 current.change((d) => appendTradeList(d, list, catalogue, current.getState().writtenAt))
-                setNotice(sideWarning(was, list.side) ?? "")
+                setWarning(sideWarning(was, list.side) ?? "")
                 setView("write")
             }),
         [current, catalogue],
@@ -105,13 +112,19 @@ export default function NotebookPage() {
                     Prices and products are unavailable, so products in your notes are not matched.
                 </p>
             )}
-            {notice && (
-                <div role="status" className="border-border flex items-center gap-2 border-b px-4 py-1 text-xs">
-                    <span className="flex-1">{notice}</span>
-                    <Button size="sm" variant="ghost" onClick={() => setNotice("")}>
-                        Dismiss
-                    </Button>
-                </div>
+            {[
+                { text: warning, dismiss: setWarning },
+                { text: notice, dismiss: setNotice },
+            ].map(
+                ({ text, dismiss }, i) =>
+                    text && (
+                        <div key={i} role="status" className="border-border flex items-center gap-2 border-b px-4 py-1 text-xs">
+                            <span className="flex-1">{text}</span>
+                            <Button size="sm" variant="ghost" onClick={() => dismiss("")}>
+                                Dismiss
+                            </Button>
+                        </div>
+                    ),
             )}
             {view === "write" ? (
                 <WriteView

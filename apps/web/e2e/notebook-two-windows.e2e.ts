@@ -41,3 +41,20 @@ test("imports from the Trade tool in one window, saves, reopens and copies the t
     await dashboard.getByRole("button", { name: "Send to notebook" }).click()
     await expect(note).toHaveValue(/(1x 1oz Gold[^\n]*[\s\S]*){2}/)
 })
+
+test("drops the side warning with its note", async ({ context }) => {
+    await mockApi(context)
+    const dashboard = await context.newPage()
+    await dashboard.setViewportSize({ width: 1440, height: 900 })
+    await dashboard.goto("/dashboard")
+    await dashboard.getByRole("tab", { name: "Trade" }).click()
+
+    const notebook = await context.newPage()
+    await notebook.goto("/notebook")
+    await notebook.getByRole("textbox", { name: "Note" }).fill("buyback\nJane Sample")
+    await dashboard.getByRole("button", { name: "Send to notebook" }).click()
+    await expect(notebook.getByText(/this note is a buyback/)).toBeVisible()
+
+    await notebook.getByRole("button", { name: "New note" }).click()
+    await expect(notebook.getByText(/this note is a buyback/)).toBeHidden()
+})
