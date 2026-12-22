@@ -8,6 +8,7 @@ describe('UserPreferencesSchema', () => {
       singleKeyShortcuts: true,
       quote: { signOff: '', defaultChannel: null },
       board: { view: 'GOLD', pins: [] },
+      tradeSheet: { initials: '', branch: '' },
       notifications: { muted: [] },
     });
   });
@@ -16,6 +17,19 @@ describe('UserPreferencesSchema', () => {
     const p = UserPreferencesSchema.parse({ detail: 'simple', board: { pins: [3, 7] } });
     expect(p.detail).toBe('simple');
     expect(p.board).toEqual({ view: 'GOLD', pins: [3, 7] });
+  });
+});
+
+describe('UserPreferencesSchema trade sheet codes', () => {
+  it('trims them and fills a missing one', () => {
+    expect(UserPreferencesSchema.parse({ tradeSheet: { initials: ' XY ' } }).tradeSheet).toEqual({ initials: 'XY', branch: '' });
+  });
+
+  it('refuses anything that could break a pasted row or start a formula', () => {
+    for (const bad of ['=A1', 'A\tB', 'A\nB', '+1', '@x', 'TOOLONG']) {
+      expect(UserPreferencesSchema.safeParse({ tradeSheet: { initials: bad } }).success).toBe(false);
+      expect(UserPreferencesSchema.safeParse({ tradeSheet: { branch: bad } }).success).toBe(false);
+    }
   });
 });
 

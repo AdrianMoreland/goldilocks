@@ -25,8 +25,8 @@ const MARKDOWN_BOLD = /\*\*[^*\n]+\*\*/;
 /** One asterisk pair around a word or phrase; the opening one is not followed by a space, so "2 * 3 * 4" does not match. */
 const MARKDOWN_ITALIC = /(?<![\w*])\*[^\s*][^*\n]*\*(?![\w*])/;
 const MARKDOWN_HEADING = /^[ \t]*#{1,6}[ \t]+\S/m;
-/** A line that starts with "- " or "* " is a Markdown bullet; a hyphen inside a sentence is not. */
-const MARKDOWN_BULLET = /^[ \t]*[-*][ \t]+\S/m;
+/** A line that starts with "* ". A "- " line is not flagged: it is how the replies list prices, and WhatsApp shows it as a bullet. */
+const MARKDOWN_BULLET = /^[ \t]*\*[ \t]+\S/m;
 
 /**
  * Text meant for the staff member that ended up in the customer message: a mention of the staff notes, of the
@@ -38,8 +38,10 @@ const STAFF_TEXT = new RegExp(
         String.raw`\b(?:your|the) notes? (?:say|says|said|state|states|mention|mentions|ask|asks)\b`,
         String.raw`\b(?:follow|follows|following|per|from|to) your notes?\b`,
         String.raw`\b(?:the|our) (?:price |product )?lookup\b`,
-        String.raw`\b(?:whatsapp|email|reply) draft\b`,
+        String.raw`\b(?:whatsapp|email|reply|chat) draft\b`,
         String.raw`\bdraft (?:reply|below)\b`,
+        // When a price was taken is for the staff member only (F-58).
+        String.raw`\birish time\b`,
     ].join('|'),
     'i',
 );
@@ -89,7 +91,7 @@ export function checkDraftMessage(message: string, mode: AiMode): string[] {
     }
     if (mode === 'whatsapp' && hasMarkdown(message)) {
         warnings.push(
-            'The reply uses Markdown formatting (asterisks, headings or "-" bullets) that WhatsApp will show as plain symbols. Remove it before sending.',
+            'The reply uses Markdown formatting (asterisks or headings) that WhatsApp will show as plain symbols. Remove it before sending.',
         );
     }
     if (mode === 'whatsapp' && hasSubjectLine(message)) {

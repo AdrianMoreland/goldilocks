@@ -56,7 +56,7 @@ import { AiSettings } from '../src/modules/ai/ai.settings';
  * files or output), --stub-input-tokens N (token usage each stub call is charged, to exercise the budget),
  * --orchestration-usd N (what the work session cost, recorded apart from the model spend),
  * --reply-style-file FILE (JSON {guide, examples}: a private reply style from a local file, instead of the
- * synthetic fixture), --no-reply-style (the nine style cases become INVALID), --stub-model (a scripted stand-in that tests the harness itself; no provider call, labelled in the report).
+ * synthetic fixture), --no-reply-style (the style cases become INVALID), --stub-model (a scripted stand-in that tests the harness itself; no provider call, labelled in the report).
  *
  * Exit code: 0 every case passed, 1 any FAIL, 2 anything else not passed (needs review, invalid, error, skipped),
  * 3 the budget could not be kept or relied on (over budget, or a call's usage unknown).

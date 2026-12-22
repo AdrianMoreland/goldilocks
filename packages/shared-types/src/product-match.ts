@@ -463,6 +463,8 @@ export function parseProductName(text: string | null | undefined, refineryHint?:
 
   raw = raw
     .replace(/([a-z])\/([a-z])/g, '$1 $2')
+    // "1-ounce" and "100-g": the hyphen only joins the number to its unit.
+    .replace(/(\d)-(?=(?:oz|ounces?|g|grams?|grammes?|gms?|kg|kilos?|kilograms?)\b)/g, '$1')
     .replace(/(\d)\s*(grams?|grammes?|gms?)\b/g, '$1g')
     .replace(/(\d)\s*(ounces?)\b/g, '$1oz')
     .replace(/(\d)\s*(kilos?|kilograms?)\b/g, '$1kg');
