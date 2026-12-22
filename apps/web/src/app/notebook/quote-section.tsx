@@ -84,7 +84,7 @@ function Quotes({ session, parsed }: QuoteProps) {
     const [busy, setBusy] = React.useState(false)
     const [askOldSpot, setAskOldSpot] = React.useState<"price" | "reprice" | null>(null)
     const [heldCopy, setHeldCopy] = React.useState<{ why: string; copy: (element: Element) => void } | null>(null)
-    const [inStock, setInStock] = React.useState(true)
+    const [inStock, setInStock] = React.useState(false)
 
     if (parsed.type === "task") return null
 
