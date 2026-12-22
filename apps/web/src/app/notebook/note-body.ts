@@ -32,6 +32,6 @@ export function noteBody(draft: NoteDraft, parsed: ParsedNote): NotebookNoteUpda
             phone: parsed.phone?.slice(0, 40) ?? null,
             ...(draft.customerId !== undefined ? { customerId: draft.customerId } : {}),
         },
-        tasks: toTaskInputs(mergeTasks(parsed.todos, draft.tasks, draft.ticks)),
+        tasks: toTaskInputs(mergeTasks(parsed.todos, draft.tasks, draft.ticks, draft.corrections)),
     }
 }

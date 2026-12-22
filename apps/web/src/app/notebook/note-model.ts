@@ -119,7 +119,12 @@ export interface TaskRow {
  * The note's to-dos as read now, each keeping the saved id and tick of the to-do it was. Matched by wording first;
  * a reworded line then takes over the unmatched one at the same position.
  */
-export function mergeTasks(todos: readonly NoteTodo[], saved: readonly NotebookTask[], ticks: Readonly<Record<string, boolean>>): TaskRow[] {
+export function mergeTasks(
+    todos: readonly NoteTodo[],
+    saved: readonly NotebookTask[],
+    ticks: Readonly<Record<string, boolean>>,
+    corrections: NotebookCorrections = {},
+): TaskRow[] {
     const free = new Set(saved.map((_, i) => i))
     const match = todos.map((todo) => {
         const i = [...free].find((n) => saved[n]!.text === todo.text.slice(0, 500))
@@ -137,12 +142,15 @@ export function mergeTasks(todos: readonly NoteTodo[], saved: readonly NotebookT
             key: todo.key,
             ...(was ? { id: was.id } : {}),
             text: todo.text.slice(0, 500),
-            // A time set elsewhere (Today) stays when the line itself names none.
-            dueAt: dueToIso(todo.due) ?? was?.dueAt ?? null,
+            // A time set elsewhere (Today) stays when the line itself names none, unless a person cleared it.
+            dueAt: dueToIso(todo.due) ?? (timeCleared(corrections, todo.key) ? null : (was?.dueAt ?? null)),
             done: ticks[todo.key] ?? was?.done ?? false,
         }
     })
 }
+
+const timeCleared = (corrections: NotebookCorrections, key: string) =>
+    readJson<NoteTodoCorrection>(corrections[storedKey(key)])?.due === null
 
 export const toTaskInputs = (rows: readonly TaskRow[]): NotebookTaskInput[] =>
     rows.slice(0, 200).map(({ id, text, dueAt, done }) => ({ ...(id ? { id } : {}), text, dueAt, done }))

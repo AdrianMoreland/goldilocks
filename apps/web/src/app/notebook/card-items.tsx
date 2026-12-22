@@ -1,0 +1,185 @@
+import { X } from "lucide-react"
+import type { NoteDue, NoteProduct, ParsedNote, Product } from "@goldilocks/shared-types"
+import { Button } from "@/components/ui/button"
+import { controlClass } from "./card-fields"
+import { correctItem, formatDue, isoToDue, mergeTasks } from "./note-model"
+import type { NoteSession, NoteSessionState } from "./note-session"
+
+const METALS = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"] as const
+const METAL_LABELS = { GOLD: "Gold", SILVER: "Silver", PLATINUM: "Platinum", PALLADIUM: "Palladium" }
+
+function ProductRow({
+    item,
+    products,
+    buyback,
+    onChange,
+}: {
+    item: NoteProduct
+    products: readonly Product[]
+    buyback: boolean
+    onChange: (change: Parameters<typeof correctItem>[2]) => void
+}) {
+    const current = products.find((p) => p.id === item.productId)
+    const choices = products.filter((p) => p.metalType === item.metal)
+    const pick = (product: Product | undefined) =>
+        onChange(product ? { productId: product.id, label: product.name } : { productId: null })
+
+    return (
+        <li className="border-border flex flex-col gap-1 border-b pb-2 last:border-b-0 last:pb-0">
+            <div className="flex items-center gap-2">
+                <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    aria-label={`Quantity of ${item.label}`}
+                    className={`${controlClass} w-16 tabular-nums`}
+                    value={item.quantity}
+                    onChange={(e) => {
+                        const quantity = Math.floor(Number(e.target.value))
+                        if (quantity >= 1 && quantity <= 10000) onChange({ quantity })
+                    }}
+                />
+                <select
+                    aria-label={`Product for ${item.raw}`}
+                    className={`${controlClass} flex-1`}
+                    value={item.productId ?? ""}
+                    onChange={(e) => pick(products.find((p) => p.id === Number(e.target.value)))}
+                >
+                    {!current && <option value={item.productId ?? ""}>{item.productId ? item.label : `${item.label}: which product?`}</option>}
+                    {choices.map((p) => (
+                        <option key={p.id} value={p.id}>
+                            {p.name}
+                        </option>
+                    ))}
+                </select>
+                <Button size="icon" variant="ghost" title="Remove product" aria-label={`Remove ${item.label}`} onClick={() => onChange({ removed: true })}>
+                    <X className="size-4" />
+                </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+                <select
+                    aria-label={`Metal of ${item.label}`}
+                    className={controlClass}
+                    value={item.metal}
+                    onChange={(e) => {
+                        const metal = e.target.value as NoteProduct["metal"]
+                        // The same weight and kind in the other metal, or ask.
+                        const same = current && products.find((p) => p.metalType === metal && p.weight === current.weight && p.category === current.category)
+                        onChange({ metal, productId: same?.id ?? null, ...(same ? { label: same.name } : {}) })
+                    }}
+                >
+                    {METALS.map((m) => (
+                        <option key={m} value={m}>
+                            {METAL_LABELS[m]}
+                        </option>
+                    ))}
+                </select>
+                <label className="flex items-center gap-1">
+                    <span className="text-muted-foreground text-xs font-medium">{buyback ? "Discount %" : "Premium %"}</span>
+                    <input
+                        type="number"
+                        min={0}
+                        max={1000}
+                        step={0.1}
+                        placeholder="usual"
+                        className={`${controlClass} w-20 tabular-nums`}
+                        value={item.percent ?? ""}
+                        onChange={(e) => onChange({ percent: e.target.value === "" ? null : Number(e.target.value) })}
+                    />
+                </label>
+            </div>
+            {item.question && <p className="text-muted-foreground text-xs">{item.question}</p>}
+        </li>
+    )
+}
+
+export function CardProducts({
+    session,
+    parsed,
+    products,
+}: {
+    session: NoteSession
+    parsed: ParsedNote
+    products: readonly Product[]
+}) {
+    if (parsed.products.length === 0) return null
+    return (
+        <ul aria-label="Products" className="flex flex-col gap-2">
+            {parsed.products.map((item) => (
+                <ProductRow
+                    key={item.key}
+                    item={item}
+                    products={products}
+                    buyback={parsed.type === "buyback"}
+                    onChange={(change) => session.change((d) => ({ corrections: correctItem(d.corrections, item.key, change) }))}
+                />
+            ))}
+        </ul>
+    )
+}
+
+export function CardTodos({ session, state, parsed }: { session: NoteSession; state: NoteSessionState; parsed: ParsedNote }) {
+    const { draft } = state
+    const rows = mergeTasks(parsed.todos, draft.tasks, draft.ticks, draft.corrections)
+    if (rows.length === 0) return null
+
+    const setDue = (key: string, due: NoteDue | null) =>
+        session.change((d) => ({ corrections: correctItem(d.corrections, key, { due }) }))
+
+    return (
+        <div className="flex flex-col gap-1">
+            <h3 className="text-muted-foreground text-xs font-medium">To do</h3>
+            <ul className="flex flex-col gap-2">
+                {rows.map((row) => {
+                    const due = isoToDue(row.dueAt)
+                    return (
+                        <li key={row.key} className="border-border flex flex-col gap-1 border-b pb-2 last:border-b-0 last:pb-0">
+                            <div className="flex items-start gap-2">
+                                <label className="flex min-w-0 flex-1 items-start gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        className="accent-primary mt-0.5 size-4 shrink-0"
+                                        checked={row.done}
+                                        onChange={(e) => {
+                                            const done = e.target.checked
+                                            session.change((d) => ({ ticks: { ...d.ticks, [row.key]: done } }))
+                                        }}
+                                    />
+                                    <span className={row.done ? "text-muted-foreground break-words line-through" : "break-words"}>{row.text}</span>
+                                </label>
+                                {due && <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{formatDue(due)}</span>}
+                                <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="size-6 shrink-0"
+                                    title="Not a to-do"
+                                    aria-label={`Remove to-do ${row.text}`}
+                                    onClick={() => session.change((d) => ({ corrections: correctItem(d.corrections, row.key, { removed: true }) }))}
+                                >
+                                    <X className="size-3.5" />
+                                </Button>
+                            </div>
+                            <div className="flex items-center gap-2 pl-6">
+                                <input
+                                    type="date"
+                                    aria-label={`Day for ${row.text}`}
+                                    className={`${controlClass} h-8 text-xs`}
+                                    value={due?.date ?? ""}
+                                    onChange={(e) => setDue(row.key, e.target.value ? { date: e.target.value, time: due?.time ?? null } : null)}
+                                />
+                                <input
+                                    type="time"
+                                    aria-label={`Time for ${row.text}`}
+                                    className={`${controlClass} h-8 text-xs`}
+                                    value={due?.time ?? ""}
+                                    disabled={!due}
+                                    onChange={(e) => due && setDue(row.key, { date: due.date, time: e.target.value || null })}
+                                />
+                            </div>
+                        </li>
+                    )
+                })}
+            </ul>
+        </div>
+    )
+}

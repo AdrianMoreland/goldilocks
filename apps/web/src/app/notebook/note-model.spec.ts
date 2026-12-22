@@ -51,3 +51,17 @@ describe("status", () => {
         expect(statusFor("task", "sent", 0)).toBe("open")
     })
 })
+
+describe("a cleared time", () => {
+    const todo = { key: "d:ring", lineIndex: 0, text: "ring back", due: null }
+    const saved = [{ id: 1, text: "ring back", dueAt: "2026-12-23T10:00:00.000Z", done: false }]
+
+    it("keeps a time set elsewhere", () => {
+        expect(mergeTasks([todo], saved, {})[0]!.dueAt).toBe(saved[0]!.dueAt)
+    })
+
+    it("stays cleared once a person removed it", () => {
+        const corrections = correctItem({}, todo.key, { due: null })
+        expect(mergeTasks([todo], saved, {}, corrections)[0]!.dueAt).toBeNull()
+    })
+})
