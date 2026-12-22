@@ -38,7 +38,7 @@ export const SYNTHETIC_REPLY_STYLE: ReplyStyle = {
         '',
         '- 1oz silver coin: €00 incl. VAT, 0% premium',
         '',
-        'It is in stock at the moment.',
+        'It is in stock at the moment. If you would like to go ahead, let me know and I will send you a quote with our bank details.',
         '',
         'Kind Regards,',
         '',

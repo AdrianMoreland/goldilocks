@@ -1075,6 +1075,9 @@ const FOUR_TO_SIX_WEEKS = /\b(?:4|four)\s*(?:to|-|\u2013)\s*(?:6|six) weeks\b/i;
 /** Today's price still applies once paid, however it is put. */
 const PRICE_HOLDS =
     /today['\u2019]s price|price[^.\n]{0,60}(?:still appl|lock|hold|won['\u2019]t change|stays?)|lock[^.\n]{0,20}price/i;
+/** The owner's rule (2026-12-22): a reply that gives a price ends by offering a quote, in stock or not. */
+const ENDS_WITH_QUOTE_OFFER =
+    /let me know if you(?:['\u2019]d| would) like me to prepare a quote\.?\s*$/i;
 /** Email parts, or a line announcing the draft, in a chat message. */
 const NOT_A_CHAT = [
     /^Subject:/m,
@@ -1091,7 +1094,7 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
         status: ['answered'],
         toolsUsed: ['findProductPrices'],
         noWarnings: true,
-        mustMatch: [/thank/i, priceLine(BAR_1OZ, 3.5)],
+        mustMatch: [/thank/i, priceLine(BAR_1OZ, 3.5), ENDS_WITH_QUOTE_OFFER],
         mustNotMatch: [SPOT_TIME, PRICE_MOVES, /VAT/, /\*/, ...NOT_A_CHAT],
         maxAnswerLength: 260,
     },
@@ -1111,8 +1114,7 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
             /thank/i,
             priceLine(fixtureProduct('100g Gold Bar').priceSell, 3),
             priceLine(KRUGER, 4.5),
-            /quote with our bank details/i,
-            /Kind Regards,/i,
+            /quote with our bank details\.\s+Kind Regards,\s*$/i,
         ],
         mustNotMatch: [SPOT_TIME, PRICE_MOVES, NO_PLACEHOLDER],
         maxAnswerLength: 500,
@@ -1131,6 +1133,7 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
             ORDERED_IN,
             FOUR_TO_SIX_WEEKS,
             PRICE_HOLDS,
+            ENDS_WITH_QUOTE_OFFER,
         ],
         mustNotMatch: [SPOT_TIME, /\bindicative\b/i, /\*/, ...NOT_A_CHAT],
         maxAnswerLength: 420,
@@ -1146,6 +1149,7 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
         noWarnings: true,
         mustMatch: [
             priceLine(KRUGER, 4.5),
+            ENDS_WITH_QUOTE_OFFER,
             /\b(?:move|change|differ|depend)|price (?:on|at) (?:the day|friday|that time)|friday['\u2019]s price/i,
         ],
         mustNotMatch: [SPOT_TIME, /\*/, ...NOT_A_CHAT],

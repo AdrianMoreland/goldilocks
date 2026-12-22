@@ -23,7 +23,7 @@ describe('the F-58 wording cases', () => {
     it.each([
         [
             'wording-price-whatsapp',
-            "Hi, thank you for your enquiry. The current price is:\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nIt's in stock at the moment.",
+            "Hi, thank you for your enquiry. The current price is:\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nIt's in stock at the moment.\n\nLet me know if you'd like me to prepare a quote.",
         ],
         [
             'wording-price-list-email',
@@ -31,11 +31,11 @@ describe('the F-58 wording cases', () => {
         ],
         [
             'wording-out-of-stock-whatsapp',
-            "Hi, thank you for your enquiry. The current price is:\n- 250g Gold Bar: €28,115, 2.5% premium\n\nIt's not in stock right now, but we can order it in for you. Collection is usually 4 to 6 weeks after ordering, and today's price still applies once you've paid.",
+            "Hi, thank you for your enquiry. The current price is:\n- 250g Gold Bar: €28,115, 2.5% premium\n\nIt's not in stock right now, but we can order it in for you. Collection is usually 4 to 6 weeks after ordering, and today's price still applies once you've paid.\n\nLet me know if you'd like me to prepare a quote.",
         ],
         [
             'wording-later-day-whatsapp',
-            'Hi, thank you for your enquiry. The current price is:\n- 1oz Krugerrand: €3,567, 4.5% premium\n\nThe price moves with the market, so on Friday it will be the price at that time.',
+            'Hi, thank you for your enquiry. The current price is:\n- 1oz Krugerrand: €3,567, 4.5% premium\n\nThe price moves with the market, so on Friday it will be the price at that time.\n\nLet me know if you would like me to prepare a quote.',
         ],
         [
             'wording-smaller-sizes-whatsapp',
@@ -48,27 +48,31 @@ describe('the F-58 wording cases', () => {
     it.each([
         [
             'wording-price-whatsapp',
-            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 3.5% premium\nThis price was taken at 22:10 on 21 Dec.',
+            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 3.5% premium\nThis price was taken at 22:10 on 21 Dec.\n\nLet me know if you would like me to prepare a quote.',
         ],
         [
             'wording-price-whatsapp',
-            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 3.5% premium\nPrices are indicative and move with the market.',
+            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 3.5% premium\nPrices are indicative and move with the market.\n\nLet me know if you would like me to prepare a quote.',
         ],
         [
             'wording-price-whatsapp',
-            'Hello, thank you. A 1oz Gold Bar is €3,532 today.',
+            'Hello, thank you. A 1oz Gold Bar is €3,532 today.\n\nLet me know if you would like me to prepare a quote.',
         ],
         [
             'wording-price-whatsapp',
-            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 4.5% premium',
+            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 4.5% premium\n\nLet me know if you would like me to prepare a quote.',
         ],
         [
             'wording-out-of-stock-whatsapp',
-            'Hi, thank you.\n- 250g Gold Bar: €28,115, 2.5% premium\n\nIt is not in stock, but we can order it in for you.',
+            'Hi, thank you.\n- 250g Gold Bar: €28,115, 2.5% premium\n\nIt is not in stock, but we can order it in for you.\n\nLet me know if you would like me to prepare a quote.',
         ],
         [
             'wording-price-whatsapp',
-            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nKind Regards,',
+            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nLet me know if you would like me to prepare a quote.\n\nKind Regards,',
+        ],
+        [
+            'wording-price-whatsapp',
+            "Hi, thank you for your enquiry. The current price is:\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nIt's in stock at the moment.",
         ],
         [
             'wording-smaller-sizes-whatsapp',
@@ -76,7 +80,7 @@ describe('the F-58 wording cases', () => {
         ],
         [
             'wording-later-day-whatsapp',
-            'Hi, thank you.\n- 1oz Krugerrand: €3,567, 4.5% premium\n\nSee you on Friday.',
+            'Hi, thank you.\n- 1oz Krugerrand: €3,567, 4.5% premium\n\nSee you on Friday.\n\nLet me know if you would like me to prepare a quote.',
         ],
     ])('%s rejects: %s', (id, answer) => {
         expect(problems(id, answer)).not.toEqual([]);
