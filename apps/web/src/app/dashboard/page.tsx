@@ -20,6 +20,7 @@ import {PricingToolsProvider, usePricingTools} from './context/pricing-tools-con
 import {PricingSettingsProvider} from './context/pricing-settings-context';
 import {PricingToolsPanel} from './components/pricing-tools/pricing-tools-panel';
 import {AssistantDock, AssistantToggle} from '../knowledge/components/assistant-panel';
+import {useMyPermissions} from '@/api/permissions.api';
 import {NotebookButton} from '@/components/notebook-button';
 import {openNotebook} from '@/lib/open-notebook';
 import {KeyboardShortcutsHint} from './components/keyboard-shortcuts-hint';
@@ -107,7 +108,8 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
         error,
     } = workbook;
     const { open: toolsOpen, toggleOpen: toggleTools, flipTransactionType, focusTradeQuantity, clearSelection, rowSelection, setRowSelection } = usePricingTools();
-    const { isAdmin, can } = useAuth();
+    const { isAdmin } = useAuth();
+    const { can } = useMyPermissions();
     const canUseNotebook = can('page.notebook');
     const retryMetal = useRetryMetalSpot();
     const assistant = useAssistantDock();

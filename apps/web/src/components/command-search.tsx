@@ -8,7 +8,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import type { NavItem } from "@/config/nav"
-import { useAuth } from "@/contexts/auth-context"
+import { useMyPermissions } from "@/api/permissions.api"
 import { useNavGroups } from "@/hooks/use-nav-groups.hook"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { modKeyLabel } from "@/lib/command-search"
@@ -29,7 +29,7 @@ interface CommandSearchProps {
 export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
   const navigate = useNavigate()
   const groups = useNavGroups()
-  const { can } = useAuth()
+  const { can } = useMyPermissions()
   const [recent, setRecent] = useUserPreference<string[]>("palette-recent", [])
   const [query, setQuery] = React.useState("")
 
