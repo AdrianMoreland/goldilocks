@@ -23,6 +23,11 @@ const unrecognised = (what: string): CorrectionRefused =>
     );
 
 // page coordinates: some writers place every block with its own transform, so the text matrix alone says nothing
+const INLINE_SERIALS = /^Serial numbers?:\s*(?=\S)/i;
+/** A serial span's text without the heading an added one carries. */
+export const serialText = (text: string): string =>
+    text.trim().replace(INLINE_SERIALS, '');
+
 const rightEdge = (s: Span): number => s.x + s.width;
 const baseline = (s: Span): number => s.y;
 const left = (s: Span): number => s.x;
@@ -131,7 +136,11 @@ export function readInvoice(doc: OpenPdf): ReadInvoice {
             /^Serial numbers?:?$/i.test(s.text.trim()),
         );
         const divider = column.findIndex((s) => /^_+$/.test(s.text.trim()));
-        const noteEnd = [serialLabel, divider]
+        // serials added by a correction sit after their heading, on one line
+        const inline = column.findIndex((s) =>
+            INLINE_SERIALS.test(s.text.trim()),
+        );
+        const noteEnd = [serialLabel, divider, inline]
             .filter((n) => n >= 0)
             .reduce((a, b) => Math.min(a, b), column.length);
         const quantity = under
@@ -146,7 +155,12 @@ export function readInvoice(doc: OpenPdf): ReadInvoice {
             item,
             amount,
             notes: column.slice(0, noteEnd),
-            serials: serialLabel >= 0 ? column.slice(serialLabel + 1) : [],
+            serials:
+                serialLabel >= 0
+                    ? column.slice(serialLabel + 1)
+                    : inline >= 0
+                      ? [column[inline]]
+                      : [],
             quantity,
             y,
         };
@@ -193,7 +207,7 @@ export function readInvoice(doc: OpenPdf): ReadInvoice {
             const q = quantityOf(l);
             return {
                 productName: l.item.text.trim(),
-                serial: l.serials.map((s) => s.text.trim()).join('\n'),
+                serial: l.serials.map((s) => serialText(s.text)).join('\n'),
                 comment: l.notes.map((s) => s.text.trim()).join('\n'),
                 quantity: q.count,
                 unitPrice: q.unit,

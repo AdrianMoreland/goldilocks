@@ -11,35 +11,11 @@ import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
 import type { RecapFound as Found } from "./merge-imports"
 import { ReviewLayout } from "./review-layout"
-import { approvedMetals, recapDrafts, setLot, setName as setProductName, setRefiner, setSerial, toggleLot, type Spots } from "./recap-form"
+import { approvedMetals, leftOut, recapDrafts, setLot, setName as setProductName, setRefinery, setSerial, toggleLot, type Spots } from "./recap-form"
 
 const notesOf = (found: Found): string[] => found.notes ?? []
 
 const today = () => new Date().toISOString().slice(0, 10)
-
-/** Puts a refiner's name in front of every serial of a purchase that has none. */
-function RefinerAdd({ label, onAdd }: { label: string; onAdd: (refiner: string) => void }) {
-    const [refiner, setRefinerText] = useState("")
-    return (
-        <div className="space-y-1">
-            <Label className="text-xs">Refiner (added to serials without one)</Label>
-            <div className="flex gap-2">
-                <Input aria-label={label} maxLength={20} value={refiner} onChange={(e) => setRefinerText(e.target.value)} />
-                <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!refiner.trim()}
-                    onClick={() => {
-                        onAdd(refiner)
-                        setRefinerText("")
-                    }}
-                >
-                    Add
-                </Button>
-            </div>
-        </div>
-    )
-}
 
 /** The purchases to approve and today's spot, then the holdings recap. */
 export function RecapReview({ found, onChange, onDone }: { found: Found; onChange: (found: Found) => void; onDone: () => void }) {
@@ -90,6 +66,7 @@ export function RecapReview({ found, onChange, onDone }: { found: Found; onChang
                             ))}
                         </ul>
                     )}
+                    {leftOut(lots).length > 0 && <p className="text-sm text-amber-500">Not in this recap: {leftOut(lots).join(", ")}</p>}
                     {make.isError && <p className="text-destructive text-sm">{make.error.message}</p>}
                     <Button className="w-full" disabled={!drafts || make.isPending} onClick={() => make.mutate()}>
                         {make.isPending ? "Making..." : metals.length > 1 ? `Make ${metals.length} PDFs` : "Make PDF"}
@@ -156,7 +133,10 @@ export function RecapReview({ found, onChange, onDone }: { found: Found; onChang
                                 <Label className="text-xs">Product name</Label>
                                 <Input aria-label={`Product name, ${l.key}`} maxLength={200} value={l.name} onChange={(e) => setLots(setProductName(lots, l.key, e.target.value))} />
                             </div>
-                            <RefinerAdd label={`Refiner, ${l.key}`} onAdd={(refiner) => setLots(setRefiner(lots, l.key, refiner))} />
+                            <div className="space-y-1">
+                                <Label className="text-xs">Refiner or mint</Label>
+                                <Input aria-label={`Refiner, ${l.key}`} maxLength={60} value={l.refinery} onChange={(e) => setLots(setRefinery(lots, l.key, e.target.value))} />
+                            </div>
                         </div>
                         <div className="space-y-1">
                             <Label className="text-xs">Serial numbers, one per bar</Label>

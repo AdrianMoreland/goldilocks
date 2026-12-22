@@ -138,6 +138,8 @@ export interface RecapSourceLine {
   cost: number | null;
   /** Serial numbers of the bars on the line, when the document lists them. */
   serials?: string[];
+  /** The bars' refiner or mint, when the product or the printed text names it. */
+  refinery?: string | null;
 }
 
 /** A purchase line offered for the recap; staff approve or exclude it. */
@@ -155,12 +157,25 @@ export const RecapLotCandidateSchema = z.object({
   included: z.boolean(),
   /** Serial numbers of the bars on the line; empty when the document lists none. */
   serials: z.array(z.string()),
+  /** Refiner or mint of the bars; empty when not known. */
+  refinery: z.string(),
 });
 export type RecapLotCandidate = z.infer<typeof RecapLotCandidateSchema>;
 
 /** Trims a number to at most 6 decimals without a trailing zero tail ("1.9998"). */
 function plain(n: number): string {
   return n.toFixed(DP).replace(/\.?0+$/, '');
+}
+
+const SERIAL_REFINER = /^([A-Z]{2,5})\s*:\s*(\S.*)$/;
+
+/** Takes a refiner written in front of the serials ("RCM: 1234") out of them, when they all name the same one. */
+export function splitRefiner(serials: string[]): { refiner: string; serials: string[] } {
+  const found = serials.map((s) => SERIAL_REFINER.exec(s.trim()));
+  const names = new Set(found.map((m) => m?.[1]));
+  const [refiner] = names;
+  if (names.size !== 1 || !refiner) return { refiner: '', serials };
+  return { refiner, serials: found.map((m) => m![2]!) };
 }
 
 /**
@@ -179,6 +194,7 @@ export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
       fineOz = plain(line.qty * oz * (purityPermille / 1000));
     }
     const cost = line.cost === null ? null : plain(line.cost);
+    const printed = splitRefiner(line.serials ?? []);
     lots.push({
       key: line.key,
       invoiceRef: line.invoiceRef,
@@ -188,7 +204,8 @@ export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
       fineOz,
       cost,
       included: fineOz !== null && cost !== null,
-      serials: line.serials ?? [],
+      serials: printed.serials,
+      refinery: printed.refiner || (line.refinery ?? ''),
     });
   }
   return lots;
@@ -278,6 +295,7 @@ export const RecapReadySchema = z
           qty: z.number().positive().max(10_000).optional(),
           /** One per bar, in order; empty where a bar has none. */
           serials: z.array(z.string().trim().max(60)).max(200).default([]),
+          refinery: z.string().trim().max(60).default(''),
         }),
       )
       .min(1)

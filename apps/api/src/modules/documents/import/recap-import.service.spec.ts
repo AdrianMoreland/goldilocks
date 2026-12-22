@@ -79,6 +79,7 @@ describe('RecapImportService', () => {
                 fineOz: '29.997',
                 cost: '109800',
                 included: true,
+                refinery: 'Imaginary Refinery',
                 serials: [],
             },
         ]);

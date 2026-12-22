@@ -108,6 +108,11 @@ export const CorrectionEditSchema = z.discriminatedUnion('kind', [
     newText: z.string().trim().min(1).max(300),
   }),
   z.object({
+    kind: z.literal('ADD_SERIAL'),
+    lineIndex: z.number().int().min(0).max(200),
+    text: z.string().trim().min(1).max(300),
+  }),
+  z.object({
     kind: z.literal('ADD_LINE_COMMENT'),
     lineIndex: z.number().int().min(0).max(200),
     text: z.string().trim().min(1).max(300),

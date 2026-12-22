@@ -6,7 +6,7 @@ import {
 } from '@goldilocks/shared-types';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
-import { detectMetal, printedPurityPermille } from './detect';
+import { detectMetal, detectMint, printedPurityPermille } from './detect';
 import {
     splitVat,
     toCents,
@@ -14,7 +14,7 @@ import {
     type VatLine,
 } from '../line-vat';
 import type { ImportedDocument } from './import-reader';
-import { knownProducts, productKey } from './known-products';
+import { findProduct, knownProducts } from './known-products';
 import { ImportRefused, PdfTextReader } from './pdf-text';
 import { kindNotes, readDocument } from './read-document';
 import { assumedNotes } from './spec-notes';
@@ -28,7 +28,7 @@ function vatOfLines(
     if (!doc.vat) return { cents: own, note: null };
     const lines = doc.lines.map((l) => {
         const metal =
-            known.get(productKey(l.name))?.metal ??
+            findProduct(known, l.name)?.metal ??
             detectMetal([l.name, ...l.description].join(' '));
         return {
             net: toCents(l.amount),
@@ -91,7 +91,7 @@ export class RecapImportService {
         if (vat.note) notes.push(vat.note);
         doc.lines.forEach((line, i) => {
             const text = [line.name, ...line.description].join(' ');
-            const product = known.get(productKey(line.name));
+            const product = findProduct(known, line.name);
             const metal = product?.metal ?? detectMetal(text);
             if (metal !== 'GOLD' && metal !== 'SILVER') {
                 notes.push(
@@ -129,13 +129,14 @@ export class RecapImportService {
             sources.push({
                 key: `${ref}#${i + 1}`,
                 invoiceRef: ref,
-                itemName: line.name,
+                itemName: product?.name ?? line.name,
                 qty: line.quantity,
                 metal,
                 weightLabel: product?.weightLabel ?? null,
                 purityPermille: purity,
                 cost,
                 serials: line.serials,
+                refinery: product?.refinery ?? detectMint(text),
             });
         });
         const lots = buildRecapLots(sources);

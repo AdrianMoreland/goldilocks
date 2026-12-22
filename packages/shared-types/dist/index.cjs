@@ -765,6 +765,7 @@ __export(index_exports, {
   sortBranchCodes: () => sortBranchCodes,
   splitDocSections: () => splitDocSections,
   splitFrontmatter: () => splitFrontmatter,
+  splitRefiner: () => splitRefiner,
   splitScopeBundle: () => splitScopeBundle,
   splitSections: () => splitSections,
   splitSerials: () => splitSerials,
@@ -10391,10 +10392,20 @@ var RecapLotCandidateSchema = import_zod38.z.object({
   /** On by default only when both fineOz and cost are known. */
   included: import_zod38.z.boolean(),
   /** Serial numbers of the bars on the line; empty when the document lists none. */
-  serials: import_zod38.z.array(import_zod38.z.string())
+  serials: import_zod38.z.array(import_zod38.z.string()),
+  /** Refiner or mint of the bars; empty when not known. */
+  refinery: import_zod38.z.string()
 });
 function plain(n) {
   return n.toFixed(DP).replace(/\.?0+$/, "");
+}
+var SERIAL_REFINER = /^([A-Z]{2,5})\s*:\s*(\S.*)$/;
+function splitRefiner(serials) {
+  const found = serials.map((s) => SERIAL_REFINER.exec(s.trim()));
+  const names = new Set(found.map((m) => m?.[1]));
+  const [refiner] = names;
+  if (names.size !== 1 || !refiner) return { refiner: "", serials };
+  return { refiner, serials: found.map((m) => m[2]) };
 }
 function buildRecapLots(lines) {
   const lots = [];
@@ -10408,6 +10419,7 @@ function buildRecapLots(lines) {
       fineOz = plain(line.qty * oz * (purityPermille / 1e3));
     }
     const cost = line.cost === null ? null : plain(line.cost);
+    const printed = splitRefiner(line.serials ?? []);
     lots.push({
       key: line.key,
       invoiceRef: line.invoiceRef,
@@ -10417,7 +10429,8 @@ function buildRecapLots(lines) {
       fineOz,
       cost,
       included: fineOz !== null && cost !== null,
-      serials: line.serials ?? []
+      serials: printed.serials,
+      refinery: printed.refiner || (line.refinery ?? "")
     });
   }
   return lots;
@@ -10486,7 +10499,8 @@ var RecapReadySchema = import_zod38.z.object({
       /** Bars or items on the line; absent on recaps stored before rows were per bar. */
       qty: import_zod38.z.number().positive().max(1e4).optional(),
       /** One per bar, in order; empty where a bar has none. */
-      serials: import_zod38.z.array(import_zod38.z.string().trim().max(60)).max(200).default([])
+      serials: import_zod38.z.array(import_zod38.z.string().trim().max(60)).max(200).default([]),
+      refinery: import_zod38.z.string().trim().max(60).default("")
     })
   ).min(1).max(MAX_RECAP_ROWS)
 }).refine((d) => d.lots.reduce((a, l) => a + recapRowCount(l), 0) <= MAX_RECAP_ROWS, {
@@ -10578,6 +10592,11 @@ var CorrectionEditSchema = import_zod39.z.discriminatedUnion("kind", [
     lineIndex: import_zod39.z.number().int().min(0).max(200),
     oldText: import_zod39.z.string().min(1).max(300),
     newText: import_zod39.z.string().trim().min(1).max(300)
+  }),
+  import_zod39.z.object({
+    kind: import_zod39.z.literal("ADD_SERIAL"),
+    lineIndex: import_zod39.z.number().int().min(0).max(200),
+    text: import_zod39.z.string().trim().min(1).max(300)
   }),
   import_zod39.z.object({
     kind: import_zod39.z.literal("ADD_LINE_COMMENT"),
@@ -11659,6 +11678,7 @@ function parseViewAs(raw) {
   sortBranchCodes,
   splitDocSections,
   splitFrontmatter,
+  splitRefiner,
   splitScopeBundle,
   splitSections,
   splitSerials,

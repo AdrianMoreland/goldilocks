@@ -6,7 +6,7 @@ const recap = (ref: string, over: Partial<RecapImportResponse> = {}): RecapImpor
     customerId: 5,
     customerName: "Imaginary Customer",
     currency: "EUR",
-    lots: [{ key: `${ref}#1`, invoiceRef: ref, name: "1oz Gold Bar", metal: "GOLD", qty: 1, fineOz: "0.9999", cost: "2000", included: true, serials: [] }],
+    lots: [{ key: `${ref}#1`, invoiceRef: ref, name: "1oz Gold Bar", metal: "GOLD", qty: 1, fineOz: "0.9999", cost: "2000", included: true, serials: [], refinery: "" }],
     source: "IMPORT",
     documentKind: "INVOICE",
     documentNo: ref,

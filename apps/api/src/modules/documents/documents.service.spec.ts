@@ -474,6 +474,7 @@ describe('DocumentsService.generateRecap', () => {
             fineOz: '1',
             cost: '1',
             serials: [],
+            refinery: '',
         };
         await expect(
             service.generateRecap('staff@example.test', {
@@ -507,6 +508,7 @@ describe('DocumentsService.generateRecap', () => {
                 fineOz: '100',
                 cost: '3900',
                 serials: [],
+                refinery: '',
             },
         ],
     };
