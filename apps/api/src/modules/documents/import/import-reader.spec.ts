@@ -56,6 +56,27 @@ describe('readImportedDocument', () => {
         expect(doc.lines[0]?.serials).toEqual([]);
     });
 
+    it('reads serials listed after a refiner on one description line', async () => {
+        const page = await pageOf({
+            kind: 'INVOICE',
+            lines: [
+                {
+                    name: 'Silver - 100 oz bar',
+                    description: 'RCM - B0000101,B0000102',
+                    quantity: '2.00',
+                    unit: '5,000.00',
+                    amount: '10,000.00',
+                },
+            ],
+        });
+        const doc = readImportedDocument(page);
+        expect(doc.lines[0].serials).toEqual([
+            'RCM: B0000101',
+            'RCM: B0000102',
+        ]);
+        expect(doc.lines[0].description).toEqual([]);
+    });
+
     it('reads a sales order', async () => {
         const doc = readImportedDocument(await pageOf());
         expect(doc).toEqual({

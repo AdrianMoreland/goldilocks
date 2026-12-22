@@ -22,9 +22,10 @@ const unrecognised = (what: string): CorrectionRefused =>
         `This invoice layout is not recognised (${what}), so it cannot be corrected here.`,
     );
 
-const rightEdge = (s: Span): number => s.tm[4] + s.width;
-const baseline = (s: Span): number => s.tm[5];
-const left = (s: Span): number => s.tm[4];
+// page coordinates: some writers place every block with its own transform, so the text matrix alone says nothing
+const rightEdge = (s: Span): number => s.x + s.width;
+const baseline = (s: Span): number => s.y;
+const left = (s: Span): number => s.x;
 const sameRow = (a: Span, b: Span): boolean =>
     Math.abs(baseline(a) - baseline(b)) <= SAME_ROW;
 const blank = (s: Span): boolean => s.text.trim() === '';
@@ -153,7 +154,9 @@ export function readInvoice(doc: OpenPdf): ReadInvoice {
 
     const quantityOf = (line: LineSpans): { count: string; unit: string } => {
         const text = line.quantity.map((s) => s.text.trim()).join(' ');
-        const m = text.match(/^([\d.,]+)\s*x\s*[^\d\s]?\s*([\d.,]+)$/);
+        const m = text.match(
+            /^([\d.,]+)\s*(?:[A-Za-z]+\s+)?x\s*[^\d\s]?\s*([\d.,]+)$/,
+        );
         if (!m) throw unrecognised('a product row has no quantity and price');
         return { count: m[1] ?? '', unit: m[2] ?? '' };
     };

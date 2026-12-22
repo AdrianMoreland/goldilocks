@@ -25,6 +25,29 @@ export function setLot(lots: RecapLotCandidate[], key: string, patch: Partial<Pi
     })
 }
 
+/** A serial under its refiner's name ("JBR: E1001"), left alone when it already carries one. */
+export function withRefiner(serial: string, refiner: string): string {
+    const s = serial.trim()
+    const r = refiner.trim().replace(/[:\s-]+$/, "")
+    if (!r || /^[A-Za-z][A-Za-z .&-]*:/.test(s)) return s
+    return s ? `${r}: ${s}` : r
+}
+
+/** A copy with one bar's serial changed. */
+export function setSerial(lots: RecapLotCandidate[], key: string, index: number, value: string): RecapLotCandidate[] {
+    return lots.map((l) => (l.key === key ? { ...l, serials: Array.from({ length: recapRowCount(l) }, (_, i) => (i === index ? value : (l.serials[i] ?? ""))) } : l))
+}
+
+/** A copy with the refiner put on every bar of a purchase that has none yet. */
+export function setRefiner(lots: RecapLotCandidate[], key: string, refiner: string): RecapLotCandidate[] {
+    return lots.map((l) => (l.key === key ? { ...l, serials: Array.from({ length: recapRowCount(l) }, (_, i) => withRefiner(l.serials[i] ?? "", refiner)) } : l))
+}
+
+/** A copy with one purchase's product name changed. */
+export function setName(lots: RecapLotCandidate[], key: string, name: string): RecapLotCandidate[] {
+    return lots.map((l) => (l.key === key ? { ...l, name } : l))
+}
+
 /** What still needs doing before the recap can be made, in plain words. Empty means ready. */
 export function recapIssues(lots: RecapLotCandidate[], spot: string, typedName: string | null = null): string[] {
     const issues: string[] = []
@@ -34,6 +57,7 @@ export function recapIssues(lots: RecapLotCandidate[], spot: string, typedName: 
     if (approved.length === 0) issues.push("Approve at least one purchase.")
     if (approved.reduce((n, l) => n + recapRowCount(l), 0) > MAX_RECAP_ROWS) issues.push(`A recap holds up to ${MAX_RECAP_ROWS} bars or items: untick some.`)
     for (const l of approved) {
+        if (!l.name.trim()) issues.push(`${l.invoiceRef}: enter the product name.`)
         if (l.fineOz === null || !DECIMAL.test(l.fineOz)) issues.push(`${l.name}: enter the fine ounces.`)
         if (l.cost === null || !DECIMAL.test(l.cost)) issues.push(`${l.name}: enter the cost.`)
     }

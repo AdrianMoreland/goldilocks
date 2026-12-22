@@ -10485,7 +10485,8 @@ var RecapReadySchema = import_zod38.z.object({
       cost: Decimal,
       /** Bars or items on the line; absent on recaps stored before rows were per bar. */
       qty: import_zod38.z.number().positive().max(1e4).optional(),
-      serials: import_zod38.z.array(import_zod38.z.string().trim().min(1).max(40)).max(200).default([])
+      /** One per bar, in order; empty where a bar has none. */
+      serials: import_zod38.z.array(import_zod38.z.string().trim().max(60)).max(200).default([])
     })
   ).min(1).max(MAX_RECAP_ROWS)
 }).refine((d) => d.lots.reduce((a, l) => a + recapRowCount(l), 0) <= MAX_RECAP_ROWS, {

@@ -337,3 +337,50 @@ describe('applyEdits', () => {
         expect(second.after.lines[1].comment).toBe('Vault 9');
     });
 });
+
+describe('a layout that places each block with its own transform', () => {
+    const lines = [
+        {
+            name: 'Gold Bar 1 oz',
+            quantity: '1.00 PCS',
+            unit: '3,556.00',
+            amount: '3,556.00',
+        },
+    ];
+
+    it('reads it by page position, with a unit in the quantity', async () => {
+        const bytes = await buildInvoiceFixture({ placed: true, lines });
+        const { model } = readInvoice(await openPdf(bytes));
+        expect(model.invoiceNo).toBe('INV-000123');
+        expect(model.lines[0]).toMatchObject({
+            productName: 'Gold Bar 1 oz',
+            quantity: '1.00',
+            unitPrice: '3,556.00',
+        });
+    });
+
+    it('renames a product and adds a comment where the line is', async () => {
+        const bytes = await buildInvoiceFixture({ placed: true, lines });
+        const out = await applyEdits(bytes, [
+            {
+                kind: 'REPLACE_TEXT',
+                role: 'PRODUCT_NAME',
+                lineIndex: 0,
+                oldText: 'Gold Bar 1 oz',
+                newText: 'Gold Bar 1oz',
+            },
+            {
+                kind: 'ADD_LINE_COMMENT',
+                lineIndex: 0,
+                text: 'Stored in the vault',
+            },
+        ]);
+        const { model, layout } = readInvoice(await openPdf(out.bytes));
+        expect(model.lines[0].productName).toBe('Gold Bar 1oz');
+        expect(model.lines[0].comment).toBe('Stored in the vault');
+        expect(layout.lines[0].notes[0].x).toBeCloseTo(
+            layout.lines[0].item.x,
+            1,
+        );
+    });
+});

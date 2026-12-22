@@ -11,11 +11,35 @@ import { downloadBlob } from "@/lib/download"
 import { queryKeys } from "@/lib/query-keys"
 import type { RecapFound as Found } from "./merge-imports"
 import { ReviewLayout } from "./review-layout"
-import { approvedMetals, recapDrafts, setLot, toggleLot, type Spots } from "./recap-form"
+import { approvedMetals, recapDrafts, setLot, setName as setProductName, setRefiner, setSerial, toggleLot, type Spots } from "./recap-form"
 
 const notesOf = (found: Found): string[] => found.notes ?? []
 
 const today = () => new Date().toISOString().slice(0, 10)
+
+/** Puts a refiner's name in front of every serial of a purchase that has none. */
+function RefinerAdd({ label, onAdd }: { label: string; onAdd: (refiner: string) => void }) {
+    const [refiner, setRefinerText] = useState("")
+    return (
+        <div className="space-y-1">
+            <Label className="text-xs">Refiner (added to serials without one)</Label>
+            <div className="flex gap-2">
+                <Input aria-label={label} maxLength={20} value={refiner} onChange={(e) => setRefinerText(e.target.value)} />
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!refiner.trim()}
+                    onClick={() => {
+                        onAdd(refiner)
+                        setRefinerText("")
+                    }}
+                >
+                    Add
+                </Button>
+            </div>
+        </div>
+    )
+}
 
 /** The purchases to approve and today's spot, then the holdings recap. */
 export function RecapReview({ found, onChange, onDone }: { found: Found; onChange: (found: Found) => void; onDone: () => void }) {
@@ -125,9 +149,23 @@ export function RecapReview({ found, onChange, onDone }: { found: Found; onChang
                             {l.name}{" "}
                             <span className="text-muted-foreground font-normal">
                                 · {recapRowCount(l)} {recapRowCount(l) === 1 ? "row" : "rows"}
-                                {l.serials.length > 0 ? ` · ${l.serials.join(", ")}` : ""}
                             </span>
                         </label>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="space-y-1">
+                                <Label className="text-xs">Product name</Label>
+                                <Input aria-label={`Product name, ${l.key}`} maxLength={200} value={l.name} onChange={(e) => setLots(setProductName(lots, l.key, e.target.value))} />
+                            </div>
+                            <RefinerAdd label={`Refiner, ${l.key}`} onAdd={(refiner) => setLots(setRefiner(lots, l.key, refiner))} />
+                        </div>
+                        <div className="space-y-1">
+                            <Label className="text-xs">Serial numbers, one per bar</Label>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                                {Array.from({ length: recapRowCount(l) }, (_, i) => (
+                                    <Input key={i} aria-label={`Serial ${i + 1}, ${l.key}`} maxLength={60} value={l.serials[i] ?? ""} onChange={(e) => setLots(setSerial(lots, l.key, i, e.target.value))} />
+                                ))}
+                            </div>
+                        </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1">
                                 <Label className="text-xs">Fine troy ounces</Label>

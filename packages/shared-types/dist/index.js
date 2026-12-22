@@ -9696,7 +9696,8 @@ var RecapReadySchema = z38.object({
       cost: Decimal,
       /** Bars or items on the line; absent on recaps stored before rows were per bar. */
       qty: z38.number().positive().max(1e4).optional(),
-      serials: z38.array(z38.string().trim().min(1).max(40)).max(200).default([])
+      /** One per bar, in order; empty where a bar has none. */
+      serials: z38.array(z38.string().trim().max(60)).max(200).default([])
     })
   ).min(1).max(MAX_RECAP_ROWS)
 }).refine((d) => d.lots.reduce((a, l) => a + recapRowCount(l), 0) <= MAX_RECAP_ROWS, {
