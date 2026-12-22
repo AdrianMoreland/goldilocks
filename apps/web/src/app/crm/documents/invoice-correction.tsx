@@ -74,8 +74,8 @@ export function CorrectionForm({ state, onChanged, onDone }: { state: InvoiceCor
                             <Input value={l.productName} onChange={(e) => set(i, { productName: e.target.value })} />
                         </div>
                         <div className="space-y-1">
-                            <Label className="text-xs">Serial (one per line, same number of lines)</Label>
-                            <Textarea className="min-h-9" rows={1} value={l.serial} disabled={state.lines[i]?.serial === ""} onChange={(e) => set(i, { serial: e.target.value })} />
+                            <Label className="text-xs">Serial numbers</Label>
+                            <Textarea className="min-h-9" rows={1} value={l.serial} placeholder={state.lines[i]?.serial === "" ? "Add serials, separated by commas" : undefined} onChange={(e) => set(i, { serial: e.target.value })} />
                         </div>
                         <div className="space-y-1">
                             <Label className="text-xs">Comment under the line</Label>

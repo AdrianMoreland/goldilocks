@@ -312,8 +312,9 @@ export async function renderRecap(
     // purchases, one row per bar
     y -= 34;
     const cols = {
-        serial: margin + 72,
-        product: margin + 178,
+        refiner: margin + 58,
+        serial: margin + 112,
+        product: margin + 200,
         oz: RIGHT - 190,
         cost: RIGHT - 130,
         valL: RIGHT - 126,
@@ -336,6 +337,7 @@ export async function renderRecap(
             color: hex(BRAND.colors.gold),
         });
         heading('INVOICE', margin);
+        heading('REFINER', cols.refiner);
         heading('SERIAL', cols.serial);
         heading('PRODUCT', cols.product);
         heading('FINE OZ', cols.oz, 'right');
@@ -378,7 +380,8 @@ export async function renderRecap(
             thickness: 0.4,
             color: hex(BRAND.colors.line),
         });
-        cell(l.invoiceRef, margin, cols.serial - margin - 6);
+        cell(l.invoiceRef, margin, cols.refiner - margin - 6);
+        cell(l.refinery ?? '', cols.refiner, cols.serial - cols.refiner - 6);
         // a serial is never cut short while a smaller size can show all of it
         const serialWidth = cols.product - cols.serial - 6;
         const serialFont = fonts.pick(l.serial, 'regular');
@@ -398,7 +401,7 @@ export async function renderRecap(
             y,
             { size: serialSize },
         );
-        cell(l.name, cols.product, cols.oz - cols.product - 44);
+        cell(l.name, cols.product, cols.oz - cols.product - 38);
         T(Number(l.fineOz).toFixed(3), cols.oz, y, { size, align: 'right' });
         T(num(Number(l.cost)), cols.cost, y, { size, align: 'right' });
         specs.push(

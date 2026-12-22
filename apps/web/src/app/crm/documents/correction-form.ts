@@ -17,8 +17,8 @@ export function buildCorrectionEdits(original: LineDraft[], draft: LineDraft[]):
             edits.push({ kind: "REPLACE_TEXT", role: "PRODUCT_NAME", lineIndex, oldText: before.productName, newText: name })
         }
         const serial = after.serial.trim()
-        if (serial !== before.serial.trim() && serial !== "" && before.serial !== "") {
-            edits.push({ kind: "REPLACE_TEXT", role: "SERIAL", lineIndex, oldText: before.serial, newText: serial })
+        if (serial !== before.serial.trim() && serial !== "") {
+            edits.push(before.serial === "" ? { kind: "ADD_SERIAL", lineIndex, text: serial } : { kind: "REPLACE_TEXT", role: "SERIAL", lineIndex, oldText: before.serial, newText: serial })
         }
         const comment = after.comment.trim()
         if (comment !== before.comment.trim() && comment !== "") {

@@ -384,3 +384,47 @@ describe('a layout that places each block with its own transform', () => {
         );
     });
 });
+
+describe('adding serials to a line that has none', () => {
+    const lines = [
+        {
+            name: 'Gold Bar 1 oz',
+            notes: ['999.9 Purity'],
+            quantity: '1.00 PCS',
+            unit: '3,556.00',
+            amount: '3,556.00',
+        },
+    ];
+    const add = {
+        kind: 'ADD_SERIAL' as const,
+        lineIndex: 0,
+        text: 'AB-000201, AB-000202',
+    };
+
+    it('writes them under the line, where they read back and can be changed', async () => {
+        // the heading's letters are in the document's own font, so the line stays editable
+        const bytes = await buildInvoiceFixture({
+            lines,
+            extra: 'Serial numbers: AB 0123456789,',
+        });
+        const first = await applyEdits(bytes, [add]);
+        expect(first.after.lines[0].serial).toBe('AB-000201, AB-000202');
+        expect(first.after.lines[0].comment).toBe('999.9 Purity');
+
+        const second = await applyEdits(first.bytes, [
+            {
+                kind: 'REPLACE_TEXT',
+                role: 'SERIAL',
+                lineIndex: 0,
+                oldText: 'AB-000201, AB-000202',
+                newText: 'AB-000203',
+            },
+        ]);
+        expect(second.after.lines[0].serial).toBe('AB-000203');
+        const page = readPdf(second.bytes).pages[0];
+        expect(pageText(page)).toContain('Serial numbers: AB-000203');
+        await expect(applyEdits(first.bytes, [add])).rejects.toThrow(
+            'already has serials',
+        );
+    });
+});

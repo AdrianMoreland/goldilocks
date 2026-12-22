@@ -26,6 +26,7 @@ const draft: RecapReady = {
             fineOz: '100',
             cost: '3900',
             serials: [],
+            refinery: '',
         },
         {
             invoiceRef: 'INV-TEST-2',
@@ -34,6 +35,7 @@ const draft: RecapReady = {
             fineOz: '200',
             cost: '8550.50',
             serials: [],
+            refinery: '',
         },
     ],
 };

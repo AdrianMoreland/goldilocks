@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest"
 import type { RecapLookupResponse } from "@goldilocks/shared-types"
-import { buildRecapReady, recapDrafts, recapIssues, setLot, setName, setRefiner, setSerial, toggleLot } from "./recap-form"
+import { buildRecapReady, recapDrafts, leftOut, recapIssues, setLot, setName, setRefinery, setSerial, toggleLot } from "./recap-form"
 
 const found = (): RecapLookupResponse => ({
     customerId: 5,
     customerName: "Example Customer Ltd",
     currency: "GBP",
     lots: [
-        { key: "a", invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", qty: 1, fineOz: "100", cost: "3900", included: true, serials: ["A1", "A2"] },
-        { key: "b", invoiceRef: "INV-TEST-2", name: "Gold Bar", metal: "GOLD", qty: 1, fineOz: null, cost: "2000", included: false, serials: [] },
+        { key: "a", invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", qty: 1, fineOz: "100", cost: "3900", included: true, serials: ["A1", "A2"], refinery: "" },
+        { key: "b", invoiceRef: "INV-TEST-2", name: "Gold Bar", metal: "GOLD", qty: 1, fineOz: null, cost: "2000", included: false, serials: [], refinery: "" },
     ],
 })
 
@@ -48,7 +48,7 @@ describe("recapIssues", () => {
     })
 
     it("limits a recap to 200 bars or items", () => {
-        const lots = [{ ...found().lots[0], qty: 201, serials: [] }]
+        const lots = [{ ...found().lots[0], qty: 201, serials: [], refinery: "" }]
         expect(recapIssues(lots, "39.47")).toContain("A recap holds up to 200 bars or items: untick some.")
     })
 })
@@ -64,7 +64,7 @@ describe("buildRecapReady", () => {
             currency: "GBP",
             spot: "39,47",
             date: "2026-12-21",
-            lots: [{ invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", fineOz: "100", cost: "3900", qty: 1, serials: ["A1", "A2"] }],
+            lots: [{ invoiceRef: "INV-TEST-1", name: "Silver Bar 100oz", metal: "SILVER", fineOz: "100", cost: "3900", qty: 1, serials: ["A1", "A2"], refinery: "" }],
         })
     })
 
@@ -126,18 +126,20 @@ describe("recapDrafts: one recap per metal", () => {
 })
 
 describe("editing serials and names", () => {
-    const lots = () => [{ ...found().lots[0]!, qty: 2, serials: ["AB-1"] }]
+    const lots = () => [{ ...found().lots[0]!, qty: 2, serials: ["AB-1"], refinery: "" }]
 
     it("keeps one serial per bar, in order", () => {
         const [lot] = setSerial(lots(), lots()[0]!.key, 1, "AB-2")
         expect(lot!.serials).toEqual(["AB-1", "AB-2"])
     })
 
-    it("puts the refiner on serials that have none, once", () => {
-        const key = lots()[0]!.key
-        const next = setRefiner(setSerial(lots(), key, 1, "RCM: 2"), key, "JBR:")
-        expect(next[0]!.serials).toEqual(["JBR: AB-1", "RCM: 2"])
-        expect(setRefiner(next, key, "PAMP")[0]!.serials).toEqual(["JBR: AB-1", "RCM: 2"])
+    it("changes the refiner apart from the serials", () => {
+        const next = setRefinery(lots(), lots()[0]!.key, "JBR")
+        expect(next[0]).toMatchObject({ refinery: "JBR", serials: ["AB-1"] })
+    })
+
+    it("names the invoices left out", () => {
+        expect(leftOut(toggleLot(lots(), lots()[0]!.key))).toEqual([lots()[0]!.invoiceRef])
     })
 
     it("asks for a product name that was cleared", () => {

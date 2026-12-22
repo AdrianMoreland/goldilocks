@@ -45,7 +45,7 @@ describe('readImportedDocument', () => {
                     quantity: 3,
                     unitPrice: '1,000.1234',
                     amount: '3,000.37',
-                    serials: ['A1001', 'A1002', 'A1003'],
+                    serials: ['XY: A1001', 'XY: A1002', 'XY: A1003'],
                 },
             ],
         });
@@ -75,6 +75,23 @@ describe('readImportedDocument', () => {
             'RCM: B0000102',
         ]);
         expect(doc.lines[0].description).toEqual([]);
+    });
+
+    it('reads serials listed after a corrected heading', async () => {
+        const page = await pageOf({
+            kind: 'INVOICE',
+            lines: [
+                {
+                    name: 'Gold Bar 1 oz',
+                    description: 'Serial numbers: AB-000201, AB-000202',
+                    quantity: '2.00',
+                    unit: '3,556.00',
+                    amount: '7,112.00',
+                },
+            ],
+        });
+        const doc = readImportedDocument(page);
+        expect(doc.lines[0].serials).toEqual(['AB-000201', 'AB-000202']);
     });
 
     it('reads a sales order', async () => {

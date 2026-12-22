@@ -25,27 +25,24 @@ export function setLot(lots: RecapLotCandidate[], key: string, patch: Partial<Pi
     })
 }
 
-/** A serial under its refiner's name ("JBR: E1001"), left alone when it already carries one. */
-export function withRefiner(serial: string, refiner: string): string {
-    const s = serial.trim()
-    const r = refiner.trim().replace(/[:\s-]+$/, "")
-    if (!r || /^[A-Za-z][A-Za-z .&-]*:/.test(s)) return s
-    return s ? `${r}: ${s}` : r
-}
-
 /** A copy with one bar's serial changed. */
 export function setSerial(lots: RecapLotCandidate[], key: string, index: number, value: string): RecapLotCandidate[] {
     return lots.map((l) => (l.key === key ? { ...l, serials: Array.from({ length: recapRowCount(l) }, (_, i) => (i === index ? value : (l.serials[i] ?? ""))) } : l))
 }
 
-/** A copy with the refiner put on every bar of a purchase that has none yet. */
-export function setRefiner(lots: RecapLotCandidate[], key: string, refiner: string): RecapLotCandidate[] {
-    return lots.map((l) => (l.key === key ? { ...l, serials: Array.from({ length: recapRowCount(l) }, (_, i) => withRefiner(l.serials[i] ?? "", refiner)) } : l))
+/** A copy with one purchase's refiner changed. */
+export function setRefinery(lots: RecapLotCandidate[], key: string, refinery: string): RecapLotCandidate[] {
+    return lots.map((l) => (l.key === key ? { ...l, refinery } : l))
 }
 
 /** A copy with one purchase's product name changed. */
 export function setName(lots: RecapLotCandidate[], key: string, name: string): RecapLotCandidate[] {
     return lots.map((l) => (l.key === key ? { ...l, name } : l))
+}
+
+/** Invoices with a purchase that is left out, so one is not dropped unnoticed. */
+export function leftOut(lots: RecapLotCandidate[]): string[] {
+    return [...new Set(lots.filter((l) => !l.included).map((l) => l.invoiceRef))]
 }
 
 /** What still needs doing before the recap can be made, in plain words. Empty means ready. */
@@ -77,7 +74,7 @@ export function buildRecapReady(found: RecapFound, lots: RecapLotCandidate[], sp
         currency: found.currency,
         spot,
         date,
-        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string, qty: l.qty > 0 ? l.qty : undefined, serials: l.serials })),
+        lots: approved.map((l) => ({ invoiceRef: l.invoiceRef, name: l.name, metal: l.metal, fineOz: l.fineOz as string, cost: l.cost as string, qty: l.qty > 0 ? l.qty : undefined, serials: l.serials, refinery: l.refinery })),
     }
     const parsed = RecapReadySchema.safeParse(ready)
     return parsed.success ? parsed.data : null

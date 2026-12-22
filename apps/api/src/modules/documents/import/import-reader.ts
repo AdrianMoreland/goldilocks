@@ -55,7 +55,8 @@ const sameRow = (a: TextBox, b: TextBox): boolean =>
 
 const NUMBER = /^[\d,]+(?:\.\d+)?$/;
 /** Serials listed at the end of a description, after a vault's prefix: "... - AB E1001, E1002". */
-const TRAILING_SERIALS = /((?:[A-Z]{0,3}\d{4,}\s*,\s*)+[A-Z]{0,3}\d{4,})$/;
+const TRAILING_SERIALS =
+    /(?:(?<![A-Za-z])([A-Z]{2,5})\s+)?((?:[A-Z]{0,3}\d{4,}\s*,\s*)+[A-Z]{0,3}\d{4,})$/;
 /** A whole description line of serials under a refiner's short name: "RCM - B1001,B1002". */
 const PREFIXED_SERIALS =
     /^([A-Z]{2,5})\s*[-:]\s*([A-Z]{0,3}\d{4,}(?:\s*,\s*[A-Z]{0,3}\d{4,})*)$/;
@@ -238,7 +239,14 @@ export function readImportedDocument(page: PageText): ImportedDocument {
         const serials: string[] = [];
         let inBlock = false;
         for (const r of rowTexts) {
-            if (/^Serial numbers?/i.test(r.left)) {
+            const heading = /^Serial numbers?\s*:?\s*(.*)$/i.exec(r.left);
+            if (heading) {
+                // a corrected invoice lists them after the heading, on the same line
+                serials.push(
+                    ...(heading[1]?.split(',') ?? [])
+                        .map((t) => t.trim())
+                        .filter(Boolean),
+                );
                 inBlock = true;
                 continue;
             }
@@ -272,10 +280,14 @@ export function readImportedDocument(page: PageText): ImportedDocument {
             }
         }
         if (columns && serials.length === 0) {
-            const end = TRAILING_SERIALS.exec(description.join(' '))?.[1];
-            const list = end?.split(',').map((t) => t.trim()) ?? [];
+            const end = TRAILING_SERIALS.exec(description.join(' '));
+            const list = end?.[2]?.split(',').map((t) => t.trim()) ?? [];
             // only a list with one serial per item is trusted
-            if (list.length === quantity) serials.push(...list);
+            if (list.length === quantity) {
+                serials.push(
+                    ...list.map((t) => (end?.[1] ? `${end[1]}: ${t}` : t)),
+                );
+            }
         }
         return {
             name: name.str,

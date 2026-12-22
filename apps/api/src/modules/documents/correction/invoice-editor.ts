@@ -14,7 +14,7 @@ import {
     type FontProgram,
     type Span,
 } from './content';
-import { readInvoice, type LineSpans } from './invoice-reader';
+import { readInvoice, serialText, type LineSpans } from './invoice-reader';
 import {
     CorrectionRefused,
     openPdf,
@@ -235,6 +235,34 @@ async function addComment(
     doc.content += `q ${colourBefore(doc.content, anchor.tmStart)} BT ${fontOp} 1 0 0 1 ${fmt(x)} ${fmt(anchor.y)} Tm ${drawn.tj} ET Q\n`;
 }
 
+/** Serials go on their own row under everything the line already prints, if the page has room there. */
+async function addSerials(
+    doc: OpenPdf,
+    cache: { value?: Fallback },
+    all: Span[],
+    line: LineSpans,
+    text: string,
+): Promise<void> {
+    const anchor = line.notes[line.notes.length - 1] ?? line.quantity[0];
+    const noRoom = () =>
+        new CorrectionRefused('There is no room under this line for serials.');
+    if (!anchor) throw noRoom();
+    const lowest = Math.min(anchor.y, ...line.quantity.map((s) => s.y));
+    const y = lowest - anchor.size - 2;
+    const next = all.filter((o) => o.text.trim() !== '' && o.y < lowest - 0.6);
+    if (next.length > 0 && y - Math.max(...next.map((o) => o.y)) < 14) {
+        throw noRoom();
+    }
+    const drawn = await draw(doc, cache, anchor.fontRes, anchor.size, text);
+    if (line.item.x + drawn.width > line.amount.x - GAP) {
+        throw new CorrectionRefused(
+            'The serials are too long for one line under this product.',
+        );
+    }
+    const fontOp = `/${drawn.fontRes} ${anchor.size} Tf`;
+    doc.content += `q ${colourBefore(doc.content, anchor.tmStart)} BT ${fontOp} 1 0 0 1 ${fmt(line.item.x)} ${fmt(y)} Tm ${drawn.tj} ET Q\n`;
+}
+
 export interface CorrectionResult {
     bytes: Buffer;
     before: InvoiceModel;
@@ -273,6 +301,7 @@ export async function applyEdits(
     const added: string[] = [];
     const replacements: { span: Span; text: string }[] = [];
     const comments: { line: LineSpans; text: string }[] = [];
+    const newSerials: { line: LineSpans; text: string }[] = [];
     const touched = new Set<Span>();
     // every edit is checked against the invoice as uploaded; nothing is read back mid-way
     for (const edit of edits) {
@@ -281,6 +310,24 @@ export async function applyEdits(
             throw new CorrectionRefused(
                 `Line ${edit.lineIndex + 1} does not exist on this invoice.`,
             );
+        }
+        if (edit.kind === 'ADD_SERIAL') {
+            if (
+                line.serials.length > 0 ||
+                newSerials.some((s) => s.line === line)
+            ) {
+                throw new CorrectionRefused(
+                    `Line ${edit.lineIndex + 1} already has serials. Replace them instead.`,
+                );
+            }
+            const list = edit.text
+                .split(/[\n,]/)
+                .map((t) => t.trim())
+                .filter(Boolean);
+            const printed = `Serial numbers: ${list.join(', ')}`;
+            newSerials.push({ line, text: printed });
+            added.push(printed);
+            continue;
         }
         if (edit.kind === 'ADD_LINE_COMMENT') {
             if (
@@ -312,7 +359,8 @@ export async function applyEdits(
             );
         }
         const old = targets.map((t) => t.text.trim());
-        if (old.join('\n') !== edit.oldText.trim()) {
+        const shown = edit.role === 'SERIAL' ? old.map(serialText) : old;
+        if (shown.join('\n') !== edit.oldText.trim()) {
             throw new CorrectionRefused(
                 `Line ${edit.lineIndex + 1} has changed since it was read. Reload the invoice and try again.`,
             );
@@ -328,12 +376,16 @@ export async function applyEdits(
                 `Line ${edit.lineIndex + 1} must keep ${targets.length === 1 ? 'one line' : `its ${targets.length} lines`} of text.`,
             );
         }
+        // an added serial line keeps its heading
+        const written = next.map(
+            (n, i) => old[i].slice(0, old[i].length - shown[i].length) + n,
+        );
         targets.forEach((t, i) => {
             touched.add(t);
-            replacements.push({ span: t, text: next[i] });
+            replacements.push({ span: t, text: written[i] });
         });
         removed.push(...old);
-        added.push(...next);
+        added.push(...written);
     }
     // later spans first, so the earlier positions in the stream stay valid
     replacements.sort((a, b) => b.span.tjStart - a.span.tjStart);
@@ -341,8 +393,12 @@ export async function applyEdits(
         await replaceText(doc, cache, layout.all, r.span, r.text);
     }
     // some writers flip the whole page with a transform that is never restored: close it off before adding text
-    if (comments.length > 0) doc.content = `q\n${doc.content}\nQ\n`;
+    if (comments.length + newSerials.length > 0)
+        doc.content = `q\n${doc.content}\nQ\n`;
     for (const c of comments) await addComment(doc, cache, c.line, c.text);
+    for (const s of newSerials) {
+        await addSerials(doc, cache, layout.all, s.line, s.text);
+    }
     const out = await savePdf(doc);
     const reopened = await openPdf(out);
     const { model: after } = readInvoice(reopened);
