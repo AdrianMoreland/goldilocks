@@ -1,7 +1,322 @@
-import type { ParsedNote } from "@goldilocks/shared-types"
+import * as React from "react"
+import { useQuery } from "@tanstack/react-query"
+import {
+    isCashOverThreshold,
+    renderQuoteText,
+    type MetalType,
+    type NotebookQuote,
+    type ParsedNote,
+} from "@goldilocks/shared-types"
+import { useNotebookApi } from "@/api/notebook.api"
+import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
+import { Button } from "@/components/ui/button"
+import { features } from "@/config/features"
+import { useAuth } from "@/contexts/auth-context"
+import { useMarketData } from "@/hooks/use-market-data.hook"
+import { openInTradeTool, requestTradeList } from "@/lib/notebook-channel"
+import { queryKeys } from "@/lib/query-keys"
+import { buildCustomerMessage, type MessageChannel } from "../dashboard/utils/customer-message"
+import { formatPrice, formatSpot } from "../dashboard/utils/formatters"
+import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../dashboard/utils/trade-sheet"
+import { controlClass } from "./card-fields"
+import { appendTradeList } from "./import-list"
+import { catalogueFrom } from "./note-model"
 import type { NoteSession } from "./note-session"
+import {
+    cartOf,
+    cartsFrom,
+    contactDetails,
+    METAL_NAMES,
+    quoteMatches,
+    quoteMetals,
+    sideOf,
+    spotKey,
+    tradeListOf,
+    typedSpot,
+} from "./quote-model"
 
-/** Prices and saved quotes for the note's products. Nothing to show yet. */
-export function QuoteSection(_props: { session: NoteSession; parsed: ParsedNote }) {
-    return null
+const when = (iso: string) => {
+    const at = new Date(iso)
+    const time = at.toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })
+    return at.toDateString() === new Date().toDateString() ? time : `${at.toLocaleDateString("en-IE", { day: "numeric", month: "short" })} ${time}`
+}
+
+/** The clipboard of the window the button is in; the main window's refuses without focus. */
+const clipboardOf = (element: Element) => (element.ownerDocument.defaultView ?? window).navigator.clipboard
+
+/**
+ * Prices and saved quotes for the note's products. Messages show inline: toasts would open in the wrong window when
+ * the notebook floats.
+ */
+export function QuoteSection({ session, parsed }: { session: NoteSession; parsed: ParsedNote }) {
+    const state = React.useSyncExternalStore(session.subscribe, session.getState)
+    const api = useNotebookApi()
+    const settingsApi = useSettingsApi()
+    const { prefs } = useMyPreferences()
+    const { user } = useAuth()
+    const { products, spotPrices, freshness, snapshotAt } = useMarketData({ quiet: true, silentErrors: true })
+    const template = useQuery({
+        queryKey: queryKeys.settings.quoteTemplate,
+        queryFn: settingsApi.quoteTemplate,
+        enabled: features.redesign,
+        staleTime: 5 * 60_000,
+    })
+    const [message, setMessage] = React.useState("")
+    const [busy, setBusy] = React.useState(false)
+    const [askOldSpot, setAskOldSpot] = React.useState(false)
+    const [inStock, setInStock] = React.useState(true)
+
+    if (parsed.type === "task") return null
+
+    const { corrections } = state.draft
+    const side = sideOf(parsed)
+    const carts = cartsFrom(parsed, products, corrections)
+    const quotes = state.saved?.quotes ?? []
+    const latest = quotes[0]
+    const current = latest && typeof carts !== "string" && quoteMatches(latest, carts, side) ? latest : undefined
+    const metals = typeof carts === "string" ? [] : carts.map((c) => c.metalType)
+    const customer = parsed.name ?? state.saved?.contact?.name ?? undefined
+    const oldSpot =
+        (freshness.state === "late" || freshness.state === "stale") && typeof carts !== "string" && carts.some((c) => !c.customSpot)
+
+    const run = async (failure: string, work: () => Promise<string>) => {
+        setBusy(true)
+        setMessage("")
+        try {
+            setMessage(await work())
+        } catch {
+            setMessage(failure)
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    const importList = () =>
+        run("Could not import from the Trade tool.", async () => {
+            const reply = await requestTradeList()
+            if (reply.status === "no-dashboard") return "Open the dashboard in this browser first."
+            const list = reply.list
+            if (!list) return "The Trade tool has no products for the metal on screen."
+            const was = state.id === null && !state.draft.text ? null : parsed.type
+            session.change((d) => appendTradeList(d, list, catalogueFrom(products), session.getState().writtenAt))
+            const listType = list.side === "buying" ? "quote" : "buyback"
+            return (was === "quote" || was === "buyback") && was !== listType
+                ? `Added. The Trade tool was on ${list.side === "buying" ? "Price" : "Buyback"}, but this note is a ${was}: check the type.`
+                : "Added from the Trade tool."
+        })
+
+    const priceAndSave = () => {
+        if (typeof carts === "string") return
+        setAskOldSpot(false)
+        void run("Could not price the quote. Check your connection and try again.", async () => {
+            const noteId = await session.save()
+            if (noteId === null) return "The note is not saved yet. Try again in a moment."
+            session.quoteSaved(await api.createQuote(noteId, { side, carts }))
+            return "Quote saved."
+        })
+    }
+
+    const reprice = (quote: NotebookQuote) =>
+        run("Could not price the quote again.", async () => {
+            const next = await api.reprice(quote.id, {})
+            session.quoteSaved(next)
+            // The new version is at the live spot, so a typed one no longer applies.
+            session.change((d) => ({
+                corrections: { ...d.corrections, ...Object.fromEntries(quoteMetals(quote).map((m) => [spotKey(m), null])) },
+            }))
+            return `Quoted ${formatPrice(quote.total)} at ${when(quote.createdAt)}, now ${formatPrice(next.total)}.`
+        })
+
+    /** Writes first, while the click still allows it, then records that the price went out. */
+    const copy = (element: Element, what: string, text: string, html?: string, sent?: NotebookQuote) =>
+        run("Could not copy: the browser blocked the clipboard.", async () => {
+            const clipboard = clipboardOf(element)
+            const view = element.ownerDocument.defaultView ?? window
+            if (html && "ClipboardItem" in view) {
+                await clipboard.write([
+                    new ClipboardItem({
+                        "text/plain": new Blob([text], { type: "text/plain" }),
+                        "text/html": new Blob([html], { type: "text/html" }),
+                    }),
+                ])
+            } else {
+                await clipboard.writeText(text)
+            }
+            if (!sent) return `${what} copied.`
+            try {
+                session.quoteSaved(await api.markSent(sent.id))
+            } catch {
+                return `${what} copied, but the quote could not be marked as sent.`
+            }
+            return `${what} copied.`
+        })
+
+    const copyRows = (element: Element, quote: NotebookQuote, metal: MetalType) => {
+        const cart = cartOf(quote, metal)
+        const party = { customer, ...prefs.tradeSheet }
+        const rows = quote.side === "buying" ? buildTradeSheetRows(cart, new Date(), party) : buildTradeSheetPurchaseRows(cart, party)
+        void copy(element, `${METAL_NAMES[metal]} rows`, rows, undefined, quote)
+    }
+
+    const copyMessage = (element: Element, quote: NotebookQuote, metal: MetalType, channel: MessageChannel) => {
+        const fill = (t: string | null | undefined) =>
+            t
+                ? renderQuoteText(t, { name: user?.firstName ?? "", spot_time: when(quote.createdAt) })
+                : null
+        const { text, html } = buildCustomerMessage({
+            channel,
+            transactionType: quote.side,
+            inStock,
+            cart: cartOf(quote, metal),
+            customer,
+            wording: features.redesign
+                ? { opening: fill(template.data?.opening), closingNote: fill(template.data?.closingNote), signOff: prefs.quote.signOff }
+                : undefined,
+        })
+        void copy(element, "Message", text, html, quote)
+    }
+
+    const openTrade = (quote: NotebookQuote, metal: MetalType) =>
+        run("Could not open the Trade tool.", async () =>
+            (await openInTradeTool(tradeListOf(quote, metal)))
+                ? "Opened in the Trade tool."
+                : "Open the dashboard in this browser first.",
+        )
+
+    const details = contactDetails(parsed)
+
+    return (
+        <div className="flex flex-col gap-2 text-sm">
+            <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => void importList()}>
+                    Import from Trade tool
+                </Button>
+                {details && (
+                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => void copy(e.currentTarget, "Details", details)}>
+                        Copy details
+                    </Button>
+                )}
+            </div>
+
+            {metals.map((metal) => {
+                const live = spotPrices.find((s) => s.metalType === metal)?.priceEur
+                return (
+                    <label key={metal} className="flex items-center gap-2">
+                        <span className="text-muted-foreground w-24 text-xs font-medium">{METAL_NAMES[metal]} spot</span>
+                        <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            className={`${controlClass} w-32 tabular-nums`}
+                            placeholder={live ? String(Math.round(live * 100) / 100) : "live"}
+                            value={corrections[spotKey(metal)] ?? ""}
+                            onChange={(e) => {
+                                const spot = e.target.value || null
+                                session.change((d) => ({ corrections: { ...d.corrections, [spotKey(metal)]: spot } }))
+                            }}
+                        />
+                        <span className="text-muted-foreground text-xs">{typedSpot(corrections, metal) ? "your spot" : "live"}</span>
+                    </label>
+                )
+            })}
+
+            {parsed.products.length > 0 &&
+                (typeof carts === "string" ? (
+                    <p className="text-muted-foreground">{carts}</p>
+                ) : askOldSpot ? (
+                    <div role="alert" className="flex flex-wrap items-center gap-2">
+                        <span>The live spot may be out of date{snapshotAt ? ` (from ${when(snapshotAt)})` : ""}. Type a spot above, or:</span>
+                        <Button size="sm" variant="outline" disabled={busy} onClick={priceAndSave}>
+                            Use the old price
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setAskOldSpot(false)}>
+                            Cancel
+                        </Button>
+                    </div>
+                ) : (
+                    !current && (
+                        <Button size="sm" className="self-start" disabled={busy} onClick={() => (oldSpot ? setAskOldSpot(true) : priceAndSave())}>
+                            {latest ? "Save new price" : "Price and save quote"}
+                        </Button>
+                    )
+                ))}
+
+            {latest && (
+                <section aria-label="Quote" className="border-border flex flex-col gap-2 rounded-md border p-2">
+                    <p className="flex justify-between gap-2 font-medium">
+                        <span>
+                            {latest.side === "buying" ? "Price" : "Buyback"} at {when(latest.createdAt)}
+                        </span>
+                        <span className="tabular-nums">{formatPrice(latest.total)}</span>
+                    </p>
+                    <ul className="flex flex-col gap-0.5 text-xs">
+                        {latest.lines.map((l, i) => (
+                            <li key={i} className="flex justify-between gap-2">
+                                <span>
+                                    {l.quantity} x {l.product} ({l.percent}%)
+                                </span>
+                                <span className="tabular-nums">{formatPrice(l.lineTotal)}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="text-muted-foreground text-xs">
+                        Spot {quoteMetals(latest).map((m) => `${formatSpot(m, cartOf(latest, m).spot)}`).join(", ")}
+                    </p>
+                    {parsed.payment === "CASH" && isCashOverThreshold("cash", latest.total) && (
+                        <p role="alert" className="text-destructive">
+                            Cash of EUR 10,000 or more: do the extra checks.
+                        </p>
+                    )}
+                    {!current && <p className="text-muted-foreground text-xs">The note has changed. Save the new price before copying.</p>}
+                    {current && current.side === "buying" && (
+                        <label className="flex items-center gap-2 text-xs">
+                            <input type="checkbox" className="accent-primary size-4" checked={inStock} onChange={(e) => setInStock(e.target.checked)} />
+                            In stock (for the message)
+                        </label>
+                    )}
+                    {quoteMetals(latest).map((metal) => (
+                        <div key={metal} className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-muted-foreground w-full text-xs font-medium">{METAL_NAMES[metal]}</span>
+                            {current && (
+                                <>
+                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => copyRows(e.currentTarget, current, metal)}>
+                                        Copy trade sheet rows
+                                    </Button>
+                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => copyMessage(e.currentTarget, current, metal, "whatsapp")}>
+                                        WhatsApp message
+                                    </Button>
+                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => copyMessage(e.currentTarget, current, metal, "email")}>
+                                        Email message
+                                    </Button>
+                                </>
+                            )}
+                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void openTrade(latest, metal)}>
+                                Open in Trade tool
+                            </Button>
+                        </div>
+                    ))}
+                    <Button size="sm" variant="outline" className="self-start" disabled={busy} onClick={() => void reprice(latest)}>
+                        Re-price at live spot
+                    </Button>
+                    {quotes.length > 1 && (
+                        <ul aria-label="Earlier versions" className="text-muted-foreground flex flex-col text-xs">
+                            {quotes.slice(1).map((q) => (
+                                <li key={q.id} className="flex justify-between gap-2">
+                                    <span>
+                                        Version {q.version}, {when(q.createdAt)}
+                                        {q.sentAt ? ", sent" : ""}
+                                    </span>
+                                    <span className="tabular-nums">{formatPrice(q.total)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </section>
+            )}
+
+            <p role="status" className="text-muted-foreground text-xs">
+                {message}
+            </p>
+        </div>
+    )
 }

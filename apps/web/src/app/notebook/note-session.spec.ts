@@ -79,6 +79,18 @@ describe("note session", () => {
         await expect(session.remove()).resolves.toBeUndefined()
     })
 
+    it("keeps a sent quote sent on the next save", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "quote\nJane Sample" }))
+        await expect(session.save()).resolves.toBe(1)
+        session.quoteSaved({ id: 3, noteId: 1, version: 1, side: "buying", total: 1, createdAt: "", sentAt: "2026-12-22T10:00:00.000Z", lines: [] })
+        session.change((d) => ({ text: `${d.text}\n2 maples` }))
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(api.update.mock.calls.at(-1)![1].status).toBe("sent")
+        expect(session.getState().saved?.quotes.map((q) => q.id)).toEqual([3])
+    })
+
     it("deletes a note that was saved", async () => {
         const { api, session } = setup()
         session.change(() => ({ text: "hello" }))

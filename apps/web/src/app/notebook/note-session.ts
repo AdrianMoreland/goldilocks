@@ -3,10 +3,11 @@ import type {
     NotebookNote,
     NotebookNoteCreate,
     NotebookNoteUpdate,
+    NotebookQuote,
 } from "@goldilocks/shared-types"
 import { createAutosave, type SaveState } from "./autosave"
 import { noteBody, type NoteDraft } from "./note-body"
-import { readNote } from "./note-model"
+import { pickStatus, readNote } from "./note-model"
 
 /**
  * One open note: what is on screen plus its autosave. It lives outside the views, so switching note or view never
@@ -37,6 +38,10 @@ export interface NoteSession {
     change: (change: (draft: NoteDraft) => Partial<NoteDraft>) => void
     flush: () => void
     pending: () => boolean
+    /** Sends what is waiting and answers the note's id; null when it could not be saved. */
+    save: () => Promise<number | null>
+    /** A quote the server just saved or marked as sent. */
+    quoteSaved: (quote: NotebookQuote) => void
     remove: () => Promise<void>
 }
 
@@ -56,6 +61,10 @@ const draftOf = (note?: NotebookNote): NoteDraft => ({
     status: note?.status ?? null,
     tasks: note?.tasks ?? [],
 })
+
+/** `newer` wins for a quote in both; newest version first. */
+const mergeQuotes = (newer: readonly NotebookQuote[], older: readonly NotebookQuote[]): NotebookQuote[] =>
+    [...newer, ...older.filter((o) => !newer.some((n) => n.id === o.id))].sort((a, b) => b.version - a.version)
 
 let sessions = 0
 
@@ -85,7 +94,8 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
         const now = state.draft
         set({
             id: result.id,
-            saved: result,
+            // A quote saved while this request was on its way is not in its answer.
+            saved: { ...result, quotes: mergeQuotes(result.quotes, state.saved?.quotes ?? []) },
             draft: {
                 ...now,
                 tasks: result.tasks,
@@ -108,15 +118,38 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
         (saveState) => set({ saveState }),
     )
 
+    const change: NoteSession["change"] = (next) => {
+        set({ draft: { ...state.draft, ...next(state.draft) } })
+        autosave.touch()
+    }
+
     return {
         getState: () => state,
         subscribe: (listener) => {
             listeners.add(listener)
             return () => void listeners.delete(listener)
         },
-        change: (change) => {
-            set({ draft: { ...state.draft, ...change(state.draft) } })
-            autosave.touch()
+        change,
+        save: async () => {
+            autosave.flush()
+            await inFlight
+            // Typed again while that was on its way: once more.
+            if (autosave.pending()) {
+                autosave.flush()
+                await inFlight
+            }
+            return state.saveState === "failed" ? null : state.id
+        },
+        quoteSaved: (quote) => {
+            const { saved, draft } = state
+            if (!saved) return
+            set({ saved: { ...saved, quotes: mergeQuotes([quote], saved.quotes) } })
+            // The server moves a quote that goes out to "sent"; the next save must not move it back.
+            const type = saved.type
+            const open = draft.status === null || draft.status === "missing" || draft.status === "ready"
+            if (quote.sentAt && (type === "quote" || type === "buyback") && open) {
+                change((d) => pickStatus(d.corrections, type, "sent"))
+            }
         },
         flush: autosave.flush,
         pending: autosave.pending,

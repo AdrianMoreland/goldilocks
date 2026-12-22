@@ -13,6 +13,7 @@ describe("appendTradeList", () => {
         expect(next.text).toBe("Jane Sample\n3x 1oz Gold Bar 3.5%")
 
         const note = readNote(next.text!, next.corrections!, catalogue, at)
+        expect(next.corrections!["spot:GOLD"]).toBe("2000")
         expect(note.type).toBe("quote")
         expect(note.products).toMatchObject([{ productId: 5, quantity: 3, percent: 3.5, metal: "GOLD" }])
     })

@@ -1,0 +1,99 @@
+import type {
+    MetalType,
+    NotebookCorrections,
+    NotebookQuote,
+    NotebookQuoteCreate,
+    ParsedNote,
+    Product,
+    TradeCartResponse,
+    TradeTransactionType,
+} from "@goldilocks/shared-types"
+import type { TradeList } from "@/lib/notebook-channel"
+
+/** The note's products as quote requests, and saved quotes as what the Trade tool and the sheet take. Pure. */
+
+export const METAL_NAMES: Record<MetalType, string> = { GOLD: "Gold", SILVER: "Silver", PLATINUM: "Platinum", PALLADIUM: "Palladium" }
+
+/** Where a typed or imported spot is kept with the note. */
+export const spotKey = (metal: MetalType) => `spot:${metal}`
+
+export function typedSpot(corrections: NotebookCorrections, metal: MetalType): number | undefined {
+    const spot = Number(corrections[spotKey(metal)])
+    return spot > 0 ? spot : undefined
+}
+
+export const sideOf = (parsed: ParsedNote): TradeTransactionType => (parsed.type === "buyback" ? "selling" : "buying")
+
+/** The product's own premium (Price) or discount (Buyback), as the Trade tool starts it. */
+export const usualPercent = (product: Product, side: TradeTransactionType) =>
+    Math.round(Math.abs(side === "buying" ? product.spreadSell : product.spreadBuy) * 10000) / 100
+
+export type Carts = NotebookQuoteCreate["carts"]
+
+/** One cart per metal. A string says why the note cannot be priced yet. */
+export function cartsFrom(parsed: ParsedNote, products: readonly Product[], corrections: NotebookCorrections): Carts | string {
+    const side = sideOf(parsed)
+    const carts: Carts = []
+    for (const item of parsed.products) {
+        const product = products.find((p) => p.id === item.productId)
+        if (!product) return `Choose the product for "${item.raw}" first.`
+        const metalType = product.metalType
+        let cart = carts.find((c) => c.metalType === metalType)
+        if (!cart) {
+            const customSpot = typedSpot(corrections, metalType)
+            cart = { metalType, ...(customSpot ? { customSpot } : {}), items: [] }
+            carts.push(cart)
+        }
+        cart.items.push({ productId: product.id, quantity: item.quantity, percent: item.percent ?? usualPercent(product, side) })
+    }
+    return carts.length ? carts : "No products in the note."
+}
+
+export const quoteMetals = (quote: NotebookQuote): MetalType[] => [...new Set(quote.lines.map((l) => l.metalType))]
+
+const lineKey = (l: { productId: number; quantity: number; percent: number }) => `${l.productId}x${l.quantity}@${l.percent.toFixed(2)}`
+
+/** Whether a saved quote still says what the note says: same side, lines and any typed spot. */
+export function quoteMatches(quote: NotebookQuote, carts: Carts, side: TradeTransactionType): boolean {
+    const wanted = carts.flatMap((c) => c.items.map(lineKey)).sort()
+    const got = quote.lines.map(lineKey).sort()
+    return (
+        quote.side === side &&
+        wanted.join() === got.join() &&
+        carts.every(
+            (c) =>
+                c.customSpot === undefined ||
+                quote.lines.every((l) => l.metalType !== c.metalType || Math.abs(l.spot - c.customSpot!) < 0.005),
+        )
+    )
+}
+
+/** One metal of a saved quote, in the shape the trade sheet rows and customer messages are built from. */
+export function cartOf(quote: NotebookQuote, metal: MetalType): TradeCartResponse {
+    const lines = quote.lines.filter((l) => l.metalType === metal)
+    const totalPrice = lines.reduce((sum, l) => sum + l.lineTotal, 0)
+    const totalWeight = lines.reduce((sum, l) => sum + l.weight * l.quantity, 0)
+    return {
+        metalType: metal,
+        transactionType: quote.side,
+        spot: lines[0]?.spot ?? 0,
+        lines: lines.map((l) => ({ ...l, sku: "" })),
+        totalPrice,
+        totalWeight,
+        averagePerGram: totalWeight ? totalPrice / totalWeight : 0,
+    }
+}
+
+export function tradeListOf(quote: NotebookQuote, metal: MetalType): TradeList {
+    const cart = cartOf(quote, metal)
+    return {
+        metal,
+        side: quote.side,
+        spot: cart.spot,
+        items: cart.lines.map((l) => ({ productId: l.productId, productName: l.product, quantity: l.quantity, percent: l.percent })),
+    }
+}
+
+/** In the order Business Central asks for it: name, phone, email, then products. */
+export const contactDetails = (parsed: ParsedNote): string =>
+    [parsed.name, parsed.phone, parsed.email, ...parsed.products.map((p) => `${p.quantity} x ${p.label}`)].filter(Boolean).join("\n")
