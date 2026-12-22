@@ -40,7 +40,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
     // the matching row here. See use-trade-tools.hook.ts / trade-tab.tsx.
-    const { table, selectedTab, setSelectedTab, selectedProducts, search, setSearch, isFiltered, resetFilters } =
+    const { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters } =
         useProductTable(data, rowSelection, setRowSelection, initialTabFor(activeMetal))
 
     // The Trade tab's Easy Copy button copies whatever is ticked here, in the
@@ -49,6 +49,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
     React.useEffect(() => {
         tableCopySource.current = {
             selectedProducts,
+            products: displayProducts,
             visibleColumnIds: table.getVisibleLeafColumns().map((c) => c.id),
         }
     })
