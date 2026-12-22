@@ -218,6 +218,21 @@ describe('NotebookLinksService.closePaidQuotes', () => {
         ).resolves.toEqual({ noteIds: [1] });
     });
 
+    const linked = {
+        ...note(1, 'sent', 'John'),
+        contact: { name: 'John', customerId: 5 },
+    };
+
+    it.each([
+        ['another customer of that name', 6, []],
+        ['a row with no customer', null, [1]],
+        ['their own row', 5, [1]],
+    ])('for a linked note, matches %s: %s', async (_, customerId, noteIds) => {
+        await expect(
+            run([linked], [{ ...sale(1, 'John', '2026-10-06'), customerId }]),
+        ).resolves.toEqual({ noteIds });
+    });
+
     it('does not use the order of a won note again', async () => {
         await expect(
             run(

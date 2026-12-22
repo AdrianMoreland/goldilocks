@@ -275,6 +275,7 @@ export class NotebookLinksService {
      * Marks own quotes won when the trade sheet shows them paid: same customer (or typed name), one of the quoted
      * products, from a quote to QUOTE_LINK_DAYS after it. Re-quotes within that span extend it, as in the quote
      * analytics; a later one starts a new span. A paid row counts for one note only.
+     * A quote is closed from the sheet once: a status the person sets afterwards stays, until they quote again.
      * Buybacks are not sales, so they are left to the person.
      */
     async closePaidQuotes(
@@ -373,8 +374,11 @@ export class NotebookLinksService {
                             date <= s.to &&
                             s.products.has(productId),
                     ) &&
+                    // A linked note takes a row by name only when the row names no customer at all.
                     ((!!n.customerId && t.customerId === n.customerId) ||
-                        (!!n.name && clientKey(t.client) === n.name))
+                        ((!n.customerId || t.customerId === null) &&
+                            !!n.name &&
+                            clientKey(t.client) === n.name))
                 );
             });
             rows.forEach((t) => used.add(t.id));
