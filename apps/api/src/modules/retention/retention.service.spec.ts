@@ -18,13 +18,27 @@ function model(rows: number[][] = [[1, 2]], fail = false) {
     };
 }
 
-function build(fa = model(), n = model(), a = model()) {
-    const prisma = { fetchAttempt: fa, notification: n, auditLog: a };
+function build(
+    fa = model(),
+    n = model(),
+    a = model(),
+    notes = model(),
+    contacts = model([[7]]),
+) {
+    const prisma = {
+        fetchAttempt: fa,
+        notification: n,
+        auditLog: a,
+        notebookNote: notes,
+        notebookContact: contacts,
+    };
     return {
         service: new RetentionService(prisma as unknown as PrismaService),
         fa,
         n,
         a,
+        notes,
+        contacts,
     };
 }
 
@@ -69,6 +83,23 @@ describe('RetentionService.purge', () => {
         await service.purge(NOW);
         expect(fa.findMany).not.toHaveBeenCalled();
         expect(n.deleteMany).toHaveBeenCalledTimes(2);
+    });
+
+    it('deletes notebook notes 12 months after their last change, then contacts left without a note', async () => {
+        const { service, notes, contacts } = build();
+        await service.purge(NOW);
+        expect(notes.findMany.mock.calls[0][0]!.where).toEqual({
+            updatedAt: { lt: new Date('2025-10-01T03:15:00Z') },
+        });
+        expect(notes.deleteMany).toHaveBeenCalledWith({
+            where: { id: { in: [1, 2] } },
+        });
+        expect(contacts.findMany.mock.calls[0][0]!.where).toEqual({
+            notes: { none: {} },
+        });
+        expect(contacts.deleteMany).toHaveBeenCalledWith({
+            where: { id: { in: [7] } },
+        });
     });
 
     it('never throws and still runs the other tables', async () => {

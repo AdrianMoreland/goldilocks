@@ -36,6 +36,8 @@ export const PERMISSION_KEYS = [
   'page.documents',
   'documents.generate',
   'documents.correct-invoice',
+  // The Notebook window (F-59). Each person sees only their own notes, whatever their role.
+  'page.notebook',
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   'feature.stock-levels',
 ] as const;
@@ -69,6 +71,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'page.documents': { group: 'Pages', label: 'Documents' },
   'documents.generate': { group: 'Documents', label: 'Generate customer documents (PDF)' },
   'documents.correct-invoice': { group: 'Documents', label: 'Correct an issued invoice (PDF copy)' },
+  'page.notebook': { group: 'Pages', label: 'Notebook' },
   'feature.stock-levels': { group: 'Features', label: 'Stock levels in the pricing workbook' },
 };
 

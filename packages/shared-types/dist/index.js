@@ -534,8 +534,8 @@ var LONDON_PARTS = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   hourCycle: "h23"
 });
-function isSpotMarketClosed(at) {
-  const parts = LONDON_PARTS.formatToParts(at);
+function isSpotMarketClosed(at2) {
+  const parts = LONDON_PARTS.formatToParts(at2);
   const weekday = parts.find((p) => p.type === "weekday")?.value;
   const hour = Number(parts.find((p) => p.type === "hour")?.value);
   if (weekday === "Sat") return true;
@@ -1060,8 +1060,8 @@ function buildPortfolioStrategies(allProducts, budget, productType, priorityProd
       result: flexible
     }
   ];
-  return strategies.map(({ id, name, badge, description, result }) => ({
-    strategy: { id, name, badge, description },
+  return strategies.map(({ id: id2, name, badge, description, result }) => ({
+    strategy: { id: id2, name, badge, description },
     result: result ?? fallback() ?? {
       totalInvested: 0,
       unspent: budget,
@@ -2913,13 +2913,13 @@ function parseHeading(raw, group2, headingLine, taken) {
   });
   text4 = text4.replace(/`/g, "").replace(/\s*→\s*$/, "").replace(/\s+/g, " ").trim();
   const idMatch = /^(\d+\.\d+)\s+(.*)$/.exec(text4);
-  const id = idMatch ? idMatch[1] ?? null : null;
+  const id2 = idMatch ? idMatch[1] ?? null : null;
   const title = idMatch ? idMatch[2] ?? text4 : text4;
   const phase = /^PHASE (\d+)/.exec(title);
-  let key = id ?? (phase ? `phase-${phase[1]}` : slug(title).slice(0, 30).replace(/-$/, ""));
+  let key = id2 ?? (phase ? `phase-${phase[1]}` : slug(title).slice(0, 30).replace(/-$/, ""));
   while (taken.has(key)) key += "-2";
   taken.add(key);
-  return { key, id, title, note, depends, priority, group: group2, headingLine, body: "", tasks: [] };
+  return { key, id: id2, title, note, depends, priority, group: group2, headingLine, body: "", tasks: [] };
 }
 function parseRoadmap(markdown) {
   const lines = linesOf(markdown);
@@ -3039,9 +3039,9 @@ function applyRoadmapEdit(markdown, edit) {
       if (lastTop >= 0) {
         lines.splice(blockEnd(lines, lastTop) + 1, 0, `- [ ] ${edit.text}`);
       } else {
-        let at = sectionEnd;
-        while (at > edit.sectionLine + 1 && lines[at - 1].trim() === "") at--;
-        lines.splice(at, 0, ...at === edit.sectionLine + 1 ? [""] : [], `- [ ] ${edit.text}`);
+        let at2 = sectionEnd;
+        while (at2 > edit.sectionLine + 1 && lines[at2 - 1].trim() === "") at2--;
+        lines.splice(at2, 0, ...at2 === edit.sectionLine + 1 ? [""] : [], `- [ ] ${edit.text}`);
       }
       break;
     }
@@ -3098,12 +3098,12 @@ function collide(a, b) {
 }
 function applyHunks(base, start, end, hunks) {
   const out = [];
-  let at = start;
+  let at2 = start;
   for (const h of hunks) {
-    out.push(...base.slice(at, h.start), ...h.lines);
-    at = h.end;
+    out.push(...base.slice(at2, h.start), ...h.lines);
+    at2 = h.end;
   }
-  out.push(...base.slice(at, end));
+  out.push(...base.slice(at2, end));
   return out;
 }
 function mergeRoadmap(baseText, fileText, appText) {
@@ -3115,14 +3115,14 @@ function mergeRoadmap(baseText, fileText, appText) {
   const forApp = [];
   const forFile = [];
   const log = [];
-  let at = 0;
+  let at2 = 0;
   let fi = 0;
   let ai = 0;
   while (fi < fileHunks.length || ai < appHunks.length) {
     const nextF = fileHunks[fi];
     const nextA = appHunks[ai];
     const first = !nextA || nextF && nextF.start <= nextA.start ? nextF : nextA;
-    const untouched = base.slice(at, first.start);
+    const untouched = base.slice(at2, first.start);
     forApp.push(...untouched);
     forFile.push(...untouched);
     const inFile = [];
@@ -3185,9 +3185,9 @@ function mergeRoadmap(baseText, fileText, appText) {
       forFile.push(...A);
       entry("conflict-app-wins");
     }
-    at = end;
+    at2 = end;
   }
-  const rest = base.slice(at);
+  const rest = base.slice(at2);
   forApp.push(...rest);
   forFile.push(...rest);
   const eol = appText.includes("\r\n") ? "\r\n" : "\n";
@@ -4553,9 +4553,9 @@ function planCustomerOrderImport(existing, incoming, options = {}) {
   const leftover = [];
   for (const row of incoming) {
     const k = key(row);
-    const at = next.get(k) ?? 0;
-    const stored = have.get(k)?.[at];
-    if (stored) next.set(k, at + 1);
+    const at2 = next.get(k) ?? 0;
+    const stored = have.get(k)?.[at2];
+    if (stored) next.set(k, at2 + 1);
     if (stored) apply(stored, row);
     else leftover.push(row);
   }
@@ -4568,10 +4568,10 @@ function planCustomerOrderImport(existing, incoming, options = {}) {
     if (options.fields === "statusOnly" && normalizeReference(row.reference)) {
       const k = loose(row);
       const bucket = byLoose.get(k) ?? [];
-      let at = looseNext.get(k) ?? 0;
-      while (at < bucket.length && used.has(bucket[at].id)) at++;
-      stored = bucket[at];
-      looseNext.set(k, at);
+      let at2 = looseNext.get(k) ?? 0;
+      while (at2 < bucket.length && used.has(bucket[at2].id)) at2++;
+      stored = bucket[at2];
+      looseNext.set(k, at2);
     }
     if (stored) apply(stored, row);
     else toAdd.push(row);
@@ -6064,10 +6064,10 @@ function unredactTables(tables, mapRows) {
         if (typeof v === "string") checkCode(v);
       }
       if (isPeople) {
-        const id = String(row["id"] ?? "");
-        checkCode(id);
-        next = { ...row, name: names.get(id) ?? id };
-        if (names.has(id)) replaced++;
+        const id2 = String(row["id"] ?? "");
+        checkCode(id2);
+        next = { ...row, name: names.get(id2) ?? id2 };
+        if (names.has(id2)) replaced++;
       }
       for (const col of textCols) {
         const v = row[col];
@@ -6422,7 +6422,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z44) => t.has(z44)),
+    match: (t) => t.has("year") && ZODIAC.some((z45) => t.has(z45)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -6871,9 +6871,9 @@ function findRow(idx, metal, weight, form, design, bonded = false) {
 }
 var toSources = (s) => (Array.isArray(s) ? s : String(s ?? "").split(/[\s,|]+/)).map((x) => x.toLowerCase()).filter(Boolean);
 var isZohoSource = (sources) => sources.some((s) => /zoho|invoice_line|purchase_order/.test(s));
-function fitMetals(perOz, spot) {
+function fitMetals(perOz, spot2) {
   return METALS.filter((m) => {
-    const s = spot[m];
+    const s = spot2[m];
     if (!s || s <= 0) return false;
     return perOz >= s * 0.85 && perOz <= s * (m === "SILVER" ? 1.6 : 1.25);
   });
@@ -7245,9 +7245,9 @@ var METALS2 = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"];
 var FIT_LOW = 0.8;
 var FIT_HIGH = 1.3;
 var FIT_HIGH_SILVER = 1.6;
-function metalsFitting(perOz, spot) {
+function metalsFitting(perOz, spot2) {
   return METALS2.filter((m) => {
-    const s = spot[m];
+    const s = spot2[m];
     if (!s || s <= 0) return false;
     return perOz >= s * FIT_LOW && perOz <= s * (m === "SILVER" ? FIT_HIGH_SILVER : FIT_HIGH);
   });
@@ -7259,10 +7259,10 @@ function priceMetalEvidence(rows, grams, spotOn) {
   let priced = 0;
   for (const r of rows) {
     if (!r.date || !r.unitPrice || r.unitPrice <= 0) continue;
-    const spot = spotOn(r.date);
-    if (!spot) continue;
+    const spot2 = spotOn(r.date);
+    if (!spot2) continue;
     priced++;
-    const fits = metalsFitting(r.unitPrice / ounces, spot);
+    const fits = metalsFitting(r.unitPrice / ounces, spot2);
     if (fits.length === 1) votes.set(fits[0], (votes.get(fits[0]) ?? 0) + 1);
   }
   if (votes.size !== 1) return null;
@@ -7287,15 +7287,15 @@ function spotLookup(rows) {
     for (const [metal, list2] of byMetal) {
       let lo = 0;
       let hi = list2.length - 1;
-      let at = -1;
+      let at2 = -1;
       while (lo <= hi) {
         const mid = lo + hi >> 1;
         if (list2[mid].date <= date) {
-          at = mid;
+          at2 = mid;
           lo = mid + 1;
         } else hi = mid - 1;
       }
-      if (at >= 0 && t - Date.parse(list2[at].date) <= WEEK_MS) out[metal] = list2[at].price;
+      if (at2 >= 0 && t - Date.parse(list2[at2].date) <= WEEK_MS) out[metal] = list2[at2].price;
     }
     const res = Object.keys(out).length ? out : void 0;
     cache.set(date, res);
@@ -7336,8 +7336,8 @@ function matchGeneric(norm2, refinery, key, salesProducts, done) {
 }
 function resolveProduct(input, data) {
   const byId = new Map(data.salesProducts.map((p) => [p.id, p]));
-  const done = (method, id) => {
-    const p = byId.get(id);
+  const done = (method, id2) => {
+    const p = byId.get(id2);
     return p ? { status: "RESOLVED", method, salesProductId: p.id, pricingProductId: p.pricingProductId } : null;
   };
   const norm2 = (input.productNorm?.trim() || normaliseProductText(input.productText)).trim();
@@ -7404,8 +7404,8 @@ function resolveRowProduct(input, data) {
     metalFromText: metalInText(text4),
     melt: MELT_RE2.test(key)
   };
-  const viaSales = (method, id) => {
-    const p = byId.get(id);
+  const viaSales = (method, id2) => {
+    const p = byId.get(id2);
     return p ? { ...base, refinery: p.refinery ?? refinery, pricingProductId: p.pricingProductId, salesProductId: p.id, method } : null;
   };
   const bcItemNo = input.bcItemNo?.trim();
@@ -7447,8 +7447,8 @@ function resolveRowProduct(input, data) {
   };
   const salesProducts = (data.salesProducts ?? []).filter(sameMetal);
   if (key && salesProducts.length > 0) {
-    const g = matchGeneric(key, refinery, aliasKey(key, refinery), salesProducts, (method, id) => {
-      const p = byId.get(id);
+    const g = matchGeneric(key, refinery, aliasKey(key, refinery), salesProducts, (method, id2) => {
+      const p = byId.get(id2);
       return p ? { status: "RESOLVED", method, salesProductId: p.id, pricingProductId: p.pricingProductId } : null;
     });
     if (g.status === "RESOLVED") {
@@ -9042,7 +9042,7 @@ function mapBcHistory(sheet, names) {
   const header = sheet[headerAt].map(headerNorm);
   const kind = detectBcHistoryKind(sheet[headerAt]);
   out.kind = kind;
-  const at = (...names2) => header.findIndex((h) => names2.includes(h));
+  const at2 = (...names2) => header.findIndex((h) => names2.includes(h));
   const cell2 = (cells, i) => i >= 0 ? cells[i] : null;
   const code = (name) => {
     const n = normaliseName(String(name ?? ""));
@@ -9057,7 +9057,7 @@ function mapBcHistory(sheet, names) {
   out.dateOrder = order;
   const date = (raw) => bcDate(raw, order);
   if (kind === "shipments") {
-    const i = { no: at("no."), custNo: at("sell-to customer no."), name: at("sell-to customer name"), doc: at("document date"), post: at("posting date"), ext: at("external document no."), loc: at("location code") };
+    const i = { no: at2("no."), custNo: at2("sell-to customer no."), name: at2("sell-to customer name"), doc: at2("document date"), post: at2("posting date"), ext: at2("external document no."), loc: at2("location code") };
     for (const r of body) {
       const no = str(cell2(r, i.no), 40);
       if (!no) {
@@ -9075,7 +9075,7 @@ function mapBcHistory(sheet, names) {
       });
     }
   } else if (kind === "shipment_lines") {
-    const i = { doc: at("document no."), custNo: at("sell-to customer no."), item: at("no."), desc: at("description"), loc: at("location code"), qty: at("quantity") };
+    const i = { doc: at2("document no."), custNo: at2("sell-to customer no."), item: at2("no."), desc: at2("description"), loc: at2("location code"), qty: at2("quantity") };
     const lineNos = /* @__PURE__ */ new Map();
     for (const r of body) {
       const documentNo = str(cell2(r, i.doc), 40);
@@ -9096,7 +9096,7 @@ function mapBcHistory(sheet, names) {
       });
     }
   } else if (kind === "receipts") {
-    const i = { no: at("no."), vendorNo: at("buy-from vendor no."), name: at("buy-from vendor name"), doc: at("document date"), loc: at("location code") };
+    const i = { no: at2("no."), vendorNo: at2("buy-from vendor no."), name: at2("buy-from vendor name"), doc: at2("document date"), loc: at2("location code") };
     for (const r of body) {
       const no = str(cell2(r, i.no), 40);
       if (!no) {
@@ -9114,21 +9114,21 @@ function mapBcHistory(sheet, names) {
     }
   } else {
     const i = {
-      entry: at("entry no."),
-      post: at("posting date"),
-      type: at("entry type"),
-      docType: at("document type"),
-      docNo: at("document no."),
-      item: at("item no."),
-      loc: at("location code"),
-      qty: at("quantity"),
-      rem: at("remaining quantity"),
-      sales: at("sales amount (actual)"),
-      cost: at("cost amount (actual)"),
-      open: at("open"),
-      serial: at("serial no."),
-      srcType: at("source type"),
-      srcNo: at("source no.")
+      entry: at2("entry no."),
+      post: at2("posting date"),
+      type: at2("entry type"),
+      docType: at2("document type"),
+      docNo: at2("document no."),
+      item: at2("item no."),
+      loc: at2("location code"),
+      qty: at2("quantity"),
+      rem: at2("remaining quantity"),
+      sales: at2("sales amount (actual)"),
+      cost: at2("cost amount (actual)"),
+      open: at2("open"),
+      serial: at2("serial no."),
+      srcType: at2("source type"),
+      srcNo: at2("source no.")
     };
     for (const r of body) {
       const entryNo = num2(cell2(r, i.entry));
@@ -9237,6 +9237,8 @@ var PERMISSION_KEYS = [
   "page.documents",
   "documents.generate",
   "documents.correct-invoice",
+  // The Notebook window (F-59). Each person sees only their own notes, whatever their role.
+  "page.notebook",
   // Parts of a page, not whole pages. Off hides the feature in the UI and the server refuses its data.
   "feature.stock-levels"
 ];
@@ -9265,6 +9267,7 @@ var PERMISSION_LABELS = {
   "page.documents": { group: "Pages", label: "Documents" },
   "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
   "documents.correct-invoice": { group: "Documents", label: "Correct an issued invoice (PDF copy)" },
+  "page.notebook": { group: "Pages", label: "Notebook" },
   "feature.stock-levels": { group: "Features", label: "Stock levels in the pricing workbook" }
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
@@ -9567,12 +9570,12 @@ function pct(tenths) {
 function computeHoldings(lots, spotRaw) {
   const spotText = parseSpotInput(spotRaw);
   if (spotText === null || lots.length === 0) return null;
-  const spot = toScaled(spotText);
+  const spot2 = toScaled(spotText);
   let totalValue = 0n;
   let totalCost = 0n;
   const out = [];
   for (const lot of lots) {
-    const value = toScaled(lot.oz) * spot;
+    const value = toScaled(lot.oz) * spot2;
     const cost = toScaled(lot.cost) * ONE;
     totalValue += value;
     totalCost += cost;
@@ -9978,9 +9981,9 @@ var overrideIdentity = (o) => `${o.granted}|${o.expiresAt ? new Date(o.expiresAt
 function diffOverrides(before, after) {
   const a = new Map(before.map((o) => [o.key, o]));
   const b = new Map(after.map((o) => [o.key, o]));
-  const id = (o) => o ? overrideIdentity(o) : null;
+  const id2 = (o) => o ? overrideIdentity(o) : null;
   const text4 = (o) => o ? describeOverride(o) : null;
-  return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id(a.get(k)) !== id(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
+  return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id2(a.get(k)) !== id2(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
 }
 
 // src/activity.schema.ts
@@ -10144,6 +10147,106 @@ function parseViewAs(raw) {
   if (!value) return null;
   return VIEW_AS_OPTIONS.find((o) => o.value === value) ?? null;
 }
+
+// src/notebook.schema.ts
+import { z as z44 } from "zod";
+var NOTEBOOK_TEXT_MAX = 2e4;
+var NOTEBOOK_TASKS_MAX = 200;
+var NOTEBOOK_PAGE_MAX = 100;
+var NOTEBOOK_RETENTION_MONTHS = 12;
+var NOTEBOOK_FOLLOW_UP_DAYS = 2;
+var id = z44.number().int().positive().max(2147483647);
+var at = z44.string().max(40).datetime({ offset: true });
+var NotebookNoteTypeEnum = z44.enum(["quote", "buyback", "collect", "task", "call", "note"]);
+var NotebookStatusEnum = z44.enum([
+  "missing",
+  "ready",
+  "sent",
+  "won",
+  "lost",
+  "check_safe",
+  "confirmed",
+  "booked",
+  "collected",
+  "open",
+  "done"
+]);
+var QUOTE_STATUSES = ["missing", "ready", "sent", "won", "lost"];
+var TODO_STATUSES = ["open", "done"];
+var NOTEBOOK_STATUSES = {
+  quote: QUOTE_STATUSES,
+  buyback: QUOTE_STATUSES,
+  collect: ["check_safe", "confirmed", "booked", "collected"],
+  task: TODO_STATUSES,
+  call: TODO_STATUSES,
+  note: TODO_STATUSES
+};
+var NotebookCorrectionsSchema = z44.record(z44.string().max(64), z44.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
+var NotebookContactInputSchema = z44.object({
+  name: z44.string().trim().max(200).nullable().optional(),
+  email: z44.string().trim().max(254).nullable().optional(),
+  phone: z44.string().trim().max(40).nullable().optional(),
+  /** Only set when the person confirmed the link. */
+  customerId: id.nullable().optional()
+});
+var NotebookTaskInputSchema = z44.object({
+  /** Given for a to-do the note already has; left out for a new one. */
+  id: id.optional(),
+  text: z44.string().max(500),
+  dueAt: at.nullable().optional(),
+  done: z44.boolean().optional()
+});
+var noteFields = {
+  type: NotebookNoteTypeEnum,
+  status: NotebookStatusEnum,
+  /** Exactly as typed. */
+  text: z44.string().max(NOTEBOOK_TEXT_MAX),
+  corrections: NotebookCorrectionsSchema.nullable(),
+  /** Links one of the person's own contacts (found by phone or email). */
+  contactId: id,
+  /** null takes the contact off the note. */
+  contact: NotebookContactInputSchema.nullable(),
+  /** The full list: a to-do of the note that is not in it is deleted. Left out, the to-dos are not touched. */
+  tasks: z44.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
+};
+var NotebookNoteCreateSchema = z44.object(noteFields).partial();
+var NotebookNoteUpdateSchema = z44.object(noteFields).partial();
+var NotebookTaskUpdateSchema = z44.object({
+  text: z44.string().max(500).optional(),
+  dueAt: at.nullable().optional(),
+  done: z44.boolean().optional()
+});
+var NotebookSearchRequestSchema = z44.object({
+  q: z44.string().trim().max(200).optional(),
+  type: NotebookNoteTypeEnum.optional(),
+  status: NotebookStatusEnum.optional(),
+  contactId: id.optional(),
+  customerId: id.optional(),
+  limit: z44.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
+  offset: z44.number().int().min(0).default(0)
+});
+var spot = z44.number().positive().max(1e6);
+var quoteItem = TradeCartItemRequestSchema.extend({
+  quantity: z44.coerce.number().int().min(1).max(1e4).default(1),
+  percent: z44.coerce.number().min(0).max(1e3)
+});
+var NotebookQuoteCartSchema = z44.object({
+  metalType: MetalTypeEnum,
+  customSpot: spot.optional(),
+  items: z44.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
+});
+var NotebookQuoteCreateSchema = z44.object({
+  side: TradeTransactionTypeEnum,
+  carts: z44.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
+  /** True when the price is being copied or sent now. */
+  sent: z44.boolean().optional()
+});
+var spotShape = { GOLD: spot, SILVER: spot, PLATINUM: spot, PALLADIUM: spot };
+var NotebookRepriceRequestSchema = z44.object({
+  spots: z44.object(spotShape).partial().optional()
+});
+var NotebookContactLookupSchema = z44.object({ phone: z44.string().trim().max(40).optional(), email: z44.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
+var NotebookCustomerLookupSchema = z44.object({ q: z44.string().trim().min(2).max(80) });
 
 // src/notebook-parse.ts
 var IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,3})?\b/gi;
@@ -10886,6 +10989,12 @@ export {
   MessageResponseSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
+  NOTEBOOK_FOLLOW_UP_DAYS,
+  NOTEBOOK_PAGE_MAX,
+  NOTEBOOK_RETENTION_MONTHS,
+  NOTEBOOK_STATUSES,
+  NOTEBOOK_TASKS_MAX,
+  NOTEBOOK_TEXT_MAX,
   NOTIFICATION_KINDS,
   NOTIFICATION_LABELS,
   NameSuggestionAcceptRequestSchema,
@@ -10893,6 +11002,20 @@ export {
   NameSuggestionDecisionRequestSchema,
   NameSuggestionDecisionResultSchema,
   NameSuggestionTargetSchema,
+  NotebookContactInputSchema,
+  NotebookContactLookupSchema,
+  NotebookCorrectionsSchema,
+  NotebookCustomerLookupSchema,
+  NotebookNoteCreateSchema,
+  NotebookNoteTypeEnum,
+  NotebookNoteUpdateSchema,
+  NotebookQuoteCartSchema,
+  NotebookQuoteCreateSchema,
+  NotebookRepriceRequestSchema,
+  NotebookSearchRequestSchema,
+  NotebookStatusEnum,
+  NotebookTaskInputSchema,
+  NotebookTaskUpdateSchema,
   NotificationKindSchema,
   NotificationListSchema,
   NotificationSchema,
