@@ -36,7 +36,7 @@ function initialTabFor(metal?: MetalType | null) {
 }
 
 export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry }: DataTableProps) {
-    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource } = usePricingTools()
+    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList } = usePricingTools()
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
     // the matching row here. See use-trade-tools.hook.ts / trade-tab.tsx.
@@ -63,6 +63,11 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
         if (tab) setSelectedTab(tab)
         setActiveMetal(activeMetal)
     }, [activeMetal, setSelectedTab, setActiveMetal])
+
+    // "Open in Trade tool" from the notebook moves the page's metal too, so the table and cards match the list.
+    React.useEffect(() => {
+        if (pendingTradeList) onActiveMetalChange?.(pendingTradeList.metal)
+    }, [pendingTradeList, onActiveMetalChange])
 
     // A tab click also moves the pricing tools' metal mode and the cards/chart's
     // selected metal, so the small tab buttons never leave them on a stale metal.
