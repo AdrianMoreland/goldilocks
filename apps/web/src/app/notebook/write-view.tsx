@@ -26,6 +26,8 @@ export function WriteView({
         () => readNote(state.draft.text, state.draft.corrections, catalogue, state.writtenAt),
         [state.draft.text, state.draft.corrections, catalogue, state.writtenAt],
     )
+    // A note that comes back on screen is typed on at its end, not before its first word.
+    const caretToEnd = React.useCallback((box: HTMLTextAreaElement | null) => box?.setSelectionRange(box.value.length, box.value.length), [])
     const [asking, setAsking] = React.useState<"delete" | "failed" | null>(null)
     const empty = state.id === null && !state.draft.text
 
@@ -33,6 +35,7 @@ export function WriteView({
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
             <div className="flex min-h-64 flex-col gap-2 p-4 md:min-h-0 md:flex-1">
                 <textarea
+                    ref={caretToEnd}
                     autoFocus
                     aria-label="Note"
                     className="border-input bg-background focus-visible:ring-ring min-h-0 flex-1 resize-none rounded-md border p-3 text-base leading-7 outline-none focus-visible:ring-2"

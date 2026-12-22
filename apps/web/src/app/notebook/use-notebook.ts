@@ -52,7 +52,7 @@ export function useNotebook() {
     const newNote = React.useCallback(() => {
         // An untouched note is reused rather than piling up blank ones.
         const { id, draft } = current.getState()
-        if (id === null && !draft.text) return current
+        if (id === null && !draft.text && Object.keys(draft.corrections).length === 0) return current
         const session = open()
         show(session)
         return session
