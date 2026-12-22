@@ -38,6 +38,7 @@ import { RedisService } from './infrastructure/redis/redis.service';
 import { RedisThrottlerStorage } from './infrastructure/redis/redis-throttler.storage';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ErrorLogModule } from './modules/error-log/error-log.module';
+import { NotebookModule } from './modules/notebook/notebook.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { AiModule } from './modules/ai/ai.module';
 import { CapabilityGuard } from './common/guards/capability.guard';
@@ -137,6 +138,7 @@ function prettyStream() {
         AnalyticsModule,
         PeopleModule,
         SettingsModule,
+        NotebookModule,
         RoadmapModule,
         PrismaModule,
         RedisModule,

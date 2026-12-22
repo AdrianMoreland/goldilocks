@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { NOTEBOOK_RETENTION_MONTHS } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +29,8 @@ type Pruner = {
  * - fetch_attempts: RETENTION_FETCH_ATTEMPTS_DAYS (default 60)
  * - notifications: only READ ones, RETENTION_NOTIFICATIONS_DAYS after being read (default 90); unread are kept
  * - audit_log: a compliance trail, so NEVER trimmed unless RETENTION_AUDIT_LOG_DAYS is set (default off; 0 = off)
+ * - notebook notes: NOTEBOOK_RETENTION_MONTHS after their last change, with their to-dos and quotes; contacts left
+ *   without a note go with them. Fixed, not configurable: it is what was decided for customer details.
  * Deletes run in bounded batches by id; safe with several instances (deleting an already-deleted id is a no-op).
  */
 @Injectable()
@@ -38,7 +41,7 @@ export class RetentionService {
 
     @Cron('15 3 * * *')
     async purge(now = new Date()): Promise<void> {
-        const jobs: [string, number, () => Promise<number>][] = [];
+        const jobs: [string, string, () => Promise<number>][] = [];
         const fetchDays = days('RETENTION_FETCH_ATTEMPTS_DAYS', 60);
         const notifDays = days('RETENTION_NOTIFICATIONS_DAYS', 90);
         const auditDays = days('RETENTION_AUDIT_LOG_DAYS', 0);
@@ -47,7 +50,7 @@ export class RetentionService {
         if (fetchDays > 0) {
             jobs.push([
                 'fetch_attempts',
-                fetchDays,
+                `${fetchDays} days`,
                 () =>
                     this.prune(this.prisma.fetchAttempt as unknown as Pruner, {
                         attemptedAt: { lt: cutoff(fetchDays) },
@@ -57,7 +60,7 @@ export class RetentionService {
         if (notifDays > 0) {
             jobs.push([
                 'notifications',
-                notifDays,
+                `${notifDays} days`,
                 () =>
                     this.prune(this.prisma.notification as unknown as Pruner, {
                         readAt: { not: null, lt: cutoff(notifDays) },
@@ -67,7 +70,7 @@ export class RetentionService {
         if (auditDays > 0) {
             jobs.push([
                 'audit_log',
-                auditDays,
+                `${auditDays} days`,
                 () =>
                     this.prune(this.prisma.auditLog as unknown as Pruner, {
                         at: { lt: cutoff(auditDays) },
@@ -75,12 +78,37 @@ export class RetentionService {
             ]);
         }
 
-        for (const [table, d, run] of jobs) {
+        const notebookCutoff = new Date(now);
+        notebookCutoff.setUTCMonth(
+            notebookCutoff.getUTCMonth() - NOTEBOOK_RETENTION_MONTHS,
+        );
+        const notebookAge = `${NOTEBOOK_RETENTION_MONTHS} months`;
+        jobs.push(
+            [
+                'notebook_notes',
+                notebookAge,
+                () =>
+                    this.prune(this.prisma.notebookNote as unknown as Pruner, {
+                        updatedAt: { lt: notebookCutoff },
+                    }),
+            ],
+            [
+                'notebook_contacts',
+                notebookAge,
+                () =>
+                    this.prune(
+                        this.prisma.notebookContact as unknown as Pruner,
+                        { notes: { none: {} } },
+                    ),
+            ],
+        );
+
+        for (const [table, age, run] of jobs) {
             try {
                 const count = await run();
                 if (count) {
                     this.logger.log(
-                        `Pruned ${count} ${table} row(s) older than ${d} days.`,
+                        `Pruned ${count} ${table} row(s) older than ${age}.`,
                     );
                 }
             } catch (error) {

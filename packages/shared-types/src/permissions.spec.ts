@@ -40,6 +40,18 @@ describe('document keys', () => {
   });
 });
 
+// F-59 (Notebook): new, so admin-only until an admin hands it to a role.
+describe('notebook key', () => {
+  it('is known, labelled and preset to nobody but the admin role', () => {
+    expect(PERMISSION_KEYS).toContain('page.notebook');
+    expect(PERMISSION_LABELS['page.notebook']).toEqual({ group: 'Pages', label: 'Notebook' });
+    expect(DEFAULT_ROLE_PERMISSIONS.ADMIN).toContain('page.notebook');
+    for (const role of ['MANAGER', 'SALES', 'ACCOUNTING', 'AUDITOR'] as const) {
+      expect(DEFAULT_ROLE_PERMISSIONS[role]).not.toContain('page.notebook');
+    }
+  });
+});
+
 describe('page defaults', () => {
   const pages = (role: keyof typeof DEFAULT_ROLE_PERMISSIONS) =>
     DEFAULT_ROLE_PERMISSIONS[role].filter((k) => k.startsWith('page.')).sort();

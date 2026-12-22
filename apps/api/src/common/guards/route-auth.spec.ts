@@ -20,6 +20,8 @@ import { PermissionGuard } from './permission.guard';
 import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
+import { NotebookController } from '../../modules/notebook/notebook.controller';
+import { NotebookService } from '../../modules/notebook/notebook.service';
 import { SessionsService } from '../../modules/settings/sessions.service';
 import { NotificationsService } from '../../modules/settings/notifications.service';
 import { PeopleService } from '../../modules/people/people.service';
@@ -105,6 +107,7 @@ import { StocktakePhysicalController } from '../../modules/stocktake/stocktake-p
 import { TradesheetImportController } from '../../modules/tradesheet-import/tradesheet-import.controller';
 
 const CONTROLLERS: Type<unknown>[] = [
+    NotebookController,
     AppController,
     AdminController,
     AnalyticsController,
@@ -406,6 +409,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 },
                 { provide: PeopleService, useValue: {} },
                 { provide: SettingsService, useValue: {} },
+                { provide: NotebookService, useValue: {} },
                 { provide: SessionsService, useValue: {} },
                 { provide: NotificationsService, useValue: {} },
                 { provide: MarketDataService, useValue: marketData },
