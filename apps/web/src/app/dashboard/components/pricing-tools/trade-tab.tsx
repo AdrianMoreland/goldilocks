@@ -16,8 +16,9 @@ import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/tr
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
-import { useAuth } from "@/contexts/auth-context"
-import { NOTEBOOK_SEND_ENABLED, sendToNotebook } from "@/lib/notebook-channel"
+import { useMyPermissions } from "@/api/permissions.api"
+import { useMyPreferences } from "@/api/settings.api"
+import { sendToNotebook } from "@/lib/notebook-channel"
 import { tabThemeStyle } from "./tab-theme"
 import { FieldLabel, SectionLabel, ErrorBanner, ResultHighlight } from "./tab-widgets"
 import { cn } from "@/lib/utils"
@@ -100,7 +101,9 @@ type TradeTools = ReturnType<typeof useTradeTools>
 
 function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectProductId: (id: number) => void }) {
     const { activeMetal, tableCopySource, selectedProductIds, tradeListRef } = usePricingTools()
-    const { isAdmin } = useAuth()
+    const { can } = useMyPermissions()
+    // A person's own initials and branch from Settings; empty (or never loaded) keeps the sheet's defaults.
+    const { prefs } = useMyPreferences()
     const { recalculate } = useMarketDataApi()
     const { displayPrices } = useSpotPrices()
     const percentLabel = trade.transactionType === "buying" ? "Premium %" : "Discount %"
@@ -276,7 +279,11 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                         return
                                     }
                                     navigator.clipboard
-                                        .writeText(trade.transactionType === "buying" ? buildTradeSheetRows(cart) : buildTradeSheetPurchaseRows(cart))
+                                        .writeText(
+                                            trade.transactionType === "buying"
+                                                ? buildTradeSheetRows(cart, new Date(), prefs.tradeSheet)
+                                                : buildTradeSheetPurchaseRows(cart, prefs.tradeSheet),
+                                        )
                                         .then(() => toast.success(`Copied ${cart.lines.length} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
                                         .catch(() => toast.error("Couldn't copy to clipboard"))
                                 }}
@@ -314,8 +321,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     quotedSpot={trade.spot}
                     beforeOpen={staleSpot.guard}
                 />
-                {/* Admin-only until the notebook has its own permission. */}
-                {NOTEBOOK_SEND_ENABLED && isAdmin && (
+                {can("page.notebook") && (
                     <Button
                         type="button"
                         variant="outline"
