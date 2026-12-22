@@ -1,13 +1,15 @@
-import type {
-    MetalType,
-    NotebookCorrections,
-    NotebookQuote,
-    NotebookQuoteCreate,
-    ParsedNote,
-    Product,
-    TradeCartResponse,
-    TradeProduct,
-    TradeTransactionType,
+import {
+    SPOT_RED_AFTER_MS,
+    type MetalType,
+    type NotebookCorrections,
+    type NotebookQuote,
+    type NotebookQuoteCreate,
+    type ParsedNote,
+    type Product,
+    type TradeCartResponse,
+    type TradeProduct,
+    type SpotFreshnessState,
+    type TradeTransactionType,
 } from "@goldilocks/shared-types"
 import type { TradeList } from "@/lib/notebook-channel"
 import { defaultPercentFor } from "@/lib/trade-percent"
@@ -79,6 +81,25 @@ export function quoteMatches(quote: NotebookQuote, carts: Carts, side: TradeTran
                 quote.lines.every((l) => l.metalType !== c.metalType || Math.abs(l.spot - c.customSpot!) < 0.005),
         )
     )
+}
+
+const feedBehind = (state: SpotFreshnessState) => state === "late" || state === "stale"
+
+/** Whether pricing now would use a live spot that may be out of date. */
+export const liveSpotBehind = (state: SpotFreshnessState, carts: Carts): boolean => feedBehind(state) && carts.some((c) => !c.customSpot)
+
+/**
+ * Why a saved quote should not leave the note without a second look: it is as old as a red spot, or the price feed is
+ * behind and it was priced off the feed. Null when it is fine.
+ */
+export function copyWarning(
+    quote: NotebookQuote,
+    state: SpotFreshnessState,
+    corrections: NotebookCorrections,
+    now = new Date(),
+): string | null {
+    if (now.getTime() - new Date(quote.createdAt).getTime() >= SPOT_RED_AFTER_MS) return "This quote uses an old spot."
+    return feedBehind(state) && quoteMetals(quote).some((m) => !typedSpot(corrections, m)) ? "The live spot may be out of date." : null
 }
 
 /** One metal of a saved quote, in the shape the trade sheet rows and customer messages are built from. */

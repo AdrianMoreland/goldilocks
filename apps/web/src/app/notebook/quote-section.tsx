@@ -28,6 +28,8 @@ import {
     cartOf,
     cartsFrom,
     contactDetails,
+    copyWarning,
+    liveSpotBehind,
     METAL_NAMES,
     quoteMatches,
     quoteMetals,
@@ -80,7 +82,8 @@ function Quotes({ session, parsed }: QuoteProps) {
     })
     const [message, setMessage] = React.useState("")
     const [busy, setBusy] = React.useState(false)
-    const [askOldSpot, setAskOldSpot] = React.useState(false)
+    const [askOldSpot, setAskOldSpot] = React.useState<"price" | "reprice" | null>(null)
+    const [heldCopy, setHeldCopy] = React.useState<{ why: string; copy: (element: Element) => void } | null>(null)
     const [inStock, setInStock] = React.useState(true)
 
     if (parsed.type === "task") return null
@@ -97,8 +100,9 @@ function Quotes({ session, parsed }: QuoteProps) {
     const current = latest && typeof carts !== "string" && quoteMatches(latest, carts, side) ? latest : undefined
     const metals = typeof carts === "string" ? [] : carts.map((c) => c.metalType)
     const customer = parsed.name ?? state.saved?.contact?.name ?? undefined
-    const oldSpot =
-        (freshness.state === "late" || freshness.state === "stale") && typeof carts !== "string" && carts.some((c) => !c.customSpot)
+    const oldSpot = typeof carts !== "string" && liveSpotBehind(freshness.state, carts)
+    // Re-pricing drops any typed spot, so only the feed matters there.
+    const oldLiveSpot = freshness.state === "late" || freshness.state === "stale"
 
     const run = async (failure: string, work: () => Promise<string>) => {
         setBusy(true)
@@ -128,7 +132,7 @@ function Quotes({ session, parsed }: QuoteProps) {
 
     const priceAndSave = () => {
         if (typeof carts === "string") return
-        setAskOldSpot(false)
+        setAskOldSpot(null)
         void run("Could not price the quote. Check your connection and try again.", async () => {
             const noteId = await session.save()
             if (noteId === null) return "The note is not saved yet. Try again in a moment."
@@ -176,6 +180,13 @@ function Quotes({ session, parsed }: QuoteProps) {
             }
             return `${what} copied.`
         })
+
+    /** Holds rows and messages back until the person has seen that the spot is old. */
+    const guarded = (element: Element, quote: NotebookQuote, copyNow: (element: Element) => void) => {
+        const why = copyWarning(quote, freshness.state, corrections)
+        if (why) setHeldCopy({ why, copy: copyNow })
+        else copyNow(element)
+    }
 
     const copyRows = (element: Element, quote: NotebookQuote, metal: MetalType) => {
         const cart = cartOf(quote, metal)
@@ -249,19 +260,19 @@ function Quotes({ session, parsed }: QuoteProps) {
             {parsed.products.length > 0 &&
                 (typeof carts === "string" ? (
                     <p className="text-muted-foreground">{carts}</p>
-                ) : askOldSpot ? (
+                ) : askOldSpot === "price" ? (
                     <div role="alert" className="flex flex-wrap items-center gap-2">
                         <span>The live spot may be out of date{snapshotAt ? ` (from ${when(snapshotAt)})` : ""}. Type a spot above, or:</span>
                         <Button size="sm" variant="outline" disabled={busy} onClick={priceAndSave}>
                             Use the old price
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setAskOldSpot(false)}>
+                        <Button size="sm" variant="ghost" onClick={() => setAskOldSpot(null)}>
                             Cancel
                         </Button>
                     </div>
                 ) : (
                     !current && (
-                        <Button size="sm" className="self-start" disabled={busy} onClick={() => (oldSpot ? setAskOldSpot(true) : priceAndSave())}>
+                        <Button size="sm" className="self-start" disabled={busy} onClick={() => (oldSpot ? setAskOldSpot("price") : priceAndSave())}>
                             {latest ? "Save new price" : "Price and save quote"}
                         </Button>
                     )
@@ -305,13 +316,13 @@ function Quotes({ session, parsed }: QuoteProps) {
                             <span className="text-muted-foreground w-full text-xs font-medium">{METAL_NAMES[metal]}</span>
                             {current && (
                                 <>
-                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => copyRows(e.currentTarget, current, metal)}>
+                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => guarded(e.currentTarget, current, (el) => copyRows(el, current, metal))}>
                                         Copy trade sheet rows
                                     </Button>
-                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => copyMessage(e.currentTarget, current, metal, "whatsapp")}>
+                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => guarded(e.currentTarget, current, (el) => copyMessage(el, current, metal, "whatsapp"))}>
                                         WhatsApp message
                                     </Button>
-                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => copyMessage(e.currentTarget, current, metal, "email")}>
+                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => guarded(e.currentTarget, current, (el) => copyMessage(el, current, metal, "email"))}>
                                         Email message
                                     </Button>
                                 </>
@@ -326,10 +337,48 @@ function Quotes({ session, parsed }: QuoteProps) {
                         variant="outline"
                         className="self-start"
                         disabled={busy || typeof carts === "string"}
-                        onClick={() => void reprice(latest)}
+                        onClick={() => (oldLiveSpot ? setAskOldSpot("reprice") : void reprice(latest))}
                     >
                         Re-price at live spot
                     </Button>
+                    {askOldSpot === "reprice" && (
+                        <div role="alert" className="flex flex-wrap items-center gap-2">
+                            <span>The live spot may be out of date{snapshotAt ? ` (from ${when(snapshotAt)})` : ""}.</span>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => {
+                                    setAskOldSpot(null)
+                                    void reprice(latest)
+                                }}
+                            >
+                                Use the old price
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setAskOldSpot(null)}>
+                                Cancel
+                            </Button>
+                        </div>
+                    )}
+                    {current && heldCopy && (
+                        <div role="alert" className="flex flex-wrap items-center gap-2">
+                            <span>{heldCopy.why} Re-price first, or:</span>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={(e) => {
+                                    setHeldCopy(null)
+                                    heldCopy.copy(e.currentTarget)
+                                }}
+                            >
+                                Copy anyway
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setHeldCopy(null)}>
+                                Cancel
+                            </Button>
+                        </div>
+                    )}
                     {quotes.length > 1 && (
                         <ul aria-label="Earlier versions" className="text-muted-foreground flex flex-col text-xs">
                             {quotes.slice(1).map((q) => (

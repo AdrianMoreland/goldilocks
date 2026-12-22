@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { NotebookQuote, Product } from "@goldilocks/shared-types"
 import { buildTradeSheetRows } from "../dashboard/utils/trade-sheet"
 import { catalogueFrom, readNote } from "./note-model"
-import { cartOf, cartsFrom, contactDetails, quoteMatches, spotKey, tradeListOf } from "./quote-model"
+import { cartOf, cartsFrom, contactDetails, copyWarning, liveSpotBehind, quoteMatches, spotKey, tradeListOf } from "./quote-model"
 
 const product = (id: number, name: string, metalType: "GOLD" | "SILVER") =>
     ({ id, sku: `${metalType}-1OZ-BAR`, name, metalType, category: "BAR", weight: 31.1035, spreadSell: 0.035, spreadBuy: -0.02 }) as unknown as Product
@@ -50,6 +50,29 @@ describe("cartsFrom", () => {
 
     it("says why it cannot price", () => {
         expect(cartsFrom(read("quote\nJane Sample"), products, {}, noModes)).toBe("No products in the note.")
+    })
+})
+
+describe("old spot guard", () => {
+    const at = (minutes: number) => new Date(Date.parse(quote.createdAt) + minutes * 60_000)
+    const typed = { [spotKey("GOLD")]: "2000", [spotKey("SILVER")]: "40" }
+
+    it("stops a quote that is as old as a red spot, typed spot or not", () => {
+        expect(copyWarning(quote, "fresh", {}, at(24))).toBeNull()
+        expect(copyWarning(quote, "fresh", typed, at(25))).toBe("This quote uses an old spot.")
+    })
+
+    it("stops a feed-priced quote while the feed is behind", () => {
+        expect(copyWarning(quote, "late", {}, at(1))).toBe("The live spot may be out of date.")
+        expect(copyWarning(quote, "stale", { [spotKey("GOLD")]: "2000" }, at(1))).not.toBeNull()
+        expect(copyWarning(quote, "stale", typed, at(1))).toBeNull()
+        expect(copyWarning(quote, "closed", {}, at(1))).toBeNull()
+    })
+
+    it("asks before pricing off a late feed", () => {
+        expect(liveSpotBehind("late", [{ metalType: "GOLD", items: [] }])).toBe(true)
+        expect(liveSpotBehind("late", [{ metalType: "GOLD", customSpot: 2000, items: [] }])).toBe(false)
+        expect(liveSpotBehind("fresh", [{ metalType: "GOLD", items: [] }])).toBe(false)
     })
 })
 
