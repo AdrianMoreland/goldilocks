@@ -10,6 +10,7 @@ import {
     readTargetPrice,
     type NotebookClosedQuotes,
     type NotebookColleague,
+    type NotebookCorrections,
     type NotebookNoteLinks,
     type NotebookRequestedItem,
     type NotebookStockResponse,
@@ -19,7 +20,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { MetalsProvider } from '../metals/metals.provider';
 import { PermissionsService } from '../permissions/permissions.service';
 import { dropUnusedContacts } from './notebook-contact';
-import type { NotebookAuthor } from './notebook.service';
+import { SHEET_CLOSED_KEY, type NotebookAuthor } from './notebook.service';
 
 const DAY_MS = 86_400_000;
 const OPEN_ORDERS = 20;
@@ -301,6 +302,8 @@ export class NotebookLinksService {
             select: {
                 id: true,
                 status: true,
+                corrections: true,
+                updatedAt: true,
                 contact: { select: { name: true, customerId: true } },
                 quotes: {
                     where: { side: 'buying' },
@@ -318,10 +321,17 @@ export class NotebookLinksService {
             const name = clientKey(n.contact?.name);
             const customerId = n.contact?.customerId ?? null;
             if (!name && !customerId) return [];
+            const held = n.corrections as NotebookCorrections | null;
+            const quoted = n.quotes.at(-1)!.createdAt.toISOString();
+            // Closed once and then set back by the person: it stays as they set it, and takes no row.
+            const closed = held?.[SHEET_CLOSED_KEY];
+            if (n.status !== 'won' && closed && closed >= quoted) return [];
             return [
                 {
                     id: n.id,
                     status: n.status,
+                    updatedAt: n.updatedAt,
+                    corrections: { ...held, [SHEET_CLOSED_KEY]: quoted },
                     name,
                     customerId,
                     spans: quoteSpans(n.quotes),
@@ -355,7 +365,7 @@ export class NotebookLinksService {
             },
         });
         const used = new Set<number>();
-        const matched: number[] = [];
+        const matched: typeof wanted = [];
         // Notes already won take their rows first, so one order never closes a second note.
         const ordered = [...wanted].sort(
             (a, b) => Number(b.status === 'won') - Number(a.status === 'won'),
@@ -382,19 +392,23 @@ export class NotebookLinksService {
                 );
             });
             rows.forEach((t) => used.add(t.id));
-            if (rows.length > 0 && n.status !== 'won') matched.push(n.id);
+            if (rows.length > 0 && n.status !== 'won') matched.push(n);
         }
-        if (matched.length > 0) {
-            await this.prisma.notebookNote.updateMany({
+        const noteIds: number[] = [];
+        for (const n of matched) {
+            // A note saved since it was read is left for the next run, so that the save is not overwritten.
+            const { count } = await this.prisma.notebookNote.updateMany({
                 where: {
-                    id: { in: matched },
+                    id: n.id,
                     authorId: user.id,
                     status: { in: ['ready', 'sent'] },
+                    updatedAt: n.updatedAt,
                 },
-                data: { status: 'won' },
+                data: { status: 'won', corrections: n.corrections },
             });
+            if (count > 0) noteIds.push(n.id);
         }
-        return { noteIds: matched };
+        return { noteIds };
     }
 
     /** The people a note can be handed to: active, and allowed to use the Notebook. */

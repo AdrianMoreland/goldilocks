@@ -143,8 +143,23 @@ function checkStatus(type: NotebookNoteType, status: NotebookStatus) {
     }
 }
 
-const corrections = (value: NotebookCorrections | null | undefined) =>
-    value === undefined ? undefined : (value ?? Prisma.DbNull);
+/**
+ * A correction the server owns: the date of the newest quote the trade sheet has closed. It outlives whatever the
+ * window saves, so a quote is closed from the sheet only once.
+ */
+export const SHEET_CLOSED_KEY = 'sheetClosed';
+
+const corrections = (
+    value: NotebookCorrections | null | undefined,
+    held?: unknown,
+) => {
+    if (value === undefined) return undefined;
+    const closed = (held as NotebookCorrections | null | undefined)?.[
+        SHEET_CLOSED_KEY
+    ];
+    if (closed) return { ...value, [SHEET_CLOSED_KEY]: closed };
+    return value ?? Prisma.DbNull;
+};
 
 /**
  * Every read and write is limited to the signed-in author: a note that belongs to someone else is "not found",
@@ -225,7 +240,13 @@ export class NotebookService {
             await this.claim(tx, id, user.id);
             const note = await tx.notebookNote.findFirst({
                 where: { id, authorId: user.id },
-                select: { id: true, type: true, status: true, contactId: true },
+                select: {
+                    id: true,
+                    type: true,
+                    status: true,
+                    contactId: true,
+                    corrections: true,
+                },
             });
             if (!note) throw new NotFoundException('Note not found.');
 
@@ -248,7 +269,10 @@ export class NotebookService {
                     type,
                     status,
                     text: body.text,
-                    corrections: corrections(body.corrections),
+                    corrections: corrections(
+                        body.corrections,
+                        note.corrections,
+                    ),
                     contactId,
                     // To-dos and contact details count as a change too.
                     updatedAt: new Date(),

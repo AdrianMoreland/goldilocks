@@ -302,6 +302,22 @@ describe('NotebookService for the author', () => {
         expect(hits.total).toBe(1);
     });
 
+    it.each([
+        ['other corrections', { type: 'quote' }],
+        ['no corrections', null],
+    ])(
+        'keeps the mark of a quote closed from the sheet when the window saves %s',
+        async (_what, sent) => {
+            const { service, tables, note } = await withNote();
+            const sheetClosed = '2026-10-05T10:00:00.000Z';
+            tables.notebookNote[0].corrections = { sheetClosed };
+            const saved = await service.update(AUTHOR, note.id, {
+                corrections: sent,
+            });
+            expect(saved.corrections).toEqual({ ...sent, sheetClosed });
+        },
+    );
+
     it('never overwrites a contact another note uses', async () => {
         const { service, tables, note } = await withNote();
         const second = await service.create(AUTHOR, {

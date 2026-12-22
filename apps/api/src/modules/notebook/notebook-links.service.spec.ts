@@ -50,6 +50,8 @@ function build() {
 const note = (id: number, status: string, name: string, productId = 1) => ({
     id,
     status,
+    corrections: null,
+    updatedAt: at('2026-10-05'),
     contact: { name, customerId: null },
     quotes: [{ createdAt: at('2026-10-05'), lines: [{ productId }] }],
 });
@@ -231,6 +233,59 @@ describe('NotebookLinksService.closePaidQuotes', () => {
         await expect(
             run([linked], [{ ...sale(1, 'John', '2026-10-06'), customerId }]),
         ).resolves.toEqual({ noteIds });
+    });
+
+    it('records on the note which quote the sheet closed', async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findMany.mockResolvedValue([
+            {
+                ...note(1, 'sent', 'Test Person'),
+                corrections: { type: 'quote' },
+            },
+        ]);
+        prisma.trade.findMany.mockResolvedValue([
+            sale(1, 'Test Person', '2026-10-06'),
+        ]);
+
+        await service.closePaidQuotes(me, at('2026-10-20'));
+
+        expect(prisma.notebookNote.updateMany).toHaveBeenCalledWith({
+            where: expect.objectContaining({
+                id: 1,
+                authorId: 'me',
+                updatedAt: at('2026-10-05'),
+            }),
+            data: {
+                status: 'won',
+                corrections: {
+                    type: 'quote',
+                    sheetClosed: at('2026-10-05').toISOString(),
+                },
+            },
+        });
+    });
+
+    const closedBefore = (quotedAt: string) => ({
+        ...note(1, 'sent', 'Test Person'),
+        corrections: { sheetClosed: at(quotedAt).toISOString() },
+    });
+
+    it('leaves a note the person set back after it was closed', async () => {
+        await expect(
+            run(
+                [closedBefore('2026-10-05')],
+                [sale(1, 'Test Person', '2026-10-06')],
+            ),
+        ).resolves.toEqual({ noteIds: [] });
+    });
+
+    it('closes it again once there is a newer quote', async () => {
+        await expect(
+            run(
+                [closedBefore('2026-10-01')],
+                [sale(1, 'Test Person', '2026-10-06')],
+            ),
+        ).resolves.toEqual({ noteIds: [1] });
     });
 
     it('does not use the order of a won note again', async () => {
