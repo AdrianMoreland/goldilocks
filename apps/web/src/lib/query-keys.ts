@@ -67,6 +67,13 @@ export const queryKeys = {
         salesProducts: ['review', 'sales-products'] as const,
         pricingProducts: ['review', 'pricing-products'] as const,
     },
+    // Keyed by user, like permissions: notes are private. Customer names and numbers are never part of a key.
+    notebook: {
+        all: ['notebook'] as const,
+        note: (userId: string, id: number) => ['notebook', userId, 'note', id] as const,
+        lists: (userId: string) => ['notebook', userId, 'list'] as const,
+        today: (userId: string) => ['notebook', userId, 'today'] as const,
+    },
     roadmap: ['roadmap'] as const,
     roadmapInbox: ['roadmap', 'inbox'] as const,
     roadmapScope: ['roadmap', 'scope'] as const,
