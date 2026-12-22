@@ -370,7 +370,7 @@ export function ExchangeView({ exchange, library, onNavigate }: { exchange: Exch
                     {info.isDraft ? (
                         <>
                             {response.status === 'answered' ? (
-                                <DraftMessage message={response.answer} label={info.label} checks={checksToMake(response, sources?.needsCheck ?? false)} />
+                                <DraftMessage message={response.answer} label={info.label} channel={exchange.mode === 'email' ? 'email' : 'whatsapp'} checks={checksToMake(response, sources?.needsCheck ?? false)} />
                             ) : (
                                 <MarkdownView markdown={response.answer} fromSlug="" library={library} className="text-sm [&_li]:text-sm [&_p]:text-sm" />
                             )}

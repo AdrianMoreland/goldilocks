@@ -3,6 +3,7 @@ import { BookOpen, Check, ChevronDown, CircleCheck, Copy, StickyNote, TriangleAl
 import type { AskResponse } from '@goldilocks/shared-types';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { copyDraft, type DraftChannel } from '../utils/draft-copy';
 import type { KnowledgeLibrary } from '../utils/library';
 import { staffPills, type StaffPill } from './draft-notes';
 import { MarkdownView } from './markdown-view';
@@ -10,13 +11,13 @@ import { MarkdownView } from './markdown-view';
 const AMBER = 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-300';
 const PILL_ICON: Record<StaffPill['kind'], LucideIcon> = { warning: TriangleAlert, spot: CircleCheck, note: StickyNote };
 
-/** The message to send, alone in its card. Copy writes exactly this text: nothing for staff is ever inside it. */
-export function DraftMessage({ message, label, checks }: { message: string; label: string; checks: number }) {
+/** The message to send, alone in its card. Copy writes exactly this text (an email also as HTML, with its prices in a table): nothing for staff is ever inside it. */
+export function DraftMessage({ message, label, channel, checks }: { message: string; label: string; channel: DraftChannel; checks: number }) {
     const [copied, setCopied] = useState(false);
 
     const copy = async () => {
         try {
-            await navigator.clipboard.writeText(message);
+            await copyDraft(message, channel);
             setCopied(true);
             window.setTimeout(() => setCopied(false), 2000);
         } catch {

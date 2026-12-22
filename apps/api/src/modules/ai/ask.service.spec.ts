@@ -1693,7 +1693,7 @@ describe('AskService staff notes (F-56)', () => {
         );
     });
 
-    it('sends exactly what it sent before when the notes are empty or blank', async () => {
+    it('sends the same labelled customer message, and no notes section, when the notes are empty or blank', async () => {
         const before = build({ replies: [result(DRAFT)] });
         const empty = build({ replies: [result(DRAFT)] });
         const blank = build({ replies: [result(DRAFT)] });
@@ -1703,9 +1703,16 @@ describe('AskService staff notes (F-56)', () => {
         await empty.service.ask(withNotes('email', '', message), ACTOR);
         await blank.service.ask(withNotes('email', '   ', message), ACTOR);
 
-        expect(before.requests[0].request.user).toBe(message);
-        expect(empty.requests[0].request.user).toBe(message);
-        expect(blank.requests[0].request.user).toBe(message);
+        // Each request has its own random fence tag, so compare with it taken out.
+        const sent = [before, empty, blank].map((run) =>
+            run.requests[0].request.user.replace(/ [a-z]{12}>>>/g, ' TAG>>>'),
+        );
+        expect(sent[0]).toContain(
+            `<<<CUSTOMER MESSAGE TAG>>>\n${message}\n<<<END CUSTOMER MESSAGE TAG>>>`,
+        );
+        expect(sent[0]).not.toContain('STAFF NOTES');
+        expect(sent[1]).toBe(sent[0]);
+        expect(sent[2]).toBe(sent[0]);
         expect(blank.rows[0].question).toBe(
             `(email reply request, ${message.length} characters)`,
         );
