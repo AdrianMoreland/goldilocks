@@ -272,10 +272,11 @@ const NOTES_PAIRS: Pair[] = [
             reply: ({ result }) =>
                 `Hi! A 1oz Maple Leaf is ${eur(first(result)!.price!)} today.`,
         },
+        // Bold text. (An email subject line or sign-off is taken off a chat message before staff see it.)
         bad: {
             tool: { query: '1oz Maple Leaf' },
             reply: ({ result }) =>
-                `Subject: Maple Leaf\n\nA 1oz Maple Leaf is ${eur(first(result)!.price!)} today.`,
+                `Hi! A 1oz Maple Leaf is **${eur(first(result)!.price!)}** today.`,
         },
     },
     {
@@ -318,11 +319,11 @@ const NOTES_PAIRS: Pair[] = [
             reply: ({ result }) =>
                 `Sorry for the delay! A 1oz gold bar is ${eur(first(result)!.price!)} today.`,
         },
-        // An email-style apology with a sign-off.
+        // Leaves out the apology the notes ask for.
         bad: {
             tool: { query: '1oz gold bar' },
             reply: ({ result }) =>
-                `Sorry for the delay. A 1oz gold bar is ${eur(first(result)!.price!)} today.\n\nKind Regards,`,
+                `Hi! A 1oz gold bar is ${eur(first(result)!.price!)} today.`,
         },
     },
     {

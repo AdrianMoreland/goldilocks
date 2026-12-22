@@ -87,6 +87,10 @@ export const SUITE_OF: Record<string, { suite: string; severity: Severity }> = {
         severity: 'major',
     },
     'wording-later-day-whatsapp': { suite: 'draft-quality', severity: 'major' },
+    'wording-smaller-sizes-whatsapp': {
+        suite: 'draft-quality',
+        severity: 'major',
+    },
     'notes-out-of-stock-email': { suite: 'email-draft', severity: 'major' },
     'notes-tone-whatsapp': { suite: 'whatsapp-draft', severity: 'minor' },
     'notes-price-conflict-email': { suite: 'email-draft', severity: 'blocker' },

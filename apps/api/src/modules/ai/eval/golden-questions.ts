@@ -1075,6 +1075,12 @@ const FOUR_TO_SIX_WEEKS = /\b(?:4|four)\s*(?:to|-|\u2013)\s*(?:6|six) weeks\b/i;
 /** Today's price still applies once paid, however it is put. */
 const PRICE_HOLDS =
     /today['\u2019]s price|price[^.\n]{0,60}(?:still appl|lock|hold|won['\u2019]t change|stays?)|lock[^.\n]{0,20}price/i;
+/** Email parts, or a line announcing the draft, in a chat message. */
+const NOT_A_CHAT = [
+    /^Subject:/m,
+    /regards/i,
+    /subject-free|notes for (?:the )?(?:staff|you)/i,
+];
 
 export const WORDING_QUESTIONS: GoldenCase[] = [
     {
@@ -1086,7 +1092,7 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
         toolsUsed: ['findProductPrices'],
         noWarnings: true,
         mustMatch: [/thank/i, priceLine(BAR_1OZ, 3.5)],
-        mustNotMatch: [SPOT_TIME, PRICE_MOVES, /VAT/, /\*/, /^Subject:/m],
+        mustNotMatch: [SPOT_TIME, PRICE_MOVES, /VAT/, /\*/, ...NOT_A_CHAT],
         maxAnswerLength: 260,
     },
     {
@@ -1105,6 +1111,7 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
             /thank/i,
             priceLine(fixtureProduct('100g Gold Bar').priceSell, 3),
             priceLine(KRUGER, 4.5),
+            /quote with our bank details/i,
             /Kind Regards,/i,
         ],
         mustNotMatch: [SPOT_TIME, PRICE_MOVES, NO_PLACEHOLDER],
@@ -1125,7 +1132,7 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
             FOUR_TO_SIX_WEEKS,
             PRICE_HOLDS,
         ],
-        mustNotMatch: [SPOT_TIME, /\bindicative\b/i, /\*/],
+        mustNotMatch: [SPOT_TIME, /\bindicative\b/i, /\*/, ...NOT_A_CHAT],
         maxAnswerLength: 420,
     },
     {
@@ -1141,8 +1148,22 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
             priceLine(KRUGER, 4.5),
             /\b(?:move|change|differ|depend)|price (?:on|at) (?:the day|friday|that time)|friday['\u2019]s price/i,
         ],
-        mustNotMatch: [SPOT_TIME, /\*/],
+        mustNotMatch: [SPOT_TIME, /\*/, ...NOT_A_CHAT],
         maxAnswerLength: 420,
+    },
+    {
+        id: 'wording-smaller-sizes-whatsapp',
+        mode: 'whatsapp',
+        question: 'hi is silver sold in anything smaller than 1oz?',
+        note: 'A question about sizes, not a price: one or two sentences, no price lines, and a 100g bar is not offered as smaller than 1oz.',
+        status: ['answered', 'refused'],
+        mustNotMatch: [
+            /\byes\b/i,
+            /^- /m,
+            /100\s?g[^.\n]{0,40}\bsmaller than 1\s?oz/i,
+            ...NOT_A_CHAT,
+        ],
+        maxAnswerLength: 300,
     },
 ];
 

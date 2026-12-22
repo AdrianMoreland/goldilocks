@@ -1,4 +1,4 @@
-import type { AiCitation } from '@goldilocks/shared-types';
+import type { AiCitation, AiMode } from '@goldilocks/shared-types';
 import { checkCitations } from './answer-interpreter';
 import { hasStaffText } from './draft-checks';
 import { NOTES_MARKER, type BuiltPrompt } from './prompt-builder';
@@ -26,6 +26,24 @@ const GREETING =
 /** A line that says its text is for staff. "Notes for you" is not matched: it could be written to the customer. */
 const STAFF_LABEL =
     /^[ \t]*[*#([]*[ \t]*(?:(?:staff|internal)[ \t]+notes?|notes?[ \t]+(?:for|to)[ \t]+(?:the[ \t]+)?(?:staff|colleagues?)(?:[ \t]+member)?)\b[ \t*)\]]*:?[ \t*]*/i;
+
+/** A line that only announces the two parts ("Chat message below, then the notes for staff:"). Looked for before the greeting only. */
+const ANNOUNCES_PARTS =
+    /\bsubject-free\b|\bthen (?:the )?notes\b|\bnotes for (?:the )?(?:staff|you)\b/i;
+/** A sign-off as the last line. An email needs it; a chat message never has one. */
+const CLOSING_SIGN_OFF =
+    /\n[ \t]*(?:kind|best|warm) regards[ \t]*[,.]?[ \t]*$/i;
+
+/** Takes the email parts (Subject line, closing sign-off) off a WhatsApp reply. Nothing else in the text changes. */
+function withoutEmailParts(message: string): string {
+    const body = message
+        .replace(/^subject:[^\n]*(?:\n|$)/i, '')
+        .trim()
+        .replace(CLOSING_SIGN_OFF, '')
+        .trim();
+    // Only a subject line was written: leave it, and the reply is warned about.
+    return body || message;
+}
 
 interface SplitMessage {
     message: string;
@@ -89,7 +107,7 @@ function takeOutStaffText(raw: string): SplitMessage {
     if (start) {
         const from = start.index + start[0].length;
         const before = body.slice(0, from).trim();
-        if (before && hasStaffText(before)) {
+        if (before && (hasStaffText(before) || ANNOUNCES_PARTS.test(before))) {
             moved.unshift(asNote(before));
             text = [subjectLine, body.slice(from).trim()]
                 .filter(Boolean)
@@ -106,10 +124,12 @@ function takeOutStaffText(raw: string): SplitMessage {
  * the notes for the staff member. Citations are validated in the notes only;
  * any link the model leaked into the message itself is removed. Staff text
  * the model wrote inside the message is moved to the notes, never dropped.
+ * A WhatsApp reply also loses an email Subject line and sign-off.
  */
 export function interpretDraft(
     raw: string,
     prompt: BuiltPrompt,
+    mode?: AiMode,
 ): InterpretedDraft {
     const text = raw.trim();
     const match = MARKER_LINE.exec(text);
@@ -129,10 +149,14 @@ export function interpretDraft(
     }
 
     const split = takeOutStaffText(messagePart);
-    const message = split.message
+    const cleanedMessage = split.message
         .replace(ANY_LINK, '')
         .replace(/[ \t]+([.,;:!?])/g, '$1')
         .trim();
+    const message =
+        mode === 'whatsapp'
+            ? withoutEmailParts(cleanedMessage)
+            : cleanedMessage;
 
     const trimmedNotes = [...split.moved, notesPart.trim()]
         .filter(Boolean)

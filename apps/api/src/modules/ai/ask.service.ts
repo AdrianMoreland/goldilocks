@@ -455,7 +455,7 @@ export class AskService {
             const spotNote = describeSpotNote(facts);
 
             if (isDraft) {
-                const draft = interpretDraft(result.text, prompt);
+                const draft = interpretDraft(result.text, prompt, mode);
                 const message = mask.restore(draft.message);
                 const notes = draft.notes ? mask.restore(draft.notes) : null;
                 const maskWarning = mask.warningFor({

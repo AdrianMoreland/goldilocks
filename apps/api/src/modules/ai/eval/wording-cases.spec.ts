@@ -37,6 +37,10 @@ describe('the F-58 wording cases', () => {
             'wording-later-day-whatsapp',
             'Hi, thank you for your enquiry. The current price is:\n- 1oz Krugerrand: €3,567, 4.5% premium\n\nThe price moves with the market, so on Friday it will be the price at that time.',
         ],
+        [
+            'wording-smaller-sizes-whatsapp',
+            'Hi, 1oz is the smallest silver size we sell at the moment. Would you like the price?',
+        ],
     ])('%s accepts the approved wording', (id, answer) => {
         expect(problems(id, answer)).toEqual([]);
     });
@@ -61,6 +65,14 @@ describe('the F-58 wording cases', () => {
         [
             'wording-out-of-stock-whatsapp',
             'Hi, thank you.\n- 250g Gold Bar: €28,115, 2.5% premium\n\nIt is not in stock, but we can order it in for you.',
+        ],
+        [
+            'wording-price-whatsapp',
+            'Hello, thank you.\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nKind Regards,',
+        ],
+        [
+            'wording-smaller-sizes-whatsapp',
+            'Hello, yes, we sell a 100g silver bar.\n- 100g Silver Bar: €164 incl. VAT, 8% premium',
         ],
         [
             'wording-later-day-whatsapp',

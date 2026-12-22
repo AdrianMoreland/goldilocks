@@ -69,6 +69,45 @@ Notes for staff:
         expect(result.citations).toHaveLength(1);
     });
 
+    describe('a WhatsApp reply', () => {
+        const emailShaped = `Subject: 1oz gold bar price\n\nHi, the current price is:\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nIt's in stock at the moment.\n\nKind Regards,\n${NOTES_MARKER}\n- Check the price.`;
+        const chat =
+            "Hi, the current price is:\n- 1oz Gold Bar: €3,532, 3.5% premium\n\nIt's in stock at the moment.";
+
+        it('loses an email subject line and sign-off, and nothing else', () => {
+            const result = interpretDraft(emailShaped, PROMPT, 'whatsapp');
+            expect(result.message).toBe(chat);
+            expect(result.notes).toBe('- Check the price.');
+        });
+
+        it('is left alone when it is already a chat message', () => {
+            expect(interpretDraft(chat, PROMPT, 'whatsapp').message).toBe(chat);
+            const regards = 'Hi, John sends his regards, and so do we.';
+            expect(interpretDraft(regards, PROMPT, 'whatsapp').message).toBe(
+                regards,
+            );
+        });
+
+        it('keeps both parts in an email', () => {
+            const { message } = interpretDraft(emailShaped, PROMPT, 'email');
+            expect(message).toMatch(/^Subject: 1oz gold bar price/);
+            expect(message).toMatch(/Kind Regards,$/);
+        });
+
+        it.each([
+            'Subject-free chat message, then notes for staff:',
+            'Subject-free chat message below, then the notes for you.',
+        ])('moves "%s" to the staff notes', (line) => {
+            const result = interpretDraft(
+                `${line}\n\n${chat}`,
+                PROMPT,
+                'whatsapp',
+            );
+            expect(result.message).toBe(chat);
+            expect(result.notes).toContain('chat message');
+        });
+    });
+
     it('removes any wiki link that leaked into the message, because the customer must never see one', () => {
         const { message } = interpretDraft(draft, PROMPT);
 
