@@ -13,6 +13,7 @@ import type {
     NotebookClosedQuotes,
     NotebookColleague,
     NotebookNoteLinks,
+    NotebookRequestedItem,
     NotebookStockResponse,
     NotebookTarget,
 } from '@goldilocks/shared-types';
@@ -43,6 +44,14 @@ export class NotebookLinksController {
         @Req() req: RequestWithUser,
     ): Promise<NotebookStockResponse> {
         return this.service.stock(req.user, body.productIds);
+    }
+
+    @Get('requested')
+    @RequiresPermission('feature.stock-levels')
+    @RequiresCapability('pricingWorkbook')
+    @ApiOperation({ summary: 'Products on own notes that are not in stock' })
+    requested(@Req() req: RequestWithUser): Promise<NotebookRequestedItem[]> {
+        return this.service.requestedOutOfStock(req.user);
     }
 
     @Get('notes/:id/links')

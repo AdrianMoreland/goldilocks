@@ -272,3 +272,65 @@ describe('target prices', () => {
         expect(target).toMatchObject({ noteId: 1, reached: true, spot: 3399 });
     });
 });
+
+describe('NotebookLinksService items asked for and not in stock', () => {
+    const line = (productId: number, quantity: number) => ({
+        productId,
+        quantity,
+    });
+    const quoted = (
+        id: number,
+        side: string,
+        lines: ReturnType<typeof line>[],
+    ) => ({
+        id,
+        text: '',
+        createdAt: at('2026-10-05'),
+        quotes: [{ side, lines }],
+    });
+
+    it('lists own requested products that no location has, not buybacks', async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findMany.mockResolvedValue([
+            quoted(2, 'buying', [line(1, 2), line(2, 1)]),
+            quoted(1, 'buying', [line(1, 3)]),
+            quoted(3, 'selling', [line(1, 50)]),
+        ]);
+        prisma.product.findMany.mockResolvedValue([
+            { id: 1, name: '1oz Gold Krugerrand', metalType: 'GOLD' },
+            { id: 2, name: '1oz Gold Britannia', metalType: 'GOLD' },
+        ]);
+        prisma.liveStockLine.findMany.mockResolvedValue([
+            {
+                metal: 'GOLD',
+                kind: 'COIN',
+                family: 'Britannia',
+                variant: '1oz',
+                refinery: '',
+                qty: 4,
+                lowThreshold: null,
+                branchCode: 'DUB',
+                branch: { name: 'Dublin' },
+            },
+        ]);
+        prisma.liveStockBranch.findMany.mockResolvedValue([]);
+
+        await expect(
+            service.requestedOutOfStock(me, at('2026-10-06')),
+        ).resolves.toEqual([
+            {
+                productId: 1,
+                product: '1oz Gold Krugerrand',
+                notes: 2,
+                quantity: 5,
+                noteId: 2,
+                lastAsked: at('2026-10-05').toISOString(),
+            },
+        ]);
+        expect(prisma.notebookNote.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({ authorId: 'me' }),
+            }),
+        );
+    });
+});

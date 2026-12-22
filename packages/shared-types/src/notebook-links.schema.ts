@@ -51,6 +51,18 @@ export interface NotebookClosedQuotes {
   noteIds: number[];
 }
 
+/** A product someone asked about that no stock location has now. */
+export interface NotebookRequestedItem {
+  productId: number;
+  product: string;
+  /** Own notes that ask for it. */
+  notes: number;
+  quantity: number;
+  /** The newest of those notes. */
+  noteId: number;
+  lastAsked: string;
+}
+
 export interface NotebookColleague {
   id: string;
   name: string;

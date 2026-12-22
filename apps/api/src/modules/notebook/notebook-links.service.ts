@@ -4,12 +4,14 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import {
+    parseNote,
     productStockLevels,
     QUOTE_LINK_DAYS,
     readTargetPrice,
     type NotebookClosedQuotes,
     type NotebookColleague,
     type NotebookNoteLinks,
+    type NotebookRequestedItem,
     type NotebookStockResponse,
     type NotebookTarget,
 } from '@goldilocks/shared-types';
@@ -95,6 +97,99 @@ export class NotebookLinksService {
                 state: l.state,
             })),
         };
+    }
+
+    /**
+     * What own notes of the last MATCH_BACK_DAYS days asked for that no location has now. A priced note counts its quoted
+     * products; an unpriced one, the products its text names. Products with no stock figure are left out, not guessed.
+     */
+    async requestedOutOfStock(
+        user: NotebookAuthor,
+        now = new Date(),
+    ): Promise<NotebookRequestedItem[]> {
+        const notes = await this.prisma.notebookNote.findMany({
+            where: {
+                authorId: user.id,
+                type: { in: ['quote', 'collect', 'call', 'note'] },
+                status: { notIn: ['won', 'done', 'collected'] },
+                createdAt: {
+                    gte: new Date(now.getTime() - MATCH_BACK_DAYS * DAY_MS),
+                },
+            },
+            select: {
+                id: true,
+                text: true,
+                createdAt: true,
+                quotes: {
+                    orderBy: { version: 'desc' },
+                    take: 1,
+                    select: {
+                        side: true,
+                        lines: {
+                            select: { productId: true, quantity: true },
+                        },
+                    },
+                },
+            },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: NOTES_CHECKED,
+        });
+        if (notes.length === 0) return [];
+
+        const products = await this.prisma.product.findMany({
+            where: { deletedAt: null },
+            select: {
+                id: true,
+                sku: true,
+                name: true,
+                metalType: true,
+                category: true,
+            },
+        });
+        const catalogue = {
+            pricing: products.map((p) => ({
+                id: p.id,
+                sku: p.sku,
+                name: p.name,
+                metal: p.metalType,
+                category: p.category,
+            })),
+        };
+        const asked = new Map<number, Omit<NotebookRequestedItem, 'product'>>();
+        for (const n of notes) {
+            const quote = n.quotes[0];
+            // A buyback is something offered to us, not something asked for.
+            if (quote?.side === 'selling') continue;
+            const lines =
+                quote?.lines ??
+                parseNote(n.text, { catalogue, now: n.createdAt }).products;
+            const counted = new Set<number>();
+            for (const line of lines) {
+                if (!line.productId) continue;
+                const item = asked.get(line.productId) ?? {
+                    productId: line.productId,
+                    notes: 0,
+                    quantity: 0,
+                    noteId: n.id,
+                    lastAsked: n.createdAt.toISOString(),
+                };
+                item.quantity += line.quantity;
+                if (!counted.has(line.productId)) item.notes += 1;
+                counted.add(line.productId);
+                asked.set(line.productId, item);
+            }
+        }
+        if (asked.size === 0) return [];
+
+        const stock = await this.stock(user, [...asked.keys()]);
+        const names = new Map(products.map((p) => [p.id, p.name]));
+        return stock.levels
+            .filter((l) => l.state === 'OUT')
+            .map((l) => ({
+                ...asked.get(l.productId)!,
+                product: names.get(l.productId) ?? '',
+            }))
+            .sort((a, b) => b.notes - a.notes || b.quantity - a.quantity);
     }
 
     /** The linked customer's orders not collected yet, and what they bought last. Empty until a link is confirmed. */
