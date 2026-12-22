@@ -75,6 +75,15 @@ function whatsappBullet(row: Row): string {
     return `* ${row.name}${qty}: ${parts.join(" | ")}`
 }
 
+/** The first line's greeting. A company opening from Settings still names the customer. */
+function whatsappGreeting(opening: string | null | undefined, who: string | null): string {
+    const own = opening?.trim()
+    if (!who) return own || GREETING
+    if (!own) return GREETING.replace("Hello,", () => `Hello ${who},`)
+    const hello = /^(hello|hi)( there)?,/i
+    return hello.test(own) ? own.replace(hello, (_, word: string) => `${word} ${who},`) : `Hello ${who},\n\n${own}`
+}
+
 /**
  * Customer-facing reply for a price enquiry. The wording of the "Price"
  * (customer buying) WhatsApp message is the owner's own template; the
@@ -110,7 +119,7 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
 
         return {
             text: [
-                `${wording?.opening?.trim() || (who ? GREETING.replace("Hello,", () => `Hello ${who},`) : GREETING)} ${opening}, ${spotSentence(cart, bold)}:`,
+                `${whatsappGreeting(wording?.opening, who)} ${opening}, ${spotSentence(cart, bold)}:`,
                 "",
                 ...rows.map(whatsappBullet),
                 "",
