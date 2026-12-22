@@ -2,6 +2,9 @@ import {
     BRAND,
     computeHoldings,
     recapRows,
+    recapRowCount,
+    parseSpotInput,
+    isBarLine,
     type HoldingsResult,
     type RecapReady,
 } from '@goldilocks/shared-types';
@@ -108,6 +111,9 @@ interface FieldSpec {
     align?: 0 | 2;
     js?: string;
     formatJs?: string;
+    bold?: boolean;
+    /** Colour of the static value; the script sets it again on recalculation. */
+    rgb?: [number, number, number];
 }
 
 /** Adds the text fields to their pages: static value in /V and in the appearance, calculate scripts in /AA, calculation order in /CO. */
@@ -115,6 +121,7 @@ async function addForm(shell: Shell, specs: FieldSpec[]): Promise<void> {
     const pdf: PDFDocument = shell.pdf;
     const ctx = pdf.context;
     const helv = await pdf.embedFont(StandardFonts.Helvetica);
+    const heavy = await pdf.embedFont(StandardFonts.HelveticaBold);
     const all: ReturnType<typeof ctx.register>[] = [];
     const calc: ReturnType<typeof ctx.register>[] = [];
     const perPage = new Map<PDFPage, ReturnType<typeof ctx.register>[]>();
@@ -123,15 +130,18 @@ async function addForm(shell: Shell, specs: FieldSpec[]): Promise<void> {
         const w = x2 - x1;
         const h = y2 - y1;
         const size = f.size ?? 10;
+        const face = f.bold ? heavy : helv;
+        const name = f.bold ? 'HeBo' : 'Helv';
+        const ink = f.rgb ? `${f.rgb.join(' ')} rg` : '0 g';
         const tx =
-            f.align === 2 ? w - 3 - helv.widthOfTextAtSize(f.value, size) : 3;
+            f.align === 2 ? w - 3 - face.widthOfTextAtSize(f.value, size) : 3;
         const ap = ctx.flateStream(
-            `/Tx BMC q BT /Helv ${size} Tf 0 g ${tx.toFixed(2)} ${((h - size) / 2 + 2).toFixed(2)} Td (${f.value.replace(/[()\\]/g, '\\$&')}) Tj ET Q EMC`,
+            `/Tx BMC q BT /${name} ${size} Tf ${ink} ${tx.toFixed(2)} ${((h - size) / 2 + 2).toFixed(2)} Td (${f.value.replace(/[()\\]/g, '\\$&')}) Tj ET Q EMC`,
             {
                 Type: 'XObject',
                 Subtype: 'Form',
                 BBox: [0, 0, w, h],
-                Resources: ctx.obj({ Font: { Helv: helv.ref } }),
+                Resources: ctx.obj({ Font: { [name]: face.ref } }),
             },
         );
         const dict: Record<string, unknown> = {
@@ -143,7 +153,7 @@ async function addForm(shell: Shell, specs: FieldSpec[]): Promise<void> {
             F: 4,
             P: f.page.ref,
             V: lit(f.value),
-            DA: PDFString.of(`/Helv ${size} Tf 0 g`),
+            DA: PDFString.of(`/${name} ${size} Tf ${ink}`),
             Q: f.align ?? 0,
             // calculated fields are read-only; the spot field is the one a person edits
             Ff: f.js ? 1 : 0,
@@ -166,7 +176,7 @@ async function addForm(shell: Shell, specs: FieldSpec[]): Promise<void> {
                 Fields: all,
                 CO: calc,
                 DA: PDFString.of('/Helv 0 Tf 0 g'),
-                DR: ctx.obj({ Font: { Helv: helv.ref } }),
+                DR: ctx.obj({ Font: { Helv: helv.ref, HeBo: heavy.ref } }),
                 NeedAppearances: PDFBool.False,
             }),
         ),
@@ -196,6 +206,10 @@ const fmtDate = (iso: string) => {
         timeZone: 'UTC',
     });
 };
+
+/** Behind the spot price: the logo's tan, pale enough for dark ink. */
+const PANEL = '#F7F0E2';
+const WHITE = '#FFFFFF';
 
 /** Rows stop here, above the footer and the note on page one. */
 const ROWS_BOTTOM = 96;
@@ -271,50 +285,134 @@ export async function renderRecap(
         js: cf(name).js,
     });
 
-    // spot input
-    let y = cursorY;
+    const num = (n: number) =>
+        n.toLocaleString('en-IE', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+    const rect = (
+        x: number,
+        top: number,
+        width: number,
+        height: number,
+        fill: string,
+        border?: string,
+    ) =>
+        page.drawRectangle({
+            x,
+            y: top - height,
+            width,
+            height,
+            color: hex(fill),
+            ...(border ? { borderColor: hex(border), borderWidth: 1 } : {}),
+        });
+    const width = RIGHT - margin;
     const metals = new Set(draft.lots.map((l) => l.metal));
     const metal = metals.size === 1 ? `${draft.lots[0]?.metal} ` : '';
-    label(`${metal}Spot price per troy oz (${draft.currency})`, margin, y);
+    const totalOz = rows.reduce((a, l) => a + Number(l.fineOz), 0);
+    const totalCost = rows.reduce((a, l) => a + Number(l.cost), 0);
+    const average = totalOz > 0 ? totalCost / totalOz : 0;
+    const spot = Number(parseSpotInput(draft.spot));
+
+    // the spot price, in a gold panel that is hard to miss
+    let y = cursorY + 12;
+    rect(margin, y, width, 62, PANEL, BRAND.colors.gold);
+    label(`${metal}Spot price (${draft.currency} / oz)`, margin + 14, y - 20);
+    T(
+        `Valued at ${draft.spot} on ${fmtDate(draft.date)}.`,
+        margin + 14,
+        y - 35,
+        {
+            size: 8,
+        },
+    );
+    T(
+        'Type today\u2019s spot in the box, then press Tab: the figures update.',
+        margin + 14,
+        y - 48,
+        { size: 8, color: BRAND.colors.muted },
+    );
+    rect(RIGHT - 164, y - 12, 150, 38, WHITE, BRAND.colors.gold);
     specs.push({
         page,
         name: 'spot',
-        rect: [margin, y - 26, margin + 110, y - 8],
+        rect: [RIGHT - 160, y - 46, RIGHT - 18, y - 16],
         value: draft.spot,
-        size: 11,
+        size: 18,
         formatJs: JS_FORMAT,
     });
-    T(
-        'Type today\u2019s spot, then press Tab: the figures below update.',
-        margin + 124,
-        y - 21,
-        {
-            size: 7.5,
-            color: BRAND.colors.muted,
-        },
-    );
 
-    // headline tiles
-    y -= 62;
-    label('Value today', margin, y);
-    label('Gain / loss', margin + 190, y);
-    label('Gain / loss %', margin + 360, y);
-    specs.push(calcSpec('tot_val', [margin, y - 26, margin + 170, y - 6], 13));
-    specs.push(
-        calcSpec('tot_gain', [margin + 190, y - 26, margin + 340, y - 6], 13),
+    // four figures, then the break-even line
+    y -= 72;
+    const gap = 8;
+    const tile = (width - 3 * gap) / 4;
+    const at = (i: number) => margin + i * (tile + gap);
+    const bars = draft.lots.filter(isBarLine);
+    const items = draft.lots.reduce(
+        (a, l) => a + (isBarLine(l) ? recapRowCount(l) : (l.qty ?? 1)),
+        0,
     );
-    specs.push(
-        calcSpec('tot_pct', [margin + 360, y - 26, margin + 470, y - 6], 13),
+    const noun = bars.length === draft.lots.length ? 'bars' : 'items';
+    const tiles = [
+        `${metal ? `${metal.trim().toLowerCase()} ` : ''}held`,
+        'Total invested',
+        'Value at spot',
+        'Unrealised gain / loss',
+    ];
+    tiles.forEach((t, i) => {
+        rect(at(i), y, tile, 66, BRAND.colors.panel);
+        T(t.toUpperCase(), at(i) + 10, y - 15, {
+            size: 7,
+            weight: 'semibold',
+            color: BRAND.colors.muted,
+        });
+    });
+    const big = { size: 15, weight: 'bold' } as const;
+    const small = { size: 7.5, color: BRAND.colors.muted };
+    T(
+        `${totalOz.toLocaleString('en-IE', { maximumFractionDigits: 3 })} oz`,
+        at(0) + 10,
+        y - 40,
+        big,
     );
-    y -= 50;
-    specs.push(calcSpec('breakeven', [margin, y - 4, margin + 330, y + 12], 9));
+    T(`${items} ${noun}`, at(0) + 10, y - 57, small);
+    T(num(totalCost), at(1) + 10, y - 40, big);
+    T(`Average ${num(average)} / oz`, at(1) + 10, y - 57, small);
+    const inTile = (i: number): FieldSpec['rect'] => [
+        at(i) + 8,
+        y - 47,
+        at(i) + tile - 6,
+        y - 25,
+    ];
+    // the same green and red the recalculation script uses
+    const rgb: FieldSpec['rgb'] =
+        spot * totalOz < totalCost ? [0.78, 0.16, 0.16] : [0.09, 0.53, 0.24];
+    specs.push({ ...calcSpec('tot_val', inTile(2), 15), bold: true });
+    specs.push({ ...calcSpec('tot_gain', inTile(3), 15), bold: true, rgb });
+    specs.push({
+        ...calcSpec(
+            'tot_pct',
+            [at(3) + 8, y - 62, at(3) + tile - 6, y - 50],
+            8,
+        ),
+        rgb,
+    });
+    y -= 74;
+    T('Break-even spot price', margin, y - 12, { size: 8, weight: 'semibold' });
+    T(`${num(average)} / oz (your average cost)`, margin + 100, y - 12, {
+        size: 8,
+    });
+    specs.push(
+        calcSpec('breakeven', [RIGHT - 230, y - 16, RIGHT, y - 2], 8, 2),
+    );
+    y -= 36;
 
     // purchases, one row per bar
     y -= 34;
     const cols = {
         refiner: margin + 58,
         serial: margin + 112,
-        product: margin + 200,
+        product: margin + 182,
         oz: RIGHT - 190,
         cost: RIGHT - 130,
         valL: RIGHT - 126,
@@ -356,19 +454,16 @@ export async function renderRecap(
     };
     const cell = (text: string, x: number, width: number) => {
         const font = fonts.pick(text, 'regular');
+        // smaller type first, so a refiner or coin name is read in full
+        let at = size;
+        while (at > 6 && font.widthOfTextAtSize(text, at) > width) at -= 0.5;
         T(
-            fit(text, width, (t) => font.widthOfTextAtSize(t, size)),
+            fit(text, width, (t) => font.widthOfTextAtSize(t, at)),
             x,
             y,
-            { size },
+            { size: at },
         );
     };
-    const num = (n: number) =>
-        n.toLocaleString('en-IE', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        });
-
     headings();
     rows.forEach((l, i) => {
         // the total stays with the last row, so it never starts a page alone
@@ -401,7 +496,8 @@ export async function renderRecap(
             y,
             { size: serialSize },
         );
-        cell(l.name, cols.product, cols.oz - cols.product - 38);
+        const held = !isBarLine(l) && (l.qty ?? 1) > 1 ? `${l.qty} x ` : '';
+        cell(`${held}${l.name}`, cols.product, cols.oz - cols.product - 38);
         T(Number(l.fineOz).toFixed(3), cols.oz, y, { size, align: 'right' });
         T(num(Number(l.cost)), cols.cost, y, { size, align: 'right' });
         specs.push(
@@ -433,7 +529,107 @@ export async function renderRecap(
         align: 'right',
     });
 
-    // notes, on page one under the table
+    // what was paid per ounce on each invoice, against the average and the spot it was made at
+    const paid = [...new Set(rows.map((l) => l.invoiceRef))].map((ref) => {
+        const own = rows.filter((l) => l.invoiceRef === ref);
+        const oz = own.reduce((a, l) => a + Number(l.fineOz), 0);
+        return {
+            ref,
+            oz,
+            price:
+                oz > 0 ? own.reduce((a, l) => a + Number(l.cost), 0) / oz : 0,
+        };
+    });
+    const CHART = 140;
+    if (y - CHART - 24 < ROWS_BOTTOM) {
+        ({ page, cursorY: y } = shell.addPage());
+    } else {
+        y -= 24;
+    }
+    label('Price paid per ounce, by purchase', margin, y);
+    page.drawLine({
+        start: { x: margin, y: y - 6 },
+        end: { x: RIGHT, y: y - 6 },
+        thickness: 0.8,
+        color: hex(BRAND.colors.gold),
+    });
+    const base = y - CHART + 22;
+    const top_ = y - 26;
+    const highest = Math.max(spot, average, ...paid.map((p) => p.price), 1);
+    const left = margin + 52;
+    const at_ = (v: number) => base + ((top_ - base) * v) / (highest * 1.12);
+    const rule = (
+        v: number,
+        color: string,
+        thickness: number,
+        dash?: number[],
+    ) =>
+        page.drawLine({
+            start: { x: left, y: at_(v) },
+            end: { x: RIGHT, y: at_(v) },
+            thickness,
+            color: hex(color),
+            ...(dash ? { dashArray: dash } : {}),
+        });
+    rule(0, BRAND.colors.muted, 0.6);
+    const slot = (RIGHT - left) / paid.length;
+    const bar = Math.min(34, slot * 0.6);
+    const tick = Math.min(7, slot / 8);
+    paid.forEach((p, i) => {
+        const mid = left + slot * (i + 0.5);
+        page.drawRectangle({
+            x: mid - bar / 2,
+            y: base,
+            width: bar,
+            height: at_(p.price) - base,
+            color: hex(BRAND.colors.line),
+        });
+        const centred = (
+            t: string,
+            at2: number,
+            size_: number,
+            color?: string,
+        ) =>
+            T(
+                t,
+                mid - fonts.pick(t, 'regular').widthOfTextAtSize(t, size_) / 2,
+                at2,
+                {
+                    size: size_,
+                    color,
+                },
+            );
+        centred(p.ref, base - 10, Math.max(4.5, tick - 0.5));
+        centred(
+            `${p.oz.toLocaleString('en-IE', { maximumFractionDigits: 2 })} oz`,
+            base - 18,
+            Math.max(4.5, tick - 1),
+            BRAND.colors.muted,
+        );
+    });
+    rule(average, BRAND.colors.gold, 1.4, [4, 3]);
+    rule(spot, BRAND.colors.band, 1.4);
+    paid.forEach((p, i) => {
+        const text = num(p.price);
+        const size_ = Math.max(5, tick);
+        const w = fonts.pick(text, 'regular').widthOfTextAtSize(text, size_);
+        const x = left + slot * (i + 0.5) - w / 2;
+        const at2 = at_(p.price) + 3;
+        rect(x - 1.5, at2 + size_, w + 3, size_ + 2, WHITE);
+        T(text, x, at2, { size: size_ });
+    });
+    // the two labels are kept apart when the lines are close
+    const apart = Math.max(0, 8 - Math.abs(at_(spot) - at_(average))) / 2;
+    const lift = spot > average ? apart : -apart;
+    T(`Average ${num(average)}`, margin, at_(average) - lift - 2, {
+        size: 6.5,
+        color: BRAND.colors.goldText,
+    });
+    T(`Spot ${num(spot)}`, margin, at_(spot) + lift - 2, {
+        size: 6.5,
+    });
+
+    // notes, on page one under the chart
     const first = shell.pdf.getPage(0);
     const note = `Figures are shown at the spot price of ${draft.spot} ${draft.currency} per troy oz used when this recap was made. Readers that run form scripts (Adobe Reader and similar) recalculate when you change the spot field; other readers keep these figures.`;
     wrapText(note, fonts.pick(note, 'regular'), 7, RIGHT - margin).forEach(

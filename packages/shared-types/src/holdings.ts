@@ -214,8 +214,14 @@ export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
 /** The most rows one recap PDF holds: one per bar or item. */
 export const MAX_RECAP_ROWS = 200;
 
-/** How many rows a purchase line takes: one per bar or item. A part quantity (weight sold loose) is one row. */
-export function recapRowCount(line: { qty?: number; serials?: string[] }): number {
+/** Bars are listed one by one; coins and other items share one row per purchase line. */
+export function isBarLine(line: { name?: string }): boolean {
+  return /\bbars?\b/i.test(line.name ?? '');
+}
+
+/** How many rows a purchase line takes: one per bar, else one. A part quantity (weight sold loose) is one row. */
+export function recapRowCount(line: { name?: string; qty?: number; serials?: string[] }): number {
+  if (!isBarLine(line)) return 1;
   const whole = line.qty !== undefined && Number.isInteger(line.qty) ? line.qty : 1;
   return Math.max(whole, line.serials?.length ?? 0, 1);
 }
@@ -228,12 +234,12 @@ function shares(total: string, n: number, scale: number): string[] {
 }
 
 /** Pure: one row per bar, with the line's fine ounces and cost shared equally between its bars. */
-export function recapRows<L extends { fineOz: string; cost: string; qty?: number; serials?: string[] }>(lines: L[]) {
+export function recapRows<L extends { fineOz: string; cost: string; name?: string; qty?: number; serials?: string[] }>(lines: L[]) {
   return lines.flatMap((line) => {
     const n = recapRowCount(line);
     const oz = shares(line.fineOz, n, 10 ** DP);
     const cost = shares(line.cost, n, 100);
-    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i]!, serial: line.serials?.[i] ?? '' }));
+    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i]!, serial: isBarLine(line) ? (line.serials?.[i] ?? '') : (line.serials ?? []).join(', ') }));
   });
 }
 
