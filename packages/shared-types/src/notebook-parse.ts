@@ -150,9 +150,47 @@ function takePrivate(segment: string, lineIndex: number, warnings: NoteWarning[]
 // --- contact details ------------------------------------------------------------------------------
 
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
-const PHONE_RE = /(?<![\w.,/€$£])(?:\+|\(?0)[\d ().-]{5,}\d(?![\w%])/;
+/** Where a number can start: +, 0, 353, a freephone prefix, or anywhere after "phone", "mob" and the like. */
+const PHONE_START_RE =
+  /(?<![\w.,/€$£+])(?:\+(?=\d)|\(?0|353(?=[ .-]?\d)|18[0-9]0(?=[ .-]?\d))|(?<=\b(?:phone|ph|tel|mobile|mob|number)(?:\s+(?:no|number|is))?\b[\s:.\-]*)\(?\d/gi;
+const PHONE_GROUP_RE = /^(?:\+?\(?\+?\d+\)?)/;
 /** Words left over once a detail is taken out ("email:", "mob"). */
 const LABEL_RE = /^(?:e-?mail|mail|phone|ph|tel|mobile|mob|number|no|name|his|her|their|is)$/i;
+
+/**
+ * The number starting at `from`, one digit group at a time, so that a quantity or premium written after it
+ * ("087 123 4567 2 maples", "... 3.5") is not swallowed.
+ */
+function phoneAt(text: string, from: number): string | null {
+  let end = from;
+  let digits = 0;
+  let previous = 0;
+  for (;;) {
+    const gap = end === from ? '' : /^[ .-]*/.exec(text.slice(end))![0];
+    const group = PHONE_GROUP_RE.exec(text.slice(end + gap.length))?.[0];
+    if (!group) break;
+    const after = text.slice(end + gap.length + group.length);
+    const length = group.replace(/\D/g, '').length;
+    if (/^(?:[a-z%€]|\s*x(?![a-z])|\s*(?:oz|g|kg)\b)/i.test(after)) break;
+    if (digits >= 7 && /\s/.test(gap) && /^\.\d{1,2}(?!\d)/.test(after)) break;
+    // A complete number is not continued by a lone digit or two ("... 4567 10 sovs").
+    if (digits >= 9 && (length === 1 || (length === 2 && previous >= 3))) break;
+    if (digits + length > 15) break;
+    digits += length;
+    previous = length;
+    end += gap.length + group.length;
+  }
+  return digits >= 7 ? text.slice(from, end).trim() : null;
+}
+
+function findPhone(text: string): string | null {
+  for (const start of text.matchAll(PHONE_START_RE)) {
+    const phone = phoneAt(text, start.index);
+    // A bare "353..." is only a number at full length, not an amount.
+    if (phone && (!phone.startsWith('353') || phone.replace(/\D/g, '').length >= 11)) return phone;
+  }
+  return null;
+}
 
 const dropLabels = (s: string) =>
   s
@@ -254,7 +292,7 @@ const TRAILING_QTY_RE = /(?<=\s)[x×]\s?(\d{1,4})(?=\s|$)/i;
 const PREMIUM_RE = /(?:\s+(?:at|@|premium|prem|disc(?:ount)?)\s*|\s+)[+-]?(\d{1,2}(?:\.\d{1,2})?)\s*%?(?:\s*(?:premium|prem|disc(?:ount)?))?$/i;
 const PREMIUM_ONLY_RE = /^(?:(?:at|@|premium|prem|disc(?:ount)?)\s*)?[+-]?(\d{1,2}(?:\.\d{1,2})?)\s*%?(?:\s*(?:premium|prem|disc(?:ount)?))?$/i;
 const LEAD_IN_RE =
-  /^(?:(?:he|she|they)\s+)?(?:wants?(?:\s+to\s+(?:buy|sell|collect))?|wanting|looking\s+(?:for|to\s+(?:buy|sell|collect))|interested\s+in|selling|buying|sell|buy)\s+/i;
+  /^(?:(?:i|we|he|she|they|also|maybe|possibly|probably|just|about|another|wants?(?:\s+to\s+(?:buy|sell|collect))?|wanting|looking\s+(?:for|to\s+(?:buy|sell|collect))|interested\s+in|selling|buying|sold|bought|sell|buy|ha(?:ve|s)|got|needs?|ordered)\s+)+/i;
 const FORM_WORD_RE = /\b(bars?|coins?|combibar|sov(?:ereign)?s?)\b/i;
 const WEIGHT_RE = new RegExp(`\\d\\s*-?\\s*${UNIT}`, 'i');
 /** Words that are a product without a weight ("2 maples"). */
@@ -310,6 +348,17 @@ function readProduct(segment: string, catalogue: MatchCatalogue): ProductRead | 
       words = (words.slice(0, trailing.index) + words.slice(trailing.index + trailing[0].length)).replace(/\s+/g, ' ').trim();
     }
   }
+  if (quantity === null) {
+    // "two kilo bars" is two bars of a kilo, not one of two kilos.
+    const kilos = new RegExp(`^(\\d{1,4}|${NUMBER_WORDS.join('|')})\\s+(?=kilo\\s*bars?\\b)`, 'i').exec(words);
+    if (kilos) {
+      quantity = NUMBER_WORDS.indexOf(kilos[1]!.toLowerCase()) + 1 || Number(kilos[1]);
+      words = words.slice(kilos[0].length);
+    }
+  }
+  words = words
+    .replace(/\bhalf\s+(?:a\s+)?kilo\b/gi, '500g')
+    .replace(/(?<!\d\s*)\b(?:a\s+)?kilo(?:gram)?(?=\s|$)/gi, '1kg');
   let percent: number | null = null;
   const premium = PREMIUM_RE.exec(words);
   if (premium) {
@@ -381,7 +430,7 @@ const TODO_RE =
 const PAYMENT_RE = /(?:\b(?:paying|pays|pay|will pay|by|in|with)\s+)*\b(cash|(?:debit |credit )?card)\b(?:\s+payment)?/i;
 const NAME_RE = /^\p{L}[\p{L}'’.\-]*(?: \p{L}[\p{L}'’.\-]*){0,3}$/u;
 const NOT_NAME_RE =
-  /\b(?:new|existing|regular|customer|client|gold|silver|platinum|palladium|urgent|asap|yes|no|ok|vat|delivery|collection|interested|price|premium|safe|in|for|the|a|to|of|and|is|not|with|on|at|from|wants?|looking|call|back|quote|buyback|today|tomorrow|asked|asks|about|said|says|very|will|would|he|she|they|her|his|has|had|was|been|came|some|more|just|note)\b/i;
+  /\b(?:new|existing|regular|customer|client|gold|silver|platinum|palladium|urgent|asap|yes|no|ok|vat|delivery|collection|interested|price|premium|safe|in|for|the|a|to|of|and|is|not|with|on|at|from|wants?|looking|call|back|quote|buyback|today|tomorrow|sold|bought|sell|selling|buy|buying|maybe|possibly|probably|also|have|got|need|needs|ordered|another|i|we|kilos?|bars?|coins?|asked|asks|about|said|says|very|will|would|he|she|they|her|his|has|had|was|been|came|some|more|just|note)\b/i;
 /** A name is looked for only this far down. */
 const NAME_SEGMENTS = 4;
 const NAME_THEN_PRODUCT_RE = /^(\D+?)\s+(\d{1,4}(?:\s*[x×](?![a-z])|\s).*)$/i;
@@ -481,21 +530,18 @@ function readLines(lines: string[], options: ParseNoteOptions, note: ParsedNote)
         rest = rest.replace(email[0], ' ');
         detail = true;
       }
-      const phone = PHONE_RE.exec(rest);
+      const phone = note.phone ? null : findPhone(rest);
       if (phone) {
-        const digits = phone[0].replace(/\D/g, '').length;
-        if (!note.phone && digits >= 7 && digits <= 15) {
-          note.phone = phone[0].trim();
-          rest = rest.replace(phone[0], ' ');
-          detail = true;
-        }
+        note.phone = phone;
+        rest = rest.replace(phone, ' ');
+        detail = true;
       }
       if (detail) rest = dropLabels(rest);
       rest = rest.replace(/\s+/g, ' ').trim();
       if (!rest) continue;
 
       const premiumOnly = PREMIUM_ONLY_RE.exec(rest);
-      if (premiumOnly && lastProduct && lastProduct.percent === null) {
+      if (premiumOnly && lastProduct && lastProduct.percent === null && lineIndex - lastProduct.lineIndex <= 1) {
         lastProduct.percent = Number(premiumOnly[1]);
         continue;
       }
@@ -509,7 +555,8 @@ function readLines(lines: string[], options: ParseNoteOptions, note: ParsedNote)
       }
 
       const joined = position <= NAME_SEGMENTS && !note.name ? NAME_THEN_PRODUCT_RE.exec(rest) : null;
-      const leadingName = joined && asName(joined[1]!);
+      // With no comma, only a full capitalised name is split off: a single word is more often "Sold" than a person.
+      const leadingName = joined && /^\p{Lu}\S*(?:\s+\p{Lu}\S*)+$/u.test(joined[1]!) ? asName(joined[1]!) : null;
       if (leadingName && !TODO_RE.test(rest) && readProducts(joined![2]!, catalogue).length > 0) {
         note.name = leadingName;
         rest = joined![2]!;

@@ -10971,8 +10971,36 @@ function takePrivate(segment, lineIndex, warnings) {
   return { rest, found };
 }
 var EMAIL_RE2 = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i;
-var PHONE_RE = /(?<![\w.,/€$£])(?:\+|\(?0)[\d ().-]{5,}\d(?![\w%])/;
+var PHONE_START_RE = /(?<![\w.,/€$£+])(?:\+(?=\d)|\(?0|353(?=[ .-]?\d)|18[0-9]0(?=[ .-]?\d))|(?<=\b(?:phone|ph|tel|mobile|mob|number)(?:\s+(?:no|number|is))?\b[\s:.\-]*)\(?\d/gi;
+var PHONE_GROUP_RE = /^(?:\+?\(?\+?\d+\)?)/;
 var LABEL_RE = /^(?:e-?mail|mail|phone|ph|tel|mobile|mob|number|no|name|his|her|their|is)$/i;
+function phoneAt(text4, from) {
+  let end = from;
+  let digits = 0;
+  let previous = 0;
+  for (; ; ) {
+    const gap = end === from ? "" : /^[ .-]*/.exec(text4.slice(end))[0];
+    const group2 = PHONE_GROUP_RE.exec(text4.slice(end + gap.length))?.[0];
+    if (!group2) break;
+    const after = text4.slice(end + gap.length + group2.length);
+    const length = group2.replace(/\D/g, "").length;
+    if (/^(?:[a-z%€]|\s*x(?![a-z])|\s*(?:oz|g|kg)\b)/i.test(after)) break;
+    if (digits >= 7 && /\s/.test(gap) && /^\.\d{1,2}(?!\d)/.test(after)) break;
+    if (digits >= 9 && (length === 1 || length === 2 && previous >= 3)) break;
+    if (digits + length > 15) break;
+    digits += length;
+    previous = length;
+    end += gap.length + group2.length;
+  }
+  return digits >= 7 ? text4.slice(from, end).trim() : null;
+}
+function findPhone(text4) {
+  for (const start of text4.matchAll(PHONE_START_RE)) {
+    const phone = phoneAt(text4, start.index);
+    if (phone && (!phone.startsWith("353") || phone.replace(/\D/g, "").length >= 11)) return phone;
+  }
+  return null;
+}
 var dropLabels = (s) => s.split(/\s+/).filter((w) => w && !LABEL_RE.test(w.replace(/[:.\-–]+$/, "")) && !/^[:.\-–]+$/.test(w)).join(" ");
 var WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -11053,7 +11081,7 @@ var PLAIN_QTY_RE = new RegExp(`^(\\d{1,4}|${NUMBER_WORDS.join("|")})\\s+(?!${UNI
 var TRAILING_QTY_RE = /(?<=\s)[x×]\s?(\d{1,4})(?=\s|$)/i;
 var PREMIUM_RE = /(?:\s+(?:at|@|premium|prem|disc(?:ount)?)\s*|\s+)[+-]?(\d{1,2}(?:\.\d{1,2})?)\s*%?(?:\s*(?:premium|prem|disc(?:ount)?))?$/i;
 var PREMIUM_ONLY_RE = /^(?:(?:at|@|premium|prem|disc(?:ount)?)\s*)?[+-]?(\d{1,2}(?:\.\d{1,2})?)\s*%?(?:\s*(?:premium|prem|disc(?:ount)?))?$/i;
-var LEAD_IN_RE = /^(?:(?:he|she|they)\s+)?(?:wants?(?:\s+to\s+(?:buy|sell|collect))?|wanting|looking\s+(?:for|to\s+(?:buy|sell|collect))|interested\s+in|selling|buying|sell|buy)\s+/i;
+var LEAD_IN_RE = /^(?:(?:i|we|he|she|they|also|maybe|possibly|probably|just|about|another|wants?(?:\s+to\s+(?:buy|sell|collect))?|wanting|looking\s+(?:for|to\s+(?:buy|sell|collect))|interested\s+in|selling|buying|sold|bought|sell|buy|ha(?:ve|s)|got|needs?|ordered)\s+)+/i;
 var FORM_WORD_RE = /\b(bars?|coins?|combibar|sov(?:ereign)?s?)\b/i;
 var WEIGHT_RE3 = new RegExp(`\\d\\s*-?\\s*${UNIT}`, "i");
 var DESIGN_RE = /\b(sovs?|sovereigns?|brits?|britannias?|krugs?|krugers?|krugerrands?|maples?|phils?|philharmonics?|kangaroos?|nuggets?|eagles?)\b/i;
@@ -11093,6 +11121,14 @@ function readProduct2(segment, catalogue) {
       words2 = (words2.slice(0, trailing.index) + words2.slice(trailing.index + trailing[0].length)).replace(/\s+/g, " ").trim();
     }
   }
+  if (quantity === null) {
+    const kilos = new RegExp(`^(\\d{1,4}|${NUMBER_WORDS.join("|")})\\s+(?=kilo\\s*bars?\\b)`, "i").exec(words2);
+    if (kilos) {
+      quantity = NUMBER_WORDS.indexOf(kilos[1].toLowerCase()) + 1 || Number(kilos[1]);
+      words2 = words2.slice(kilos[0].length);
+    }
+  }
+  words2 = words2.replace(/\bhalf\s+(?:a\s+)?kilo\b/gi, "500g").replace(/(?<!\d\s*)\b(?:a\s+)?kilo(?:gram)?(?=\s|$)/gi, "1kg");
   let percent = null;
   const premium = PREMIUM_RE.exec(words2);
   if (premium) {
@@ -11141,7 +11177,7 @@ var TYPE_RE = /^\s*(quote|buy\s?back|collect(?:ion)?|tasks?|call(?!\s*back))\b\s
 var TODO_RE = /^(?:to\s?do\b|remember|remind|ring|call|phone|check|send|e-?mail|book|order|confirm|follow[\s-]?up|chase|ask|meet|post|prepare|print|pay)\b|\b(?:call\s?back|ring\s?back|callback|appointment|appt|holdings recap)\b/i;
 var PAYMENT_RE = /(?:\b(?:paying|pays|pay|will pay|by|in|with)\s+)*\b(cash|(?:debit |credit )?card)\b(?:\s+payment)?/i;
 var NAME_RE = /^\p{L}[\p{L}'’.\-]*(?: \p{L}[\p{L}'’.\-]*){0,3}$/u;
-var NOT_NAME_RE = /\b(?:new|existing|regular|customer|client|gold|silver|platinum|palladium|urgent|asap|yes|no|ok|vat|delivery|collection|interested|price|premium|safe|in|for|the|a|to|of|and|is|not|with|on|at|from|wants?|looking|call|back|quote|buyback|today|tomorrow|asked|asks|about|said|says|very|will|would|he|she|they|her|his|has|had|was|been|came|some|more|just|note)\b/i;
+var NOT_NAME_RE = /\b(?:new|existing|regular|customer|client|gold|silver|platinum|palladium|urgent|asap|yes|no|ok|vat|delivery|collection|interested|price|premium|safe|in|for|the|a|to|of|and|is|not|with|on|at|from|wants?|looking|call|back|quote|buyback|today|tomorrow|sold|bought|sell|selling|buy|buying|maybe|possibly|probably|also|have|got|need|needs|ordered|another|i|we|kilos?|bars?|coins?|asked|asks|about|said|says|very|will|would|he|she|they|her|his|has|had|was|been|came|some|more|just|note)\b/i;
 var NAME_SEGMENTS = 4;
 var NAME_THEN_PRODUCT_RE = /^(\D+?)\s+(\d{1,4}(?:\s*[x×](?![a-z])|\s).*)$/i;
 function asName(words2) {
@@ -11227,20 +11263,17 @@ function readLines(lines, options, note) {
         rest = rest.replace(email[0], " ");
         detail = true;
       }
-      const phone = PHONE_RE.exec(rest);
+      const phone = note.phone ? null : findPhone(rest);
       if (phone) {
-        const digits = phone[0].replace(/\D/g, "").length;
-        if (!note.phone && digits >= 7 && digits <= 15) {
-          note.phone = phone[0].trim();
-          rest = rest.replace(phone[0], " ");
-          detail = true;
-        }
+        note.phone = phone;
+        rest = rest.replace(phone, " ");
+        detail = true;
       }
       if (detail) rest = dropLabels(rest);
       rest = rest.replace(/\s+/g, " ").trim();
       if (!rest) continue;
       const premiumOnly = PREMIUM_ONLY_RE.exec(rest);
-      if (premiumOnly && lastProduct && lastProduct.percent === null) {
+      if (premiumOnly && lastProduct && lastProduct.percent === null && lineIndex - lastProduct.lineIndex <= 1) {
         lastProduct.percent = Number(premiumOnly[1]);
         continue;
       }
@@ -11252,7 +11285,7 @@ function readLines(lines, options, note) {
         rest = without;
       }
       const joined = position <= NAME_SEGMENTS && !note.name ? NAME_THEN_PRODUCT_RE.exec(rest) : null;
-      const leadingName = joined && asName(joined[1]);
+      const leadingName = joined && /^\p{Lu}\S*(?:\s+\p{Lu}\S*)+$/u.test(joined[1]) ? asName(joined[1]) : null;
       if (leadingName && !TODO_RE.test(rest) && readProducts(joined[2], catalogue).length > 0) {
         note.name = leadingName;
         rest = joined[2];

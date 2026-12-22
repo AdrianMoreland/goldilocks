@@ -18,6 +18,7 @@ const catalogue: MatchCatalogue = {
     P(7, 'GOLD-FULL-SOVEREIGN-COIN', 'Full Sovereign'),
     P(8, 'SILVER-1OZ-BRITANNIA-COIN', '1oz Britannia', 'SILVER'),
     P(9, 'SILVER-1KG-BAR', '1 kg Silver Bar', 'SILVER'),
+    P(10, 'GOLD-1KG-BAR', '1 kg Gold Bar'),
   ],
 };
 
@@ -154,6 +155,62 @@ describe('contacts, name and payment', () => {
     const r = parse('asked about storage fees\n3x 1oz bar\nvery friendly\ncame in before\nSome Words');
     expect(r.name).toBeNull();
     expect(r.texts.map((t) => t.text)).toEqual(['asked about storage fees', 'very friendly', 'came in before', 'Some Words']);
+  });
+});
+
+describe('lines written in one go', () => {
+  it.each([
+    ['087 123 4567 2 maples', '087 123 4567', 2, 4, null],
+    ['0871234567 2 maples', '0871234567', 2, 4, null],
+    ['087 123 4567 10 sovs', '087 123 4567', 10, 7, null],
+    ['01 555 0000 2 maples', '01 555 0000', 2, 4, null],
+    ['+353 87 123 4567 3x 1oz bar 3.5', '+353 87 123 4567', 3, 1, 3.5],
+  ])('%s', (text, phone, quantity, productId, percent) => {
+    const r = parse(text);
+    expect(r.phone).toBe(phone);
+    expect(r.products).toMatchObject([{ quantity, productId, percent }]);
+  });
+
+  it('does not swallow a premium after the number', () => {
+    const r = parse('2 maples\n087 123 4567 3.5');
+    expect(r.phone).toBe('087 123 4567');
+    expect(r.products).toMatchObject([{ quantity: 2, percent: 3.5 }]);
+  });
+
+  it.each([
+    ['phone 87 123 4567', '87 123 4567'],
+    ['353871234567', '353871234567'],
+    ['1800 123 456', '1800 123 456'],
+    ['085.555.0000', '085.555.0000'],
+    ['+33 1 23 45 67 89', '+33 1 23 45 67 89'],
+  ])('phone: %s', (text, phone) => {
+    expect(parse(text)).toMatchObject({ phone, products: [], texts: [] });
+  });
+
+  it.each([
+    ['Sold 2 maples', 2, 4],
+    ['Maybe 5 sovs', 5, 7],
+    ['I have 2 brits', 2, 5],
+  ])('%s is not a name', (text, quantity, productId) => {
+    expect(parse(text)).toMatchObject({ name: null, products: [{ quantity, productId }] });
+    expect(parse(`${text}\nAnn Placeholder`).name).toBe('Ann Placeholder');
+  });
+
+  it('takes a bare number as a premium only on the same or the next line', () => {
+    expect(one('2 maples\n12').percent).toBe(12);
+    const r = parse('2 maples\nAnn Placeholder\n12');
+    expect(r.products[0]!.percent).toBeNull();
+    expect(r.texts.map((t) => t.text)).toEqual(['12']);
+  });
+
+  it.each([
+    ['kilo bar', 1, 10],
+    ['a kilo bar', 1, 10],
+    ['two kilo bars', 2, 10],
+    ['2x kilo bar', 2, 10],
+    ['silver kilo bar', 1, 9],
+  ])('%s is a product', (text, quantity, productId) => {
+    expect(parse(text)).toMatchObject({ name: null, products: [{ quantity, productId }] });
   });
 });
 
