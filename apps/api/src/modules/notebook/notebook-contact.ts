@@ -20,15 +20,25 @@ interface Fields {
 const empty = (f: Fields) =>
     !f.name && !f.email && !f.phone && f.customerId === null;
 
-/** True when writing `next` over `held` would lose or change something that is already there. */
+const lower = (s: string) => s.toLowerCase();
+
+/** True when `next` names someone other than the person already held. */
+const renamed = (held: Fields, next: NotebookContactInput) =>
+    !!held.name && !!next.name && lower(held.name) !== lower(next.name);
+
+/**
+ * True when writing `next` over `held` would lose or change something that is already there, or add, move or remove
+ * the customer link.
+ */
 function differs(held: Fields, next: NotebookContactInput): boolean {
     const clash = (
         a: string | null,
         b: string | null | undefined,
         key: (s: string) => string | null,
     ) => b !== undefined && !!a && key(a) !== key(b ?? '');
-    const lower = (s: string) => s.toLowerCase();
     return (
+        (next.customerId !== undefined &&
+            next.customerId !== held.customerId) ||
         clash(held.name, next.name, lower) ||
         clash(held.email, next.email, lower) ||
         clash(held.phone, next.phone, phoneKey)
@@ -91,19 +101,16 @@ export async function resolveContact(
     };
     const text = (next: string | null | undefined, was: string | null) =>
         next === undefined ? was : next || null;
-    // A different name is a different person, so their customer link does not come along.
-    const otherPerson =
-        fork && differs({ ...held, email: null, phone: null }, input);
+    // A different name is a different person: their number, email and customer link do not come along.
+    const was: Fields = renamed(held, input)
+        ? { ...held, phone: null, email: null, customerId: null }
+        : held;
     const fields: Fields = {
-        name: text(input.name, held.name),
-        email: text(input.email, held.email),
-        phone: text(input.phone, held.phone),
+        name: text(input.name, was.name),
+        email: text(input.email, was.email),
+        phone: text(input.phone, was.phone),
         customerId:
-            input.customerId !== undefined
-                ? input.customerId
-                : otherPerson
-                  ? null
-                  : held.customerId,
+            input.customerId !== undefined ? input.customerId : was.customerId,
     };
     if (empty(fields)) return null;
 

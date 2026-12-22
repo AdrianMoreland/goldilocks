@@ -208,6 +208,7 @@ describe('DbBrowserService', () => {
             ['notebook_notes', 'text'],
             ['notebook_contacts', 'phone'],
             ['notebook_tasks', 'text'],
+            ['notebook_tasks', 'dueAt'],
             ['notebook_quotes', 'total'],
             ['notebook_quote_lines', 'unitPrice'],
         ])('strips the content of %s', async (table, column) => {

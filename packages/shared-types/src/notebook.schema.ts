@@ -59,7 +59,10 @@ export const NotebookCorrectionsSchema = z
   .refine((r) => Object.keys(r).length <= 200, 'Too many corrections');
 export type NotebookCorrections = z.infer<typeof NotebookCorrectionsSchema>;
 
-/** A field left out is not touched; null clears it. */
+/**
+ * A field left out is not touched; null clears it. A different name is a different person: the phone, email and
+ * customer link left out of that save are dropped.
+ */
 export const NotebookContactInputSchema = z.object({
   name: z.string().trim().max(200).nullable().optional(),
   email: z.string().trim().max(254).nullable().optional(),

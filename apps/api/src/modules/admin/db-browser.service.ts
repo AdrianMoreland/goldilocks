@@ -52,7 +52,7 @@ const HIDDEN_COLUMNS: Record<string, string[]> = {
     // The Notebook is its author's alone, so an admin browsing the tables sees that rows exist, not what they say.
     notebook_contacts: ['name', 'email', 'phone', 'phoneKey', 'customerId'],
     notebook_notes: ['text', 'corrections'],
-    notebook_tasks: ['text'],
+    notebook_tasks: ['text', 'dueAt'],
     notebook_quotes: ['total'],
     notebook_quote_lines: [
         'productId',

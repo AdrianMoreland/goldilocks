@@ -314,6 +314,66 @@ describe('NotebookService for the author', () => {
         expect(tables.notebookContact).toHaveLength(2);
     });
 
+    it.each([
+        ['linking', null, 5],
+        ['relinking', 5, 6],
+        ['unlinking', 5, null],
+    ])(
+        'leaves the other note alone when %s a customer on a shared contact',
+        async (_what, before, after) => {
+            const { service, tables, note } = await withNote();
+            tables.customer.push({ id: 6, name: 'Second Customer' });
+            await service.update(AUTHOR, note.id, {
+                contact: { customerId: before },
+            });
+            const second = await service.create(AUTHOR, {
+                contactId: note.contact!.id,
+            });
+            const changed = await service.update(AUTHOR, second.id, {
+                contact: { customerId: after },
+            });
+            expect(changed.contact).toMatchObject({
+                name: 'Test Person',
+                phone: '087 123 4567',
+                customerId: after,
+            });
+            expect(
+                (await service.get(AUTHOR, note.id)).contact!.customerId,
+            ).toBe(before);
+        },
+    );
+
+    it.each([
+        ['its own', false],
+        ['a shared', true],
+    ])(
+        'does not carry the old details to a new name on %s contact',
+        async (_what, shared) => {
+            const { service, note } = await withNote();
+            await service.update(AUTHOR, note.id, {
+                contact: { email: 'test@example.com', customerId: 5 },
+            });
+            const edited = shared
+                ? await service.create(AUTHOR, { contactId: note.contact!.id })
+                : note;
+            const renamed = await service.update(AUTHOR, edited.id, {
+                contact: { name: 'Somebody Else' },
+            });
+            expect(renamed.contact).toMatchObject({
+                name: 'Somebody Else',
+                phone: null,
+                email: null,
+                customerId: null,
+            });
+            const found = await service.findContacts(AUTHOR, {
+                phone: '0871234567',
+            });
+            expect(found.map((c) => c.name)).toEqual(
+                shared ? ['Test Person'] : [],
+            );
+        },
+    );
+
     it('removes contact details with the last note that used them', async () => {
         const { service, tables, note } = await withNote();
         await service.remove(AUTHOR, note.id);

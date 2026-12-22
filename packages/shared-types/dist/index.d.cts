@@ -10981,7 +10981,10 @@ declare const NOTEBOOK_STATUSES: Record<NotebookNoteType, readonly NotebookStatu
  */
 declare const NotebookCorrectionsSchema: z.ZodRecord<z.ZodString, z.ZodNullable<z.ZodString>>;
 type NotebookCorrections = z.infer<typeof NotebookCorrectionsSchema>;
-/** A field left out is not touched; null clears it. */
+/**
+ * A field left out is not touched; null clears it. A different name is a different person: the phone, email and
+ * customer link left out of that save are dropped.
+ */
 declare const NotebookContactInputSchema: z.ZodObject<{
     name: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     email: z.ZodOptional<z.ZodNullable<z.ZodString>>;
