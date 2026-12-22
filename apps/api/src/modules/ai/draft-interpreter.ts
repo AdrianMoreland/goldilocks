@@ -27,9 +27,9 @@ const GREETING =
 const STAFF_LABEL =
     /^[ \t]*[*#([]*[ \t]*(?:(?:staff|internal)[ \t]+notes?|notes?[ \t]+(?:for|to)[ \t]+(?:the[ \t]+)?(?:staff|colleagues?)(?:[ \t]+member)?)\b[ \t*)\]]*:?[ \t*]*/i;
 
-/** A line that only announces the two parts ("Chat message below, then the notes for staff:"). Looked for before the greeting only. */
+/** A line about the draft itself ("Chat message below, then the notes for staff:", "Subject line not needed here."). Looked for before the greeting only. */
 const ANNOUNCES_PARTS =
-    /\bsubject-free\b|\bthen (?:the )?notes\b|\bnotes for (?:the )?(?:staff|you)\b/i;
+    /\bsubject-free\b|\bsubject line\b|\bdrafting\b|\bthen (?:the )?notes\b|\bnotes for (?:the )?(?:staff|you)\b/i;
 /** A sign-off as the last line. An email needs it; a chat message never has one. */
 const CLOSING_SIGN_OFF =
     /\n[ \t]*(?:kind|best|warm) regards[ \t]*[,.]?[ \t]*$/i;

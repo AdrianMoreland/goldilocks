@@ -97,6 +97,8 @@ Notes for staff:
         it.each([
             'Subject-free chat message, then notes for staff:',
             'Subject-free chat message below, then the notes for you.',
+            'Subject line not needed here; this is a chat message.',
+            'Subject line not needed here. Drafting the chat reply:',
         ])('moves "%s" to the staff notes', (line) => {
             const result = interpretDraft(
                 `${line}\n\n${chat}`,
@@ -104,7 +106,7 @@ Notes for staff:
                 'whatsapp',
             );
             expect(result.message).toBe(chat);
-            expect(result.notes).toContain('chat message');
+            expect(result.notes).toContain('Taken out of the reply');
         });
     });
 
