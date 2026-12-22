@@ -20,6 +20,8 @@ import {PricingToolsProvider, usePricingTools} from './context/pricing-tools-con
 import {PricingSettingsProvider} from './context/pricing-settings-context';
 import {PricingToolsPanel} from './components/pricing-tools/pricing-tools-panel';
 import {AssistantDock, AssistantToggle} from '../knowledge/components/assistant-panel';
+import {NotebookButton} from '@/components/notebook-button';
+import {openNotebook} from '@/lib/open-notebook';
 import {KeyboardShortcutsHint} from './components/keyboard-shortcuts-hint';
 import {QuoteBar} from './components/quote-bar';
 import {DataFreshnessIndicator} from './components/data-freshness-indicator';
@@ -105,7 +107,8 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
         error,
     } = workbook;
     const { open: toolsOpen, toggleOpen: toggleTools, flipTransactionType, focusTradeQuantity, clearSelection, rowSelection, setRowSelection } = usePricingTools();
-    const { isAdmin } = useAuth();
+    const { isAdmin, can } = useAuth();
+    const canUseNotebook = can('page.notebook');
     const retryMetal = useRetryMetalSpot();
     const assistant = useAssistantDock();
     const navigate = useNavigate();
@@ -148,6 +151,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
         onToggleTools: toggleToolsPanel,
         onToggleChart: () => setGraphVisible((v) => !v),
         onOpenAdmin: isAdmin ? () => navigate('/admin') : undefined,
+        onOpenNotebook: canUseNotebook ? openNotebook : undefined,
         onSelectMetal: setSelectedMetal,
         onFlipTransaction: flipTransactionType,
         onFocusQuantity: focusTradeQuantity,
@@ -193,6 +197,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                     {!features.redesign && <Separator orientation="vertical" className="mx-1 hidden data-[orientation=vertical]:h-5 sm:block"/>}
                     {/* Next to the product table so prices can be asked for while looking at them; the assistant quotes the same spot the table does. */}
                     <AssistantToggle/>
+                    <NotebookButton/>
                     <Button
                         variant={toolsOpen && !assistant.open ? "default" : "outline"}
                         size="icon"
@@ -276,7 +281,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                 />
             </div>
 
-            <KeyboardShortcutsHint isAdmin={isAdmin}/>
+            <KeyboardShortcutsHint isAdmin={isAdmin} notebook={canUseNotebook}/>
             <QuoteBar/>
         </BaseLayout>
     );

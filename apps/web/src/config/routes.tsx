@@ -20,6 +20,7 @@ const Analytics = lazy(() => import('@/app/analytics/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
 const Assistant = lazy(() => import('@/app/assistant/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
+const Notebook = lazy(() => import('@/app/notebook/page'))
 const CrmCustomers = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomersTab })))
 const CrmCustomerOrders = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomerOrdersTab })))
 const CrmInvoices = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmInvoicesTab })))
@@ -145,6 +146,8 @@ export const routes: RouteConfig[] = [
     path: "/stocktake",
     element: <RequirePage page="page.stocktake"><Stocktake /></RequirePage>
   },
+  // Notebook: its own small window, without the app menu (lib/open-notebook.ts)
+  { path: "/notebook", element: <RequirePage page="page.notebook"><Notebook /></RequirePage> },
   {
     path: "/stocktake/:id",
     element: <RequirePage page="page.stocktake"><StocktakeDetail /></RequirePage>
