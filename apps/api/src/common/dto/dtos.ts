@@ -95,6 +95,14 @@ import {
     DbInsertRequestSchema,
     DbUpdateRequestSchema,
     DbDeleteQuerySchema,
+    NotebookContactLookupSchema,
+    NotebookCustomerLookupSchema,
+    NotebookNoteCreateSchema,
+    NotebookNoteUpdateSchema,
+    NotebookQuoteCreateSchema,
+    NotebookRepriceRequestSchema,
+    NotebookSearchRequestSchema,
+    NotebookTaskUpdateSchema,
 } from '@goldilocks/shared-types';
 import {
     ApiSuccessResponseSchema,
@@ -796,4 +804,44 @@ export class RecapReadyDto extends createDto(
 export class CorrectionRequestDto extends createDto(
     CorrectionRequestSchema,
     'CorrectionRequestDto',
+) {}
+
+export class NotebookContactLookupDto extends createDto(
+    NotebookContactLookupSchema,
+    'NotebookContactLookupDto',
+) {}
+
+export class NotebookCustomerLookupDto extends createDto(
+    NotebookCustomerLookupSchema,
+    'NotebookCustomerLookupDto',
+) {}
+
+export class NotebookNoteCreateDto extends createDto(
+    NotebookNoteCreateSchema,
+    'NotebookNoteCreateDto',
+) {}
+
+export class NotebookNoteUpdateDto extends createDto(
+    NotebookNoteUpdateSchema,
+    'NotebookNoteUpdateDto',
+) {}
+
+export class NotebookQuoteCreateDto extends createDto(
+    NotebookQuoteCreateSchema,
+    'NotebookQuoteCreateDto',
+) {}
+
+export class NotebookRepriceRequestDto extends createDto(
+    NotebookRepriceRequestSchema,
+    'NotebookRepriceRequestDto',
+) {}
+
+export class NotebookSearchRequestDto extends createDto(
+    NotebookSearchRequestSchema,
+    'NotebookSearchRequestDto',
+) {}
+
+export class NotebookTaskUpdateDto extends createDto(
+    NotebookTaskUpdateSchema,
+    'NotebookTaskUpdateDto',
 ) {}

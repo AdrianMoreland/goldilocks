@@ -49,6 +49,22 @@ const WRITABLE_TABLES = new Set(Object.keys(WRITABLE_TABLES_CACHES));
 const HIDDEN_COLUMNS: Record<string, string[]> = {
     users: ['password'],
     document_files: ['content'],
+    // The Notebook is its author's alone, so an admin browsing the tables sees that rows exist, not what they say.
+    notebook_contacts: ['name', 'email', 'phone', 'phoneKey', 'customerId'],
+    notebook_notes: ['text', 'corrections'],
+    notebook_tasks: ['text'],
+    notebook_quotes: ['total'],
+    notebook_quote_lines: [
+        'productId',
+        'productName',
+        'metal',
+        'weight',
+        'quantity',
+        'percent',
+        'spot',
+        'unitPrice',
+        'lineTotal',
+    ],
 };
 
 // Raw SQL skips Prisma's client-side `@updatedAt`, so it is set here.
@@ -161,22 +177,25 @@ export class DbBrowserService {
         const pageSize = Math.min(Math.max(options.pageSize, 1), MAX_PAGE_SIZE);
         const page = Math.max(options.page, 1);
 
-        const sortColumn =
-            columns.find((c) => c.name === options.sort) ??
-            columns.find((c) => c.isPrimaryKey) ??
-            columns[0];
-        const direction = options.dir === 'asc' ? 'ASC' : 'DESC';
-
-        const search = options.search?.trim();
-        const where = search ? `WHERE t::text ILIKE $1` : '';
-        const searchParams = search
-            ? [`%${search.replace(/[\\%_]/g, '\\$&')}%`]
-            : [];
-
         const hidden = HIDDEN_COLUMNS[table] ?? [];
         const projection = hidden.length
             ? `to_jsonb(t) - ARRAY[${hidden.map((h) => `'${h.replace(/'/g, "''")}'`).join(',')}]::text[]`
             : 'to_jsonb(t)';
+
+        // A hidden column can be neither sorted nor searched: the order or the match count would give it away.
+        const visible = columns.filter((c) => !hidden.includes(c.name));
+        const sortColumn =
+            visible.find((c) => c.name === options.sort) ??
+            visible.find((c) => c.isPrimaryKey) ??
+            visible[0];
+        const direction = options.dir === 'asc' ? 'ASC' : 'DESC';
+
+        const search = options.search?.trim();
+        const searched = hidden.length ? `(${projection})::text` : 't::text';
+        const where = search ? `WHERE ${searched} ILIKE $1` : '';
+        const searchParams = search
+            ? [`%${search.replace(/[\\%_]/g, '\\$&')}%`]
+            : [];
 
         const [rows, [{ count }]] = await Promise.all([
             this.prisma.$queryRawUnsafe<{ row: Json }[]>(
@@ -194,7 +213,7 @@ export class DbBrowserService {
         return {
             table,
             writable: WRITABLE_TABLES.has(table),
-            columns: columns.filter((c) => !hidden.includes(c.name)),
+            columns: visible,
             rows: rows.map((r) => r.row),
             total: count,
             page,

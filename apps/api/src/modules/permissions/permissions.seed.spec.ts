@@ -42,6 +42,10 @@ const presetRows = (sql: string) =>
         ),
     ].map((m) => `${m[1]}:${m[2]}`);
 
+// Keys with no ADMIN preset row in a migration. An admin holds every key through the admin flag, and the Notebook's
+// migration creates tables only; an admin adds the key to a role in Roles & permissions.
+const UNSEEDED = new Set(['ADMIN:page.notebook']);
+
 const MERGED_KEYS = new Set([
     'analytics.market',
     'analytics.trade',
@@ -76,6 +80,7 @@ describe('role preset seed', () => {
             .concat(presetRows(migration(DOCUMENTS_ACCESS)));
         const expected = Object.entries(DEFAULT_ROLE_PERMISSIONS)
             .flatMap(([role, keys]) => keys.map((k) => `${role}:${k}`))
+            .filter((row) => !UNSEEDED.has(row))
             .sort();
         expect([...new Set(actual)].sort()).toEqual(expected);
     });

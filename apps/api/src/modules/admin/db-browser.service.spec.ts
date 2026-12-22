@@ -42,6 +42,15 @@ const CATALOGUE: Record<string, ReturnType<typeof col>[]> = {
         col({ name: 'password', type: 'text' }),
     ],
     no_pk_but_writable_like: [col({ name: 'a', type: 'text' })],
+    ...Object.fromEntries(
+        [
+            'notebook_notes',
+            'notebook_contacts',
+            'notebook_tasks',
+            'notebook_quotes',
+            'notebook_quote_lines',
+        ].map((t) => [t, [col({ name: 'id', type: 'integer', is_pk: true })]]),
+    ),
 };
 
 interface Call {
@@ -177,6 +186,38 @@ describe('DbBrowserService', () => {
             const select = sqlOf(/SELECT to_jsonb|SELECT .*AS row FROM/)[0];
             expect(select.sql).toContain("- ARRAY['password']::text[]");
             expect(result.columns.map((c) => c.name)).toEqual(['id', 'email']);
+        });
+
+        it('neither searches nor sorts on a hidden column', async () => {
+            const { service, sqlOf } = build();
+
+            await service.getRows('users', {
+                ...page,
+                sort: 'password',
+                search: 'secret',
+            });
+
+            const [select] = sqlOf(/AS row FROM/);
+            expect(select.sql).toContain(
+                "WHERE (to_jsonb(t) - ARRAY['password']::text[])::text ILIKE $1",
+            );
+            expect(select.sql).not.toContain('ORDER BY "password"');
+        });
+
+        it.each([
+            ['notebook_notes', 'text'],
+            ['notebook_contacts', 'phone'],
+            ['notebook_tasks', 'text'],
+            ['notebook_quotes', 'total'],
+            ['notebook_quote_lines', 'unitPrice'],
+        ])('strips the content of %s', async (table, column) => {
+            const { service, sqlOf } = build();
+
+            await service.getRows(table, page);
+
+            const [select] = sqlOf(/AS row FROM/);
+            expect(select.sql).toContain('to_jsonb(t) - ARRAY[');
+            expect(select.sql).toContain(`'${column}'`);
         });
 
         it('lists a hidden column as read-only if it is ever shown', async () => {
