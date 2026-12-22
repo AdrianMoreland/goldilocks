@@ -41,6 +41,18 @@ describe("note session", () => {
         expect(session.pending()).toBe(false)
     })
 
+    it("counts dates from the first typing, then from the server's createdAt", async () => {
+        vi.setSystemTime(new Date("2026-12-21T09:00:00.000Z"))
+        const { session } = setup()
+        vi.setSystemTime(new Date("2026-12-22T09:59:00.000Z"))
+        session.change(() => ({ text: "task" }))
+        session.change((d) => ({ text: `${d.text}\nring tomorrow 3pm` }))
+        expect(session.getState().writtenAt.toISOString()).toBe("2026-12-22T09:59:00.000Z")
+
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(session.getState().writtenAt.toISOString()).toBe("2026-12-22T10:00:00.000Z")
+    })
+
     it("keeps no empty note", async () => {
         const { api, session } = setup()
         session.change(() => ({ text: "x" }))
@@ -77,6 +89,18 @@ describe("note session", () => {
         await vi.advanceTimersByTimeAsync(1000)
         api.remove.mockRejectedValueOnce(Object.assign(new Error("Note not found."), { status: 404 }))
         await expect(session.remove()).resolves.toBeUndefined()
+    })
+
+    it("keeps a sent quote sent on the next save", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "quote\nJane Sample" }))
+        await expect(session.save()).resolves.toBe(1)
+        session.quoteSaved({ id: 3, noteId: 1, version: 1, side: "buying", total: 1, createdAt: "", sentAt: "2026-12-22T10:00:00.000Z", lines: [] })
+        session.change((d) => ({ text: `${d.text}\n2 maples` }))
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(api.update.mock.calls.at(-1)![1].status).toBe("sent")
+        expect(session.getState().saved?.quotes.map((q) => q.id)).toEqual([3])
     })
 
     it("deletes a note that was saved", async () => {
