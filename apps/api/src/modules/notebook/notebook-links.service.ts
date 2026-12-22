@@ -1,0 +1,400 @@
+import {
+    BadRequestException,
+    Injectable,
+    NotFoundException,
+} from '@nestjs/common';
+import {
+    productStockLevels,
+    QUOTE_LINK_DAYS,
+    readTargetPrice,
+    type NotebookClosedQuotes,
+    type NotebookColleague,
+    type NotebookNoteLinks,
+    type NotebookStockResponse,
+    type NotebookTarget,
+} from '@goldilocks/shared-types';
+import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { MetalsProvider } from '../metals/metals.provider';
+import { PermissionsService } from '../permissions/permissions.service';
+import { dropUnusedContacts } from './notebook-contact';
+import type { NotebookAuthor } from './notebook.service';
+
+const DAY_MS = 86_400_000;
+const OPEN_ORDERS = 20;
+const NOTES_CHECKED = 500;
+/** Quotes older than this are not checked against the trade sheet again. */
+const MATCH_BACK_DAYS = 90;
+
+const day = (d: Date) => d.toISOString().slice(0, 10);
+const clientKey = (name: string | null | undefined) =>
+    name?.trim().toLowerCase() ?? '';
+
+/**
+ * The Notebook's links to stock, orders, the trade sheet, colleagues and the spot price. As in NotebookService,
+ * anything read or changed through a note is limited to its author. Nothing here logs.
+ */
+@Injectable()
+export class NotebookLinksService {
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly metals: MetalsProvider,
+        private readonly permissions: PermissionsService,
+    ) {}
+
+    async stock(
+        user: NotebookAuthor,
+        productIds: number[],
+    ): Promise<NotebookStockResponse> {
+        const [products, lines, branches] = await Promise.all([
+            this.prisma.product.findMany({
+                where: { id: { in: productIds }, deletedAt: null },
+                select: { id: true, name: true, metalType: true },
+            }),
+            this.prisma.liveStockLine.findMany({
+                where: { metal: { in: ['GOLD', 'SILVER'] } },
+                include: { branch: { select: { name: true } } },
+            }),
+            this.prisma.liveStockBranch.findMany({
+                select: { code: true, name: true, branchId: true },
+            }),
+        ]);
+        const branch =
+            branches.find((b) => b.branchId === user.branchId && b.branchId) ??
+            branches.find((b) => /dublin/i.test(b.name)) ??
+            null;
+        const levels = productStockLevels(
+            products,
+            lines.map((l) => ({ ...l, branchName: l.branch.name })),
+        );
+        return {
+            branch: branch && { code: branch.code, name: branch.name },
+            levels: levels.map((l) => ({
+                productId: l.productId,
+                here: l.branches.find((b) => b.code === branch?.code)?.qty ?? 0,
+                total: l.total,
+                state: l.state,
+            })),
+        };
+    }
+
+    /** The linked customer's orders not collected yet, and what they bought last. Empty until a link is confirmed. */
+    async links(
+        user: NotebookAuthor,
+        noteId: number,
+    ): Promise<NotebookNoteLinks> {
+        const note = await this.prisma.notebookNote.findFirst({
+            where: { id: noteId, authorId: user.id },
+            select: { contact: { select: { customerId: true } } },
+        });
+        if (!note) throw new NotFoundException('Note not found.');
+        const customerId = note.contact?.customerId;
+        if (!customerId) return { openOrders: [], lastOrder: null };
+
+        const sales = {
+            customerId,
+            missingFromImport: false,
+            state: { not: 'QUOTE' as const },
+        };
+        const [open, last] = await Promise.all([
+            this.prisma.trade.findMany({
+                where: { ...sales, collected: false },
+                select: {
+                    reference: true,
+                    date: true,
+                    productText: true,
+                    qty: true,
+                    lotId: true,
+                    events: {
+                        where: { step: 'ALLOCATED' },
+                        select: { id: true },
+                    },
+                },
+                orderBy: [{ date: 'desc' }, { id: 'desc' }],
+                take: OPEN_ORDERS,
+            }),
+            this.prisma.trade.findFirst({
+                where: { ...sales, date: { not: null } },
+                orderBy: [{ date: 'desc' }, { id: 'desc' }],
+                select: { date: true },
+            }),
+        ]);
+        const lines = last?.date
+            ? await this.prisma.trade.findMany({
+                  where: { ...sales, date: last.date },
+                  select: {
+                      productId: true,
+                      productText: true,
+                      qty: true,
+                      product: { select: { name: true, metalType: true } },
+                  },
+                  orderBy: { id: 'asc' },
+              })
+            : [];
+        return {
+            openOrders: open.map((t) => ({
+                reference: t.reference,
+                date: t.date && day(t.date),
+                product: t.productText,
+                quantity: t.qty,
+                allocated: t.lotId !== null || t.events.length > 0,
+            })),
+            lastOrder: last?.date
+                ? {
+                      date: day(last.date),
+                      lines: lines.map((l) => ({
+                          productId: l.productId,
+                          product: l.product?.name ?? l.productText,
+                          metalType: l.product?.metalType ?? null,
+                          quantity: l.qty ?? 1,
+                      })),
+                  }
+                : null,
+        };
+    }
+
+    /**
+     * Marks own quotes won when the trade sheet shows them paid: same customer (or typed name), one of the quoted
+     * products, from the first quote to QUOTE_LINK_DAYS after the latest one. A paid row counts for one note only.
+     * Buybacks are not sales, so they are left to the person.
+     */
+    async closePaidQuotes(
+        user: NotebookAuthor,
+        now = new Date(),
+    ): Promise<NotebookClosedQuotes> {
+        const notes = await this.prisma.notebookNote.findMany({
+            where: {
+                authorId: user.id,
+                type: 'quote',
+                status: { in: ['ready', 'sent', 'won'] },
+                quotes: {
+                    some: {
+                        side: 'buying',
+                        createdAt: {
+                            gte: new Date(
+                                now.getTime() - MATCH_BACK_DAYS * DAY_MS,
+                            ),
+                        },
+                    },
+                },
+            },
+            select: {
+                id: true,
+                status: true,
+                contact: { select: { name: true, customerId: true } },
+                quotes: {
+                    where: { side: 'buying' },
+                    orderBy: { createdAt: 'asc' },
+                    select: {
+                        createdAt: true,
+                        lines: { select: { productId: true } },
+                    },
+                },
+            },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            take: NOTES_CHECKED,
+        });
+        const wanted = notes.flatMap((n) => {
+            const name = clientKey(n.contact?.name);
+            const customerId = n.contact?.customerId ?? null;
+            if (!name && !customerId) return [];
+            const first = day(n.quotes[0].createdAt);
+            const latest = n.quotes[n.quotes.length - 1].createdAt.getTime();
+            return [
+                {
+                    id: n.id,
+                    status: n.status,
+                    name,
+                    customerId,
+                    from: first,
+                    to: day(new Date(latest + QUOTE_LINK_DAYS * DAY_MS)),
+                    products: new Set(
+                        n.quotes.flatMap((q) =>
+                            q.lines.map((l) => l.productId),
+                        ),
+                    ),
+                },
+            ];
+        });
+        if (!wanted.some((n) => n.status !== 'won')) return { noteIds: [] };
+
+        const paid = await this.prisma.trade.findMany({
+            where: {
+                missingFromImport: false,
+                state: { not: 'QUOTE' },
+                receipt: { gt: 0 },
+                productId: { in: wanted.flatMap((n) => [...n.products]) },
+                date: {
+                    gte: new Date(
+                        `${wanted.map((n) => n.from).sort()[0]}T00:00:00Z`,
+                    ),
+                },
+            },
+            select: {
+                id: true,
+                client: true,
+                customerId: true,
+                productId: true,
+                date: true,
+            },
+        });
+        const used = new Set<number>();
+        const matched: number[] = [];
+        // Notes already won take their rows first, so one order never closes a second note.
+        const ordered = [...wanted].sort(
+            (a, b) => Number(b.status === 'won') - Number(a.status === 'won'),
+        );
+        for (const n of ordered) {
+            const rows = paid.filter((t) => {
+                if (used.has(t.id) || !t.date || t.productId === null) {
+                    return false;
+                }
+                const date = day(t.date);
+                return (
+                    date >= n.from &&
+                    date <= n.to &&
+                    n.products.has(t.productId) &&
+                    ((!!n.customerId && t.customerId === n.customerId) ||
+                        (!!n.name && clientKey(t.client) === n.name))
+                );
+            });
+            rows.forEach((t) => used.add(t.id));
+            if (rows.length > 0 && n.status !== 'won') matched.push(n.id);
+        }
+        if (matched.length > 0) {
+            await this.prisma.notebookNote.updateMany({
+                where: {
+                    id: { in: matched },
+                    authorId: user.id,
+                    status: { in: ['ready', 'sent'] },
+                },
+                data: { status: 'won' },
+            });
+        }
+        return { noteIds: matched };
+    }
+
+    /** The people a note can be handed to: active, and allowed to use the Notebook. */
+    async colleagues(user: NotebookAuthor): Promise<NotebookColleague[]> {
+        const people = await this.prisma.user.findMany({
+            where: { isActive: true, id: { not: user.id } },
+            select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                role: true,
+                admin: true,
+            },
+            orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+        });
+        const held = await Promise.all(
+            people.map((p) => this.permissions.forUser(p)),
+        );
+        return people
+            .filter((_, i) => held[i].includes('page.notebook'))
+            .map((p) => ({
+                id: p.id,
+                name: `${p.firstName} ${p.lastName}`.trim(),
+            }));
+    }
+
+    /** A deliberate transfer: the note, its to-dos and quotes leave the sender and belong to the receiver. */
+    async handOver(
+        user: NotebookAuthor,
+        noteId: number,
+        toUserId: string,
+    ): Promise<void> {
+        const allowed = await this.colleagues(user);
+        if (!allowed.some((c) => c.id === toUserId)) {
+            throw new BadRequestException(
+                'The note cannot be handed to that person.',
+            );
+        }
+        const receiver = await this.prisma.user.findUniqueOrThrow({
+            where: { id: toUserId },
+            select: { branchId: true },
+        });
+        await this.prisma.$transaction(async (tx) => {
+            const note = await tx.notebookNote.findFirst({
+                where: { id: noteId, authorId: user.id },
+                select: { contact: true },
+            });
+            if (!note) throw new NotFoundException('Note not found.');
+            // Contacts belong to one person, so the receiver gets their own copy.
+            let contactId: number | null = null;
+            if (note.contact) {
+                const { name, email, phone, phoneKey, customerId } =
+                    note.contact;
+                const details = { name, email, phone, phoneKey, customerId };
+                const data = { ...details, authorId: toUserId };
+                const held = await tx.notebookContact.findFirst({
+                    where: data,
+                    select: { id: true },
+                });
+                contactId = (
+                    held ??
+                    (await tx.notebookContact.create({
+                        data,
+                        select: { id: true },
+                    }))
+                ).id;
+            }
+            const { count } = await tx.notebookNote.updateMany({
+                where: { id: noteId, authorId: user.id },
+                data: {
+                    authorId: toUserId,
+                    branchId: receiver.branchId,
+                    contactId,
+                },
+            });
+            if (count === 0) throw new NotFoundException('Note not found.');
+            await dropUnusedContacts(tx, user.id);
+        });
+    }
+
+    /** Own unfinished notes that name a target price, and whether the spot is there. */
+    async targets(user: NotebookAuthor): Promise<NotebookTarget[]> {
+        const notes = await this.prisma.notebookNote.findMany({
+            where: {
+                authorId: user.id,
+                status: { notIn: ['won', 'lost', 'done', 'collected'] },
+            },
+            select: {
+                id: true,
+                text: true,
+                contact: { select: { name: true } },
+            },
+            orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+            take: NOTES_CHECKED,
+        });
+        const wanted = notes.flatMap((n) => {
+            const target = readTargetPrice(n.text);
+            return target ? [{ ...target, note: n }] : [];
+        });
+        const metals = [...new Set(wanted.map((w) => w.metalType))];
+        const spots = new Map(
+            await Promise.all(
+                metals.map(
+                    async (m) => [m, await this.metals.getLatest(m)] as const,
+                ),
+            ),
+        );
+        return wanted.map(({ note, ...target }) => {
+            const latest = spots.get(target.metalType);
+            const spot = latest?.priceEur ?? null;
+            return {
+                ...target,
+                noteId: note.id,
+                contactName: note.contact?.name ?? null,
+                spot,
+                spotAt: latest
+                    ? new Date(latest.timestamp).toISOString()
+                    : null,
+                reached:
+                    spot !== null &&
+                    (target.direction === 'below'
+                        ? spot <= target.price
+                        : spot >= target.price),
+            };
+        });
+    }
+}

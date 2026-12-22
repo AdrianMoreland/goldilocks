@@ -1,0 +1,200 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { readTargetPrice } from '@goldilocks/shared-types';
+import { NotebookLinksService } from './notebook-links.service';
+
+const me = { id: 'me', branchId: null };
+const at = (d: string) => new Date(`${d}T10:00:00Z`);
+
+function build() {
+    const prisma = {
+        product: { findMany: jest.fn() },
+        liveStockLine: { findMany: jest.fn() },
+        liveStockBranch: { findMany: jest.fn() },
+        notebookNote: {
+            findFirst: jest.fn(),
+            findMany: jest.fn(),
+            updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        notebookContact: {
+            findFirst: jest.fn().mockResolvedValue(null),
+            create: jest.fn().mockResolvedValue({ id: 9 }),
+            deleteMany: jest.fn(),
+        },
+        trade: { findMany: jest.fn(), findFirst: jest.fn() },
+        user: {
+            findMany: jest.fn().mockResolvedValue([
+                { id: 'ann', firstName: 'Ann', lastName: 'Test', admin: false },
+                { id: 'bob', firstName: 'Bob', lastName: 'Test', admin: false },
+            ]),
+            findUniqueOrThrow: jest.fn().mockResolvedValue({ branchId: 2 }),
+        },
+        $transaction: jest.fn(),
+    };
+    prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
+        run(prisma),
+    );
+    const metals = { getLatest: jest.fn() };
+    const permissions = {
+        forUser: jest.fn((u: { id: string }) =>
+            Promise.resolve(u.id === 'ann' ? ['page.notebook'] : []),
+        ),
+    };
+    const service = new NotebookLinksService(
+        prisma as never,
+        metals as never,
+        permissions as never,
+    );
+    return { service, prisma, metals };
+}
+
+const note = (id: number, status: string, name: string, productId = 1) => ({
+    id,
+    status,
+    contact: { name, customerId: null },
+    quotes: [{ createdAt: at('2026-10-05'), lines: [{ productId }] }],
+});
+const sale = (id: number, client: string, date: string, productId = 1) => ({
+    id,
+    client,
+    customerId: null,
+    productId,
+    date: at(date),
+});
+
+describe('NotebookLinksService access', () => {
+    it("refuses the links of someone else's note", async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findFirst.mockResolvedValue(null);
+
+        await expect(service.links(me, 4)).rejects.toThrow(NotFoundException);
+        expect(prisma.notebookNote.findFirst).toHaveBeenCalledWith(
+            expect.objectContaining({ where: { id: 4, authorId: 'me' } }),
+        );
+        expect(prisma.trade.findMany).not.toHaveBeenCalled();
+    });
+
+    it('shows no orders before a customer is linked', async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findFirst.mockResolvedValue({ contact: null });
+
+        await expect(service.links(me, 4)).resolves.toEqual({
+            openOrders: [],
+            lastOrder: null,
+        });
+        expect(prisma.trade.findMany).not.toHaveBeenCalled();
+    });
+
+    it("does not hand over someone else's note", async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findFirst.mockResolvedValue(null);
+
+        await expect(service.handOver(me, 4, 'ann')).rejects.toThrow(
+            NotFoundException,
+        );
+        expect(prisma.notebookNote.updateMany).not.toHaveBeenCalled();
+    });
+});
+
+describe('NotebookLinksService.handOver', () => {
+    it('refuses a person without the Notebook', async () => {
+        const { service, prisma } = build();
+
+        await expect(service.handOver(me, 4, 'bob')).rejects.toThrow(
+            BadRequestException,
+        );
+        expect(prisma.notebookNote.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('moves the note with a contact of the receiver', async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findFirst.mockResolvedValue({
+            contact: { name: 'Test Person', phone: '1', customerId: null },
+        });
+
+        await service.handOver(me, 4, 'ann');
+
+        expect(prisma.notebookNote.updateMany).toHaveBeenCalledWith({
+            where: { id: 4, authorId: 'me' },
+            data: { authorId: 'ann', branchId: 2, contactId: 9 },
+        });
+        expect(prisma.notebookContact.deleteMany).toHaveBeenCalledWith({
+            where: { authorId: 'me', notes: { none: {} } },
+        });
+    });
+});
+
+describe('NotebookLinksService.closePaidQuotes', () => {
+    const run = async (notes: unknown[], trades: unknown[]) => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findMany.mockResolvedValue(notes);
+        prisma.trade.findMany.mockResolvedValue(trades);
+        return service.closePaidQuotes(me, at('2026-10-20'));
+    };
+
+    it('closes on the typed name, the product and the week after', async () => {
+        await expect(
+            run(
+                [note(1, 'sent', 'Test Person')],
+                [sale(1, ' test person', '2026-10-12')],
+            ),
+        ).resolves.toEqual({ noteIds: [1] });
+    });
+
+    it.each([
+        ['another product', sale(1, 'Test Person', '2026-10-06', 2)],
+        ['another client', sale(1, 'Other Person', '2026-10-06')],
+        ['a week too late', sale(1, 'Test Person', '2026-10-13')],
+        ['a day too early', sale(1, 'Test Person', '2026-10-04')],
+    ])('stays open for %s', async (_, trade) => {
+        await expect(
+            run([note(1, 'sent', 'Test Person')], [trade]),
+        ).resolves.toEqual({ noteIds: [] });
+    });
+
+    it('does not use the order of a won note again', async () => {
+        await expect(
+            run(
+                [note(1, 'sent', 'Test Person'), note(2, 'won', 'Test Person')],
+                [sale(1, 'Test Person', '2026-10-06')],
+            ),
+        ).resolves.toEqual({ noteIds: [] });
+    });
+});
+
+describe('target prices', () => {
+    it.each([
+        [
+            'wants 5 krugerrands if gold drops below 3,400',
+            'GOLD',
+            'below',
+            3400,
+        ],
+        ['buys when silver goes over €30.50', 'SILVER', 'above', 30.5],
+        ['ring if spot falls to 3200', 'GOLD', 'below', 3200],
+    ])('reads "%s"', (text, metalType, direction, price) => {
+        expect(readTargetPrice(text)).toEqual({ metalType, direction, price });
+    });
+
+    it.each([
+        'ring back at 3',
+        'if he calls, offer 3.5',
+        'if it is over 10% say no',
+    ])('ignores "%s"', (text) => {
+        expect(readTargetPrice(text)).toBeNull();
+    });
+
+    it('says whether the spot is there', async () => {
+        const { service, prisma, metals } = build();
+        prisma.notebookNote.findMany.mockResolvedValue([
+            { id: 1, text: 'if gold drops below 3400', contact: null },
+        ]);
+        metals.getLatest.mockResolvedValue({
+            priceEur: 3399,
+            timestamp: at('2026-10-20'),
+        });
+
+        const [target] = await service.targets(me);
+
+        expect(target).toMatchObject({ noteId: 1, reached: true, spot: 3399 });
+    });
+});

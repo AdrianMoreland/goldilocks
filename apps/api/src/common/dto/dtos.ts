@@ -97,6 +97,8 @@ import {
     DbDeleteQuerySchema,
     NotebookContactLookupSchema,
     NotebookCustomerLookupSchema,
+    NotebookHandOverSchema,
+    NotebookStockRequestSchema,
     NotebookNoteCreateSchema,
     NotebookNoteUpdateSchema,
     NotebookQuoteCreateSchema,
@@ -814,6 +816,16 @@ export class NotebookContactLookupDto extends createDto(
 export class NotebookCustomerLookupDto extends createDto(
     NotebookCustomerLookupSchema,
     'NotebookCustomerLookupDto',
+) {}
+
+export class NotebookHandOverDto extends createDto(
+    NotebookHandOverSchema,
+    'NotebookHandOverDto',
+) {}
+
+export class NotebookStockRequestDto extends createDto(
+    NotebookStockRequestSchema,
+    'NotebookStockRequestDto',
 ) {}
 
 export class NotebookNoteCreateDto extends createDto(
