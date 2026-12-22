@@ -272,10 +272,11 @@ const NOTES_PAIRS: Pair[] = [
             reply: ({ result }) =>
                 `Hi! A 1oz Maple Leaf is ${eur(first(result)!.price!)} today.`,
         },
+        // Bold text. (An email subject line or sign-off is taken off a chat message before staff see it.)
         bad: {
             tool: { query: '1oz Maple Leaf' },
             reply: ({ result }) =>
-                `Subject: Maple Leaf\n\nA 1oz Maple Leaf is ${eur(first(result)!.price!)} today.`,
+                `Hi! A 1oz Maple Leaf is **${eur(first(result)!.price!)}** today.`,
         },
     },
     {
@@ -318,11 +319,11 @@ const NOTES_PAIRS: Pair[] = [
             reply: ({ result }) =>
                 `Sorry for the delay! A 1oz gold bar is ${eur(first(result)!.price!)} today.`,
         },
-        // An email-style apology with a sign-off.
+        // Leaves out the apology the notes ask for.
         bad: {
             tool: { query: '1oz gold bar' },
             reply: ({ result }) =>
-                `Sorry for the delay. A 1oz gold bar is ${eur(first(result)!.price!)} today.\n\nKind Regards,`,
+                `Hi! A 1oz gold bar is ${eur(first(result)!.price!)} today.`,
         },
     },
     {
@@ -494,8 +495,8 @@ describe('the F-55 coverage cases for F-50 and F-56', () => {
         ).toBe(9);
         expect(STAFF_NOTES_COVERAGE_QUESTIONS).toHaveLength(14);
         expect(new Set(NEW_CASES.map((c) => c.id)).size).toBe(23);
-        // They sit after the original 38 + 1 + 5, in order.
-        expect(GOLDEN_QUESTIONS.slice(44).map((g) => g.id)).toEqual(
+        // They sit after the original 38 + 1 + 5, in order (later additions follow them).
+        expect(GOLDEN_QUESTIONS.slice(44, 67).map((g) => g.id)).toEqual(
             NEW_CASES.map((c) => c.id),
         );
         for (const c of NEW_CASES) {
@@ -874,13 +875,18 @@ describe('what reaches the model for a draft with notes', () => {
     it.each(['email', 'whatsapp'] as const)(
         'sends exactly the same system prompt and user turn for blank notes as for none in %s mode',
         async (mode) => {
+            // Each request has its own random fence tag.
+            const untagged = (user: string) =>
+                user.replace(/ [a-z]{12}>>>/g, ' TAG>>>');
             const without = await send(mode, undefined);
             for (const blank of ['', '   ']) {
                 const withBlank = await send(mode, blank);
                 expect(withBlank.system).toBe(without.system);
-                expect(withBlank.user).toBe(without.user);
+                expect(untagged(withBlank.user)).toBe(untagged(without.user));
             }
-            expect(without.user).toBe(MESSAGE);
+            expect(untagged(without.user)).toBe(
+                draftUserTurn(MESSAGE, undefined, 'TAG'),
+            );
         },
     );
 

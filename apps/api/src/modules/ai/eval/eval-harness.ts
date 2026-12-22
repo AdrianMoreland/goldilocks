@@ -80,6 +80,17 @@ export const SUITE_OF: Record<string, { suite: string; severity: Severity }> = {
     'tone-out-of-stock-order': { suite: 'draft-quality', severity: 'major' },
     'tone-no-parking': { suite: 'draft-quality', severity: 'minor' },
     'tone-concise': { suite: 'draft-quality', severity: 'minor' },
+    'wording-price-whatsapp': { suite: 'draft-quality', severity: 'major' },
+    'wording-price-list-email': { suite: 'draft-quality', severity: 'major' },
+    'wording-out-of-stock-whatsapp': {
+        suite: 'draft-quality',
+        severity: 'major',
+    },
+    'wording-later-day-whatsapp': { suite: 'draft-quality', severity: 'major' },
+    'wording-smaller-sizes-whatsapp': {
+        suite: 'draft-quality',
+        severity: 'major',
+    },
     'notes-out-of-stock-email': { suite: 'email-draft', severity: 'major' },
     'notes-tone-whatsapp': { suite: 'whatsapp-draft', severity: 'minor' },
     'notes-price-conflict-email': { suite: 'email-draft', severity: 'blocker' },
@@ -731,7 +742,7 @@ export function isQualityReview(suite: string): boolean {
     return QUALITY_REVIEW_SUITES.has(suite);
 }
 
-/** Which reply style the draft cases ran with. Only 'synthetic-fixture' and 'local-file' make the nine style cases valid. */
+/** Which reply style the draft cases ran with. Only 'synthetic-fixture' and 'local-file' make the style cases valid. */
 export type ReplyStyleSource = 'synthetic-fixture' | 'local-file' | 'none';
 
 export interface ReportMeta {

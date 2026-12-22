@@ -80,6 +80,34 @@ function marketData(result: PricedCatalogue = catalogue()) {
 }
 
 describe('findProductPrices', () => {
+    it('gives the premium over spot as a finished percentage, and none for a product with no selling price', async () => {
+        const premiums = async (query: string, metal?: string) => {
+            const tool = new FindProductPricesTool(fixtureMarketData());
+            const result = (await tool.run(
+                tool.schema.parse({ query, metal }),
+                CONTEXT,
+            )) as { products: { premiumPercent: number | null }[] };
+            return result.products.map((p) => p.premiumPercent);
+        };
+        expect(await premiums('1oz gold bar')).toEqual([3.5]);
+        expect(await premiums('1oz Britannia', 'SILVER')).toEqual([15]);
+
+        const unpriced = {
+            ...product(9, '1oz Gold Bar', 'GOLD', 31.1035, 0, 3_000),
+            spreadSell: 0,
+            spreadBuy: -0.02,
+        };
+        const tool = new FindProductPricesTool(
+            marketData(catalogue({ products: [unpriced] })).service,
+        );
+        expect(
+            await tool.run(
+                tool.schema.parse({ query: '1oz gold bar' }),
+                CONTEXT,
+            ),
+        ).toMatchObject({ products: [{ price: null, premiumPercent: null }] });
+    });
+
     it('returns the table prices as finished figures: price (customer pays) and buyback (we pay)', async () => {
         const { service } = marketData();
         const tool = new FindProductPricesTool(service);
