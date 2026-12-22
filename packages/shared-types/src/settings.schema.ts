@@ -17,6 +17,14 @@ export const NOTIFICATION_LABELS: Record<NotificationKind, string> = {
 
 export const USER_PREFERENCES_MAX_BYTES = 8_000;
 
+/** A short code typed into a spreadsheet cell, so letters and digits only. Empty keeps the built-in value. */
+const TradeSheetCodeSchema = z
+  .string()
+  .trim()
+  .max(6)
+  .regex(/^[\p{L}\p{N}]*$/u, 'Use letters and numbers only.')
+  .default('');
+
 export const UserPreferencesSchema = z
   .object({
     /** The page-wide Simple / Detailed switch. */
@@ -35,6 +43,10 @@ export const UserPreferencesSchema = z
         pins: z.array(z.number().int().positive()).max(60).default([]),
       })
       .default({ view: 'GOLD', pins: [] }),
+    /** This person's own initials and branch code on copied trade sheet rows. */
+    tradeSheet: z
+      .object({ initials: TradeSheetCodeSchema, branch: TradeSheetCodeSchema })
+      .default({ initials: '', branch: '' }),
     notifications: z.object({ muted: z.array(NotificationKindSchema).default([]) }).default({ muted: [] }),
   })
   .refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: 'Those settings are too large to save.' });

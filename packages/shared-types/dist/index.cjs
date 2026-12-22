@@ -10861,6 +10861,7 @@ var NOTIFICATION_LABELS = {
   permission_changed: "Someone\u2019s role or permissions changed"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
+var TradeSheetCodeSchema = import_zod43.z.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
 var UserPreferencesSchema = import_zod43.z.object({
   /** The page-wide Simple / Detailed switch. */
   detail: import_zod43.z.enum(["simple", "detailed"]).default("detailed"),
@@ -10874,6 +10875,8 @@ var UserPreferencesSchema = import_zod43.z.object({
     view: import_zod43.z.string().max(40).default("GOLD"),
     pins: import_zod43.z.array(import_zod43.z.number().int().positive()).max(60).default([])
   }).default({ view: "GOLD", pins: [] }),
+  /** This person's own initials and branch code on copied trade sheet rows. */
+  tradeSheet: import_zod43.z.object({ initials: TradeSheetCodeSchema, branch: TradeSheetCodeSchema }).default({ initials: "", branch: "" }),
   notifications: import_zod43.z.object({ muted: import_zod43.z.array(NotificationKindSchema).default([]) }).default({ muted: [] })
 }).refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: "Those settings are too large to save." });
 var CompanyQuoteTemplateSchema = import_zod43.z.object({

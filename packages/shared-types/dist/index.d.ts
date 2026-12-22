@@ -10830,6 +10830,10 @@ declare const UserPreferencesSchema: z.ZodObject<{
         view: z.ZodDefault<z.ZodString>;
         pins: z.ZodDefault<z.ZodArray<z.ZodNumber>>;
     }, z.core.$strip>>;
+    tradeSheet: z.ZodDefault<z.ZodObject<{
+        initials: z.ZodDefault<z.ZodString>;
+        branch: z.ZodDefault<z.ZodString>;
+    }, z.core.$strip>>;
     notifications: z.ZodDefault<z.ZodObject<{
         muted: z.ZodDefault<z.ZodArray<z.ZodEnum<{
             feed_down: "feed_down";
