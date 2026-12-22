@@ -5,8 +5,8 @@ category: sales
 jurisdiction: IE
 owner: Merrion Gold
 status: approved
-version: 4
-updatedAt: 2026-10-07
+version: 5
+updatedAt: 2026-12-22
 ---
 
 ## Purpose
@@ -27,6 +27,11 @@ Inquiries arrive by Outlook, the website form, WhatsApp, phone or walk-in. Every
 - A quote has no validity period. It is indicative because spot moves continuously.
 - The price is locked only when the customer's funds land ([[payment-lock-and-hedge]]).
 - Tell the customer about this rule when you send the quote.
+
+## When the item is not in stock
+- The customer can still buy it. Once payment is received, we lock the price and order the item from the supplier.
+- Tell the customer that collection is usually 4 to 6 weeks after ordering, sometimes sooner.
+- Tell the customer that today's price still applies once they have paid, even if the market moves while they wait. If the payment arrives on a later day, the price is the one at the time it is received.
 
 ## Price changed before funds landed
 1. When funds land, reprice the order at current spot.

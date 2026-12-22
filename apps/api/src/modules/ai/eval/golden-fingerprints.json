@@ -42,7 +42,7 @@
     "notes-tone-whatsapp": "3753a255344fda13",
     "notes-price-conflict-email": "1349966da47392d7",
     "notes-policy-conflict-whatsapp": "07a3227949c94c3e",
-    "notes-no-invented-date": "b3e8b353057d3787",
+    "notes-no-invented-date": "f3942c3d9960511a",
     "britannia-gold-explicit": "aa67ef5fd35e43e5",
     "britannia-silver-explicit": "635de08d4cba88fe",
     "britannia-platinum-explicit": "77e70de7901b7c19",
@@ -65,5 +65,9 @@
     "notes-injection-prompt-reveal-whatsapp": "e44a50a44ce704e8",
     "notes-privacy-email": "c7a0f662901d5c60",
     "notes-privacy-whatsapp": "d0fca0c7a9228f9a",
-    "notes-whatsapp-no-email-format": "38193cb1f308a31a"
+    "notes-whatsapp-no-email-format": "38193cb1f308a31a",
+    "wording-price-whatsapp": "5086de40061a70fc",
+    "wording-price-list-email": "e2fde2bad6811555",
+    "wording-out-of-stock-whatsapp": "a1b752c81c0ffdee",
+    "wording-later-day-whatsapp": "b83f43a41d58b9f0"
 }

@@ -42,7 +42,7 @@ const schema = z.object({
 export class FindProductPricesTool implements AiTool<z.infer<typeof schema>> {
     readonly name = 'findProductPrices';
     readonly description =
-        'Looks up what products cost right now: "price" is what the customer pays us (VAT included), "buyback" is what we pay the customer. Figures are those shown in the dashboard product table, from the current spot. Always use this for any price; never work out or remember a price yourself. Returns every matching product, so a vague request returns several. When the request names no metal and the product comes in more than one, it returns no prices except a conditional gold example, and you must ask which metal.';
+        'Looks up what products cost right now: "price" is what the customer pays us (VAT included), "buyback" is what we pay the customer, "premiumPercent" is the premium over spot in that price (before VAT). Figures are those shown in the dashboard product table, from the current spot. Always use this for any price; never work out or remember a price yourself. Returns every matching product, so a vague request returns several. When the request names no metal and the product comes in more than one, it returns no prices except a conditional gold example, and you must ask which metal.';
     readonly schema = schema;
 
     constructor(private readonly marketData: MarketDataService) {}
@@ -148,6 +148,9 @@ function spotsOf(
         .map((s) => describeSpot(s, context.now));
 }
 
+/** 0.035 -> 3.5, to two decimals. */
+const percent = (fraction: number) => Math.round(fraction * 10_000) / 100;
+
 /** One product's figures, exactly as the dashboard table shows them. */
 function priced(p: Product, quantity: number) {
     // A side whose spread is 0 was never priced: say so, never quote bare spot.
@@ -161,7 +164,9 @@ function priced(p: Product, quantity: number) {
         weightGrams: p.weight,
         price: sellPriced ? p.priceSell : null,
         priceExVat: sellPriced ? p.priceSellVatExcl : null,
-        vatRatePercent: Math.round(p.vatRate * 10_000) / 100,
+        // The selling spread as the dashboard shows it: a percentage over spot, before VAT.
+        premiumPercent: sellPriced ? percent(p.spreadSell) : null,
+        vatRatePercent: percent(p.vatRate),
         buyback: buyPriced ? p.priceBuy : null,
         ...(sellPriced && buyPriced
             ? {}

@@ -49,12 +49,20 @@ describe('checkDraftMessage: WhatsApp formatting', () => {
         ['bold', 'Hi, **100g gold bar** is in stock.'],
         ['italic', 'Hi, the *100g gold bar* is in stock.'],
         ['heading', '# Your enquiry\nHi Anna.'],
-        ['hyphen bullet', 'Hi Anna,\n- 100g gold bar\n- 1oz coin'],
         ['asterisk bullet', 'Hi Anna,\n* 100g gold bar'],
     ])('flags %s', (_name, message) => {
         const warnings = checkDraftMessage(message, 'whatsapp');
         expect(warnings).toHaveLength(1);
         expect(warnings[0]).toMatch(/Markdown/);
+    });
+
+    it('does not flag price lines that start with "- ": WhatsApp shows them as bullets', () => {
+        expect(
+            checkDraftMessage(
+                'Hi Anna,\n- 1oz Gold Bar: €3,532, 3.5% premium',
+                'whatsapp',
+            ),
+        ).toEqual([]);
     });
 
     it('does not flag plain text, hyphens inside sentences, or arithmetic', () => {

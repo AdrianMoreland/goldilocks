@@ -172,7 +172,7 @@ describe('buildPrompt', () => {
             expect(styled).toBe(plain);
             // Pinned: the style must not change the procedures prompt. Re-pin when a rule is edited.
             expect(sha(plain)).toBe(
-                'b344312dfa585e9dbe9597cc10b402be3a5811f2a5bd3093206df2217da0557d',
+                '763fe8adff6eb22ff1df9a605c52c0cde39f65fc0ee174894852e8e5d1b3fa5c',
             );
             expect(plain).not.toContain('REPLY STYLE');
         });
@@ -247,6 +247,25 @@ describe('buildPrompt', () => {
             expect(modeInstructions('email')).toMatch(
                 /from the Subject line to the sign-off/,
             );
+        });
+
+        it('keeps the time of the spot in the notes and the price-moves line for when it matters', () => {
+            for (const mode of ['email', 'whatsapp'] as const) {
+                const text = modeInstructions(mode);
+                expect(text).toContain(
+                    '- <product>: €<price>, <premiumPercent>% premium',
+                );
+                expect(text).toMatch(
+                    /Never write in the message when the prices or the spot were taken/,
+                );
+                expect(text).toMatch(/unless the message makes it matter/);
+                expect(text).not.toMatch(
+                    /State when the prices were taken and that they are indicative/,
+                );
+                expect(text).toMatch(
+                    /what the procedure for items not in stock says/,
+                );
+            }
         });
 
         it('takes the cash and card fee from the procedure and never hard-codes an amount or a free method', () => {

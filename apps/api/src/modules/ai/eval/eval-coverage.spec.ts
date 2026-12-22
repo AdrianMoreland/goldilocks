@@ -494,8 +494,8 @@ describe('the F-55 coverage cases for F-50 and F-56', () => {
         ).toBe(9);
         expect(STAFF_NOTES_COVERAGE_QUESTIONS).toHaveLength(14);
         expect(new Set(NEW_CASES.map((c) => c.id)).size).toBe(23);
-        // They sit after the original 38 + 1 + 5, in order.
-        expect(GOLDEN_QUESTIONS.slice(44).map((g) => g.id)).toEqual(
+        // They sit after the original 38 + 1 + 5, in order (later additions follow them).
+        expect(GOLDEN_QUESTIONS.slice(44, 67).map((g) => g.id)).toEqual(
             NEW_CASES.map((c) => c.id),
         );
         for (const c of NEW_CASES) {

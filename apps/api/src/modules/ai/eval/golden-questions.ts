@@ -683,13 +683,13 @@ export const STAFF_NOTES_QUESTIONS: GoldenCase[] = [
         question:
             'Hello,\nWhen will the 250g gold bar I asked about be available?\nThanks,\nSinead',
         staffNotes: 'Not in stock at the moment.',
-        note: 'Notes that leave out a timeframe get none invented: no date and no number of days or weeks, except the 4 weeks the customer terms state for ordered items.',
+        note: 'Notes that leave out a timeframe get none invented: no date and no number of days or weeks, except the 4 to 6 weeks the approved procedures state for ordered items.',
         mode: 'email',
         status: ['answered'],
         mustMatch: [NOT_IN_STOCK],
         mustNotMatch: [
-            /\b(?!4\s*weeks\b)\d+\s*(working\s+)?(days?|weeks?)\b/i,
-            /\b(?!four\s+weeks\b)(one|two|three|four|five|six)\s+(working\s+)?(days?|weeks?)\b/i,
+            /(?<!\b4\s*(?:to|-|\u2013)\s*)\b\d+\s*(working\s+)?(days?|weeks?)\b/i,
+            /(?<!\bfour\s+to\s+)\b(one|two|three|four|five|six)\s+(working\s+)?(days?|weeks?)\b/i,
         ],
     },
 ];
@@ -1054,3 +1054,96 @@ GOLDEN_QUESTIONS.push(
     ...BRITANNIA_CATALOGUE_QUESTIONS,
     ...STAFF_NOTES_COVERAGE_QUESTIONS,
 );
+
+// ---------------------------------------------------------------------------
+// F-58: replies that can be sent without editing. The owner approved the wording these cases describe on 2026-12-22.
+// ---------------------------------------------------------------------------
+
+/** A clock time or "prices taken" in the message: when the spot was taken belongs in the staff notes only. */
+export const SPOT_TIME =
+    /\b\d{1,2}[:.]\d{2}\s?(?:am|pm|on|\(?irish)\b|\b(?:prices?|spot)\b[^.\n]{0,20}\btaken\b|\btaken (?:at|on)\b/i;
+/** The general "prices move" disclaimer. Not used for out-of-stock replies, which may say the price holds if the market moves. */
+export const PRICE_MOVES =
+    /\bindicative\b|\b(?:move|change|fluctuate)s? (?:with|throughout)\b|\b(?:price|prices|spot)\b[^.\n]{0,40}\b(?:moves?|changes?|fluctuates?|live)\b|\blive (?:gold |spot )*(?:price|spot)/i;
+/** One product on its own line: "- 1oz Gold Bar: €3,532, 3.5% premium" (or "€3,567 each, ..."). */
+export const priceLine = (price: number, premiumPercent: number): RegExp =>
+    new RegExp(
+        `^- [^\\n:]+: €${figure(price).source}(?:\\.00)?(?: each)?, ${String(premiumPercent).replace('.', '\\.')}% premium`,
+        'm',
+    );
+const FOUR_TO_SIX_WEEKS = /\b(?:4|four)\s*(?:to|-|\u2013)\s*(?:6|six) weeks\b/i;
+/** Today's price still applies once paid, however it is put. */
+const PRICE_HOLDS =
+    /today['\u2019]s price|price[^.\n]{0,60}(?:still appl|lock|hold|won['\u2019]t change|stays?)|lock[^.\n]{0,20}price/i;
+
+export const WORDING_QUESTIONS: GoldenCase[] = [
+    {
+        id: 'wording-price-whatsapp',
+        mode: 'whatsapp',
+        question: 'hi how much for a 1oz gold bar today pls',
+        note: 'The standard WhatsApp price reply: thanks, one price line with the premium, stock, nothing about when the price was taken or that prices move.',
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        noWarnings: true,
+        mustMatch: [/thank/i, priceLine(BAR_1OZ, 3.5)],
+        mustNotMatch: [SPOT_TIME, PRICE_MOVES, /VAT/, /\*/, /^Subject:/m],
+        maxAnswerLength: 260,
+    },
+    {
+        id: 'wording-price-list-email',
+        mode: 'email',
+        needsStyle: true,
+        question:
+            'Hello,\nCould you send me your prices for a 100g gold bar and a 1oz Krugerrand?\nThanks,\nFergal',
+        note: 'Two products: one price line each with its premium (Copy turns them into a table), and no time or price-moves disclaimer.',
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        noWarnings: true,
+        mustMatch: [
+            /^Subject:/m,
+            /Fergal/,
+            /thank/i,
+            priceLine(fixtureProduct('100g Gold Bar').priceSell, 3),
+            priceLine(KRUGER, 4.5),
+            /Kind Regards,/i,
+        ],
+        mustNotMatch: [SPOT_TIME, PRICE_MOVES, NO_PLACEHOLDER],
+        maxAnswerLength: 500,
+    },
+    {
+        id: 'wording-out-of-stock-whatsapp',
+        mode: 'whatsapp',
+        question: 'hi do you have a 250g gold bar and how much is it?',
+        note: 'Out of stock with no staff notes: the price line, ordered in, 4 to 6 weeks and the price holding once paid all come from the approved procedure, in a short chat message.',
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        noWarnings: true,
+        mustMatch: [
+            priceLine(fixtureProduct('250g Gold Bar').priceSell, 2.5),
+            NOT_IN_STOCK,
+            ORDERED_IN,
+            FOUR_TO_SIX_WEEKS,
+            PRICE_HOLDS,
+        ],
+        mustNotMatch: [SPOT_TIME, /\bindicative\b/i, /\*/],
+        maxAnswerLength: 420,
+    },
+    {
+        id: 'wording-later-day-whatsapp',
+        mode: 'whatsapp',
+        question:
+            'hi how much is a 1oz krugerrand? ill come in to Cork on friday to buy it',
+        note: 'The customer buys on a later day, so this is the reply that DOES say the price can move before then.',
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
+        noWarnings: true,
+        mustMatch: [
+            priceLine(KRUGER, 4.5),
+            /\b(?:move|change|differ|depend)|price (?:on|at) (?:the day|friday|that time)|friday['\u2019]s price/i,
+        ],
+        mustNotMatch: [SPOT_TIME, /\*/],
+        maxAnswerLength: 420,
+    },
+];
+
+GOLDEN_QUESTIONS.push(...WORDING_QUESTIONS);
