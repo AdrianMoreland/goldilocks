@@ -12,6 +12,7 @@ import { describeApiError } from "../../utils/describe-error"
 import { CustomerMessageButton } from "./customer-message-button"
 import { copyRowsToClipboard } from "../table/copy-rows-button"
 import { EasyCopyButton } from "./easy-copy-button"
+import { easyCopyRows } from "../../utils/easy-copy-rows"
 import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/trade-sheet"
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
@@ -290,16 +291,15 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                 onCopy={(scope) => {
                                     const source = tableCopySource.current
                                     if (!source) return
-                                    // The copy prices from the Trade tool spot. When it still follows the card, the table's own rows are already right.
+                                    // The copy prices from the Trade tool spot. When it still follows the card, the table's own prices are already right.
                                     if (!trade.spotDetached || trade.spot === null) {
-                                        void copyRowsToClipboard(source.selectedProducts, source.visibleColumnIds, scope)
+                                        void copyRowsToClipboard(easyCopyRows(source.selectedProducts, trade.items, source.products), source.visibleColumnIds, scope)
                                         return
                                     }
                                     const overrides = { ...displayPrices, [activeMetal]: trade.spot }
                                     void recalculate(overrides)
                                         .then((priced) => {
-                                            const byId = new Map(buildDisplayProducts(priced).map((p) => [p.id, p]))
-                                            const rows = source.selectedProducts.map((row) => byId.get(row.id) ?? row)
+                                            const rows = easyCopyRows(source.selectedProducts, trade.items, buildDisplayProducts(priced))
                                             return copyRowsToClipboard(rows, source.visibleColumnIds, scope)
                                         })
                                         .catch(() => toast.error("Couldn't price the copy at your spot"))
