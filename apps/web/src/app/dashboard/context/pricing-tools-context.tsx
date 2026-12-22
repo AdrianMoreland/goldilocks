@@ -4,6 +4,7 @@ import type { MetalType, Product } from "@/lib/types"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import type { TradeTransactionType } from "@goldilocks/shared-types"
 import type { TradeList } from "@/lib/notebook-channel"
+import type { PriceBasis } from "@/lib/trade-percent"
 import type { DisplayProduct } from "../components/table/product-grouping"
 
 /** Element id of the first quantity field in the Trade tab — the "jump to quantity" shortcut focuses it. */
@@ -59,6 +60,37 @@ interface PricingToolsContextValue {
 }
 
 const PricingToolsContext = React.createContext<PricingToolsContextValue | null>(null)
+
+export interface CartItemState {
+    id: number
+    productId: number | null
+    /** The product this line started as (the ticked table row); differs from productId once a variant is picked. */
+    baseId?: number | null
+    quantity: number
+    percent: number
+}
+
+interface TradeStore {
+    cartsByMetal: Partial<Record<MetalType, CartItemState[]>>
+    setCartsByMetal: React.Dispatch<React.SetStateAction<Partial<Record<MetalType, CartItemState[]>>>>
+    /** Bookkeeping that must survive the Trade tab remounting (the panel rebuilds between phone and desktop widths). */
+    memory: React.MutableRefObject<{
+        seeded: Set<MetalType>
+        nextItemId: number
+        pricedOn: Partial<Record<MetalType, PriceBasis>>
+        /** The table-row selection last copied into each metal's list. */
+        synced: Partial<Record<MetalType, string>>
+    }>
+}
+
+// Its own context, so editing a quantity does not re-render the product table.
+const TradeStoreContext = React.createContext<TradeStore | null>(null)
+
+export function useTradeStore() {
+    const store = React.useContext(TradeStoreContext)
+    if (!store) throw new Error("useTradeStore must be used within a PricingToolsProvider")
+    return store
+}
 
 /** Pricing tools panel state — open by default, toggled via a header button. */
 export function PricingToolsProvider({ children }: { children: React.ReactNode }) {
@@ -161,6 +193,17 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
 
     const clearPendingTradeList = React.useCallback(() => setPendingTradeList(null), [])
 
+    // A list still waiting for its products is dropped once the user moves to another side or metal.
+    React.useEffect(() => {
+        if (pendingTradeList && (pendingTradeList.metal !== activeMetal || pendingTradeList.side !== transactionType)) {
+            setPendingTradeList(null)
+        }
+    }, [pendingTradeList, activeMetal, transactionType])
+
+    const [cartsByMetal, setCartsByMetal] = React.useState<TradeStore["cartsByMetal"]>({})
+    const memory = React.useRef<TradeStore["memory"]["current"]>({ seeded: new Set(), nextItemId: 1, pricedOn: {}, synced: {} })
+    const tradeStore = React.useMemo(() => ({ cartsByMetal, setCartsByMetal, memory }), [cartsByMetal])
+
     const value = React.useMemo<PricingToolsContextValue>(
         () => ({
             open,
@@ -199,7 +242,11 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
         ],
     )
 
-    return <PricingToolsContext.Provider value={value}>{children}</PricingToolsContext.Provider>
+    return (
+        <PricingToolsContext.Provider value={value}>
+            <TradeStoreContext.Provider value={tradeStore}>{children}</TradeStoreContext.Provider>
+        </PricingToolsContext.Provider>
+    )
 }
 
 export function usePricingTools() {

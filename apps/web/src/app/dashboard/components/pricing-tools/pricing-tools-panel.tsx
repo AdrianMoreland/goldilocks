@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { Settings } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
@@ -50,12 +50,13 @@ function useNotebookBridge() {
     }, [tradeListRef, openTradeList])
 }
 
-/** The Trade tab stays mounted (hidden) once it has been opened, so its lists survive a visit to another tab. */
-function TradeTabContent({ activeTab, className }: { activeTab: PricingToolTab; className?: string }) {
-    const [visited, setVisited] = useState(false)
-    if (activeTab === "trade" && !visited) setVisited(true)
+/**
+ * The Trade tab is always mounted (hidden while another tab shows), so its lists survive a visit elsewhere and the
+ * notebook gets the list even before the tab has been opened.
+ */
+function TradeTabContent({ className }: { className?: string }) {
     return (
-        <TabsContent value="trade" forceMount={visited || undefined} className={cn("data-[state=inactive]:hidden", className)}>
+        <TabsContent value="trade" forceMount className={cn("data-[state=inactive]:hidden", className)}>
             <TradeTab />
         </TabsContent>
     )
@@ -122,7 +123,7 @@ export function PricingToolsPanel() {
                         <TabsContent value="product" className="pt-4">
                             <ProductTab />
                         </TabsContent>
-                        <TradeTabContent activeTab={activeTab} className="pt-4" />
+                        <TradeTabContent className="pt-4" />
                         <TabsContent value="portfolio" className="pt-4">
                             <PortfolioTab />
                         </TabsContent>
@@ -183,7 +184,7 @@ function RedesignedPanel({
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto py-4">
                 <TabsContent value="product"><ProductTab /></TabsContent>
-                <TradeTabContent activeTab={activeTab} />
+                <TradeTabContent />
                 <TabsContent value="portfolio"><PortfolioTab /></TabsContent>
                 <TabsContent value="calculators"><CalculatorsTab /></TabsContent>
                 <TabsContent value="settings"><SettingsTab /></TabsContent>

@@ -57,6 +57,16 @@ describe("notebook channel", () => {
         expect(received).toHaveBeenCalledExactlyOnceWith(list)
     })
 
+    it("does nothing, without throwing, in a browser with no BroadcastChannel", async () => {
+        vi.stubGlobal("BroadcastChannel", undefined)
+        dashboard(1)
+        open.push(onTradeListSent(vi.fn()))
+        expect(await requestTradeList()).toEqual({ status: "no-dashboard" })
+        expect(await openInTradeTool(list)).toBe(false)
+        expect(await sendToNotebook(list)).toBe(false)
+        vi.unstubAllGlobals()
+    })
+
     it("ignores messages that do not match the schema", async () => {
         const received = vi.fn()
         open.push(onTradeListSent(received))

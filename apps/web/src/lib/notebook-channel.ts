@@ -56,7 +56,9 @@ function listen(channel: BroadcastChannel, onMessage: (message: NotebookMessage)
 }
 
 const post = (channel: BroadcastChannel, message: NotebookMessage) => channel.postMessage(message)
-const newId = () => crypto.randomUUID()
+// randomUUID needs a secure context, and an old browser may lack either: the dashboard must still load.
+const newId = () => globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)
+const supported = () => typeof BroadcastChannel !== "undefined"
 
 /** Posts a message and resolves with the first matching reply, or null after the wait. */
 function ask<T>(channel: BroadcastChannel, message: NotebookMessage, pick: (reply: NotebookMessage) => T | undefined) {
@@ -86,7 +88,8 @@ function findDashboard(channel: BroadcastChannel): Promise<string | null> {
     })
 }
 
-async function withChannel<T>(run: (channel: BroadcastChannel) => Promise<T>): Promise<T> {
+async function withChannel<T>(fallback: T, run: (channel: BroadcastChannel) => Promise<T>): Promise<T> {
+    if (!supported()) return fallback
     const channel = new BroadcastChannel(CHANNEL)
     try {
         return await run(channel)
@@ -97,7 +100,7 @@ async function withChannel<T>(run: (channel: BroadcastChannel) => Promise<T>): P
 
 /** Notebook side: "Import from Trade tool". `list` is null when the Trade tool holds nothing for the metal on screen. */
 export function requestTradeList(): Promise<{ status: "no-dashboard" } | { status: "ok"; list: TradeList | null }> {
-    return withChannel(async (channel) => {
+    return withChannel<Awaited<ReturnType<typeof requestTradeList>>>({ status: "no-dashboard" }, async (channel) => {
         const to = await findDashboard(channel)
         if (!to) return { status: "no-dashboard" }
         const requestId = newId()
@@ -110,7 +113,7 @@ export function requestTradeList(): Promise<{ status: "no-dashboard" } | { statu
 
 /** Notebook side: "Open in Trade tool". False when no dashboard took it. */
 export function openInTradeTool(list: TradeList): Promise<boolean> {
-    return withChannel(async (channel) => {
+    return withChannel(false, async (channel) => {
         const to = await findDashboard(channel)
         if (!to) return false
         const requestId = newId()
@@ -123,7 +126,7 @@ export function openInTradeTool(list: TradeList): Promise<boolean> {
 
 /** Dashboard side: "Send to notebook". False when no notebook window is listening. */
 export function sendToNotebook(list: TradeList): Promise<boolean> {
-    return withChannel(async (channel) => {
+    return withChannel(false, async (channel) => {
         const requestId = newId()
         const ok = await ask(channel, { type: "trade-send", requestId, list }, (m) =>
             m.type === "ack" && m.requestId === requestId ? true : undefined,
@@ -134,6 +137,7 @@ export function sendToNotebook(list: TradeList): Promise<boolean> {
 
 /** Notebook side: receives "Send to notebook". Returns the unsubscribe. */
 export function onTradeListSent(handle: (list: TradeList) => void): () => void {
+    if (!supported()) return () => {}
     const channel = new BroadcastChannel(CHANNEL)
     listen(channel, (message) => {
         if (message.type !== "trade-send") return
@@ -150,6 +154,7 @@ export function serveNotebook(handlers: {
     getTradeList: () => TradeList | null
     openTradeList: (list: TradeList) => void
 }): () => void {
+    if (!supported()) return () => {}
     const dashboardId = newId()
     const channel = new BroadcastChannel(CHANNEL)
     listen(channel, (message) => {
