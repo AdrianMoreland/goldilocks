@@ -40,6 +40,8 @@ const STAFF_TEXT = new RegExp(
         String.raw`\b(?:the|our) (?:price |product )?lookup\b`,
         String.raw`\b(?:whatsapp|email|reply|chat) draft\b`,
         String.raw`\bdraft (?:reply|below)\b`,
+        // When a price was taken is for the staff member only (F-58).
+        String.raw`\birish time\b`,
     ].join('|'),
     'i',
 );

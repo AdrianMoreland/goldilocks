@@ -875,13 +875,18 @@ describe('what reaches the model for a draft with notes', () => {
     it.each(['email', 'whatsapp'] as const)(
         'sends exactly the same system prompt and user turn for blank notes as for none in %s mode',
         async (mode) => {
+            // Each request has its own random fence tag.
+            const untagged = (user: string) =>
+                user.replace(/ [a-z]{12}>>>/g, ' TAG>>>');
             const without = await send(mode, undefined);
             for (const blank of ['', '   ']) {
                 const withBlank = await send(mode, blank);
                 expect(withBlank.system).toBe(without.system);
-                expect(withBlank.user).toBe(without.user);
+                expect(untagged(withBlank.user)).toBe(untagged(without.user));
             }
-            expect(without.user).toBe(MESSAGE);
+            expect(untagged(without.user)).toBe(
+                draftUserTurn(MESSAGE, undefined, 'TAG'),
+            );
         },
     );
 

@@ -171,4 +171,13 @@ describe('checkDraftMessage: mode isolation', () => {
             checkDraftMessage(message, 'email'),
         );
     });
+
+    it('warns when a draft says when the price was taken, which is for staff only (F-58)', () => {
+        expect(
+            checkDraftMessage(
+                'The 1oz Gold Bar is €3,532. Taken at 22 Dec, 20:52 Irish time.',
+                'whatsapp',
+            ),
+        ).toHaveLength(1);
+    });
 });
