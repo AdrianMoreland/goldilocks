@@ -25,7 +25,7 @@ export interface NoteSessionState {
     key: string
     id: number | null
     draft: NoteDraft
-    /** "Today" and "tomorrow" in the text count from here. */
+    /** "Today" and "tomorrow" in the text count from here: when the note was first typed, then the server's createdAt. */
     writtenAt: Date
     saveState: SaveState
     /** The last answer of the server: the linked customer and the saved quotes. */
@@ -94,6 +94,8 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
         const now = state.draft
         set({
             id: result.id,
+            // What a reopened note counts from, so its dates do not shift.
+            writtenAt: new Date(result.createdAt),
             // A quote saved while this request was on its way is not in its answer.
             saved: { ...result, quotes: mergeQuotes(result.quotes, state.saved?.quotes ?? []) },
             draft: {
@@ -119,7 +121,10 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
     )
 
     const change: NoteSession["change"] = (next) => {
-        set({ draft: { ...state.draft, ...next(state.draft) } })
+        const draft = { ...state.draft, ...next(state.draft) }
+        // A blank note can sit open for days: it is written when the first text goes in, not when it was opened.
+        const firstTyped = state.id === null && !state.draft.text.trim() && !!draft.text.trim()
+        set({ draft, ...(firstTyped ? { writtenAt: new Date() } : {}) })
         autosave.touch()
     }
 

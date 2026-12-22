@@ -41,6 +41,18 @@ describe("note session", () => {
         expect(session.pending()).toBe(false)
     })
 
+    it("counts dates from the first typing, then from the server's createdAt", async () => {
+        vi.setSystemTime(new Date("2026-12-21T09:00:00.000Z"))
+        const { session } = setup()
+        vi.setSystemTime(new Date("2026-12-22T09:59:00.000Z"))
+        session.change(() => ({ text: "task" }))
+        session.change((d) => ({ text: `${d.text}\nring tomorrow 3pm` }))
+        expect(session.getState().writtenAt.toISOString()).toBe("2026-12-22T09:59:00.000Z")
+
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(session.getState().writtenAt.toISOString()).toBe("2026-12-22T10:00:00.000Z")
+    })
+
     it("keeps no empty note", async () => {
         const { api, session } = setup()
         session.change(() => ({ text: "x" }))
