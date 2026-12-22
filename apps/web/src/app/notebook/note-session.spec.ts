@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { NotebookNote, NotebookNoteUpdate } from "@goldilocks/shared-types"
+import { createNoteSession, type NoteSessionApi } from "./note-session"
+
+const reply = (id: number, body: NotebookNoteUpdate): NotebookNote => ({
+    id,
+    type: body.type ?? "note",
+    status: body.status ?? "open",
+    text: body.text ?? "",
+    corrections: body.corrections ?? null,
+    contact: null,
+    customer: null,
+    tasks: (body.tasks ?? []).map((t, i) => ({ id: t.id ?? 100 + i, text: t.text, dueAt: t.dueAt ?? null, done: !!t.done })),
+    quotes: [],
+    createdAt: "2026-12-22T10:00:00.000Z",
+    updatedAt: "2026-12-22T10:00:00.000Z",
+})
+
+function setup() {
+    const api = {
+        create: vi.fn<NoteSessionApi["create"]>(async (body) => reply(1, body)),
+        update: vi.fn<NoteSessionApi["update"]>(async (id, body) => reply(id, body)),
+        remove: vi.fn<NoteSessionApi["remove"]>(async () => {}),
+    }
+    return { api, session: createNoteSession({ api, catalogue: () => ({ pricing: [] }), onSaved: () => {} }) }
+}
+
+describe("note session", () => {
+    beforeEach(() => void vi.useFakeTimers())
+    afterEach(() => void vi.useRealTimers())
+
+    it("creates once, then updates with the saved to-do ids", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "task\norder pouches" }))
+        await vi.advanceTimersByTimeAsync(1000)
+        session.change((d) => ({ text: `${d.text}\nring the courier` }))
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(api.create).toHaveBeenCalledTimes(1)
+        expect(api.update.mock.calls[0]![1].tasks?.map((t) => t.id)).toEqual([100, undefined])
+        expect(session.pending()).toBe(false)
+    })
+
+    it("keeps no empty note", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "x" }))
+        session.change(() => ({ text: "" }))
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(api.create).not.toHaveBeenCalled()
+    })
+
+    it("sends a confirmed customer link once", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "quote\nJane Sample", customerId: 7 }))
+        await vi.advanceTimersByTimeAsync(1000)
+        session.change((d) => ({ text: `${d.text}\n2 maples` }))
+        await vi.advanceTimersByTimeAsync(1000)
+
+        expect(api.create.mock.calls[0]![0].contact?.customerId).toBe(7)
+        expect(api.update.mock.calls[0]![1].contact).not.toHaveProperty("customerId")
+    })
+
+    it("deletes a note that was saved", async () => {
+        const { api, session } = setup()
+        session.change(() => ({ text: "hello" }))
+        await vi.advanceTimersByTimeAsync(1000)
+        await session.remove()
+        expect(api.remove).toHaveBeenCalledWith(1)
+    })
+})
