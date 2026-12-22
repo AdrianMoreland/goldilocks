@@ -95,6 +95,35 @@ describe('NotebookLinksService access', () => {
     });
 });
 
+describe('NotebookLinksService.links', () => {
+    it.each([
+        ['a sale only sourced from a purchase line', [], [], false],
+        ['a recorded allocation', [{ id: 1 }], [], true],
+        ['an item in the customer safe', [], [{ id: 2 }], true],
+    ])('for %s', async (_, events, orderItems, allocated) => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findFirst.mockResolvedValue({
+            contact: { customerId: 5 },
+        });
+        prisma.trade.findMany.mockResolvedValue([
+            {
+                reference: 'R1',
+                date: null,
+                productText: '1oz bar',
+                qty: 1,
+                lotId: 7,
+                events,
+                orderItems,
+            },
+        ]);
+        prisma.trade.findFirst.mockResolvedValue(null);
+
+        const { openOrders } = await service.links(me, 4);
+
+        expect(openOrders[0].allocated).toBe(allocated);
+    });
+});
+
 describe('NotebookLinksService.handOver', () => {
     it('refuses a person without the Notebook', async () => {
         const { service, prisma } = build();
@@ -151,6 +180,44 @@ describe('NotebookLinksService.closePaidQuotes', () => {
         ).resolves.toEqual({ noteIds: [] });
     });
 
+    const quoted = (...dates: string[]) => ({
+        ...note(1, 'sent', 'Test Person'),
+        quotes: dates.map((d) => ({
+            createdAt: at(d),
+            lines: [{ productId: 1 }],
+        })),
+    });
+
+    it('does not count an order between two quotes far apart', async () => {
+        await expect(
+            run(
+                [quoted('2026-10-01', '2026-11-20')],
+                [sale(1, 'Test Person', '2026-10-20')],
+            ),
+        ).resolves.toEqual({ noteIds: [] });
+    });
+
+    it.each(['2026-10-04', '2026-11-25'])(
+        'counts an order of %s, in the week after one of those quotes',
+        async (date) => {
+            await expect(
+                run(
+                    [quoted('2026-10-01', '2026-11-20')],
+                    [sale(1, 'Test Person', date)],
+                ),
+            ).resolves.toEqual({ noteIds: [1] });
+        },
+    );
+
+    it('chains quotes within a week of each other', async () => {
+        await expect(
+            run(
+                [quoted('2026-10-01', '2026-10-07', '2026-10-13')],
+                [sale(1, 'Test Person', '2026-10-19')],
+            ),
+        ).resolves.toEqual({ noteIds: [1] });
+    });
+
     it('does not use the order of a won note again', async () => {
         await expect(
             run(
@@ -171,6 +238,11 @@ describe('target prices', () => {
         ],
         ['buys when silver goes over €30.50', 'SILVER', 'above', 30.5],
         ['ring if spot falls to 3200', 'GOLD', 'below', 3200],
+        ['if gold drops below 3400, ring him', 'GOLD', 'below', 3400],
+        ['if gold drops below 3,400, ring him', 'GOLD', 'below', 3400],
+        ['ring if under 3.4k', 'GOLD', 'below', 3400],
+        ['ring if under 3.4k.', 'GOLD', 'below', 3400],
+        ['once silver is over 30, call', 'SILVER', 'above', 30],
     ])('reads "%s"', (text, metalType, direction, price) => {
         expect(readTargetPrice(text)).toEqual({ metalType, direction, price });
     });
@@ -179,6 +251,8 @@ describe('target prices', () => {
         'ring back at 3',
         'if he calls, offer 3.5',
         'if it is over 10% say no',
+        'can open an account once over 18',
+        'if under 3.4kg in the safe',
     ])('ignores "%s"', (text) => {
         expect(readTargetPrice(text)).toBeNull();
     });

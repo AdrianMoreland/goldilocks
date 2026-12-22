@@ -10702,16 +10702,17 @@ import { z as z45 } from "zod";
 var id2 = z45.number().int().positive().max(2147483647);
 var NotebookStockRequestSchema = z45.object({ productIds: z45.array(id2).min(1).max(100) });
 var NotebookHandOverSchema = z45.object({ toUserId: z45.string().min(1).max(64) });
-var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d,%])/i;
+var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 function readTargetPrice(text4) {
   const match = TARGET_RE.exec(text4);
   if (!match) return null;
-  const [, metal, verb, preposition, figure] = match;
+  const [, metal, verb, preposition, figure, thousands] = match;
   const word = (preposition && preposition.toLowerCase() !== "to" ? preposition : verb)?.toLowerCase() ?? "";
   const direction = /^(below|under|drop|fall|dip)/.test(word) ? "below" : /^(above|over|rise|climb)/.test(word) ? "above" : null;
-  const price = Number(figure.replace(/,/g, ""));
-  if (!direction || !(price > 0)) return null;
-  return { metalType: metal?.toUpperCase() ?? "GOLD", direction, price };
+  const price = Math.round(Number(figure.replace(/,/g, "")) * (thousands ? 1e3 : 1) * 100) / 100;
+  const metalType = metal?.toUpperCase() ?? "GOLD";
+  if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
+  return { metalType, direction, price };
 }
 export {
   ACTIVITY_ACTION_LABELS,

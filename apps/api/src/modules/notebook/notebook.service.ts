@@ -222,6 +222,7 @@ export class NotebookService {
         body: NotebookNoteUpdate,
     ): Promise<NotebookNote> {
         await this.prisma.$transaction(async (tx) => {
+            await this.claim(tx, id, user.id);
             const note = await tx.notebookNote.findFirst({
                 where: { id, authorId: user.id },
                 select: { id: true, type: true, status: true, contactId: true },
@@ -323,6 +324,22 @@ export class NotebookService {
         return { total, rows: rows.map(toSummary) };
     }
 
+    /**
+     * First write of a transaction that changes a note: it matches only the author's own row and locks it, so a
+     * hand over cannot move the note to someone else before the rest is written.
+     */
+    private async claim(
+        tx: Prisma.TransactionClient,
+        noteId: number,
+        authorId: string,
+    ): Promise<void> {
+        const { count } = await tx.notebookNote.updateMany({
+            where: { id: noteId, authorId },
+            data: { updatedAt: new Date() },
+        });
+        if (count === 0) throw new NotFoundException('Note not found.');
+    }
+
     // --- to-dos ------------------------------------------------------------------------------------
 
     private async saveTasks(
@@ -365,6 +382,7 @@ export class NotebookService {
                 where: { id, note: { authorId: user.id } },
             });
             if (!task) throw new NotFoundException('To-do not found.');
+            await this.claim(tx, task.noteId, user.id);
             const saved = await tx.notebookTask.update({
                 where: { id },
                 data: {
@@ -372,10 +390,6 @@ export class NotebookService {
                     dueAt: toDate(body.dueAt),
                     doneAt: doneAt(body.done, task.doneAt),
                 },
-            });
-            await tx.notebookNote.update({
-                where: { id: task.noteId },
-                data: { updatedAt: new Date() },
             });
             return toTask(saved);
         });
@@ -475,6 +489,7 @@ export class NotebookService {
         );
 
         const quote = await this.prisma.$transaction(async (tx) => {
+            await this.claim(tx, noteId, user.id);
             const last = await tx.notebookQuote.findFirst({
                 where: { noteId },
                 orderBy: { version: 'desc' },
@@ -526,6 +541,7 @@ export class NotebookService {
     ): Promise<NotebookQuote> {
         const quote = await this.ownQuote(user, quoteId);
         const saved = await this.prisma.$transaction(async (tx) => {
+            await this.claim(tx, quote.noteId, user.id);
             const updated = await tx.notebookQuote.update({
                 where: { id: quoteId },
                 // The first time it went out is the one that counts.

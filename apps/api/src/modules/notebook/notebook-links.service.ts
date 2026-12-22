@@ -29,6 +29,26 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 const clientKey = (name: string | null | undefined) =>
     name?.trim().toLowerCase() ?? '';
 
+/** The date ranges in which a paid row answers these quotes, oldest first. `quotes` is in date order. */
+function quoteSpans(
+    quotes: { createdAt: Date; lines: { productId: number }[] }[],
+) {
+    const spans: { from: string; to: string; products: Set<number> }[] = [];
+    for (const q of quotes) {
+        const quoted = day(q.createdAt);
+        let span = spans.at(-1);
+        if (!span || quoted > span.to) {
+            span = { from: quoted, to: quoted, products: new Set() };
+            spans.push(span);
+        }
+        span.to = day(
+            new Date(q.createdAt.getTime() + QUOTE_LINK_DAYS * DAY_MS),
+        );
+        for (const l of q.lines) span.products.add(l.productId);
+    }
+    return spans;
+}
+
 /**
  * The Notebook's links to stock, orders, the trade sheet, colleagues and the spot price. As in NotebookService,
  * anything read or changed through a note is limited to its author. Nothing here logs.
@@ -103,9 +123,13 @@ export class NotebookLinksService {
                     date: true,
                     productText: true,
                     qty: true,
-                    lotId: true,
+                    // Not lotId: that is the purchase line the sale was sourced from, not the customer safe.
                     events: {
                         where: { step: 'ALLOCATED' },
+                        select: { id: true },
+                    },
+                    orderItems: {
+                        where: { status: { in: ['ALLOCATED', 'BAGGED'] } },
                         select: { id: true },
                     },
                 },
@@ -136,7 +160,7 @@ export class NotebookLinksService {
                 date: t.date && day(t.date),
                 product: t.productText,
                 quantity: t.qty,
-                allocated: t.lotId !== null || t.events.length > 0,
+                allocated: t.events.length > 0 || t.orderItems.length > 0,
             })),
             lastOrder: last?.date
                 ? {
@@ -154,7 +178,8 @@ export class NotebookLinksService {
 
     /**
      * Marks own quotes won when the trade sheet shows them paid: same customer (or typed name), one of the quoted
-     * products, from the first quote to QUOTE_LINK_DAYS after the latest one. A paid row counts for one note only.
+     * products, from a quote to QUOTE_LINK_DAYS after it. Re-quotes within that span extend it, as in the quote
+     * analytics; a later one starts a new span. A paid row counts for one note only.
      * Buybacks are not sales, so they are left to the person.
      */
     async closePaidQuotes(
@@ -197,21 +222,13 @@ export class NotebookLinksService {
             const name = clientKey(n.contact?.name);
             const customerId = n.contact?.customerId ?? null;
             if (!name && !customerId) return [];
-            const first = day(n.quotes[0].createdAt);
-            const latest = n.quotes[n.quotes.length - 1].createdAt.getTime();
             return [
                 {
                     id: n.id,
                     status: n.status,
                     name,
                     customerId,
-                    from: first,
-                    to: day(new Date(latest + QUOTE_LINK_DAYS * DAY_MS)),
-                    products: new Set(
-                        n.quotes.flatMap((q) =>
-                            q.lines.map((l) => l.productId),
-                        ),
-                    ),
+                    spans: quoteSpans(n.quotes),
                 },
             ];
         });
@@ -222,10 +239,14 @@ export class NotebookLinksService {
                 missingFromImport: false,
                 state: { not: 'QUOTE' },
                 receipt: { gt: 0 },
-                productId: { in: wanted.flatMap((n) => [...n.products]) },
+                productId: {
+                    in: wanted.flatMap((n) =>
+                        n.spans.flatMap((s) => [...s.products]),
+                    ),
+                },
                 date: {
                     gte: new Date(
-                        `${wanted.map((n) => n.from).sort()[0]}T00:00:00Z`,
+                        `${wanted.map((n) => n.spans[0].from).sort()[0]}T00:00:00Z`,
                     ),
                 },
             },
@@ -249,10 +270,14 @@ export class NotebookLinksService {
                     return false;
                 }
                 const date = day(t.date);
+                const productId = t.productId;
                 return (
-                    date >= n.from &&
-                    date <= n.to &&
-                    n.products.has(t.productId) &&
+                    n.spans.some(
+                        (s) =>
+                            date >= s.from &&
+                            date <= s.to &&
+                            s.products.has(productId),
+                    ) &&
                     ((!!n.customerId && t.customerId === n.customerId) ||
                         (!!n.name && clientKey(t.client) === n.name))
                 );

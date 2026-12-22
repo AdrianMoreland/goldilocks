@@ -72,7 +72,7 @@ export interface NotebookTarget extends NotebookTargetPrice {
 }
 
 const TARGET_RE =
-  /\b(?:if|when|once)\s+(?:the\s+)?(?:(gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d,%])/i;
+  /\b(?:if|when|once)\s+(?:the\s+)?(?:(gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 
 /**
  * "wants 5 krugerrands if gold drops below 3,400". Only read when the direction is written; gold when no metal is.
@@ -80,14 +80,16 @@ const TARGET_RE =
 export function readTargetPrice(text: string): NotebookTargetPrice | null {
   const match = TARGET_RE.exec(text);
   if (!match) return null;
-  const [, metal, verb, preposition, figure] = match;
+  const [, metal, verb, preposition, figure, thousands] = match;
   const word = (preposition && preposition.toLowerCase() !== 'to' ? preposition : verb)?.toLowerCase() ?? '';
   const direction = /^(below|under|drop|fall|dip)/.test(word)
     ? 'below'
     : /^(above|over|rise|climb)/.test(word)
       ? 'above'
       : null;
-  const price = Number(figure!.replace(/,/g, ''));
-  if (!direction || !(price > 0)) return null;
-  return { metalType: (metal?.toUpperCase() ?? 'GOLD') as NotebookTargetPrice['metalType'], direction, price };
+  const price = Math.round(Number(figure!.replace(/,/g, '')) * (thousands ? 1000 : 1) * 100) / 100;
+  const metalType = (metal?.toUpperCase() ?? 'GOLD') as NotebookTargetPrice['metalType'];
+  // Gold is never under 100 an ounce, so "once over 18" is an age or a count, not a price.
+  if (!direction || !(price > 0) || (metalType === 'GOLD' && price < 100)) return null;
+  return { metalType, direction, price };
 }
