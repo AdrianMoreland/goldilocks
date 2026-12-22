@@ -3,6 +3,7 @@ import { X } from "lucide-react"
 import type { NoteDue, NoteProduct, ParsedNote, Product } from "@goldilocks/shared-types"
 import { Button } from "@/components/ui/button"
 import { controlClass } from "./card-fields"
+import { useStockLines } from "./use-stock"
 import { correctItem, formatDue, isCompleteDay, isoToDue, mergeTasks } from "./note-model"
 import type { NoteSession, NoteSessionState } from "./note-session"
 
@@ -13,8 +14,11 @@ function ProductRow({
     item,
     products,
     buyback,
+    stock,
     onChange,
 }: {
+    /** "Dublin: 4 in stock", for those allowed to see stock. */
+    stock: string | null
     item: NoteProduct
     products: readonly Product[]
     buyback: boolean
@@ -89,6 +93,7 @@ function ProductRow({
                     />
                 </label>
             </div>
+            {stock && <p className="text-muted-foreground text-xs tabular-nums">{stock}</p>}
             {item.question && <p className="text-muted-foreground text-xs">{item.question}</p>}
         </li>
     )
@@ -103,6 +108,8 @@ export function CardProducts({
     parsed: ParsedNote
     products: readonly Product[]
 }) {
+    const buyback = parsed.type === "buyback"
+    const stockFor = useStockLines(buyback ? [] : parsed.products.flatMap((p) => (p.productId ? [p.productId] : [])))
     if (parsed.products.length === 0) return null
     return (
         <ul aria-label="Products" className="flex flex-col gap-2">
@@ -111,7 +118,8 @@ export function CardProducts({
                     key={item.key}
                     item={item}
                     products={products}
-                    buyback={parsed.type === "buyback"}
+                    buyback={buyback}
+                    stock={item.productId ? stockFor(item.productId) : null}
                     onChange={(change) => session.change((d) => ({ corrections: correctItem(d.corrections, item.key, change) }))}
                 />
             ))}

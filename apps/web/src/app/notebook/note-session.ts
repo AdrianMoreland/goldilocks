@@ -43,6 +43,8 @@ export interface NoteSession {
     /** A quote the server just saved or marked as sent. */
     quoteSaved: (quote: NotebookQuote) => void
     remove: () => Promise<void>
+    /** Saves what is on screen, then lets `give` move the note away; nothing is written to it afterwards. */
+    handOver: (give: (noteId: number) => Promise<unknown>) => Promise<void>
 }
 
 export interface NoteSessionOptions {
@@ -128,6 +130,17 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
         autosave.touch()
     }
 
+    const save = async () => {
+        autosave.flush()
+        await inFlight
+        // Typed again while that was on its way: once more.
+        if (autosave.pending()) {
+            autosave.flush()
+            await inFlight
+        }
+        return state.saveState === "failed" ? null : state.id
+    }
+
     return {
         getState: () => state,
         subscribe: (listener) => {
@@ -135,15 +148,19 @@ export function createNoteSession({ api, catalogue, onSaved, note }: NoteSession
             return () => void listeners.delete(listener)
         },
         change,
-        save: async () => {
-            autosave.flush()
+        save,
+        handOver: async (give) => {
+            const id = await save()
+            if (id === null) throw new Error("The note is not saved yet.")
+            autosave.stop()
             await inFlight
-            // Typed again while that was on its way: once more.
-            if (autosave.pending()) {
-                autosave.flush()
-                await inFlight
+            try {
+                await give(id)
+            } catch (error) {
+                autosave.resume()
+                throw error
             }
-            return state.saveState === "failed" ? null : state.id
+            onSaved()
         },
         quoteSaved: (quote) => {
             const { saved, draft } = state

@@ -2,6 +2,7 @@ import * as React from "react"
 import { NOTEBOOK_TEXT_MAX, type MatchCatalogue, type NotebookContact, type Product } from "@goldilocks/shared-types"
 import { Button } from "@/components/ui/button"
 import { StatusDot } from "@/components/status-dot"
+import { HandOver } from "./links-section"
 import { NoteCard } from "./note-card"
 import { readNote } from "./note-model"
 import type { NoteSession } from "./note-session"
@@ -13,6 +14,7 @@ export function WriteView({
     products,
     catalogue,
     onDelete,
+    onHandOver,
     onShowContact,
 }: {
     session: NoteSession
@@ -20,6 +22,7 @@ export function WriteView({
     catalogue: MatchCatalogue
     onDelete: (session: NoteSession) => Promise<void>
     onShowContact: (contact: NotebookContact) => void
+    onHandOver: (session: NoteSession, toUserId: string) => Promise<void>
 }) {
     const state = React.useSyncExternalStore(session.subscribe, session.getState)
     const parsed = React.useMemo(
@@ -28,7 +31,7 @@ export function WriteView({
     )
     // A note that comes back on screen is typed on at its end, not before its first word.
     const caretToEnd = React.useCallback((box: HTMLTextAreaElement | null) => box?.setSelectionRange(box.value.length, box.value.length), [])
-    const [asking, setAsking] = React.useState<"delete" | "failed" | null>(null)
+    const [asking, setAsking] = React.useState<"delete" | "failed" | "hand-over" | null>(null)
     const empty = state.id === null && !state.draft.text
 
     return (
@@ -47,7 +50,7 @@ export function WriteView({
                         session.change(() => ({ text }))
                     }}
                 />
-                <div className="flex min-h-8 items-center gap-2 text-xs">
+                <div className="flex min-h-8 flex-wrap items-center gap-2 text-xs">
                     <span role="status" className="text-muted-foreground flex flex-1 items-center gap-1.5">
                         {!empty && (
                             <>
@@ -56,7 +59,9 @@ export function WriteView({
                             </>
                         )}
                     </span>
-                    {asking === "delete" || asking === "failed" ? (
+                    {asking === "hand-over" ? (
+                        <HandOver onHandOver={(to) => onHandOver(session, to)} onClose={() => setAsking(null)} />
+                    ) : asking === "delete" || asking === "failed" ? (
                         <>
                             <span>{asking === "failed" ? "Could not delete. Try again?" : "Delete this note?"}</span>
                             <Button
@@ -72,9 +77,14 @@ export function WriteView({
                         </>
                     ) : (
                         !empty && (
-                            <Button size="sm" variant="ghost" onClick={() => setAsking("delete")}>
-                                Delete note
-                            </Button>
+                            <>
+                                <Button size="sm" variant="ghost" onClick={() => setAsking("hand-over")}>
+                                    Hand to a colleague
+                                </Button>
+                                <Button size="sm" variant="ghost" onClick={() => setAsking("delete")}>
+                                    Delete note
+                                </Button>
+                            </>
                         )
                     )}
                 </div>
@@ -86,6 +96,7 @@ export function WriteView({
                     parsed={parsed}
                     products={products}
                     onShowContact={onShowContact}
+                    catalogue={catalogue}
                 />
             </div>
         </div>

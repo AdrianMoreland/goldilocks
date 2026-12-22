@@ -110,4 +110,17 @@ describe("note session", () => {
         await session.remove()
         expect(api.remove).toHaveBeenCalledWith(1)
     })
+
+    it("saves before handing over and writes nothing afterwards", async () => {
+        const { api, session } = setup()
+        const give = vi.fn(() => Promise.resolve())
+        session.change(() => ({ text: "hello" }))
+        await session.handOver(give)
+
+        expect(api.create).toHaveBeenCalledTimes(1)
+        expect(give).toHaveBeenCalledWith(1)
+        session.change(() => ({ text: "typed late" }))
+        await vi.advanceTimersByTimeAsync(2000)
+        expect(api.update).not.toHaveBeenCalled()
+    })
 })

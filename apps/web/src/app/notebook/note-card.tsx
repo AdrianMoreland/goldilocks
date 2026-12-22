@@ -1,8 +1,9 @@
-import { NOTEBOOK_STATUSES, type NotebookContact, type NotebookNoteType, type ParsedNote, type Product } from "@goldilocks/shared-types"
+import { NOTEBOOK_STATUSES, type MatchCatalogue, type NotebookContact, type NotebookNoteType, type ParsedNote, type Product } from "@goldilocks/shared-types"
 import { Button } from "@/components/ui/button"
 import { CardContact } from "./card-contact"
 import { controlClass, Field } from "./card-fields"
 import { CardProducts, CardTodos } from "./card-items"
+import { OrderLinks } from "./links-section"
 import { pickStatus, STATUS_LABELS, statusFor, TYPE_LABELS } from "./note-model"
 import type { NoteSession, NoteSessionState } from "./note-session"
 import { QuoteSection } from "./quote-section"
@@ -18,7 +19,9 @@ export function NoteCard({
     parsed,
     products,
     onShowContact,
+    catalogue,
 }: {
+    catalogue: MatchCatalogue
     session: NoteSession
     state: NoteSessionState
     parsed: ParsedNote
@@ -102,6 +105,7 @@ export function NoteCard({
                 <p className="text-muted-foreground text-sm">Cash of EUR 10,000 or more needs the extra checks.</p>
             )}
 
+            <OrderLinks session={session} state={state} parsed={parsed} catalogue={catalogue} />
             <QuoteSection session={session} parsed={parsed} />
             <CardTodos session={session} state={state} parsed={parsed} />
         </section>

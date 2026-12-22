@@ -1,7 +1,7 @@
 /** What the Today view shows and writes, apart from its markup. Pure but for the note session it ticks through. */
-import type { MatchCatalogue, NotebookNoteCreate, NotebookTodayTask, NoteWarning } from "@goldilocks/shared-types"
+import type { MatchCatalogue, NotebookNoteCreate, NotebookTargetPrice, NotebookTodayTask, NoteWarning } from "@goldilocks/shared-types"
 import { noteBody } from "./note-body"
-import { mergeTasks, readNote } from "./note-model"
+import { formatDue, isoToDue, mergeTasks, readNote } from "./note-model"
 import type { NoteSession } from "./note-session"
 
 export interface TaskGroups {
@@ -22,6 +22,17 @@ export function groupTasks(tasks: readonly NotebookTodayTask[], now = new Date()
         groups[due === null ? "today" : due < start ? "carried" : due < end ? "today" : "later"].push(task)
     }
     return groups
+}
+
+export const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short" })
+
+export const formatTarget = ({ metalType, direction, price }: NotebookTargetPrice) =>
+    `${metalType.toLowerCase()} ${direction} ${new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(price)}`
+
+/** The day and time of an appointment: that of its note's first open to-do that has one. Empty when none does. */
+export function appointmentWhen(noteId: number, tasks: readonly NotebookTodayTask[], now = new Date()): string {
+    const due = isoToDue(tasks.find((t) => t.noteId === noteId && t.dueAt)?.dueAt ?? null)
+    return due ? formatDue(due, now) : ""
 }
 
 export type QuickTask = { body: NotebookNoteCreate } | { warnings: NoteWarning[] } | null
