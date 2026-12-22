@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Monitor, Moon, Sun } from "lucide-react"
 import { NOTIFICATION_KINDS, NOTIFICATION_LABELS, renderQuoteText, type CompanyQuoteTemplate } from "@goldilocks/shared-types"
 import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
+import { TRADE_SHEET_DEFAULTS } from "@/app/dashboard/utils/trade-sheet"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -244,7 +245,30 @@ function BranchSection() {
             <Row label="Pinned products" hint="Pin or unpin on the price board itself.">
                 <span className="text-sm tabular-nums">{prefs.board.pins.length || "None"}</span>
             </Row>
+            <TradeSheetCode field="initials" label="Trade sheet initials" />
+            <TradeSheetCode field="branch" label="Trade sheet branch code" />
         </Section>
+    )
+}
+
+function TradeSheetCode({ field, label }: { field: "initials" | "branch"; label: string }) {
+    const { prefs, save } = useMyPreferences()
+    const [draft, setDraft] = useState<string | null>(null)
+    const commit = () => {
+        if (draft !== null && draft !== prefs.tradeSheet[field]) save({ tradeSheet: { ...prefs.tradeSheet, [field]: draft } })
+    }
+    return (
+        <Row label={label} hint={`Used on copied trade sheet rows. Empty uses ${TRADE_SHEET_DEFAULTS[field]}.`} htmlFor={`ts-${field}`}>
+            <Input
+                id={`ts-${field}`}
+                className="w-40"
+                maxLength={6}
+                value={draft ?? prefs.tradeSheet[field]}
+                placeholder={TRADE_SHEET_DEFAULTS[field]}
+                onChange={(e) => setDraft(e.target.value.replace(/[^\p{L}\p{N}]/gu, "").toUpperCase())}
+                onBlur={commit}
+            />
+        </Row>
     )
 }
 

@@ -49,6 +49,7 @@ describe('SettingsService preferences', () => {
             singleKeyShortcuts: false,
             quote: { signOff: 'Maeve', defaultChannel: 'email' as const },
             board: { view: 'SILVER', pins: [1] },
+            tradeSheet: { initials: '', branch: '' },
             notifications: { muted: [] },
         };
         await service.savePreferences('u1', prefs);
