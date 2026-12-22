@@ -56,6 +56,9 @@ const sameRow = (a: TextBox, b: TextBox): boolean =>
 const NUMBER = /^[\d,]+(?:\.\d+)?$/;
 /** Serials listed at the end of a description, after a vault's prefix: "... - AB E1001, E1002". */
 const TRAILING_SERIALS = /((?:[A-Z]{0,3}\d{4,}\s*,\s*)+[A-Z]{0,3}\d{4,})$/;
+/** A whole description line of serials under a refiner's short name: "RCM - B1001,B1002". */
+const PREFIXED_SERIALS =
+    /^([A-Z]{2,5})\s*[-:]\s*([A-Z]{0,3}\d{4,}(?:\s*,\s*[A-Z]{0,3}\d{4,})*)$/;
 
 /** Quantity, rate and amount from their own columns, on the older invoice layout. */
 function columnFigures(block: TextBox[], name: TextBox, left: number) {
@@ -257,6 +260,17 @@ export function readImportedDocument(page: PageText): ImportedDocument {
             )
             .sort((a, b) => b.x - a.x)[0];
         const quantity = Number((q[1] ?? '0').replace(/,/g, ''));
+        if (serials.length === 0) {
+            for (const [at, row] of description.entries()) {
+                const found = PREFIXED_SERIALS.exec(row);
+                const list = found?.[2]?.split(',').map((t) => t.trim()) ?? [];
+                // only a list with one serial per item is trusted
+                if (!found || list.length !== quantity) continue;
+                serials.push(...list.map((t) => `${found[1]}: ${t}`));
+                description.splice(at, 1);
+                break;
+            }
+        }
         if (columns && serials.length === 0) {
             const end = TRAILING_SERIALS.exec(description.join(' '))?.[1];
             const list = end?.split(',').map((t) => t.trim()) ?? [];

@@ -225,14 +225,14 @@ async function addComment(
         );
     }
     const drawn = await draw(doc, cache, anchor.fontRes, anchor.size, text);
-    const x = line.item.tm[4];
-    if (x + drawn.width > anchor.tm[4] - GAP) {
+    const x = line.item.x;
+    if (x + drawn.width > anchor.x - GAP) {
         throw new CorrectionRefused(
             'The comment is too long for the space under this line.',
         );
     }
     const fontOp = `/${drawn.fontRes} ${anchor.size} Tf`;
-    doc.content += `q ${colourBefore(doc.content, anchor.tmStart)} BT ${fontOp} 1 0 0 1 ${fmt(x)} ${fmt(anchor.tm[5])} Tm ${drawn.tj} ET Q\n`;
+    doc.content += `q ${colourBefore(doc.content, anchor.tmStart)} BT ${fontOp} 1 0 0 1 ${fmt(x)} ${fmt(anchor.y)} Tm ${drawn.tj} ET Q\n`;
 }
 
 export interface CorrectionResult {
@@ -340,6 +340,8 @@ export async function applyEdits(
     for (const r of replacements) {
         await replaceText(doc, cache, layout.all, r.span, r.text);
     }
+    // some writers flip the whole page with a transform that is never restored: close it off before adding text
+    if (comments.length > 0) doc.content = `q\n${doc.content}\nQ\n`;
     for (const c of comments) await addComment(doc, cache, c.line, c.text);
     const out = await savePdf(doc);
     const reopened = await openPdf(out);

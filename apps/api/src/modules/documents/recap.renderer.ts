@@ -313,7 +313,7 @@ export async function renderRecap(
     y -= 34;
     const cols = {
         serial: margin + 72,
-        product: margin + 148,
+        product: margin + 178,
         oz: RIGHT - 190,
         cost: RIGHT - 130,
         valL: RIGHT - 126,
@@ -379,7 +379,25 @@ export async function renderRecap(
             color: hex(BRAND.colors.line),
         });
         cell(l.invoiceRef, margin, cols.serial - margin - 6);
-        cell(l.serial, cols.serial, cols.product - cols.serial - 6);
+        // a serial is never cut short while a smaller size can show all of it
+        const serialWidth = cols.product - cols.serial - 6;
+        const serialFont = fonts.pick(l.serial, 'regular');
+        const serialSize = Math.max(
+            5.5,
+            Math.min(
+                size,
+                (size * serialWidth) /
+                    (serialFont.widthOfTextAtSize(l.serial, size) || 1),
+            ),
+        );
+        T(
+            fit(l.serial, serialWidth, (t) =>
+                serialFont.widthOfTextAtSize(t, serialSize),
+            ),
+            cols.serial,
+            y,
+            { size: serialSize },
+        );
         cell(l.name, cols.product, cols.oz - cols.product - 44);
         T(Number(l.fineOz).toFixed(3), cols.oz, y, { size, align: 'right' });
         T(num(Number(l.cost)), cols.cost, y, { size, align: 'right' });

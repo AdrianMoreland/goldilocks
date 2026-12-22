@@ -276,7 +276,8 @@ export const RecapReadySchema = z
           cost: Decimal,
           /** Bars or items on the line; absent on recaps stored before rows were per bar. */
           qty: z.number().positive().max(10_000).optional(),
-          serials: z.array(z.string().trim().min(1).max(40)).max(200).default([]),
+          /** One per bar, in order; empty where a bar has none. */
+          serials: z.array(z.string().trim().max(60)).max(200).default([]),
         }),
       )
       .min(1)

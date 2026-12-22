@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { RecapLookupResponse } from "@goldilocks/shared-types"
-import { buildRecapReady, recapDrafts, recapIssues, setLot, toggleLot } from "./recap-form"
+import { buildRecapReady, recapDrafts, recapIssues, setLot, setName, setRefiner, setSerial, toggleLot } from "./recap-form"
 
 const found = (): RecapLookupResponse => ({
     customerId: 5,
@@ -122,5 +122,26 @@ describe("recapDrafts: one recap per metal", () => {
         const unlinked = { ...found(), customerId: null }
         expect(recapDrafts(unlinked, mixed(), { GOLD: "1", SILVER: "1" }, "2026-12-21", "").issues).toEqual(["Enter the customer name."])
         expect(recapDrafts(found(), toggleLot(found().lots, "a"), {}, "2026-12-21").issues).toEqual(["Approve at least one purchase."])
+    })
+})
+
+describe("editing serials and names", () => {
+    const lots = () => [{ ...found().lots[0]!, qty: 2, serials: ["AB-1"] }]
+
+    it("keeps one serial per bar, in order", () => {
+        const [lot] = setSerial(lots(), lots()[0]!.key, 1, "AB-2")
+        expect(lot!.serials).toEqual(["AB-1", "AB-2"])
+    })
+
+    it("puts the refiner on serials that have none, once", () => {
+        const key = lots()[0]!.key
+        const next = setRefiner(setSerial(lots(), key, 1, "RCM: 2"), key, "JBR:")
+        expect(next[0]!.serials).toEqual(["JBR: AB-1", "RCM: 2"])
+        expect(setRefiner(next, key, "PAMP")[0]!.serials).toEqual(["JBR: AB-1", "RCM: 2"])
+    })
+
+    it("asks for a product name that was cleared", () => {
+        const next = setName(lots(), lots()[0]!.key, " ")
+        expect(recapIssues(next, "39.47")).toContain(`${next[0]!.invoiceRef}: enter the product name.`)
     })
 })

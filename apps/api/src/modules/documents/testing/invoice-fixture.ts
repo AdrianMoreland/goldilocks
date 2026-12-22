@@ -1,7 +1,13 @@
 import fontkit from '@pdf-lib/fontkit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PDFDocument, rgb } from 'pdf-lib';
+import {
+    concatTransformationMatrix,
+    PDFDocument,
+    popGraphicsState,
+    pushGraphicsState,
+    rgb,
+} from 'pdf-lib';
 
 /**
  * A synthetic invoice in the layout of the accounting system's PDF: a numbered row per product, one
@@ -35,6 +41,8 @@ export interface FixtureOptions {
     netLabel?: string;
     /** Text lines of a second page, as when a description runs over. */
     overflow?: string[];
+    /** Every piece of text sits under its own transform, as some of the system's generators write it. */
+    placed?: boolean;
 }
 
 const LEFT = 39.6;
@@ -76,6 +84,17 @@ export async function buildInvoiceFixture(
     const page = pdf.addPage([PAGE.w, PAGE.h]);
     // one font resource for the whole page, as an invoice from the accounting system has
     page.setFont(font);
+    /** Draws at a point, or (placed) at the origin of a transform that moves there. */
+    function put(value: string, at: Parameters<typeof page.drawText>[1] & {}) {
+        if (!options.placed) return page.drawText(value, at);
+        const { x = 0, y = 0 } = at;
+        page.pushOperators(
+            pushGraphicsState(),
+            concatTransformationMatrix(1, 0, 0, 1, x, y),
+        );
+        page.drawText(value, { ...at, x: 0, y: 0 });
+        page.pushOperators(popGraphicsState());
+    }
     const text = (
         value: string,
         x: number,
@@ -85,7 +104,7 @@ export async function buildInvoiceFixture(
     ): void => {
         const at =
             align === 'left' ? x : x - font.widthOfTextAtSize(value, size);
-        page.drawText(value, { x: at, y, size, color: rgb(0.1, 0.1, 0.1) });
+        put(value, { x: at, y, size, color: rgb(0.1, 0.1, 0.1) });
     };
 
     text(options.salesOrder ? 'SALES ORDER' : 'INVOICE', 245.1, 773, 30);
@@ -93,7 +112,7 @@ export async function buildInvoiceFixture(
     text('BALANCE DUE', 447.8, 713.1, 12);
     text('€0.00', 530.6, 713.1, 12);
     text('Imaginary Customer Co (EUR)', 40.4, 672.6, 15);
-    page.drawText(options.salesOrder ? 'Order#' : 'Invoice#', {
+    put(options.salesOrder ? 'Order#' : 'Invoice#', {
         x: 427.5,
         y: 675.9,
         size: 10,
@@ -105,19 +124,19 @@ export async function buildInvoiceFixture(
         10,
         'right',
     );
-    page.drawText(options.salesOrder ? 'Date' : 'Invoice Date', {
+    put(options.salesOrder ? 'Date' : 'Invoice Date', {
         x: 409.4,
         y: 658.1,
         size: 10,
     });
     text('10 Dec 2026', LABEL_RIGHT, 658.1, 10, 'right');
-    page.drawText('Terms', { x: 437.6, y: 622.6, size: 10 });
+    put('Terms', { x: 437.6, y: 622.6, size: 10 });
     text('Paid via EFT', LABEL_RIGHT, 622.6, 10, 'right');
-    page.drawText('Due Date', { x: 423.2, y: 604.9, size: 10 });
+    put('Due Date', { x: 423.2, y: 604.9, size: 10 });
     text('10 Dec 2026', LABEL_RIGHT, 604.9, 10, 'right');
 
-    page.drawText('#', { x: NUMBER_X, y: 547.4, size: 11 });
-    page.drawText(options.itemHeading ?? 'ITEM & DESCRIPTION', {
+    put('#', { x: NUMBER_X, y: 547.4, size: 11 });
+    put(options.itemHeading ?? 'ITEM & DESCRIPTION', {
         x: ITEM_X,
         y: 547.4,
         size: 11,
