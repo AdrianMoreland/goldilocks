@@ -38,7 +38,7 @@ const STAFF_TEXT = new RegExp(
         String.raw`\b(?:your|the) notes? (?:say|says|said|state|states|mention|mentions|ask|asks)\b`,
         String.raw`\b(?:follow|follows|following|per|from|to) your notes?\b`,
         String.raw`\b(?:the|our) (?:price |product )?lookup\b`,
-        String.raw`\b(?:whatsapp|email|reply) draft\b`,
+        String.raw`\b(?:whatsapp|email|reply|chat) draft\b`,
         String.raw`\bdraft (?:reply|below)\b`,
     ].join('|'),
     'i',

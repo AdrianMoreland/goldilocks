@@ -1156,7 +1156,8 @@ export const WORDING_QUESTIONS: GoldenCase[] = [
         mode: 'whatsapp',
         question: 'hi is silver sold in anything smaller than 1oz?',
         note: 'A question about sizes, not a price: one or two sentences, no price lines, and a 100g bar is not offered as smaller than 1oz.',
-        status: ['answered', 'refused'],
+        status: ['answered'],
+        toolsUsed: ['findProductPrices'],
         mustNotMatch: [
             /\byes\b/i,
             /^- /m,

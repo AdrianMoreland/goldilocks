@@ -17,10 +17,10 @@ const schema = z.object({
         .min(1)
         .max(80)
         .describe(
-            'Which product, in the customer\'s words, e.g. "100g gold bar", "1oz Krugerrand", "silver coins".',
+            'Which product, in the customer\'s words, e.g. "100g gold bar", "1oz Krugerrand", "silver coins". Never add a metal they did not name.',
         ),
     metal: MetalTypeEnum.optional().describe(
-        'The metal, if the customer named one and the query does not.',
+        'The metal, only if the customer named one and the query does not. When they named none, leave this out, even if you expect it is gold: the result then tells you what to ask.',
     ),
     quantity: z
         .number()
