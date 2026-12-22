@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { NotebookQuote, Product } from "@goldilocks/shared-types"
 import { buildTradeSheetRows } from "../dashboard/utils/trade-sheet"
 import { catalogueFrom, readNote } from "./note-model"
-import { cartOf, cartsFrom, contactDetails, copyWarning, liveSpotBehind, quoteMatches, spotKey, tradeListOf } from "./quote-model"
+import { cartOf, cartsFrom, contactDetails, copyWarning, liveSpotBehind, quotedSpots, quoteMatches, spotKey, tradeListOf } from "./quote-model"
 
 const product = (id: number, name: string, metalType: "GOLD" | "SILVER") =>
     ({ id, sku: `${metalType}-1OZ-BAR`, name, metalType, category: "BAR", weight: 31.1035, spreadSell: 0.035, spreadBuy: -0.02 }) as unknown as Product
@@ -85,6 +85,19 @@ describe("quoteMatches", () => {
         expect(quoteMatches(quote, carts, "selling")).toBe(false)
         expect(quoteMatches(quote, [carts[0]!], "buying")).toBe(false)
         expect(quoteMatches(quote, [{ ...carts[0]!, customSpot: 2100 }, carts[1]!], "buying")).toBe(false)
+    })
+})
+
+describe("a cleared typed spot", () => {
+    const carts = cartsFrom(read("quote\n3x 1oz bar 3.5\n2x silver 1oz bar 3.5"), products, {}, noModes)
+    it("no longer counts the quote priced at it as current", () => {
+        if (typeof carts === "string") throw new Error(carts)
+        const marks = quotedSpots([{ ...carts[0]!, customSpot: 2000 }, carts[1]!])
+        expect(quoteMatches(quote, carts, "buying", marks)).toBe(false)
+        // The next quote, at the live spot, is current again.
+        const live = { ...quote, lines: quote.lines.map((l) => (l.metalType === "GOLD" ? { ...l, spot: 2011 } : l)) }
+        expect(quoteMatches(live, carts, "buying", marks)).toBe(true)
+        expect(quoteMatches(quote, carts, "buying", quotedSpots(carts))).toBe(true)
     })
 })
 

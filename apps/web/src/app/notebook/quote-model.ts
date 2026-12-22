@@ -21,6 +21,12 @@ export const METAL_NAMES: Record<MetalType, string> = { GOLD: "Gold", SILVER: "S
 /** Where a typed or imported spot is kept with the note. */
 export const spotKey = (metal: MetalType) => `spot:${metal}`
 
+/** Kept with the note: the typed spot the latest quote was priced at, so clearing it asks for a new price. */
+const quotedSpotKey = (metal: MetalType) => `quoted-spot:${metal}`
+
+export const quotedSpots = (carts: Carts): NotebookCorrections =>
+    Object.fromEntries(carts.map((c) => [quotedSpotKey(c.metalType), c.customSpot ? String(c.customSpot) : null]))
+
 export function typedSpot(corrections: NotebookCorrections, metal: MetalType): number | undefined {
     const spot = Number(corrections[spotKey(metal)])
     return spot > 0 ? spot : undefined
@@ -68,18 +74,25 @@ export const quoteMetals = (quote: NotebookQuote): MetalType[] => [...new Set(qu
 
 const lineKey = (l: { productId: number; quantity: number; percent: number }) => `${l.productId}x${l.quantity}@${l.percent.toFixed(2)}`
 
-/** Whether a saved quote still says what the note says: same side, lines and any typed spot. */
-export function quoteMatches(quote: NotebookQuote, carts: Carts, side: TradeTransactionType): boolean {
+/** Whether a saved quote still says what the note says: same side, lines and typed spot, including one since cleared. */
+export function quoteMatches(
+    quote: NotebookQuote,
+    carts: Carts,
+    side: TradeTransactionType,
+    corrections: NotebookCorrections = {},
+): boolean {
     const wanted = carts.flatMap((c) => c.items.map(lineKey)).sort()
     const got = quote.lines.map(lineKey).sort()
     return (
         quote.side === side &&
         wanted.join() === got.join() &&
-        carts.every(
-            (c) =>
-                c.customSpot === undefined ||
-                quote.lines.every((l) => l.metalType !== c.metalType || Math.abs(l.spot - c.customSpot!) < 0.005),
-        )
+        carts.every((c) => {
+            const spot = c.customSpot ?? Number(corrections[quotedSpotKey(c.metalType)])
+            if (!spot) return true
+            const priced = quote.lines.filter((l) => l.metalType === c.metalType).every((l) => Math.abs(l.spot - spot) < 0.005)
+            // A typed spot must be the quote's; a cleared one must not.
+            return c.customSpot === undefined ? !priced : priced
+        })
     )
 }
 

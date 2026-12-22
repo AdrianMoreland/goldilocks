@@ -32,6 +32,7 @@ import {
     liveSpotBehind,
     METAL_NAMES,
     quoteMatches,
+    quotedSpots,
     quoteMetals,
     sideOf,
     spotKey,
@@ -97,7 +98,7 @@ function Quotes({ session, parsed }: QuoteProps) {
           : "Loading the market mode..."
     const quotes = state.saved?.quotes ?? []
     const latest = quotes[0]
-    const current = latest && typeof carts !== "string" && quoteMatches(latest, carts, side) ? latest : undefined
+    const current = latest && typeof carts !== "string" && quoteMatches(latest, carts, side, corrections) ? latest : undefined
     const metals = typeof carts === "string" ? [] : carts.map((c) => c.metalType)
     const customer = parsed.name ?? state.saved?.contact?.name ?? undefined
     const oldSpot = typeof carts !== "string" && liveSpotBehind(freshness.state, carts)
@@ -137,6 +138,7 @@ function Quotes({ session, parsed }: QuoteProps) {
             const noteId = await session.save()
             if (noteId === null) return "The note is not saved yet. Try again in a moment."
             session.quoteSaved(await api.createQuote(noteId, { side, carts }))
+            session.change((d) => ({ corrections: { ...d.corrections, ...quotedSpots(carts) } }))
             return "Quote saved."
         })
     }
@@ -152,7 +154,11 @@ function Quotes({ session, parsed }: QuoteProps) {
             session.quoteSaved(next)
             // The new version is at the live spot, so a typed one no longer applies.
             session.change((d) => ({
-                corrections: { ...d.corrections, ...Object.fromEntries(quoteMetals(quote).map((m) => [spotKey(m), null])) },
+                corrections: {
+                    ...d.corrections,
+                    ...quotedSpots(live),
+                    ...Object.fromEntries(live.map((c) => [spotKey(c.metalType), null])),
+                },
             }))
             return `Quoted ${formatPrice(quote.total)} at ${when(quote.createdAt)}, now ${formatPrice(next.total)}.`
         })
