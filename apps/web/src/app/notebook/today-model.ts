@@ -29,9 +29,17 @@ export const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-IE
 export const formatTarget = ({ metalType, direction, price }: NotebookTargetPrice) =>
     `${metalType.toLowerCase()} ${direction} ${new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(price)}`
 
-/** The day and time of an appointment: that of its note's first open to-do that has one. Empty when none does. */
+/** A to-do to get in touch: its time is when to do that, not when the customer comes. */
+const CHASE_RE = /^(?:remember|remind|ring|call|phone|chase|follow[\s-]?up|check|send|e-?mail)\b|\b(?:call|ring)\s?back\b|\bcallback\b/i
+const VISIT_RE = /\b(?:collect(?:s|ing|ion)?|pick(?:s|ing)?[\s-]?up|appointment|appt|com(?:es|ing) in)\b/i
+
+/**
+ * The day and time of an appointment, from its note's open to-dos that have one and are not to get in touch: the first
+ * that names the visit, else the first. Empty when there is none.
+ */
 export function appointmentWhen(noteId: number, tasks: readonly NotebookTodayTask[], now = new Date()): string {
-    const due = isoToDue(tasks.find((t) => t.noteId === noteId && t.dueAt)?.dueAt ?? null)
+    const timed = tasks.filter((t) => t.noteId === noteId && t.dueAt && !CHASE_RE.test(t.text))
+    const due = isoToDue((timed.find((t) => VISIT_RE.test(t.text)) ?? timed[0])?.dueAt ?? null)
     return due ? formatDue(due, now) : ""
 }
 

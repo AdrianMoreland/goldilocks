@@ -115,4 +115,14 @@ describe("appointmentWhen", () => {
         expect(appointmentWhen(2, [task(1, null), task(2, new Date(2026, 11, 23, 15, 0).toISOString())], now)).toBe("tomorrow 15:00")
         expect(appointmentWhen(1, [task(1, null)], now)).toBe("")
     })
+
+    it("passes over an earlier call-back for the time of the visit", () => {
+        const now = new Date(2026, 11, 22, 9, 0)
+        const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).toISOString()
+        const ring = { ...task(3, at(22, 10)), text: "ring him" }
+        const collect = { ...task(3, at(23, 14)), text: "collect" }
+        expect(appointmentWhen(3, [ring, collect], now)).toBe("tomorrow 14:00")
+        expect(appointmentWhen(3, [{ ...task(3, at(22, 12)), text: "bring ID" }, collect], now)).toBe("tomorrow 14:00")
+        expect(appointmentWhen(3, [ring], now)).toBe("")
+    })
 })
