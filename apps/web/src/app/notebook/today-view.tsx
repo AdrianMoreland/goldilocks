@@ -10,6 +10,7 @@ import { formatDue, isoToDue, STATUS_LABELS, TYPE_LABELS } from "./note-model"
 import type { NoteSession } from "./note-session"
 import { appointmentWhen, formatTarget, groupTasks, quickTask, shortDay, tickInSession } from "./today-model"
 import { useCanSeeStock } from "./use-stock"
+import { useDay } from "./use-day"
 
 const euro = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" })
 const preview = (text: string) => text.split("\n").filter((l) => l.trim()).slice(0, 3).join(" · ") || "Empty note"
@@ -57,12 +58,7 @@ export function TodayView({
     })
     const wanted = targets.data ?? []
     const missing = (canSeeStock && requested.data) || []
-    // Nothing else may change over midnight, so the day itself is watched: "today" must not stay yesterday.
-    const [, setDay] = React.useState(() => new Date().toDateString())
-    React.useEffect(() => {
-        const timer = setInterval(() => setDay(new Date().toDateString()), 30_000)
-        return () => clearInterval(timer)
-    }, [])
+    useDay()
     const refresh = () => void queryClient.invalidateQueries({ queryKey: queryKeys.notebook.all })
 
     const open = (noteId: number) => {

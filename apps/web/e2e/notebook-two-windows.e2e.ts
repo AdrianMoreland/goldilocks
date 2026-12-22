@@ -58,3 +58,15 @@ test("drops the side warning with its note", async ({ context }) => {
     await notebook.getByRole("button", { name: "New note" }).click()
     await expect(notebook.getByText(/this note is a buyback/)).toBeHidden()
 })
+
+test("moves tomorrow to today after midnight in Write", async ({ context }) => {
+    await mockApi(context)
+    const notebook = await context.newPage()
+    await notebook.clock.install({ time: new Date(2026, 11, 22, 23, 59) })
+    await notebook.goto("/notebook")
+    await notebook.getByRole("textbox", { name: "Note" }).fill("task\nring Jane tomorrow at 10")
+    await expect(notebook.getByText("tomorrow 10:00")).toBeVisible()
+
+    await notebook.clock.fastForward("02:00")
+    await expect(notebook.getByText("today 10:00")).toBeVisible()
+})

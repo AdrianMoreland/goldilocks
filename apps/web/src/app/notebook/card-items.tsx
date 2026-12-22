@@ -4,6 +4,7 @@ import type { NoteDue, NoteProduct, ParsedNote, Product } from "@goldilocks/shar
 import { Button } from "@/components/ui/button"
 import { controlClass } from "./card-fields"
 import { useStockLines } from "./use-stock"
+import { useDay } from "./use-day"
 import { correctItem, formatDue, isCompleteDay, isoToDue, mergeTasks } from "./note-model"
 import type { NoteSession, NoteSessionState } from "./note-session"
 
@@ -153,6 +154,7 @@ function DayInput({ label, value, onPick }: { label: string; value: string; onPi
 
 export function CardTodos({ session, state, parsed }: { session: NoteSession; state: NoteSessionState; parsed: ParsedNote }) {
     const { draft } = state
+    useDay()
     const rows = mergeTasks(parsed.todos, draft.tasks, draft.ticks, draft.corrections)
     if (rows.length === 0) return null
 
