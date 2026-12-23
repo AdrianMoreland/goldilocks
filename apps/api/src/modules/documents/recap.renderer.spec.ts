@@ -200,4 +200,26 @@ describe('renderRecap one row per bar', () => {
             (await fieldsOf(bytes)).filter((f) => f.name.endsWith('_val')),
         ).toHaveLength(91); // 90 rows and the total
     }, 30_000); // renders several pages and reads them back: over the 5 s default on a busy CI machine
+
+    it('prints coins as one row per purchase with their number, and graphs each purchase', async () => {
+        const coins: RecapReady = {
+            ...draft,
+            lots: [
+                {
+                    ...draft.lots[0],
+                    name: '1oz Silver Philharmonic',
+                    qty: 500,
+                    serials: [],
+                },
+            ],
+        };
+        const bytes = await renderRecap(coins, 'Example Customer Ltd');
+        const t = pageText(readPdf(bytes).pages[0]);
+        expect(t).toContain('500 x 1oz Silver Philharmonic');
+        expect(t).toContain('PRICE PAID PER OUNCE, BY PURCHASE');
+        expect(t).toContain('500 items');
+        expect(
+            (await fieldsOf(bytes)).filter((f) => f.name.endsWith('_val')),
+        ).toHaveLength(2); // one row and the total
+    });
 });

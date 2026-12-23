@@ -211,6 +211,10 @@ function colourBefore(content: string, pos: number): string {
     return found ? found[0] : '0 g';
 }
 
+/** The grey text under a product name: its last description line, else the quantity row. */
+const descriptionSpan = (line: LineSpans): Span | undefined =>
+    line.notes[line.notes.length - 1] ?? line.quantity[0];
+
 /** A comment goes on the row under the product name, on its left, where the quantity row leaves room. */
 async function addComment(
     doc: OpenPdf,
@@ -232,7 +236,7 @@ async function addComment(
         );
     }
     const fontOp = `/${drawn.fontRes} ${anchor.size} Tf`;
-    doc.content += `q ${colourBefore(doc.content, anchor.tmStart)} BT ${fontOp} 1 0 0 1 ${fmt(x)} ${fmt(anchor.y)} Tm ${drawn.tj} ET Q\n`;
+    doc.content += `q ${colourBefore(doc.content, anchor.tjStart)} BT ${fontOp} 1 0 0 1 ${fmt(x)} ${fmt(anchor.y)} Tm ${drawn.tj} ET Q\n`;
 }
 
 /** Serials go on their own row under everything the line already prints, if the page has room there. */
@@ -242,8 +246,9 @@ async function addSerials(
     all: Span[],
     line: LineSpans,
     text: string,
+    colour: string,
 ): Promise<void> {
-    const anchor = line.notes[line.notes.length - 1] ?? line.quantity[0];
+    const anchor = descriptionSpan(line);
     const noRoom = () =>
         new CorrectionRefused('There is no room under this line for serials.');
     if (!anchor) throw noRoom();
@@ -260,7 +265,7 @@ async function addSerials(
         );
     }
     const fontOp = `/${drawn.fontRes} ${anchor.size} Tf`;
-    doc.content += `q ${colourBefore(doc.content, anchor.tmStart)} BT ${fontOp} 1 0 0 1 ${fmt(line.item.x)} ${fmt(y)} Tm ${drawn.tj} ET Q\n`;
+    doc.content += `q ${colour} BT ${fontOp} 1 0 0 1 ${fmt(line.item.x)} ${fmt(y)} Tm ${drawn.tj} ET Q\n`;
 }
 
 export interface CorrectionResult {
@@ -301,7 +306,11 @@ export async function applyEdits(
     const added: string[] = [];
     const replacements: { span: Span; text: string }[] = [];
     const comments: { line: LineSpans; text: string }[] = [];
-    const newSerials: { line: LineSpans; text: string }[] = [];
+    const newSerials: {
+        line: LineSpans;
+        text: string;
+        colour: string;
+    }[] = [];
     const touched = new Set<Span>();
     // every edit is checked against the invoice as uploaded; nothing is read back mid-way
     for (const edit of edits) {
@@ -325,7 +334,13 @@ export async function applyEdits(
                 .map((t) => t.trim())
                 .filter(Boolean);
             const printed = `Serial numbers: ${list.join(', ')}`;
-            newSerials.push({ line, text: printed });
+            // the colour is read now, before any edit moves the stream; a writer may set it just before the draw
+            const span = descriptionSpan(line);
+            newSerials.push({
+                line,
+                text: printed,
+                colour: span ? colourBefore(doc.content, span.tjStart) : '0 g',
+            });
             added.push(printed);
             continue;
         }
@@ -397,7 +412,7 @@ export async function applyEdits(
         doc.content = `q\n${doc.content}\nQ\n`;
     for (const c of comments) await addComment(doc, cache, c.line, c.text);
     for (const s of newSerials) {
-        await addSerials(doc, cache, layout.all, s.line, s.text);
+        await addSerials(doc, cache, layout.all, s.line, s.text, s.colour);
     }
     const out = await savePdf(doc);
     const reopened = await openPdf(out);

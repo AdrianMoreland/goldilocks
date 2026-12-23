@@ -9655,7 +9655,11 @@ function buildRecapLots(lines) {
   return lots;
 }
 var MAX_RECAP_ROWS = 200;
+function isBarLine(line) {
+  return /\bbars?\b/i.test(line.name ?? "");
+}
 function recapRowCount(line) {
+  if (!isBarLine(line)) return 1;
   const whole = line.qty !== void 0 && Number.isInteger(line.qty) ? line.qty : 1;
   return Math.max(whole, line.serials?.length ?? 0, 1);
 }
@@ -9669,7 +9673,7 @@ function recapRows(lines) {
     const n = recapRowCount(line);
     const oz = shares(line.fineOz, n, 10 ** DP);
     const cost = shares(line.cost, n, 100);
-    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i], serial: line.serials?.[i] ?? "" }));
+    return oz.map((fineOz, i) => ({ ...line, fineOz, cost: cost[i], serial: isBarLine(line) ? line.serials?.[i] ?? "" : (line.serials ?? []).join(", ") }));
   });
 }
 var RecapLookupRequestSchema = z38.object({
@@ -11369,6 +11373,7 @@ export {
   hedgeAsksToOrder,
   homePathFor,
   indexKbDocument,
+  isBarLine,
   isBondedProduct,
   isCashOverThreshold,
   isClosingBar,

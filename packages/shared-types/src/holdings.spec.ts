@@ -178,3 +178,11 @@ describe('splitRefiner', () => {
     expect(splitRefiner(['E1001'])).toEqual({ refiner: '', serials: ['E1001'] });
   });
 });
+
+describe('recapRows: coins share one row', () => {
+  it('keeps a line of coins as one row with all its ounces and cost', () => {
+    const coins = { name: '1oz Silver Philharmonic', fineOz: '500', cost: '19800', qty: 500, serials: [] };
+    const rows = recapRows([coins]);
+    expect(rows.map((r) => [r.serial, r.fineOz, r.cost])).toEqual([['', '500', '19800']]);
+  });
+});
