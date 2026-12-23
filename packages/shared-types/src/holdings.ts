@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { DocumentKindSchema } from './document-kind';
 import { GRAMS_PER_TROY_OUNCE } from './pricing-math';
-import { unitSpec } from './documents';
+import { namedFineOz, unitSpec } from './documents';
 
 /** Decimal places kept while multiplying (ounces and spot are read to 6 places). */
 const DP = 6;
@@ -31,18 +31,23 @@ export interface HoldingsResult {
   totalValue: string;
   totalGain: string;
   totalGainPct: string;
-  breakEven: string;
+  averageNote: string;
 }
 
 /**
  * Reads what a person types in the spot field: "39,47", "39.47", "EUR45.10", "1,234.50".
- * A comma is the decimal mark unless a dot is present too, then commas are thousands
- * separators. Empty, zero, negative or unreadable input gives null.
+ * With a comma and a dot, the last one is the decimal mark ("3.462,33" is 3462.33). A comma alone is
+ * the decimal mark unless exactly three digits follow it, then it separates thousands ("3,462" is 3462).
+ * Empty, zero, negative or unreadable input gives null. The recap PDF's script does the same.
  */
 export function parseSpotInput(raw: string): string | null {
   let v = raw.replace(/[^0-9.,-]/g, '');
   if (v.includes('-')) return null;
-  v = v.includes('.') ? v.replace(/,/g, '') : v.replace(',', '.');
+  const dot = v.lastIndexOf('.');
+  const comma = v.lastIndexOf(',');
+  if (dot >= 0 && comma >= 0) v = dot > comma ? v.replace(/,/g, '') : v.replace(/\./g, '').replace(',', '.');
+  else if (/^[1-9]\d{0,2}((,\d{3})+|(\.\d{3}){2,})$/.test(v)) v = v.replace(/[.,]/g, '');
+  else v = v.replace(',', '.');
   if (!/^\d*\.?\d+$|^\d+\.$/.test(v)) return null;
   if (/^0*\.?0*$/.test(v)) return null;
   return v.endsWith('.') ? v.slice(0, -1) : v;
@@ -83,6 +88,9 @@ function pct(tenths: bigint): string {
   return `${neg ? '-' : '+'}${a / 10n}.${a % 10n}%`;
 }
 
+/** Rounded to whole cents, still scaled by DP*2, so printed rows add up to the printed total. */
+const wholeCents = (scaled2: bigint): bigint => divRound(scaled2, SCALE2 / 100n) * (SCALE2 / 100n);
+
 /**
  * Values the lots at a spot price typed by a person. Returns null when the spot is not
  * usable or there are no lots, so the caller shows the fallback instead of a number.
@@ -96,8 +104,8 @@ export function computeHoldings(lots: HoldingLot[], spotRaw: string): HoldingsRe
   let totalCost = 0n;
   const out: HoldingLotResult[] = [];
   for (const lot of lots) {
-    const value = toScaled(lot.oz) * spot;
-    const cost = toScaled(lot.cost) * ONE;
+    const value = wholeCents(toScaled(lot.oz) * spot);
+    const cost = wholeCents(toScaled(lot.cost) * ONE);
     totalValue += value;
     totalCost += cost;
     out.push({ value: money(value, false), gain: money(value - cost, true) });
@@ -106,20 +114,20 @@ export function computeHoldings(lots: HoldingLot[], spotRaw: string): HoldingsRe
   const gain = totalValue - totalCost;
   // Zero cost (gifted lots): a percentage is meaningless, show a dash.
   const totalGainPct = totalCost === 0n ? '–' : pct(divRound(gain * 1000n, totalCost));
-  // Break even: spot at or above the average cost per ounce, i.e. value at least the cost.
-  const breakEven =
+  // Against the average cost per ounce. Not called a break-even price: a buyback price can be below spot.
+  const averageNote =
     totalValue >= totalCost
-      ? 'Spot is above your break-even price'
+      ? 'Spot is at or above your average cost'
       : totalValue === 0n
       ? '–'
-      : `Spot needs to rise ${(divRound((totalCost - totalValue) * 1000n, totalValue) / 10n).toString()}.${(divRound((totalCost - totalValue) * 1000n, totalValue) % 10n).toString()}% to break even`;
+      : `Spot needs to rise ${(divRound((totalCost - totalValue) * 1000n, totalValue) / 10n).toString()}.${(divRound((totalCost - totalValue) * 1000n, totalValue) % 10n).toString()}% to reach your average cost`;
 
   return {
     lots: out,
     totalValue: money(totalValue, false),
     totalGain: money(gain, true),
     totalGainPct,
-    breakEven,
+    averageNote,
   };
 }
 
@@ -189,7 +197,9 @@ export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
     if (metal !== 'GOLD' && metal !== 'SILVER') continue;
     const { weight, purityPermille } = unitSpec({ ...line, metal });
     let fineOz: string | null = null;
-    if (weight && purityPermille) {
+    const coinOz = namedFineOz({ ...line, metal });
+    if (coinOz !== null) fineOz = plain(line.qty * coinOz);
+    else if (weight && purityPermille) {
       const oz = weight.unit === 'oz' ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
       fineOz = plain(line.qty * oz * (purityPermille / 1000));
     }

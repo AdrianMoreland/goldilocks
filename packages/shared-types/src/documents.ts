@@ -161,6 +161,18 @@ export function unitSpec(line: {
   return { weight, purityPermille, assumed };
 }
 
+/**
+ * Fine ounces in one gold bullion coin sold by the ounce, or null. Its mint guarantees the named ounces as pure
+ * gold (the struck coin weighs a little more), so a 1 oz coin counts as 1 fine oz whatever its fineness.
+ */
+export function namedFineOz(line: { itemName: string; metal: 'GOLD' | 'SILVER'; weightLabel?: string | null }): number | null {
+  if (line.metal !== 'GOLD') return null;
+  const coin = COINS.find((c) => c.name.test(line.itemName));
+  if (!coin?.gold || coin.weight?.unit !== 'oz') return null;
+  const named = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null) ?? coin.weight;
+  return named.unit === 'oz' ? named.value : null;
+}
+
 const round = (n: number, dp: number) => Math.round(n * 10 ** dp) / 10 ** dp;
 
 /** Totals for one product row. Weights print to two decimals. */

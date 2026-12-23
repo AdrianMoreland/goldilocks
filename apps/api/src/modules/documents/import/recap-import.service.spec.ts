@@ -1,5 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { RecapImportService } from './recap-import.service';
+import { recapName, RecapImportService } from './recap-import.service';
 import { ImportRefused, type PageText } from './pdf-text';
 import { buildImportFixture } from '../testing/import-fixture';
 import { readPdf } from '../testing/pdf-read';
@@ -54,6 +54,26 @@ function setup(page: PageText | Error, customers: unknown[] | null = null) {
     );
     return { service, audit };
 }
+
+describe('recapName', () => {
+    it.each([
+        ['1oz Gold Coin (2026)', '1oz Gold Coin', '1oz Gold Coin'],
+        ['1oz Gold Coin (2026)', '1oz Gold Coin 2024', '1oz Gold Coin (2024)'],
+        [
+            '1oz Gold Coin (2026)',
+            '1oz Gold Coin (2026)',
+            '1oz Gold Coin (2026)',
+        ],
+        [
+            '1oz Gold Coin (Mixed Years)',
+            '1oz Gold Coin',
+            '1oz Gold Coin (Mixed Years)',
+        ],
+        ['100oz Silver Bar', '100 oz bar', '100oz Silver Bar'],
+    ])('%s printed as %s is %s', (product, printed, expected) => {
+        expect(recapName(product, printed)).toBe(expected);
+    });
+});
 
 describe('RecapImportService', () => {
     it('drafts a recap from a sales order: fine ounces from the product, cost from the printed amount', async () => {

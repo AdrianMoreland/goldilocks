@@ -56,6 +56,18 @@ function vatOfLines(
     };
 }
 
+const YEAR = /\s*\(((?:19|20)\d{2})\)\s*$/;
+
+/**
+ * The product table's name, without a coin year the document does not print: the table lists this year's coin, and
+ * the customer may have bought an earlier one. A year printed on the line is kept.
+ */
+export function recapName(product: string, printed: string): string {
+    if (!YEAR.test(product)) return product;
+    const year = /(?<!\d)(?:19|20)\d{2}(?!\d)/.exec(printed)?.[0];
+    return product.replace(YEAR, year ? ` (${year})` : '');
+}
+
 /**
  * Drafts a holdings recap from an uploaded invoice, sales order, quote or purchase document. The file is read in memory and dropped:
  * nothing about it is stored, and the audit entry carries the document number only. Cost is the line amount with
@@ -129,7 +141,9 @@ export class RecapImportService {
             sources.push({
                 key: `${ref}#${i + 1}`,
                 invoiceRef: ref,
-                itemName: product?.name ?? line.name,
+                itemName: product
+                    ? recapName(product.name, line.name)
+                    : line.name,
                 qty: line.quantity,
                 metal,
                 weightLabel: product?.weightLabel ?? null,

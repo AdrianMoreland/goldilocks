@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { RecapLotCandidate } from "@goldilocks/shared-types"
-import { isBarLine, recapRowCount } from "@goldilocks/shared-types"
+import { isBarLine, parseSpotInput, recapRowCount } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,6 +14,12 @@ import { ReviewLayout } from "./review-layout"
 import { approvedMetals, leftOut, recapDrafts, setLot, setName as setProductName, setRefinery, setSerial, toggleLot, type Spots } from "./recap-form"
 
 const notesOf = (found: Found): string[] => found.notes ?? []
+
+/** The typed spot as it will be used, so a misplaced comma or dot is seen before the PDF is made. */
+const spotRead = (typed: string | undefined): string | null => {
+    const spot = parseSpotInput(typed ?? "")
+    return spot === null ? null : Number(spot).toLocaleString("en-IE", { minimumFractionDigits: 2, maximumFractionDigits: 6 })
+}
 
 const today = () => new Date().toISOString().slice(0, 10)
 
@@ -97,6 +103,7 @@ export function RecapReview({ found, onChange, onDone }: { found: Found; onChang
                                     {metals.length > 1 ? `${m === "GOLD" ? "Gold" : "Silver"} spot` : "Spot price"} per troy oz today
                                 </Label>
                                 <Input id={`recap-spot-${m}`} inputMode="decimal" value={spots[m] ?? ""} onChange={(e) => setSpots({ ...spots, [m]: e.target.value })} />
+                                {spotRead(spots[m]) && <p className="text-muted-foreground text-xs">Read as {spotRead(spots[m])}</p>}
                             </div>
                         ))}
                     </div>
