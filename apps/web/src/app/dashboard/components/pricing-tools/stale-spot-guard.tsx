@@ -17,32 +17,42 @@ import { formatAge, formatMetalName, formatSnapshotTime, formatSpot } from "../.
  * the old price. A spot the user froze or typed is their own number, so it
  * is never questioned.
  */
-export function useStaleSpotGuard(metal: MetalType) {
+export function useStaleSpotGuard(metals: MetalType[]) {
     const { freshness, snapshotAt } = useSpotPrices()
-    const tradeSpot = useToolSpot("trade", metal)
-    const [pending, setPending] = useState<(() => void) | null>(null)
+    const spots = {
+        GOLD: useToolSpot("trade", "GOLD"),
+        SILVER: useToolSpot("trade", "SILVER"),
+        PLATINUM: useToolSpot("trade", "PLATINUM"),
+        PALLADIUM: useToolSpot("trade", "PALLADIUM"),
+    }
+    const [pending, setPending] = useState<{ proceed: () => void; metals: MetalType[] } | null>(null)
     const [typed, setTyped] = useState<number | null>(null)
 
-    const followsLive = !tradeSpot.detached && !tradeSpot.cardFrozen
-    const needsCheck = followsLive && (freshness.state === "late" || freshness.state === "stale")
+    const late = freshness.state === "late" || freshness.state === "stale"
+    const following = late ? metals.filter((m) => !spots[m].detached && !spots[m].cardFrozen) : []
+    // The dialog asks about one metal at a time; the closed dialog still needs a metal to render.
+    const metal = pending?.metals[0] ?? metals[0] ?? "GOLD"
+    const tradeSpot = spots[metal]
 
     /** Runs `proceed` now, or after the user has answered the dialog. */
     const guard = (proceed: () => void) => {
-        if (!needsCheck) return proceed()
+        if (!following.length) return proceed()
         setTyped(null)
-        setPending(() => proceed)
+        setPending({ proceed, metals: following })
     }
 
     const close = () => setPending(null)
     const goOn = () => {
-        const proceed = pending
+        const proceed = pending?.proceed
         close()
         proceed?.()
     }
     const applyTyped = () => {
-        if (!typed || typed <= 0) return
+        if (!typed || typed <= 0 || !pending) return
         tradeSpot.setSpot(typed)
-        goOn()
+        if (pending.metals.length === 1) return goOn()
+        setTyped(null)
+        setPending({ ...pending, metals: pending.metals.slice(1) })
     }
 
     const red = freshness.state === "stale"

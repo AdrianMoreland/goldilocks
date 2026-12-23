@@ -324,6 +324,8 @@ function Quotes({ session, parsed }: QuoteProps) {
                                 checked={cardFee}
                                 onChange={(e) => {
                                     const value = e.target.checked ? "on" : null
+                                    // A held copy still carries the old setting, so it has to be asked for again.
+                                    setHeldCopy(null)
                                     session.change((d) => ({ corrections: { ...d.corrections, [CARD_FEE_KEY]: value } }))
                                 }}
                             />

@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest"
+import type { TradeCartResponse } from "@goldilocks/shared-types"
+import { mergeCarts, originRow, syncTicked, withEmptyLine, withMetalName, type TradeLine } from "./trade-list"
+
+const line = (id: number, metal: TradeLine["metal"], productId: number | null, baseId?: number | null): TradeLine =>
+    ({ id, metal, productId, baseId, quantity: 1, percent: 5 })
+let next = 100
+const newId = () => next++
+
+describe("withEmptyLine", () => {
+    it("keeps every filled line and adds one unfilled line for the metal switched to", () => {
+        const lines = withEmptyLine([line(1, "GOLD", 10)], "SILVER", newId)
+        expect(lines.map((l) => [l.metal, l.productId])).toEqual([["GOLD", 10], ["SILVER", null]])
+    })
+
+    it("never stacks unfilled lines", () => {
+        const silver = withEmptyLine([line(1, "GOLD", 10)], "SILVER", newId)
+        const platinum = withEmptyLine(silver, "PLATINUM", newId)
+        expect(platinum.map((l) => [l.metal, l.productId])).toEqual([["GOLD", 10], ["PLATINUM", null]])
+        expect(withEmptyLine(platinum, "PLATINUM", newId)).toEqual(platinum)
+    })
+})
+
+describe("syncTicked", () => {
+    const make = (productId: number) => line(newId(), "GOLD", productId)
+
+    it("changes only the ticked metal's lines", () => {
+        const before = [line(1, "SILVER", 20), line(2, "GOLD", 10)]
+        const after = syncTicked(before, "GOLD", [11], make)
+        expect(after.map((l) => [l.metal, l.productId])).toEqual([["SILVER", 20], ["GOLD", 11]])
+    })
+
+    it("keeps a line whose variant was switched", () => {
+        const switched = line(1, "GOLD", 12, 10)
+        expect(syncTicked([switched], "GOLD", [10], make)).toEqual([switched])
+    })
+})
+
+describe("originRow", () => {
+    it("remembers a ticked row, and nothing for an unticked one", () => {
+        expect(originRow(line(1, "GOLD", 10), [10])).toBe(10)
+        expect(originRow(line(1, "GOLD", 11, 10), [10])).toBe(10)
+        expect(originRow(line(1, "GOLD", 10), [])).toBeNull()
+    })
+})
+
+describe("mergeCarts", () => {
+    const cart = (metalType: "GOLD" | "SILVER", spot: number, names: string[], totalPrice: number) =>
+        ({
+            metalType, spot, transactionType: "buying", totalWeight: names.length * 31, totalPrice, averagePerGram: 1,
+            lines: names.map((product, i) => ({ productId: i, product, sku: product, weight: 31, quantity: 1, percent: 5, unitPrice: 1, lineTotal: 1 })),
+        }) as TradeCartResponse
+
+    const lines = [line(1, "SILVER", 20), line(2, "GOLD", 10), line(3, "SILVER", 21), line(4, "GOLD", null)]
+
+    it("puts the lines back in list order, names the metal and adds the totals", () => {
+        const merged = mergeCarts(lines, { GOLD: cart("GOLD", 3000, ["1oz Bar"], 3150.1), SILVER: cart("SILVER", 30, ["1oz Britannia", "1kg Silver Bar"], 1000.2) })!
+        expect(merged.lines.map((l) => l.product)).toEqual(["Silver 1oz Britannia", "Gold 1oz Bar", "1kg Silver Bar"])
+        expect(merged.totalPrice).toBe(4150.3)
+        expect(merged.spots).toEqual([{ metalType: "GOLD", spot: 3000 }, { metalType: "SILVER", spot: 30 }])
+    })
+
+    it("leaves a one-metal list exactly as the API priced it", () => {
+        const gold = cart("GOLD", 3000, ["1oz Bar"], 3150)
+        expect(mergeCarts([line(2, "GOLD", 10)], { GOLD: gold })).toEqual({ ...gold, spots: [{ metalType: "GOLD", spot: 3000 }] })
+    })
+
+    it("has no result for an empty list", () => {
+        expect(mergeCarts([line(4, "GOLD", null)], {})).toBeUndefined()
+    })
+
+    it("does not repeat a metal word already in the name", () => {
+        expect(withMetalName("1oz Gold Krugerrand", "GOLD")).toBe("1oz Gold Krugerrand")
+    })
+})

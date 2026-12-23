@@ -2,6 +2,8 @@ import { useState, type ReactNode } from "react"
 import { ArrowLeftRight, FileSpreadsheet, Table2, Tag } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { PriceScope } from "../table/clipboard-table"
+import type { MetalType } from "@/lib/types"
+import { formatMetalName } from "../../utils/formatters"
 
 interface EasyCopyButtonProps {
     disabled: boolean
@@ -11,7 +13,9 @@ interface EasyCopyButtonProps {
     /** True when no table rows are ticked: the two table choices are greyed out. */
     tableDisabled?: boolean
     /** Copies the Trade tool's cart as trade sheet rows; the choice is left out when not given. */
-    onCopyTradeSheet?: () => void
+    onCopyTradeSheet?: (metal: MetalType) => void
+    /** The metals in the list: each goes to its own trade sheet tab, so with several there is a choice per metal. */
+    tradeSheetMetals?: MetalType[]
     /** Which tab the trade sheet rows are for: sales in Price mode, purchases in Buyback mode. */
     tradeSheetTarget?: "sales" | "purchases"
     /** Runs before the choices open (the stale-spot check); it calls `open` to carry on. */
@@ -19,7 +23,7 @@ interface EasyCopyButtonProps {
 }
 
 /** Easy Copy: asks which prices the copied table should show, then hands the choice to `onCopy`. */
-export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDisabled, onCopyTradeSheet, tradeSheetTarget = "sales" }: EasyCopyButtonProps) {
+export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDisabled, onCopyTradeSheet, tradeSheetTarget = "sales", tradeSheetMetals = [] }: EasyCopyButtonProps) {
     const [open, setOpen] = useState(false)
     const selected = isPrice ? "Price" : "Buyback"
     const other = isPrice ? "Buyback" : "Price"
@@ -63,17 +67,23 @@ export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDis
                         disabled={tableDisabled}
                         onClick={() => choose({ price: true, buyback: true })}
                     />
-                    {onCopyTradeSheet && (
-                        <Choice
-                            icon={<FileSpreadsheet className="size-4" />}
-                            label="Trade sheet"
-                            hint={tradeSheetTarget === "purchases" ? "One row per product, to paste in column A of the IE Gold / IE Silver purchases tab" : "One row per product, to paste in column A of IE Gold / IE Silver"}
-                            onClick={() => {
-                                setOpen(false)
-                                onCopyTradeSheet()
-                            }}
-                        />
-                    )}
+                    {onCopyTradeSheet &&
+                        tradeSheetMetals.map((metal) => {
+                            const name = formatMetalName(metal)
+                            const tab = `IE ${name}${tradeSheetTarget === "purchases" ? " purchases" : ""}`
+                            return (
+                                <Choice
+                                    key={metal}
+                                    icon={<FileSpreadsheet className="size-4" />}
+                                    label={tradeSheetMetals.length > 1 ? `Trade sheet: ${name}` : "Trade sheet"}
+                                    hint={`One row per product, to paste in column A of the ${tab} tab`}
+                                    onClick={() => {
+                                        setOpen(false)
+                                        onCopyTradeSheet(metal)
+                                    }}
+                                />
+                            )
+                        })}
                 </div>
             </PopoverContent>
         </Popover>

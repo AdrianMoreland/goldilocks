@@ -32,7 +32,7 @@ describe("easyCopyRows", () => {
         ["the card's spot", atCard, "3,270", "3,180"],
         ["a typed spot", atTypedSpot, "4,360", "4,240"],
     ])("copies the picked variant's name, price and premium at %s", (_, products, variantPrice, regularPrice) => {
-        const { text, html } = copy(easyCopyRows([row(REGULAR)], [{ productId: PAMP, baseId: REGULAR }], products))
+        const { text, html } = copy(easyCopyRows([{ productId: PAMP, baseId: REGULAR }], products))
         for (const copied of [text, html]) {
             expect(copied).toContain("PAMP")
             expect(copied).toContain(variantPrice)
@@ -42,93 +42,92 @@ describe("easyCopyRows", () => {
         }
     })
 
-    it("copies ticked rows with no variant change as before", () => {
-        const ticked = [row(BAR_100G), row(REGULAR)]
-        const lines = [{ productId: REGULAR }, { productId: BAR_100G }]
-        expect(easyCopyRows(ticked, lines, atCard)).toEqual(ticked)
-        expect(easyCopyRows(ticked, lines, atTypedSpot).map((p) => p.priceSell)).toEqual([13200, 4240])
+    it("copies every line in list order, whatever is ticked", () => {
+        const lines = [{ productId: BAR_100G }, { productId: REGULAR }]
+        expect(easyCopyRows(lines, atCard)).toEqual([row(BAR_100G), row(REGULAR)])
+        expect(easyCopyRows(lines, atTypedSpot).map((p) => p.priceSell)).toEqual([13200, 4240])
     })
 
-    it("changes only the row whose variant was switched", () => {
-        const rows = easyCopyRows([row(REGULAR), row(BAR_100G)], [{ productId: PAMP, baseId: REGULAR }, { productId: BAR_100G }], atCard)
-        expect(rows.map((p) => p.id)).toEqual([PAMP, BAR_100G])
+    it("leaves out unfilled lines and unknown products", () => {
+        expect(easyCopyRows([{ productId: null }, { productId: 99 }, { productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
     })
 
-    it("goes back to the regular row when the variant is switched back", () => {
-        expect(easyCopyRows([row(REGULAR)], [{ productId: REGULAR, baseId: REGULAR }], atCard)).toEqual([row(REGULAR)])
+    it("names the metal on each row once the list mixes metals", () => {
+        const silver = buildDisplayProducts([{ ...product(9, "1 oz Silver Britannia", 31.1035, 40, 0.2), metalType: "SILVER" }])
+        const rows = easyCopyRows([{ productId: REGULAR }, { productId: 9 }], [...atCard, ...silver])
+        expect(rows.map((p) => p.name)).toEqual([expect.stringMatching(/^Gold /), expect.stringMatching(/^Silver /)])
     })
 
-    it("ignores a line added by hand that repeats a ticked product with another variant", () => {
-        const lines = [{ productId: REGULAR }, { productId: PAMP, baseId: REGULAR }]
-        expect(easyCopyRows([row(REGULAR)], lines, atCard)).toEqual([row(REGULAR)])
-    })
-
-    it("keeps the ticked row when it has no line or its product is unknown", () => {
-        expect(easyCopyRows([row(REGULAR)], [], atCard)).toEqual([row(REGULAR)])
-        expect(easyCopyRows([row(REGULAR)], [{ productId: 99, baseId: REGULAR }], atCard)).toEqual([row(REGULAR)])
-        expect(easyCopyRows([row(REGULAR)], [], [])).toEqual([row(REGULAR)])
+    it("copies both premiums when the same product is listed twice", () => {
+        const weights = [{ id: REGULAR, weight: 31.1034768 }]
+        const rows = easyCopyRows(
+            [{ productId: REGULAR, percent: 6 }, { productId: REGULAR, percent: 10 }],
+            atCard,
+            { side: "buying", spots: { GOLD: 3000 }, products: weights },
+        )
+        expect(rows.map((p) => p.priceSell)).toEqual([3180, 3300])
     })
 })
 
 describe("easyCopyRows with a premium typed on a Trade line", () => {
     // One troy ounce at a spot of 3000, so the figures are easy to check by hand.
     const weights = [REGULAR, PAMP].map((id) => ({ id, weight: 31.1034768 }))
-    const buying = { side: "buying" as const, spot: 3000, products: weights }
-    const selling = { side: "selling" as const, spot: 3000, products: weights }
+    const buying = { side: "buying" as const, spots: { GOLD: 3000 }, products: weights }
+    const selling = { side: "selling" as const, spots: { GOLD: 3000 }, products: weights }
 
     it("prices the Price side at the typed premium and leaves Buyback alone", () => {
-        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 7.5 }], atCard, buying)
+        const [copied] = easyCopyRows([{ productId: REGULAR, percent: 7.5 }], atCard, buying)
         expect(copied).toMatchObject({ priceSell: 3225, priceSellVatExcl: 3225, spreadSell: 0.075, priceBuy: 2900, spreadBuy: 0.03 })
     })
 
     it("prices the Buyback side at the typed discount, rounded down, and leaves Price alone", () => {
-        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 2.51 }], atCard, selling)
+        const [copied] = easyCopyRows([{ productId: REGULAR, percent: 2.51 }], atCard, selling)
         expect(copied).toMatchObject({ priceBuy: 2924, spreadBuy: -2.51 / 100, priceSell: 3180, spreadSell: 0.06 })
     })
 
     it("adds VAT to the Price but not to the ex. VAT figure", () => {
         const taxed = { ...row(REGULAR), vatRate: 0.23 }
-        const [copied] = easyCopyRows([taxed], [{ productId: REGULAR, percent: 10 }], [taxed], buying)
+        const [copied] = easyCopyRows([{ productId: REGULAR, percent: 10 }], [taxed], buying)
         expect(copied).toMatchObject({ priceSell: 4059, priceSellVatExcl: 3300 })
     })
 
     it("leaves the table's figures untouched when the line still has the product's own premium", () => {
-        expect(easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 6 }], atCard, buying)).toEqual([row(REGULAR)])
+        expect(easyCopyRows([{ productId: REGULAR, percent: 6 }], atCard, buying)).toEqual([row(REGULAR)])
     })
 
     it("prices the picked variant at the premium typed for it", () => {
-        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: PAMP, baseId: REGULAR, percent: 10 }], atCard, buying)
+        const [copied] = easyCopyRows([{ productId: PAMP, baseId: REGULAR, percent: 10 }], atCard, buying)
         expect(copied).toMatchObject({ id: PAMP, priceSell: 3300, spreadSell: 0.1 })
     })
 })
 
 describe("easyCopyRows with the card/cash fee on", () => {
-    const buying = { side: "buying" as const, spot: 3000, products: [{ id: REGULAR, weight: 31.1034768 }] }
+    const buying = { side: "buying" as const, spots: { GOLD: 3000 }, products: [{ id: REGULAR, weight: 31.1034768 }] }
 
     it("adds the fee to a typed premium's price, not to the buyback", () => {
-        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 7.5 }], atCard, { ...buying, cardFee: true })
+        const [copied] = easyCopyRows([{ productId: REGULAR, percent: 7.5 }], atCard, { ...buying, cardFee: true })
         // 3225 before the fee.
         expect(copied).toMatchObject({ priceSell: 3290, priceSellVatExcl: 3290, priceBuy: 2900 })
     })
 
     it("does not add it again to a row that already carries it", () => {
         const fee = { ...row(REGULAR), priceSell: 3244 }
-        const [copied] = easyCopyRows([fee], [{ productId: REGULAR, percent: 6 }], [fee], { ...buying, cardFee: true })
+        const [copied] = easyCopyRows([{ productId: REGULAR, percent: 6 }], [fee], { ...buying, cardFee: true })
         expect(copied.priceSell).toBe(3244)
     })
 })
 
-describe("easyCopyRows with no row ticked", () => {
+describe("easyCopyRows on the Trade list", () => {
     it("copies what the Trade tool is quoting", () => {
-        expect(easyCopyRows([], [{ productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
+        expect(easyCopyRows([{ productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
     })
 
     it("lists a product once when two lines quote it at the same figure", () => {
-        expect(easyCopyRows([], [{ productId: REGULAR }, { productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
+        expect(easyCopyRows([{ productId: REGULAR }, { productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
     })
 
     it("copies nothing when the tool is empty", () => {
-        expect(easyCopyRows([], [], atCard)).toEqual([])
+        expect(easyCopyRows([], atCard)).toEqual([])
     })
 })
 
