@@ -5,6 +5,7 @@ import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import type { TradeTransactionType } from "@goldilocks/shared-types"
 import type { TradeList } from "@/lib/notebook-channel"
 import type { PriceBasis } from "@/lib/trade-percent"
+import type { TradeLine } from "@/lib/trade-list"
 import type { DisplayProduct } from "../components/table/product-grouping"
 
 /** Element id of the first quantity field in the Trade tab — the "jump to quantity" shortcut focuses it. */
@@ -37,7 +38,7 @@ interface PricingToolsContextValue {
 
     /** A product id the Trade tab should seed its cart with on its next render — set by openInTrade, consumed (and cleared) by useTradeTools once that metal's bootstrap data is loaded. */
     pendingTradeProductId: number | null
-    /** Switches to the Trade tab for a specific product's metal, replacing that metal's cart with just this product — "Open in Trade" from the Product tab. */
+    /** Switches to the Trade tab for a specific product's metal, replacing that metal's lines with just this product — "Open in Trade" from the Product tab. */
     openInTrade: (product: Product) => void
     clearPendingTradeProduct: () => void
 
@@ -48,7 +49,7 @@ interface PricingToolsContextValue {
     /** The "+2%" button: every selling price is shown and copied with the card/cash fee. Off again after a reload. */
     cardFee: boolean
     setCardFee: React.Dispatch<React.SetStateAction<boolean>>
-    /** Unticks every product row (the Trade cart keeps whatever it already holds). */
+    /** Unticks every product row (the Trade list keeps whatever it already holds). */
     clearSelection: () => void
     /** The product table's current selection and visible columns, published by the table for the Trade tab's Easy Copy button. */
     tableCopySource: React.MutableRefObject<{ selectedProducts: DisplayProduct[]; products: DisplayProduct[]; visibleColumnIds: string[] } | null>
@@ -64,24 +65,21 @@ interface PricingToolsContextValue {
 
 const PricingToolsContext = React.createContext<PricingToolsContextValue | null>(null)
 
-export interface CartItemState {
-    id: number
-    productId: number | null
-    /** The product this line started as (the ticked table row); differs from productId once a variant is picked. */
-    baseId?: number | null
-    quantity: number
-    percent: number
-}
+export type CartItemState = TradeLine
 
 interface TradeStore {
-    cartsByMetal: Partial<Record<MetalType, CartItemState[]>>
-    setCartsByMetal: React.Dispatch<React.SetStateAction<Partial<Record<MetalType, CartItemState[]>>>>
+    /** The Trade tool's one list; each line carries its own metal. */
+    items: CartItemState[]
+    setItems: React.Dispatch<React.SetStateAction<CartItemState[]>>
     /** Bookkeeping that must survive the Trade tab remounting (the panel rebuilds between phone and desktop widths). */
     memory: React.MutableRefObject<{
-        seeded: Set<MetalType>
+        /** The default product has been put in the list once. */
+        seeded: boolean
+        /** The metal card the list last saw, so a switch can be told from a remount. */
+        lastMetal?: MetalType
         nextItemId: number
         pricedOn: Partial<Record<MetalType, PriceBasis>>
-        /** The table-row selection last copied into each metal's list. */
+        /** The table-row selection last copied into the list, per metal. */
         synced: Partial<Record<MetalType, string>>
     }>
 }
@@ -206,9 +204,9 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
         }
     }, [pendingTradeList, activeMetal, transactionType])
 
-    const [cartsByMetal, setCartsByMetal] = React.useState<TradeStore["cartsByMetal"]>({})
-    const memory = React.useRef<TradeStore["memory"]["current"]>({ seeded: new Set(), nextItemId: 1, pricedOn: {}, synced: {} })
-    const tradeStore = React.useMemo(() => ({ cartsByMetal, setCartsByMetal, memory }), [cartsByMetal])
+    const [items, setItems] = React.useState<CartItemState[]>([])
+    const memory = React.useRef<TradeStore["memory"]["current"]>({ seeded: false, nextItemId: 1, pricedOn: {}, synced: {} })
+    const tradeStore = React.useMemo(() => ({ items, setItems, memory }), [items])
 
     const value = React.useMemo<PricingToolsContextValue>(
         () => ({

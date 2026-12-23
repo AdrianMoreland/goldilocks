@@ -71,3 +71,21 @@ test("moves tomorrow to today after midnight in Write", async ({ context }) => {
     await notebook.clock.fastForward("02:00")
     await expect(notebook.getByText("today 10:00")).toBeVisible()
 })
+
+test("asks again when the +2% fee changes while a copy is held for an old spot", async ({ context }) => {
+    await mockApi(context)
+    const notebook = await context.newPage()
+    await notebook.clock.install()
+    await notebook.goto("/notebook")
+    await notebook.getByRole("textbox", { name: "Note" }).fill("1x 1oz gold bar\nJane Sample")
+    await notebook.getByRole("button", { name: "Price and save quote" }).click()
+    await expect(notebook.getByRole("region", { name: "Quote" })).toBeVisible()
+
+    // Hours later the quote's spot is old, so the copy is held back.
+    await notebook.clock.fastForward("06:00:00")
+    await notebook.getByRole("button", { name: "Copy trade sheet rows" }).click()
+    await expect(notebook.getByRole("button", { name: "Copy anyway" })).toBeVisible()
+
+    await notebook.getByRole("checkbox", { name: /card\/cash fee/ }).check()
+    await expect(notebook.getByRole("button", { name: "Copy anyway" })).toHaveCount(0)
+})

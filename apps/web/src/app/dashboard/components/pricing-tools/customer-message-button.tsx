@@ -2,7 +2,8 @@ import { trackAction } from "@/lib/activity"
 import { useState, type ReactNode } from "react"
 import { ArrowLeft, ArrowLeftRight, Mail, MessageCircle, MessageSquareText, PackageCheck, PackageX, Tag } from "lucide-react"
 import { toast } from "sonner"
-import type { TradeCartResponse, TradeTransactionType } from "@goldilocks/shared-types"
+import type { ListCart } from "@/lib/trade-list"
+import type { TradeTransactionType } from "@goldilocks/shared-types"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useQuery } from "@tanstack/react-query"
 import { renderQuoteText } from "@goldilocks/shared-types"
@@ -14,12 +15,12 @@ import { useSpotPrices } from "../../context/spot-prices-context"
 import { buildCustomerMessage, type MessageChannel } from "../../utils/customer-message"
 
 interface CustomerMessageButtonProps {
-    cart: TradeCartResponse | undefined
+    cart: ListCart | undefined
     transactionType: TradeTransactionType
     /** Prices the same items from the other side of the trade, for messages that show Price and Buyback together. */
-    fetchOtherSide: (customSpot: number) => Promise<TradeCartResponse>
-    /** The spot the quote should be priced from; a cart still priced from another spot is not sent. */
-    quotedSpot: number | null
+    fetchOtherSide: () => Promise<ListCart>
+    /** True while a line or a new spot is still being priced: nothing is sent then. */
+    pending: boolean
     /** Runs before the steps open (the stale-spot check); it calls `open` to carry on. */
     beforeOpen?: (open: () => void) => void
 }
@@ -32,7 +33,7 @@ const CHANNEL_LABEL: Record<MessageChannel, string> = { whatsapp: "WhatsApp", em
  * just the side being quoted, or both Price and Buyback. The message, filled
  * in from the current quote, lands on the clipboard.
  */
-export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, quotedSpot, beforeOpen }: CustomerMessageButtonProps) {
+export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, pending, beforeOpen }: CustomerMessageButtonProps) {
     const [open, setOpen] = useState(false)
     const [busy, setBusy] = useState(false)
     // Settings (preview flag only): a default channel skips the first question; company wording and sign-off.
@@ -58,15 +59,15 @@ export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, q
 
     const finish = async (both: boolean) => {
         if (!cart || !channel) return
-        // Just after a new spot is typed, the cart can still be the one priced from the old spot.
-        if (quotedSpot !== null && Math.abs(cart.spot - quotedSpot) > 0.005) {
-            toast.info("Still repricing at the new spot - try again in a moment.")
+        // Just after a spot is typed or a line added, the cart can still be the one priced before it.
+        if (pending) {
+            toast.info("Still repricing - try again in a moment.")
             return
         }
         setBusy(true)
 
         try {
-            const otherCart = both ? await fetchOtherSide(cart.spot) : undefined
+            const otherCart = both ? await fetchOtherSide() : undefined
             const fill = (t: string | null) =>
                 t ? renderQuoteText(t, { name: user?.firstName ?? "", spot_time: new Date(snapshotAt ?? Date.now()).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" }) }) : null
             const wording = features.redesign

@@ -7,9 +7,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { TRADE_FIRST_QTY_ID, usePricingTools } from "../../context/pricing-tools-context"
 import { useSpotPrices } from "../../context/spot-prices-context"
 import { MELT_CATEGORY_OPTIONS, useTradeTools } from "@/hooks/use-trade-tools.hook"
-import { formatEuro, formatGrams, formatMetalName, formatPrice } from "../../utils/formatters"
+import { formatEuro, formatGrams, formatMetalName, formatPrice, formatSpot } from "../../utils/formatters"
 import { describeApiError } from "../../utils/describe-error"
 import { CustomerMessageButton } from "./customer-message-button"
+import { ProductPicker } from "./product-picker"
 import { copyRowsToClipboard } from "../table/copy-rows-button"
 import { EasyCopyButton } from "./easy-copy-button"
 import { easyCopyRows, rowToUntick } from "../../utils/easy-copy-rows"
@@ -102,16 +103,18 @@ export function TradeTab() {
 type TradeTools = ReturnType<typeof useTradeTools>
 
 function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectProductId: (id: number) => void }) {
-    const { activeMetal, tableCopySource, selectedProductIds, tradeListRef, cardFee } = usePricingTools()
+    const { activeMetal, tableCopySource, cardFee } = usePricingTools()
     const { can } = useMyPermissions()
     // A person's own initials and branch from Settings; empty (or never loaded) keeps the sheet's defaults.
     const { prefs } = useMyPreferences()
     const { recalculate } = useMarketDataApi()
     const { displayPrices } = useSpotPrices()
     const percentLabel = trade.transactionType === "buying" ? "Premium %" : "Discount %"
+    const mixed = trade.listMetals.length > 1
+    const empty = !trade.cartResult?.lines.length
     const cartError = trade.cartError ? describeApiError(trade.cartError, "calculate this order") : null
     const totalLabel = trade.transactionType === "buying" ? `Total price to customer${cardFee ? `, incl. ${CARD_FEE_PERCENT}% fee` : ""}` : "Total buyback to customer"
-    const staleSpot = useStaleSpotGuard(activeMetal)
+    const staleSpot = useStaleSpotGuard(trade.listMetals)
 
     return (
         <div className="flex flex-col gap-4">
@@ -127,7 +130,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                 {trade.items.length > 0 && (
                     <div className="text-muted-foreground flex items-center gap-1.5 pr-1.5 pl-6 text-[11px] font-semibold">
                         <span className="flex-1">Product</span>
-                        {trade.items.some((item) => item.product && variantChoices(item.product, trade.products).length > 0) && (
+                        {trade.items.some((item) => item.product && variantChoices(item.product, trade.productsByMetal[item.metal]).length > 0) && (
                             <span className="w-[4.75rem] text-center">Variant</span>
                         )}
                         <span className="w-11 text-center">Qty</span>
@@ -141,36 +144,30 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     {trade.items.map((item, index) => {
                         // Products with variants (PAMP, CombiBar, US...) show the regular one in the product box and
                         // the variant in its own dropdown.
-                        const choices = item.product ? variantChoices(item.product, trade.products) : []
+                        const metalProducts = trade.productsByMetal[item.metal]
+                        const choices = item.product ? variantChoices(item.product, metalProducts) : []
                         const hasVariants = choices.length > 0
                         const productValue = hasVariants ? choices[0].product.id : item.productId
-                        const options = trade.products.filter((p) => !isVariantProduct(p) || (!hasVariants && p.id === item.productId))
-                        const anyVariants = trade.items.some((i) => i.product && variantChoices(i.product, trade.products).length > 0)
+                        const options = metalProducts.filter((p) => !isVariantProduct(p) || (!hasVariants && p.id === item.productId))
+                        const anyVariants = trade.items.some((i) => i.product && variantChoices(i.product, trade.productsByMetal[i.metal]).length > 0)
                         return (
                         <div key={item.id} className="bg-muted/40 flex items-center gap-1.5 rounded-2xl p-1.5 pl-2.5">
                             <span
-                                className="size-2 shrink-0 rounded-full"
-                                style={{ background: "var(--tab-accent)" }}
+                                className="w-5 shrink-0 text-center text-[10px] font-bold text-[var(--tab-accent-text)]"
+                                title={formatMetalName(item.metal)}
                                 aria-hidden
-                            />
-                            <Select
-                                value={productValue ? String(productValue) : undefined}
-                                onValueChange={(value) => trade.updateItemProduct(item.id, Number(value))}
                             >
-                                <SelectTrigger className="bg-background h-8 min-w-0 flex-1 cursor-pointer rounded-lg border-0 text-xs shadow-none max-[900px]:h-[44px]! max-[900px]:text-sm" title={item.product?.name}>
-                                    <SelectValue placeholder="Select a product" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {options.map((p) => (
-                                        <SelectItem key={p.id} value={String(p.id)}>
-                                            {p.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                {METAL_SYMBOL[item.metal]}
+                            </span>
+                            <ProductPicker
+                                products={options}
+                                value={productValue}
+                                onChange={(productId) => trade.updateItemProduct(item.id, productId)}
+                                label={`${formatMetalName(item.metal)} product`}
+                            />
 
                             {hasVariants ? (
-                                <Select value={String(item.productId)} onValueChange={(value) => trade.updateItemVariant(item.id, Number(value))}>
+                                <Select value={String(item.productId)} onValueChange={(value) => trade.updateItemProduct(item.id, Number(value))}>
                                     <SelectTrigger
                                         className="bg-background h-8 w-[4.75rem] shrink-0 cursor-pointer rounded-lg border-0 px-2 text-xs shadow-none max-[900px]:h-[44px]! max-[900px]:text-sm"
                                         aria-label={`Variant of ${item.product?.name ?? "item"}`}
@@ -254,14 +251,31 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     </div>
                 ))}
 
-                <div className="flex items-center justify-between text-sm">
-                    <span>Total weight</span>
-                    <span className="font-medium tabular-nums">{formatGrams(trade.cartResult?.totalWeight)}</span>
-                </div>
-                <div className="flex items-center justify-between text-sm">
-                    <span>Avg €/g</span>
-                    <span className="font-medium tabular-nums">{formatEuro(trade.cartResult?.averagePerGram)}</span>
-                </div>
+                {/* Grams of two metals added together mean nothing, so a mixed list shows them per metal. */}
+                {mixed ? (
+                    trade.listMetals.map((metal) => {
+                        const cart = trade.cartsByMetal[metal]
+                        return (
+                            <div key={metal} className="flex items-center justify-between gap-2 text-sm">
+                                <span>{formatMetalName(metal)} at {formatSpot(metal, cart?.spot)}/oz</span>
+                                <span className="font-medium tabular-nums">
+                                    {formatGrams(cart?.totalWeight)} · {formatEuro(cart?.averagePerGram)}/g
+                                </span>
+                            </div>
+                        )
+                    })
+                ) : (
+                    <>
+                        <div className="flex items-center justify-between text-sm">
+                            <span>Total weight</span>
+                            <span className="font-medium tabular-nums">{formatGrams(trade.cartResult?.totalWeight)}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-sm">
+                            <span>Avg €/g</span>
+                            <span className="font-medium tabular-nums">{formatEuro(trade.cartResult?.averagePerGram)}</span>
+                        </div>
+                    </>
+                )}
 
                 <ResultHighlight label={totalLabel} value={formatPrice(trade.cartResult?.totalPrice)} />
 
@@ -270,15 +284,16 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                         {/* A span carries the tooltip because a disabled button swallows hover events. */}
                         <span className="flex">
                             <EasyCopyButton
-                                disabled={selectedProductIds.length === 0 && !trade.cartResult?.lines.length}
-                                tableDisabled={selectedProductIds.length === 0 && !trade.items.length}
+                                disabled={empty}
+                                tableDisabled={empty}
                                 isPrice={trade.transactionType === "buying"}
                                 beforeOpen={staleSpot.guard}
                                 tradeSheetTarget={trade.transactionType === "buying" ? "sales" : "purchases"}
-                                onCopyTradeSheet={() => {
-                                    const cart = trade.cartResult
-                                    if (!cart?.lines.length) {
-                                        toast.error("Add products to the trade first")
+                                tradeSheetMetals={trade.listMetals}
+                                onCopyTradeSheet={(metal) => {
+                                    const cart = trade.cartsByMetal[metal]
+                                    if (trade.cartPending || !cart?.lines.length) {
+                                        toast.info("Still repricing - try again in a moment.")
                                         return
                                     }
                                     navigator.clipboard
@@ -287,25 +302,25 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                                 ? buildTradeSheetRows(cart, new Date(), prefs.tradeSheet)
                                                 : buildTradeSheetPurchaseRows(cart, prefs.tradeSheet),
                                         )
-                                        .then(() => toast.success(`Copied ${cart.lines.length} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
+                                        .then(() => toast.success(`Copied ${cart.lines.length} ${formatMetalName(metal).toLowerCase()} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
                                         .catch(() => toast.error("Couldn't copy to clipboard"))
                                 }}
                                 onCopy={(scope) => {
                                     const source = tableCopySource.current
                                     if (!source) return
-                                    // Each line is copied at its own premium or discount, from the Trade tool spot.
-                                    const quote = { side: trade.transactionType, spot: trade.spot, products: trade.products, cardFee }
-                                    // While that spot follows the card, the table's own prices are already right.
-                                    if (!trade.spotDetached || trade.spot === null) {
-                                        void copyRowsToClipboard(easyCopyRows(source.selectedProducts, trade.items, source.products, quote), source.visibleColumnIds, scope)
+                                    // Each line is copied at its own premium or discount, from its metal's Trade tool spot.
+                                    const quote = { side: trade.transactionType, spots: trade.spots, products: trade.products, cardFee }
+                                    // While those spots follow the cards, the table's own prices are already right.
+                                    if (!trade.detachedSpots.length) {
+                                        void copyRowsToClipboard(easyCopyRows(trade.items, source.products, quote), source.visibleColumnIds, scope)
                                         return
                                     }
-                                    const overrides = { ...displayPrices, [activeMetal]: trade.spot }
+                                    const overrides = { ...displayPrices }
+                                    for (const metal of trade.detachedSpots) overrides[metal] = trade.spots[metal] ?? overrides[metal]
                                     void recalculate(overrides)
                                         .then((priced) => {
                                             const shown = buildDisplayProducts(cardFee ? feeProducts(priced) : priced)
-                                            const rows = easyCopyRows(source.selectedProducts, trade.items, shown, quote)
-                                            return copyRowsToClipboard(rows, source.visibleColumnIds, scope)
+                                            return copyRowsToClipboard(easyCopyRows(trade.items, shown, quote), source.visibleColumnIds, scope)
                                         })
                                         .catch(() => toast.error("Couldn't price the copy at your spot"))
                                 }}
@@ -313,9 +328,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                         </span>
                     </TooltipTrigger>
                     <TooltipContent side="top">
-                        {selectedProductIds.length === 0
-                            ? "Copy the trade's products as a table or as trade sheet rows; tick rows in the product table to copy those instead"
-                            : "Copy the ticked rows as a table, or the trade as trade sheet rows"}
+                        Copy every product in the list as a table, or one metal as trade sheet rows
                     </TooltipContent>
                 </Tooltip>
 
@@ -323,7 +336,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     cart={trade.cartResult}
                     transactionType={trade.transactionType}
                     fetchOtherSide={trade.quoteOppositeSide}
-                    quotedSpot={trade.spot}
+                    pending={trade.cartPending}
                     beforeOpen={staleSpot.guard}
                 />
                 {can("page.notebook") && (
@@ -331,12 +344,15 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                         type="button"
                         variant="outline"
                         className="cursor-pointer"
-                        disabled={!trade.cartResult?.lines.length}
+                        disabled={!trade.tradeLists.length}
                         onClick={() => {
-                            if (!tradeListRef.current) return
-                            void sendToNotebook(tradeListRef.current).then((sent) =>
-                                sent ? toast.success("Sent to the notebook") : toast.error("Open the notebook first"),
-                            )
+                            // One message per metal: the note collects them.
+                            void (async () => {
+                                for (const list of trade.tradeLists) {
+                                    if (!(await sendToNotebook(list))) return toast.error("Open the notebook first")
+                                }
+                                toast.success("Sent to the notebook")
+                            })()
                         }}
                     >
                         <NotebookPen className="size-4" /> Send to notebook
@@ -349,6 +365,8 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
 }
 
 type WeightUnit = "g" | "oz"
+
+const METAL_SYMBOL = { GOLD: "Au", SILVER: "Ag", PLATINUM: "Pt", PALLADIUM: "Pd" } as const
 
 function MeltPanel({ trade }: { trade: TradeTools }) {
     const meltMetal = trade.meltMetal

@@ -11,8 +11,8 @@ interface MessageInput {
     inStock: boolean
     /** The customer's name for the greeting; left out keeps the unnamed one. */
     customer?: string
-    /** The quote on screen. */
-    cart: TradeCartResponse
+    /** The quote on screen. A list with several metals carries the spot of each. */
+    cart: TradeCartResponse & { spots?: { metalType: TradeCartResponse["metalType"]; spot: number }[] }
     /** The same items priced from the other side; when present, both Price and Buyback are shown. */
     otherCart?: TradeCartResponse
     /**
@@ -31,11 +31,19 @@ type Line = TradeCartResponse["lines"][number]
 const pct = (line: Line) => `${line.percent.toFixed(2)}%`
 const bold = (value: string) => `*${value}*`
 
-const spotFigure = (cart: TradeCartResponse) => `${formatSpot(cart.metalType, cart.spot)}/oz`
+type Cart = MessageInput["cart"]
 
-/** `wrap` bolds the figure in whichever markup the channel uses. */
-const spotSentence = (cart: TradeCartResponse, wrap: (value: string) => string = (v) => v) =>
-    `based on the current spot price of ${wrap(spotFigure(cart))}`
+/** One "€3,500/oz" per metal quoted. */
+const spotFigures = (cart: Cart) =>
+    (cart.spots ?? [cart]).map(({ metalType, spot }) => ({ metal: metalType.toLowerCase(), figure: `${formatSpot(metalType, spot)}/oz` }))
+
+/** `wrap` bolds each figure in whichever markup the channel uses. */
+const spotSentence = (cart: Cart, wrap: (value: string) => string = (v) => v) => {
+    const figures = spotFigures(cart)
+    if (figures.length === 1) return `based on the current spot price of ${wrap(figures[0]!.figure)}`
+    const named = figures.map(({ metal, figure }) => `${metal} ${wrap(figure)}`)
+    return `based on the current spot prices of ${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`
+}
 
 const BUYBACK_CLOSING =
     "If you would like to go ahead, we can arrange an appointment for you to bring the product along with photo ID. After testing and confirming the final price, we would send the funds to your bank account after no more than 10 working days depending on the amount."
@@ -158,9 +166,9 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
     })
 
     const intro = `${wording?.opening?.trim() || EMAIL_THANKS} Please find below the prices for the items you asked about, ${spotSentence(cart)}. Prices move with the market and are shown in euro.`
-    const introHtml = escapeHtml(intro).replace(
-        escapeHtml(spotFigure(cart)),
-        `<strong>${escapeHtml(spotFigure(cart))}</strong>`,
+    const introHtml = spotFigures(cart).reduce(
+        (html, { figure }) => html.replace(escapeHtml(figure), () => `<strong>${escapeHtml(figure)}</strong>`),
+        escapeHtml(intro),
     )
     const closing = isPrice ? priceProcess(true) : BUYBACK_CLOSING
 

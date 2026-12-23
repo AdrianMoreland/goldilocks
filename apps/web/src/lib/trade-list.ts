@@ -1,0 +1,88 @@
+import { formatMetalName } from "@/app/dashboard/utils/formatters"
+import type { MetalType, TradeCartResponse } from "@goldilocks/shared-types"
+
+/**
+ * The Trade tool's one list, which can mix metals: each line keeps its own metal, and each metal is priced from its own
+ * Trade tool spot.
+ */
+
+export const TRADE_METALS: readonly MetalType[] = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]
+
+export interface TradeLine {
+    id: number
+    metal: MetalType
+    /** Null while the line is still waiting for a product to be picked: it is left out of every total and copy. */
+    productId: number | null
+    /** The ticked table row this line came from, once its product or variant has been changed. */
+    baseId?: number | null
+    quantity: number
+    percent: number
+}
+
+export const emptyLine = (metal: MetalType, id: number): TradeLine => ({ id, metal, productId: null, quantity: 1, percent: 0 })
+
+/** Switching to a metal leaves exactly one unfilled line, for that metal, under whatever is already listed. */
+export function withEmptyLine(lines: TradeLine[], metal: MetalType, newId: () => number): TradeLine[] {
+    const kept = lines.filter((line) => line.productId !== null)
+    const waiting = lines.find((line) => line.productId === null && line.metal === metal)
+    return [...kept, waiting ?? emptyLine(metal, newId())]
+}
+
+/**
+ * Copies one metal's ticked table rows into the list: lines of that metal that are not ticked go, the ones that are keep
+ * their place and figures, newly ticked rows are added at the end. Other metals are left alone.
+ */
+export function syncTicked(lines: TradeLine[], metal: MetalType, ticked: number[], make: (productId: number) => TradeLine): TradeLine[] {
+    const rowOf = (line: TradeLine) => line.baseId ?? line.productId
+    const used = new Set<number>()
+    const kept = lines.filter((line) => {
+        if (line.metal !== metal) return true
+        const row = rowOf(line)
+        if (row === null || !ticked.includes(row) || used.has(row)) return false
+        used.add(row)
+        return true
+    })
+    return [...kept, ...ticked.filter((id) => !used.has(id)).map(make)]
+}
+
+/** The table row a line stays tied to when its product changes: only a row that is actually ticked. */
+export function originRow(line: TradeLine, ticked: number[]): number | null {
+    if (line.baseId != null) return line.baseId
+    return line.productId !== null && ticked.includes(line.productId) ? line.productId : null
+}
+
+const METAL_IN_NAME = /gold|silver|platinum|palladium/i
+
+/** Table names drop the metal word ("1oz Bar"), so a list with several metals has to put it back. */
+export const withMetalName = (name: string, metal: MetalType) =>
+    METAL_IN_NAME.test(name) ? name : `${formatMetalName(metal)} ${name}`
+
+export type ListCart = TradeCartResponse & {
+    /** The spot each metal in the list was priced from. */
+    spots: { metalType: MetalType; spot: number }[]
+}
+
+/**
+ * One result for the whole list from the per-metal carts, lines back in list order. A metal whose cart is missing is
+ * left out, so callers that copy must first check every metal is priced.
+ */
+export function mergeCarts(lines: TradeLine[], carts: Partial<Record<MetalType, TradeCartResponse>>): ListCart | undefined {
+    const metals = TRADE_METALS.filter((metal) => carts[metal] && lines.some((l) => l.metal === metal && l.productId !== null))
+    const first = metals.length ? carts[metals[0]!] : undefined
+    if (!first) return undefined
+
+    const spots = metals.map((metalType) => ({ metalType, spot: carts[metalType]!.spot }))
+    if (metals.length === 1) return { ...first, spots }
+
+    const next: Partial<Record<MetalType, number>> = {}
+    const merged = lines.flatMap((line) => {
+        if (line.productId === null || !metals.includes(line.metal)) return []
+        const at = next[line.metal] ?? 0
+        next[line.metal] = at + 1
+        const priced = carts[line.metal]!.lines[at]
+        return priced ? [{ ...priced, product: withMetalName(priced.product, line.metal) }] : []
+    })
+    const totalWeight = metals.reduce((sum, metal) => sum + carts[metal]!.totalWeight, 0)
+    const totalPrice = Math.round(metals.reduce((sum, metal) => sum + carts[metal]!.totalPrice, 0) * 100) / 100
+    return { ...first, spots, lines: merged, totalWeight, totalPrice, averagePerGram: totalWeight ? totalPrice / totalWeight : 0 }
+}
