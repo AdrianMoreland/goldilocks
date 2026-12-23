@@ -318,6 +318,45 @@ describe('NotebookService for the author', () => {
         },
     );
 
+    it('lists every note of a person by phone or linked customer, never another author’s', async () => {
+        const { service, tables } = await withNote();
+        tables.notebookNote.length = 0;
+        tables.notebookContact.length = 0;
+        const make = (who: typeof AUTHOR, text: string, contact: object) =>
+            service.create(who, { text, contact });
+        const first = await make(AUTHOR, 'first', {
+            name: 'Test Person',
+            phone: '087 123 4567',
+        });
+        await make(AUTHOR, 'by phone', {
+            name: 'Test Person',
+            phone: '+353 87 123 4567',
+            customerId: 5,
+        });
+        const linked = await make(AUTHOR, 'by customer', {
+            name: 'Test Person',
+            customerId: 5,
+        });
+        await make(AUTHOR, 'same name only', { name: 'Test Person' });
+        const other = { ...AUTHOR, id: 'someone-else' };
+        const theirs = await make(other, 'theirs', {
+            name: 'Test Person',
+            phone: '087 123 4567',
+            customerId: 5,
+        });
+
+        const texts = async (contactId: number) =>
+            (await service.search(AUTHOR, { contactId } as any)).rows
+                .map((r) => r.text)
+                .sort();
+        expect(await texts(first.contact!.id)).toEqual(['by phone', 'first']);
+        expect(await texts(linked.contact!.id)).toEqual([
+            'by customer',
+            'by phone',
+        ]);
+        expect(await texts(theirs.contact!.id)).toEqual([]);
+    });
+
     it('never overwrites a contact another note uses', async () => {
         const { service, tables, note } = await withNote();
         const second = await service.create(AUTHOR, {

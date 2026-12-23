@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/query-keys"
 import { controlClass } from "./card-fields"
 import { formatDue, isoToDue, STATUS_LABELS, TYPE_LABELS } from "./note-model"
 import type { NoteSession } from "./note-session"
+import { RecapLink } from "./recap-link"
 import { appointmentWhen, formatTarget, groupTasks, quickTask, shortDay, tickInSession } from "./today-model"
 import { useCanSeeStock } from "./use-stock"
 import { useDay } from "./use-day"
@@ -106,6 +107,7 @@ export function TodayView({
                                         .join(" · ")}
                                 </span>
                             </button>
+                            <RecapLink task={task.text} />
                         </li>
                     )
                 })}
