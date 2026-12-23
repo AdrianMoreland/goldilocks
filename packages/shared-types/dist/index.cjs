@@ -114,6 +114,7 @@ __export(index_exports, {
   BcShipmentRowSchema: () => BcShipmentRowSchema,
   BranchRegionEnum: () => BranchRegionEnum,
   BranchSchema: () => BranchSchema,
+  CARD_FEE_PERCENT: () => CARD_FEE_PERCENT,
   CASH_AML_THRESHOLD: () => CASH_AML_THRESHOLD,
   COIN_DESIGNS: () => COIN_DESIGNS,
   COIN_EXPORT_HEADERS: () => COIN_EXPORT_HEADERS,
@@ -808,6 +809,7 @@ __export(index_exports, {
   unitSpec: () => unitSpec,
   unredactTables: () => unredactTables,
   variantGrams: () => variantGrams,
+  withCardFee: () => withCardFee,
   withoutOptionalColumns: () => withoutOptionalColumns
 });
 module.exports = __toCommonJS(index_exports);
@@ -1217,7 +1219,9 @@ var PortfolioBuildRequestSchema = import_zod7.z.object({
   priorityProductId: import_zod7.z.number().optional(),
   priorityStrength: PriorityStrengthEnum,
   /** The spot the user is quoting from (a card override) - omitted means the server's latest market spot. */
-  customSpot: import_zod7.z.number().min(1).optional()
+  customSpot: import_zod7.z.number().min(1).optional(),
+  /** Price every unit with the card/cash fee, so the budget covers it. */
+  cardFee: import_zod7.z.boolean().optional()
 });
 var PortfolioLineItemSchema = import_zod7.z.object({
   product: import_zod7.z.string(),
@@ -1278,6 +1282,10 @@ function computeTransactionPrice(basePrice, transactionType, percent) {
     return roundSellPrice(basePrice * (1 + percent / 100));
   }
   return roundBuyPrice(basePrice * (1 - percent / 100));
+}
+var CARD_FEE_PERCENT = 2;
+function withCardFee(unitPrice) {
+  return computeTransactionPrice(unitPrice, "buying", CARD_FEE_PERCENT);
 }
 function computeMeltValue(spotPerGram, meltFactor, purity, weight) {
   return spotPerGram * meltFactor * purity * weight;
@@ -11630,6 +11638,7 @@ function readTargetPrice(text4) {
   BcShipmentRowSchema,
   BranchRegionEnum,
   BranchSchema,
+  CARD_FEE_PERCENT,
   CASH_AML_THRESHOLD,
   COIN_DESIGNS,
   COIN_EXPORT_HEADERS,
@@ -12324,5 +12333,6 @@ function readTargetPrice(text4) {
   unitSpec,
   unredactTables,
   variantGrams,
+  withCardFee,
   withoutOptionalColumns
 });

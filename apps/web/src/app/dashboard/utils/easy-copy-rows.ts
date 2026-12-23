@@ -1,4 +1,4 @@
-import { computeTransactionPrice, GRAMS_PER_TROY_OUNCE, type TradeTransactionType } from "@goldilocks/shared-types"
+import { computeTransactionPrice, GRAMS_PER_TROY_OUNCE, withCardFee, type TradeTransactionType } from "@goldilocks/shared-types"
 import type { DisplayProduct } from "../components/table/product-grouping"
 
 /** The parts of a Trade tool line that say which product it quotes, at what figure, and which table row it came from. */
@@ -15,6 +15,8 @@ export interface LineQuote {
     side: TradeTransactionType
     spot: number | null
     products: { id: number; weight: number }[]
+    /** The card/cash fee is on. The rows passed in already carry it; a price worked out here needs it added. */
+    cardFee?: boolean
 }
 
 /**
@@ -30,11 +32,12 @@ function atLinePercent(row: DisplayProduct, percent: number | undefined, quote: 
 
     const base = (quote.spot / GRAMS_PER_TROY_OUNCE) * weight
     if (!buying) return { ...row, spreadBuy: -percent / 100, priceBuy: computeTransactionPrice(base, "selling", percent) }
+    const fee = (price: number) => (quote.cardFee ? withCardFee(price) : price)
     return {
         ...row,
         spreadSell: percent / 100,
-        priceSell: computeTransactionPrice(base * (1 + (row.vatRate ?? 0)), "buying", percent),
-        priceSellVatExcl: computeTransactionPrice(base, "buying", percent),
+        priceSell: fee(computeTransactionPrice(base * (1 + (row.vatRate ?? 0)), "buying", percent)),
+        priceSellVatExcl: fee(computeTransactionPrice(base, "buying", percent)),
     }
 }
 

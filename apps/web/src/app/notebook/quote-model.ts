@@ -21,6 +21,9 @@ export const METAL_NAMES: Record<MetalType, string> = { GOLD: "Gold", SILVER: "S
 /** Where a typed or imported spot is kept with the note. */
 export const spotKey = (metal: MetalType) => `spot:${metal}`
 
+/** Kept with the note: its "+2%" card/cash switch, "on" or absent. Saved quote prices are stored without the fee. */
+export const CARD_FEE_KEY = "card-fee"
+
 /** Kept with the note: the typed spot the latest quote was priced at, so clearing it asks for a new price. */
 const quotedSpotKey = (metal: MetalType) => `quoted-spot:${metal}`
 

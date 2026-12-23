@@ -27,6 +27,8 @@ export const tradeListSchema = z.object({
         )
         .min(1)
         .max(100),
+    /** The "+2%" card/cash fee is on. */
+    cardFee: z.boolean().optional(),
 })
 export type TradeList = z.infer<typeof tradeListSchema>
 

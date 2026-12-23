@@ -403,7 +403,9 @@ var PortfolioBuildRequestSchema = z7.object({
   priorityProductId: z7.number().optional(),
   priorityStrength: PriorityStrengthEnum,
   /** The spot the user is quoting from (a card override) - omitted means the server's latest market spot. */
-  customSpot: z7.number().min(1).optional()
+  customSpot: z7.number().min(1).optional(),
+  /** Price every unit with the card/cash fee, so the budget covers it. */
+  cardFee: z7.boolean().optional()
 });
 var PortfolioLineItemSchema = z7.object({
   product: z7.string(),
@@ -464,6 +466,10 @@ function computeTransactionPrice(basePrice, transactionType, percent) {
     return roundSellPrice(basePrice * (1 + percent / 100));
   }
   return roundBuyPrice(basePrice * (1 - percent / 100));
+}
+var CARD_FEE_PERCENT = 2;
+function withCardFee(unitPrice) {
+  return computeTransactionPrice(unitPrice, "buying", CARD_FEE_PERCENT);
 }
 function computeMeltValue(spotPerGram, meltFactor, purity, weight) {
   return spotPerGram * meltFactor * purity * weight;
@@ -10815,6 +10821,7 @@ export {
   BcShipmentRowSchema,
   BranchRegionEnum,
   BranchSchema,
+  CARD_FEE_PERCENT,
   CASH_AML_THRESHOLD,
   COIN_DESIGNS,
   COIN_EXPORT_HEADERS,
@@ -11509,5 +11516,6 @@ export {
   unitSpec,
   unredactTables,
   variantGrams,
+  withCardFee,
   withoutOptionalColumns
 };

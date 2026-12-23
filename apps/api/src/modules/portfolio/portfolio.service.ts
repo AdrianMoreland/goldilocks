@@ -15,6 +15,7 @@ import {
     computeRequiredSpotForTarget,
     solveMissingPurchaseField,
     buildPortfolioStrategies,
+    withCardFee,
 } from '@goldilocks/shared-types';
 import { ProductsService } from '../products/products.service';
 import { MetalsProvider } from '../metals/metals.provider';
@@ -140,7 +141,9 @@ export class PortfolioService {
                     id: priced.id,
                     product: priced.name,
                     weight: priced.weight,
-                    sellPrice: priced.priceSell,
+                    sellPrice: request.cardFee
+                        ? withCardFee(priced.priceSell)
+                        : priced.priceSell,
                     premium: priced.spreadSell * 100,
                     type: /bar/i.test(priced.name) ? 'bar' : 'coin',
                 } satisfies PortfolioCandidateProduct;

@@ -5,6 +5,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { useMyPermissions } from "@/api/permissions.api"
 import { usePricingTools } from "../../context/pricing-tools-context"
 import { useMarketData } from "@/hooks/use-market-data.hook"
+import { feeProducts } from "@/lib/card-fee"
+import { CARD_FEE_PERCENT } from "@goldilocks/shared-types"
 import { findDefaultProduct } from "@/lib/default-product"
 import { formatEuro, formatPercent, formatPrice } from "../../utils/formatters"
 import { tabThemeStyle } from "./tab-theme"
@@ -22,8 +24,9 @@ function formatDate(value: string | undefined) {
  * nobody asked for.
  */
 export function ProductTab() {
-    const { selectedProduct, activeMetal, openInTrade, openWithProduct } = usePricingTools()
-    const { products } = useMarketData()
+    const { selectedProduct, activeMetal, openInTrade, openWithProduct, cardFee } = usePricingTools()
+    const { products: market } = useMarketData()
+    const products = cardFee ? feeProducts(market) : market
 
     const canSeeStock = useMyPermissions().can("feature.stock-levels")
     const metalProducts = products.filter((p) => p.metalType === activeMetal)
@@ -94,7 +97,7 @@ export function ProductTab() {
                     tone="price"
                     label="Price"
                     value={formatPrice(live.priceSell)}
-                    note={`${formatPercent(live.spreadSell * 100)} premium`}
+                    note={`${formatPercent(live.spreadSell * 100)} premium${cardFee ? `, +${CARD_FEE_PERCENT}% fee` : ""}`}
                 />
                 <HeroPrice
                     tone="buyback"

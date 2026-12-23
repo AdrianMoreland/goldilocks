@@ -10,6 +10,7 @@ import { usePricingTools, useTradeStore, type CartItemState } from '@/app/dashbo
 import { defaultPercentFor, repriceItems } from '@/lib/trade-percent';
 import { useMeltCalculator } from './use-melt-calculator.hook';
 import { findDefaultProduct } from '@/lib/default-product';
+import { feeCart } from '@/lib/card-fee';
 import {
     MeltCategoryKeyEnum,
     type TradeCartRequest,
@@ -44,6 +45,7 @@ export function useTradeTools(
         tradeListRef,
         pendingTradeList,
         clearPendingTradeList,
+        cardFee,
     } = usePricingTools();
 
     // Cart + spot are kept per metal, not reset on every switch - leaving
@@ -274,7 +276,7 @@ export function useTradeTools(
             const other: TradeTransactionType = transactionType === 'buying' ? 'selling' : 'buying';
             const delta = getAdjustmentDelta(metal, other === 'buying' ? 'sell' : 'buy') * 100;
 
-            return api.calculateCart({
+            const priced = api.calculateCart({
                 metalType: metal,
                 transactionType: other,
                 customSpot,
@@ -286,8 +288,9 @@ export function useTradeTools(
                         percent: defaultPercentFor(products, i.productId, other, delta),
                     })),
             });
+            return cardFee ? priced.then(feeCart) : priced;
         },
-        [api, transactionType, getAdjustmentDelta, metal, items, products],
+        [api, transactionType, getAdjustmentDelta, metal, items, products, cardFee],
     );
 
     const itemsView = useMemo(
@@ -303,12 +306,13 @@ export function useTradeTools(
         const lines = itemsView.flatMap(({ product, quantity, percent }) =>
             product ? [{ productId: product.id, productName: product.name, quantity, percent }] : [],
         );
+        const fee = cardFee && transactionType === 'buying' ? { cardFee: true } : {};
         tradeListRef.current =
-            spot && spot > 0 && lines.length ? { metal, side: transactionType, spot, items: lines } : null;
+            spot && spot > 0 && lines.length ? { metal, side: transactionType, spot, items: lines, ...fee } : null;
         return () => {
             tradeListRef.current = null;
         };
-    }, [itemsView, metal, transactionType, spot, tradeListRef]);
+    }, [itemsView, metal, transactionType, spot, tradeListRef, cardFee]);
 
     // ── Cart pricing (debounced) ────────────────────────────────────────────
     const [cartPayload, setCartPayload] = useState<TradeCartRequest | null>(null);
@@ -342,6 +346,12 @@ export function useTradeTools(
         placeholderData: (prev) => prev,
     });
 
+    // The Results, every copy, the messages and the trade sheet rows all read this.
+    const cartResult = useMemo(
+        () => (cardFee && cartQuery.data ? feeCart(cartQuery.data) : cartQuery.data),
+        [cartQuery.data, cardFee],
+    );
+
     return {
         bootstrap: bootstrapQuery.data,
         bootstrapLoading: bootstrapQuery.isLoading,
@@ -371,7 +381,7 @@ export function useTradeTools(
 
         quoteOppositeSide,
 
-        cartResult: cartQuery.data,
+        cartResult,
         cartLoading: cartQuery.isFetching,
         cartError: cartQuery.error as Error | null,
 

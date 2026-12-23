@@ -8,6 +8,11 @@ const draft = { text: "Jane Sample", corrections: {}, ticks: {}, status: null, t
 const list = { metal: "GOLD" as const, side: "buying" as const, spot: 2000, items: [{ productId: 5, productName: "1oz Gold Bar", quantity: 3, percent: 3.5 }] }
 
 describe("appendTradeList", () => {
+    it("switches the note's card/cash fee on when the Trade tool had it on, and otherwise leaves it", () => {
+        expect(appendTradeList(draft, { ...list, cardFee: true }, catalogue, at).corrections?.["card-fee"]).toBe("on")
+        expect(appendTradeList({ ...draft, corrections: { "card-fee": "on" } }, list, catalogue, at).corrections?.["card-fee"]).toBe("on")
+    })
+
     it("adds a line under the typed text and pins what was sent", () => {
         const next = appendTradeList(draft, list, catalogue, at)
         expect(next.text).toBe("Jane Sample\n3x 1oz Gold Bar 3.5%")

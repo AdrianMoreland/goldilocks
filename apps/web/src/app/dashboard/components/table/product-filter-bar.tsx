@@ -9,6 +9,7 @@ import type { DisplayProduct } from "./product-grouping"
 import { PRODUCT_TYPE_OPTIONS, PRICE_BUCKET_OPTIONS } from "./product-columns"
 import { features } from "@/config/features"
 import { Copy } from "lucide-react"
+import { CARD_FEE_PERCENT } from "@goldilocks/shared-types"
 
 interface ProductFilterBarProps {
     table: Table<DisplayProduct>
@@ -19,6 +20,9 @@ interface ProductFilterBarProps {
     /** The redesign's status line: which metal, how many products, how many ticked, and the held price if there is one. */
     summary?: { metalLabel: string; count: number; selected: number; held: string | null }
     onCopy?: () => void
+    /** The card/cash fee is on, so every selling price below includes it. */
+    cardFee: boolean
+    onToggleCardFee: () => void
 }
 
 /** Search + faceted filters + the columns menu, above the product table. Search input has a stable id so the global "/" shortcut can focus it without prop-drilling a ref. */
@@ -30,7 +34,31 @@ export function ProductFilterBar({
     onResetFilters,
     summary,
     onCopy,
+    cardFee,
+    onToggleCardFee,
 }: ProductFilterBarProps) {
+    const feeButton = (
+        <Tooltip>
+            <TooltipTrigger asChild>
+                <Button
+                    variant={cardFee ? "default" : "outline"}
+                    size="sm"
+                    className="h-8 cursor-pointer px-2.5 font-bold tabular-nums"
+                    aria-pressed={cardFee}
+                    aria-label="Card or cash fee, +2%"
+                    onClick={onToggleCardFee}
+                >
+                    +{CARD_FEE_PERCENT}%
+                </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+                {cardFee
+                    ? "Selling prices include the 2% card/cash fee. Click to remove it."
+                    : "Add the 2% card/cash fee to every selling price. Buyback prices do not change."}
+            </TooltipContent>
+        </Tooltip>
+    )
+
     return (
         <div className="flex flex-wrap items-center gap-2">
             <Tooltip>
@@ -86,10 +114,12 @@ export function ProductFilterBar({
                             <Copy /> Copy
                         </Button>
                     )}
+                    {feeButton}
                     <CustomizeColumnsMenu table={table} />
                 </div>
             ) : (
-                <div className="ml-auto">
+                <div className="ml-auto flex items-center gap-2">
+                    {feeButton}
                     <CustomizeColumnsMenu table={table} />
                 </div>
             )}
