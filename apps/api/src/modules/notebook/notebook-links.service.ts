@@ -4,12 +4,16 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import {
+    parseNote,
     productStockLevels,
     QUOTE_LINK_DAYS,
     readTargetPrice,
     type NotebookClosedQuotes,
     type NotebookColleague,
+    type NotebookCorrections,
+    type NotebookLastOrder,
     type NotebookNoteLinks,
+    type NotebookRequestedItem,
     type NotebookStockResponse,
     type NotebookTarget,
 } from '@goldilocks/shared-types';
@@ -17,7 +21,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { MetalsProvider } from '../metals/metals.provider';
 import { PermissionsService } from '../permissions/permissions.service';
 import { dropUnusedContacts } from './notebook-contact';
-import type { NotebookAuthor } from './notebook.service';
+import { SHEET_CLOSED_KEY, type NotebookAuthor } from './notebook.service';
 
 const DAY_MS = 86_400_000;
 const OPEN_ORDERS = 20;
@@ -97,6 +101,99 @@ export class NotebookLinksService {
         };
     }
 
+    /**
+     * What own notes of the last MATCH_BACK_DAYS days asked for that no location has now. A priced note counts its quoted
+     * products; an unpriced one, the products its text names. Products with no stock figure are left out, not guessed.
+     */
+    async requestedOutOfStock(
+        user: NotebookAuthor,
+        now = new Date(),
+    ): Promise<NotebookRequestedItem[]> {
+        const notes = await this.prisma.notebookNote.findMany({
+            where: {
+                authorId: user.id,
+                type: { in: ['quote', 'collect', 'call', 'note'] },
+                status: { notIn: ['won', 'done', 'collected'] },
+                createdAt: {
+                    gte: new Date(now.getTime() - MATCH_BACK_DAYS * DAY_MS),
+                },
+            },
+            select: {
+                id: true,
+                text: true,
+                createdAt: true,
+                quotes: {
+                    orderBy: { version: 'desc' },
+                    take: 1,
+                    select: {
+                        side: true,
+                        lines: {
+                            select: { productId: true, quantity: true },
+                        },
+                    },
+                },
+            },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: NOTES_CHECKED,
+        });
+        if (notes.length === 0) return [];
+
+        const products = await this.prisma.product.findMany({
+            where: { deletedAt: null },
+            select: {
+                id: true,
+                sku: true,
+                name: true,
+                metalType: true,
+                category: true,
+            },
+        });
+        const catalogue = {
+            pricing: products.map((p) => ({
+                id: p.id,
+                sku: p.sku,
+                name: p.name,
+                metal: p.metalType,
+                category: p.category,
+            })),
+        };
+        const asked = new Map<number, Omit<NotebookRequestedItem, 'product'>>();
+        for (const n of notes) {
+            const quote = n.quotes[0];
+            // A buyback is something offered to us, not something asked for.
+            if (quote?.side === 'selling') continue;
+            const lines =
+                quote?.lines ??
+                parseNote(n.text, { catalogue, now: n.createdAt }).products;
+            const counted = new Set<number>();
+            for (const line of lines) {
+                if (!line.productId) continue;
+                const item = asked.get(line.productId) ?? {
+                    productId: line.productId,
+                    notes: 0,
+                    quantity: 0,
+                    noteId: n.id,
+                    lastAsked: n.createdAt.toISOString(),
+                };
+                item.quantity += line.quantity;
+                if (!counted.has(line.productId)) item.notes += 1;
+                counted.add(line.productId);
+                asked.set(line.productId, item);
+            }
+        }
+        if (asked.size === 0) return [];
+
+        const stock = await this.stock(user, [...asked.keys()]);
+        const names = new Map(products.map((p) => [p.id, p.name]));
+        return stock.levels
+            .filter((l) => l.state === 'OUT')
+            .map((l) => ({
+                ...asked.get(l.productId)!,
+                product: names.get(l.productId) ?? '',
+            }))
+            .sort((a, b) => b.notes - a.notes || b.quantity - a.quantity);
+    }
+
     /** The linked customer's orders not collected yet, and what they bought last. Empty until a link is confirmed. */
     async links(
         user: NotebookAuthor,
@@ -115,7 +212,12 @@ export class NotebookLinksService {
             missingFromImport: false,
             state: { not: 'QUOTE' as const },
         };
-        const [open, last] = await Promise.all([
+        const invoiced = {
+            customerId,
+            missingFromImport: false,
+            status: { notIn: ['Draft', 'Void'] },
+        };
+        const [open, lastTrade, lastInvoice] = await Promise.all([
             this.prisma.trade.findMany({
                 where: { ...sales, collected: false },
                 select: {
@@ -141,19 +243,68 @@ export class NotebookLinksService {
                 orderBy: [{ date: 'desc' }, { id: 'desc' }],
                 select: { date: true },
             }),
+            this.prisma.zohoInvoice.findFirst({
+                where: { ...invoiced, date: { not: null } },
+                orderBy: [{ date: 'desc' }, { id: 'desc' }],
+                select: { date: true },
+            }),
         ]);
-        const lines = last?.date
-            ? await this.prisma.trade.findMany({
-                  where: { ...sales, date: last.date },
-                  select: {
-                      productId: true,
-                      productText: true,
-                      qty: true,
-                      product: { select: { name: true, metalType: true } },
-                  },
-                  orderBy: { id: 'asc' },
-              })
-            : [];
+        // The same two sources as the customer's "last order" beside the note; the trade sheet wins a tie.
+        const fromInvoice =
+            !!lastInvoice?.date &&
+            (!lastTrade?.date || lastInvoice.date > lastTrade.date);
+        const date = fromInvoice ? lastInvoice.date : lastTrade?.date;
+        let lines: NotebookLastOrder['lines'] = [];
+        if (date && fromInvoice) {
+            const rows = await this.prisma.zohoInvoiceLine.findMany({
+                where: {
+                    missingFromImport: false,
+                    invoice: { ...invoiced, date },
+                },
+                select: {
+                    itemName: true,
+                    qty: true,
+                    salesProduct: {
+                        select: {
+                            pricingProduct: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                    metalType: true,
+                                },
+                            },
+                        },
+                    },
+                },
+                orderBy: [{ invoiceId: 'asc' }, { lineNo: 'asc' }],
+            });
+            lines = rows.map((l) => {
+                const product = l.salesProduct?.pricingProduct;
+                return {
+                    productId: product?.id ?? null,
+                    product: product?.name ?? l.itemName,
+                    metalType: product?.metalType ?? null,
+                    quantity: Math.max(1, Math.round(Number(l.qty ?? 1))),
+                };
+            });
+        } else if (date) {
+            const rows = await this.prisma.trade.findMany({
+                where: { ...sales, date },
+                select: {
+                    productId: true,
+                    productText: true,
+                    qty: true,
+                    product: { select: { name: true, metalType: true } },
+                },
+                orderBy: { id: 'asc' },
+            });
+            lines = rows.map((l) => ({
+                productId: l.productId,
+                product: l.product?.name ?? l.productText,
+                metalType: l.product?.metalType ?? null,
+                quantity: l.qty ?? 1,
+            }));
+        }
         return {
             openOrders: open.map((t) => ({
                 reference: t.reference,
@@ -162,17 +313,7 @@ export class NotebookLinksService {
                 quantity: t.qty,
                 allocated: t.events.length > 0 || t.orderItems.length > 0,
             })),
-            lastOrder: last?.date
-                ? {
-                      date: day(last.date),
-                      lines: lines.map((l) => ({
-                          productId: l.productId,
-                          product: l.product?.name ?? l.productText,
-                          metalType: l.product?.metalType ?? null,
-                          quantity: l.qty ?? 1,
-                      })),
-                  }
-                : null,
+            lastOrder: date ? { date: day(date), lines } : null,
         };
     }
 
@@ -180,6 +321,7 @@ export class NotebookLinksService {
      * Marks own quotes won when the trade sheet shows them paid: same customer (or typed name), one of the quoted
      * products, from a quote to QUOTE_LINK_DAYS after it. Re-quotes within that span extend it, as in the quote
      * analytics; a later one starts a new span. A paid row counts for one note only.
+     * A quote is closed from the sheet once: a status the person sets afterwards stays, until they quote again.
      * Buybacks are not sales, so they are left to the person.
      */
     async closePaidQuotes(
@@ -205,6 +347,8 @@ export class NotebookLinksService {
             select: {
                 id: true,
                 status: true,
+                corrections: true,
+                updatedAt: true,
                 contact: { select: { name: true, customerId: true } },
                 quotes: {
                     where: { side: 'buying' },
@@ -222,10 +366,17 @@ export class NotebookLinksService {
             const name = clientKey(n.contact?.name);
             const customerId = n.contact?.customerId ?? null;
             if (!name && !customerId) return [];
+            const held = n.corrections as NotebookCorrections | null;
+            const quoted = n.quotes.at(-1)!.createdAt.toISOString();
+            // Closed once and then set back by the person: it stays as they set it, and takes no row.
+            const closed = held?.[SHEET_CLOSED_KEY];
+            if (n.status !== 'won' && closed && closed >= quoted) return [];
             return [
                 {
                     id: n.id,
                     status: n.status,
+                    updatedAt: n.updatedAt,
+                    corrections: { ...held, [SHEET_CLOSED_KEY]: quoted },
                     name,
                     customerId,
                     spans: quoteSpans(n.quotes),
@@ -259,7 +410,7 @@ export class NotebookLinksService {
             },
         });
         const used = new Set<number>();
-        const matched: number[] = [];
+        const matched: typeof wanted = [];
         // Notes already won take their rows first, so one order never closes a second note.
         const ordered = [...wanted].sort(
             (a, b) => Number(b.status === 'won') - Number(a.status === 'won'),
@@ -278,24 +429,31 @@ export class NotebookLinksService {
                             date <= s.to &&
                             s.products.has(productId),
                     ) &&
+                    // A linked note takes a row by name only when the row names no customer at all.
                     ((!!n.customerId && t.customerId === n.customerId) ||
-                        (!!n.name && clientKey(t.client) === n.name))
+                        ((!n.customerId || t.customerId === null) &&
+                            !!n.name &&
+                            clientKey(t.client) === n.name))
                 );
             });
             rows.forEach((t) => used.add(t.id));
-            if (rows.length > 0 && n.status !== 'won') matched.push(n.id);
+            if (rows.length > 0 && n.status !== 'won') matched.push(n);
         }
-        if (matched.length > 0) {
-            await this.prisma.notebookNote.updateMany({
+        const noteIds: number[] = [];
+        for (const n of matched) {
+            // A note saved since it was read is left for the next run, so that the save is not overwritten.
+            const { count } = await this.prisma.notebookNote.updateMany({
                 where: {
-                    id: { in: matched },
+                    id: n.id,
                     authorId: user.id,
                     status: { in: ['ready', 'sent'] },
+                    updatedAt: n.updatedAt,
                 },
-                data: { status: 'won' },
+                data: { status: 'won', corrections: n.corrections },
             });
+            if (count > 0) noteIds.push(n.id);
         }
-        return { noteIds: matched };
+        return { noteIds };
     }
 
     /** The people a note can be handed to: active, and allowed to use the Notebook. */

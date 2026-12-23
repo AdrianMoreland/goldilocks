@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { NotebookNote, NotebookNoteUpdate, NotebookTodayTask } from "@goldilocks/shared-types"
 import { createNoteSession, type NoteSessionApi } from "./note-session"
-import { groupTasks, quickTask, tickInSession } from "./today-model"
+import { groupTasks, quickTask, tickInSession, appointmentWhen } from "./today-model"
 
 const catalogue = { pricing: [] }
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString()
@@ -103,5 +103,26 @@ describe("tickInSession", () => {
         })
 
         expect(tickInSession(session, 100, catalogue)).toBe(false)
+    })
+})
+
+describe("appointmentWhen", () => {
+    const task = (noteId: number, dueAt: string | null) =>
+        ({ id: noteId, noteId, noteType: "collect" as const, contactName: null, text: "collect", dueAt, done: false })
+
+    it("gives the day and time of the note's own to-do", () => {
+        const now = new Date(2026, 11, 22, 9, 0)
+        expect(appointmentWhen(2, [task(1, null), task(2, new Date(2026, 11, 23, 15, 0).toISOString())], now)).toBe("tomorrow 15:00")
+        expect(appointmentWhen(1, [task(1, null)], now)).toBe("")
+    })
+
+    it("passes over an earlier call-back for the time of the visit", () => {
+        const now = new Date(2026, 11, 22, 9, 0)
+        const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 0).toISOString()
+        const ring = { ...task(3, at(22, 10)), text: "ring him" }
+        const collect = { ...task(3, at(23, 14)), text: "collect" }
+        expect(appointmentWhen(3, [ring, collect], now)).toBe("tomorrow 14:00")
+        expect(appointmentWhen(3, [{ ...task(3, at(22, 12)), text: "bring ID" }, collect], now)).toBe("tomorrow 14:00")
+        expect(appointmentWhen(3, [ring], now)).toBe("")
     })
 })

@@ -21,7 +21,7 @@ import { buildCustomerMessage, type MessageChannel } from "../dashboard/utils/cu
 import { formatPrice, formatSpot } from "../dashboard/utils/formatters"
 import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../dashboard/utils/trade-sheet"
 import { controlClass } from "./card-fields"
-import { appendTradeList } from "./import-list"
+import { appendTradeList, sideWarning } from "./import-list"
 import { catalogueFrom } from "./note-model"
 import type { NoteSession } from "./note-session"
 import {
@@ -125,10 +125,7 @@ function Quotes({ session, parsed }: QuoteProps) {
             if (!list) return "The Trade tool has no products for the metal on screen."
             const was = state.id === null && !state.draft.text ? null : parsed.type
             session.change((d) => appendTradeList(d, list, catalogueFrom(products), session.getState().writtenAt))
-            const listType = list.side === "buying" ? "quote" : "buyback"
-            return (was === "quote" || was === "buyback") && was !== listType
-                ? `Added. The Trade tool was on ${list.side === "buying" ? "Price" : "Buyback"}, but this note is a ${was}: check the type.`
-                : "Added from the Trade tool."
+            return sideWarning(was, list.side) ?? "Added from the Trade tool."
         })
 
     const priceAndSave = () => {
@@ -288,7 +285,10 @@ function Quotes({ session, parsed }: QuoteProps) {
                 <section aria-label="Quote" className="border-border flex flex-col gap-2 rounded-md border p-2">
                     <p className="flex justify-between gap-2 font-medium">
                         <span>
-                            {latest.side === "buying" ? "Price" : "Buyback"} at {when(latest.createdAt)}
+                            <span className={latest.side === "buying" ? "text-[var(--price-text)]" : "text-[var(--buyback-text)]"}>
+                                {latest.side === "buying" ? "Price" : "Buyback"}
+                            </span>{" "}
+                            at {when(latest.createdAt)}
                         </span>
                         <span className="tabular-nums">{formatPrice(latest.total)}</span>
                     </p>

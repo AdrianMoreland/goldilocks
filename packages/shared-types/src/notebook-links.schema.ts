@@ -51,6 +51,18 @@ export interface NotebookClosedQuotes {
   noteIds: number[];
 }
 
+/** A product someone asked about that no stock location has now. */
+export interface NotebookRequestedItem {
+  productId: number;
+  product: string;
+  /** Own notes that ask for it. */
+  notes: number;
+  quantity: number;
+  /** The newest of those notes. */
+  noteId: number;
+  lastAsked: string;
+}
+
 export interface NotebookColleague {
   id: string;
   name: string;
@@ -72,10 +84,11 @@ export interface NotebookTarget extends NotebookTargetPrice {
 }
 
 const TARGET_RE =
-  /\b(?:if|when|once)\s+(?:the\s+)?(?:(gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
+  /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 
 /**
  * "wants 5 krugerrands if gold drops below 3,400". Only read when the direction is written; gold when no metal is.
+ * "it" is the one metal the text names; a price falling under 100 with none named can only be silver.
  */
 export function readTargetPrice(text: string): NotebookTargetPrice | null {
   const match = TARGET_RE.exec(text);
@@ -88,7 +101,13 @@ export function readTargetPrice(text: string): NotebookTargetPrice | null {
       ? 'above'
       : null;
   const price = Math.round(Number(figure!.replace(/,/g, '')) * (thousands ? 1000 : 1) * 100) / 100;
-  const metalType = (metal?.toUpperCase() ?? 'GOLD') as NotebookTargetPrice['metalType'];
+  let named = metal?.toLowerCase();
+  if (named === 'it') {
+    const others = new Set(text.toLowerCase().match(/\b(?:gold|silver|platinum|palladium)\b/g));
+    const moves = /^(drop|fall|dip|rise|climb)/i.test(verb ?? '');
+    named = others.size === 1 ? [...others][0] : others.size === 0 && moves && price < 100 ? 'silver' : undefined;
+  }
+  const metalType = (named?.toUpperCase() ?? 'GOLD') as NotebookTargetPrice['metalType'];
   // Gold is never under 100 an ounce, so "once over 18" is an age or a count, not a price.
   if (!direction || !(price > 0) || (metalType === 'GOLD' && price < 100)) return null;
   return { metalType, direction, price };

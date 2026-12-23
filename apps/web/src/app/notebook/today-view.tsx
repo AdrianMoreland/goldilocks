@@ -8,11 +8,13 @@ import { queryKeys } from "@/lib/query-keys"
 import { controlClass } from "./card-fields"
 import { formatDue, isoToDue, STATUS_LABELS, TYPE_LABELS } from "./note-model"
 import type { NoteSession } from "./note-session"
-import { groupTasks, quickTask, tickInSession } from "./today-model"
+import { appointmentWhen, formatTarget, groupTasks, quickTask, shortDay, tickInSession } from "./today-model"
+import { useCanSeeStock } from "./use-stock"
+import { useDay } from "./use-day"
 
 const euro = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" })
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short" })
 const preview = (text: string) => text.split("\n").filter((l) => l.trim()).slice(0, 3).join(" · ") || "Empty note"
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })
 const openClass =
     "focus-visible:ring-ring flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded-sm text-left outline-none focus-visible:ring-2"
 
@@ -41,6 +43,22 @@ export function TodayView({
         // The window stays open for days: times pass and to-dos get added elsewhere.
         refetchInterval: 60_000,
     })
+    // Prices move and stock is re-imported while the window is open.
+    const targets = useQuery({
+        queryKey: queryKeys.notebook.targets(user?.id ?? ""),
+        queryFn: () => api.targets(),
+        refetchInterval: 60_000,
+    })
+    const canSeeStock = useCanSeeStock()
+    const requested = useQuery({
+        queryKey: queryKeys.notebook.requested(user?.id ?? ""),
+        queryFn: () => api.requested(),
+        enabled: canSeeStock,
+        refetchInterval: 5 * 60_000,
+    })
+    const wanted = targets.data ?? []
+    const missing = (canSeeStock && requested.data) || []
+    useDay()
     const refresh = () => void queryClient.invalidateQueries({ queryKey: queryKeys.notebook.all })
 
     const open = (noteId: number) => {
@@ -109,7 +127,13 @@ export function TodayView({
             </Section>
         )
 
-    const nothing = today.data && !today.data.tasks.length && !today.data.collections.length && !today.data.waitingQuotes.length
+    const nothing =
+        today.data &&
+        !today.data.tasks.length &&
+        !today.data.collections.length &&
+        !today.data.waitingQuotes.length &&
+        !wanted.length &&
+        !missing.length
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -132,7 +156,29 @@ export function TodayView({
                     <>
                         {taskList("Carried over", groups.carried)}
                         {taskList("To-dos and call-backs", groups.today)}
-                        {noteList("Appointments", today.data.collections, (n) => `${STATUS_LABELS[n.status]} · noted ${shortDay(n.createdAt)}`)}
+                        {noteList("Appointments", today.data.collections, (n) =>
+                            [appointmentWhen(n.id, today.data.tasks), STATUS_LABELS[n.status], `noted ${shortDay(n.createdAt)}`].filter(Boolean).join(" · "),
+                        )}
+                        {wanted.length > 0 && (
+                            <Section title="Target prices">
+                                {[...wanted].sort((a, b) => Number(b.reached) - Number(a.reached)).map((t) => (
+                                    <li key={t.noteId} className="hover:bg-muted/50 flex p-2">
+                                        <button type="button" className={openClass} onClick={() => open(t.noteId)}>
+                                            <span className="text-sm font-medium">
+                                                {t.reached ? "Reached: " : ""}
+                                                {t.contactName ?? "No name"}
+                                            </span>
+                                            <span className="text-muted-foreground text-xs tabular-nums">
+                                                {formatTarget(t)}
+                                                {t.spot === null
+                                                    ? " · no spot price"
+                                                    : ` · spot ${euro.format(t.spot)}${t.spotAt ? ` from ${shortDay(t.spotAt)} ${clock(t.spotAt)}` : ""}`}
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </Section>
+                        )}
                         {noteList("Quotes with no answer", today.data.waitingQuotes, (n) => {
                             const quote = n.latestQuote
                             return [TYPE_LABELS[n.type], quote && euro.format(quote.total), quote?.sentAt && `sent ${shortDay(quote.sentAt)}`]
@@ -140,6 +186,20 @@ export function TodayView({
                                 .join(" · ")
                         })}
                         {taskList("Later", groups.later)}
+                        {missing.length > 0 && (
+                            <Section title="Asked for, not in stock">
+                                {missing.map((item) => (
+                                    <li key={item.productId} className="hover:bg-muted/50 flex p-2">
+                                        <button type="button" className={openClass} onClick={() => open(item.noteId)}>
+                                            <span className="text-sm font-medium">{item.product}</span>
+                                            <span className="text-muted-foreground text-xs tabular-nums">
+                                                {item.quantity} asked for in {item.notes} {item.notes === 1 ? "note" : "notes"} · last {shortDay(item.lastAsked)}
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </Section>
+                        )}
                     </>
                 )}
             </div>
