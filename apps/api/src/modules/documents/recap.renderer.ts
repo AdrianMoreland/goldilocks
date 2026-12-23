@@ -24,21 +24,26 @@ const RIGHT = PAGE_W - margin;
 
 type Row = ReturnType<typeof recapRows<RecapReady['lots'][number]>>[number];
 
-/**
- * Form script prefix: reads the spot field the way parseSpotInput does ("39,47", "39.47", "EUR45.10", "1,234.50";
- * empty, zero, negative or unreadable leaves the field blank) and defines the number formats.
- */
-const JS_PRE =
-    'var raw=String(this.getField("spot").value);var v=raw.replace(/[^0-9.,\\-]/g,"");var neg=v.indexOf("-")>=0;v=v.replace(/-/g,"");' +
-    'if(v.indexOf(".")<0)v=v.replace(",",".");else v=v.replace(/,/g,"");var s=parseFloat(v);var ok=!(neg||isNaN(s)||s<=0);' +
-    'function m(n,sg){var ng=n<0;var a=Math.abs(n);var p=a.toFixed(2).split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+(?!\\d))/g,",");return (ng?"-":(sg?"+":""))+p[0]+"."+p[1];}' +
-    'function pc(n){return (n<0?"-":"+")+Math.abs(n).toFixed(1)+"%";}' +
-    'function col(n){event.target.textColor=n<0?["RGB",0.78,0.16,0.16]:["RGB",0.09,0.53,0.24];}';
-/** Tidies what is typed into the spot field when the person leaves it. */
-const JS_FORMAT =
-    'var v=String(event.value).replace(/[^0-9.,]/g,"");if(v.indexOf(".")<0)v=v.replace(",",".");else v=v.replace(/,/g,"");var s=parseFloat(v);event.value=isNaN(s)?"":s.toFixed(2);';
+/** Form script function P: reads a typed spot exactly the way parseSpotInput does; 0 when it is not usable. */
+const JS_PARSE =
+    'function P(raw){var v=String(raw).replace(/[^0-9.,\\-]/g,"");if(v.indexOf("-")>=0)return 0;var d=v.lastIndexOf("."),c=v.lastIndexOf(",");' +
+    'if(d>=0&&c>=0){v=d>c?v.replace(/,/g,""):v.replace(/\\./g,"").replace(",",".");}' +
+    'else if(/^[1-9]\\d{0,2}((,\\d{3})+|(\\.\\d{3}){2,})$/.test(v)){v=v.replace(/[.,]/g,"");}else{v=v.replace(",",".");}' +
+    'return /^\\d*\\.?\\d+$|^\\d+\\.$/.test(v)?parseFloat(v):0;}';
 
-const body = (calc: string) => `${JS_PRE}if(!ok){event.value="";}else{${calc}}`;
+/** Script prefix of every calculated field: the spot, and the same rounding and number formats as computeHoldings. */
+const JS_PRE =
+    JS_PARSE +
+    'var s=P(this.getField("spot").value);' +
+    // the small addition keeps an exact half cent from being lost to floating point
+    'function R(n){return n<0?-Math.floor(-n+0.5000001):Math.floor(n+0.5000001);}' +
+    'function m(c,sg){var a=Math.abs(c);var w=String(Math.floor(a/100)).replace(/\\B(?=(\\d{3})+(?!\\d))/g,",");var f=String(a%100);return (c<0?"-":(sg?"+":""))+w+"."+(f.length<2?"0":"")+f;}' +
+    'function T(n){var a=Math.abs(n);return Math.floor(a/10)+"."+a%10;}';
+/** Tidies what is typed into the spot field when the person leaves it. */
+const JS_FORMAT = `${JS_PARSE}var s=P(event.value);event.value=s>0?s.toFixed(2):"";`;
+
+const body = (calc: string) =>
+    `${JS_PRE}if(!(s>0)){event.value="";}else{${calc}}`;
 
 interface CalcField {
     name: string;
@@ -48,50 +53,51 @@ interface CalcField {
     value: string;
 }
 
-/** The calculated fields and their scripts; the figures are the same ones computeHoldings returns. */
+/** Whole cents of a decimal string. */
+const cents = (v: string) => Math.round(Number(v) * 100);
+
+/**
+ * The calculated fields and their scripts; the figures are the same ones computeHoldings returns. The total gain is
+ * two fields in one place, green for a gain and red for a loss, with one always empty: some readers (Chrome) ignore a
+ * script that changes a field's colour.
+ */
 function calcFields(lots: Row[], r: HoldingsResult): CalcField[] {
     const fields: CalcField[] = [];
     lots.forEach((l, i) => {
-        const oz = Number(l.fineOz);
-        const cost = Number(l.cost);
+        const value = `R(${Number(l.fineOz)}*s*100)`;
         const res = r.lots[i];
         fields.push({
             name: `lot${i + 1}_val`,
-            js: body(`event.value=m(${oz}*s);`),
+            js: body(`event.value=m(${value});`),
             value: res.value,
         });
         fields.push({
             name: `lot${i + 1}_gain`,
-            js: body(`var g=${oz}*s-${cost};col(g);event.value=m(g,true);`),
+            js: body(`event.value=m(${value}-${cents(l.cost)},true);`),
             value: res.gain,
         });
     });
-    const oz = lots.reduce((a, l) => a + Number(l.fineOz), 0);
-    const cost = lots.reduce((a, l) => a + Number(l.cost), 0);
-    fields.push({
-        name: 'tot_val',
-        js: body(`event.value=m(${oz}*s);`),
-        value: r.totalValue,
-    });
-    fields.push({
-        name: 'tot_gain',
-        js: body(`var g=${oz}*s-${cost};col(g);event.value=m(g,true);`),
-        value: r.totalGain,
-    });
-    fields.push({
-        name: 'tot_pct',
-        js: body(
-            `var g=${oz}*s-${cost};col(g);event.value=${cost === 0 ? '"\u2013"' : `pc(g/${cost}*100)`};`,
-        ),
-        value: r.totalGainPct,
-    });
-    fields.push({
-        name: 'breakeven',
-        js: body(
-            `var val=${oz}*s;if(val>=${cost}){event.value="Spot is above your break-even price";}else if(val===0){event.value="\u2013";}else{event.value="Spot needs to rise "+((${cost}/val-1)*100).toFixed(1)+"% to break even";}`,
-        ),
-        value: r.breakEven,
-    });
+    const cost = lots.reduce((a, l) => a + cents(l.cost), 0);
+    // the total is the sum of the rounded rows, so the printed column adds up
+    const sum = `var z=[${lots.map((l) => Number(l.fineOz)).join(',')}];var t=0;for(var i=0;i<z.length;i++)t+=R(z[i]*s*100);var g=t-${cost};`;
+    const total = (name: string, calc: string, value: string) =>
+        fields.push({ name, js: body(`${sum}event.value=${calc};`), value });
+    const tenths = `R(g*1000/${cost})`;
+    const pct =
+        cost === 0 ? '"\u2013"' : `((${tenths}<0?"-":"+")+T(${tenths})+"%")`;
+    const loss = r.totalGain.startsWith('-');
+    total('tot_val', 'm(t)', r.totalValue);
+    total('tot_gain', 'g<0?"":m(g,true)', loss ? '' : r.totalGain);
+    total('tot_loss', 'g<0?m(g,true):""', loss ? r.totalGain : '');
+    total('tot_pct', `g<0?"":${pct}`, loss ? '' : r.totalGainPct);
+    total('tot_pct_loss', `g<0?${pct}:""`, loss ? r.totalGainPct : '');
+    total('sum_value', 'm(t)', r.totalValue);
+    total('sum_gain', 'm(g,true)', r.totalGain);
+    total(
+        'average_note',
+        `g>=0?"Spot is at or above your average cost":t===0?"\u2013":"Spot needs to rise "+T(R(-g*1000/t))+"% to reach your average cost"`,
+        r.averageNote,
+    );
     return fields;
 }
 
@@ -112,7 +118,7 @@ interface FieldSpec {
     js?: string;
     formatJs?: string;
     bold?: boolean;
-    /** Colour of the static value; the script sets it again on recalculation. */
+    /** Text colour, black when absent. */
     rgb?: [number, number, number];
 }
 
@@ -157,7 +163,6 @@ async function addForm(shell: Shell, specs: FieldSpec[]): Promise<void> {
             Q: f.align ?? 0,
             // calculated fields are read-only; the spot field is the one a person edits
             Ff: f.js ? 1 : 0,
-            MK: { BC: [0.8, 0.8, 0.8] },
             AP: { N: ctx.register(ap) },
         };
         const aa: Record<string, unknown> = {};
@@ -290,6 +295,12 @@ export async function renderRecap(
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
         });
+    /** Four decimals when they say something ("0.9999"), so ounces times spot matches the value beside them. */
+    const ounces = (n: number) =>
+        n.toLocaleString('en-IE', {
+            minimumFractionDigits: 3,
+            maximumFractionDigits: 4,
+        });
     const rect = (
         x: number,
         top: number,
@@ -313,13 +324,17 @@ export async function renderRecap(
     const totalCost = rows.reduce((a, l) => a + Number(l.cost), 0);
     const average = totalOz > 0 ? totalCost / totalOz : 0;
     const spot = Number(parseSpotInput(draft.spot));
+    const spotText = spot.toLocaleString('en-IE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6,
+    });
 
     // the spot price, in a gold panel that is hard to miss
     let y = cursorY + 12;
     rect(margin, y, width, 62, PANEL, BRAND.colors.gold);
     label(`${metal}Spot price (${draft.currency} / oz)`, margin + 14, y - 20);
     T(
-        `Valued at ${draft.spot} on ${fmtDate(draft.date)}.`,
+        `Recap made at ${spotText} on ${fmtDate(draft.date)}.`,
         margin + 14,
         y - 35,
         {
@@ -337,12 +352,12 @@ export async function renderRecap(
         page,
         name: 'spot',
         rect: [RIGHT - 160, y - 46, RIGHT - 18, y - 16],
-        value: draft.spot,
+        value: spotText.replace(/,/g, ''),
         size: 18,
         formatJs: JS_FORMAT,
     });
 
-    // four figures, then the break-even line
+    // four figures, then the average cost line
     y -= 72;
     const gap = 8;
     const tile = (width - 3 * gap) / 4;
@@ -384,26 +399,31 @@ export async function renderRecap(
         at(i) + tile - 6,
         y - 25,
     ];
-    // the same green and red the recalculation script uses
-    const rgb: FieldSpec['rgb'] =
-        spot * totalOz < totalCost ? [0.78, 0.16, 0.16] : [0.09, 0.53, 0.24];
-    specs.push({ ...calcSpec('tot_val', inTile(2), 15), bold: true });
-    specs.push({ ...calcSpec('tot_gain', inTile(3), 15), bold: true, rgb });
-    specs.push({
-        ...calcSpec(
-            'tot_pct',
-            [at(3) + 8, y - 62, at(3) + tile - 6, y - 50],
-            8,
-        ),
-        rgb,
-    });
+    const green: FieldSpec['rgb'] = [0.09, 0.53, 0.24];
+    const red: FieldSpec['rgb'] = [0.78, 0.16, 0.16];
+    const pctRect: FieldSpec['rect'] = [
+        at(3) + 8,
+        y - 62,
+        at(3) + tile - 6,
+        y - 50,
+    ];
+    specs.push(
+        { ...calcSpec('tot_val', inTile(2), 15), bold: true },
+        { ...calcSpec('tot_gain', inTile(3), 15), bold: true, rgb: green },
+        { ...calcSpec('tot_loss', inTile(3), 15), bold: true, rgb: red },
+        { ...calcSpec('tot_pct', pctRect, 8), rgb: green },
+        { ...calcSpec('tot_pct_loss', pctRect, 8), rgb: red },
+    );
     y -= 74;
-    T('Break-even spot price', margin, y - 12, { size: 8, weight: 'semibold' });
-    T(`${num(average)} / oz (your average cost)`, margin + 100, y - 12, {
+    T('Average cost per ounce', margin, y - 12, {
+        size: 8,
+        weight: 'semibold',
+    });
+    T(`${num(average)} / oz`, margin + 104, y - 12, {
         size: 8,
     });
     specs.push(
-        calcSpec('breakeven', [RIGHT - 230, y - 16, RIGHT, y - 2], 8, 2),
+        calcSpec('average_note', [RIGHT - 230, y - 16, RIGHT, y - 2], 8, 2),
     );
     y -= 36;
 
@@ -411,7 +431,7 @@ export async function renderRecap(
     y -= 34;
     const cols = {
         refiner: margin + 58,
-        serial: margin + 112,
+        serial: margin + 120,
         product: margin + 182,
         oz: RIGHT - 190,
         cost: RIGHT - 130,
@@ -456,7 +476,7 @@ export async function renderRecap(
         const font = fonts.pick(text, 'regular');
         // smaller type first, so a refiner or coin name is read in full
         let at = size;
-        while (at > 6 && font.widthOfTextAtSize(text, at) > width) at -= 0.5;
+        while (at > 5.5 && font.widthOfTextAtSize(text, at) > width) at -= 0.5;
         T(
             fit(text, width, (t) => font.widthOfTextAtSize(t, at)),
             x,
@@ -498,7 +518,7 @@ export async function renderRecap(
         );
         const held = !isBarLine(l) && (l.qty ?? 1) > 1 ? `${l.qty} x ` : '';
         cell(`${held}${l.name}`, cols.product, cols.oz - cols.product - 38);
-        T(Number(l.fineOz).toFixed(3), cols.oz, y, { size, align: 'right' });
+        T(ounces(Number(l.fineOz)), cols.oz, y, { size, align: 'right' });
         T(num(Number(l.cost)), cols.cost, y, { size, align: 'right' });
         specs.push(
             calcSpec(
@@ -520,14 +540,29 @@ export async function renderRecap(
     y -= 22;
     const total = { weight: 'semibold', size } as const;
     T('Total', cols.product, y, total);
-    T(rows.reduce((a, l) => a + Number(l.fineOz), 0).toFixed(3), cols.oz, y, {
+    T(ounces(totalOz), cols.oz, y, {
         ...total,
         align: 'right',
     });
-    T(num(rows.reduce((a, l) => a + Number(l.cost), 0)), cols.cost, y, {
+    T(num(totalCost), cols.cost, y, {
         ...total,
         align: 'right',
     });
+    specs.push(
+        {
+            ...calcSpec(
+                'sum_value',
+                [cols.valL, y - 4, cols.valR, y + 10],
+                8,
+                2,
+            ),
+            bold: true,
+        },
+        {
+            ...calcSpec('sum_gain', [cols.gainL, y - 4, RIGHT, y + 10], 8, 2),
+            bold: true,
+        },
+    );
 
     // what was paid per ounce on each invoice, against the average and the spot it was made at
     const paid = [...new Set(rows.map((l) => l.invoiceRef))].map((ref) => {
@@ -547,6 +582,11 @@ export async function renderRecap(
         y -= 24;
     }
     label('Price paid per ounce, by purchase', margin, y);
+    T(`Spot line: ${spotText} on ${fmtDate(draft.date)}`, RIGHT, y, {
+        size: 7,
+        color: BRAND.colors.muted,
+        align: 'right',
+    });
     page.drawLine({
         start: { x: margin, y: y - 6 },
         end: { x: RIGHT, y: y - 6 },
@@ -556,7 +596,7 @@ export async function renderRecap(
     const base = y - CHART + 22;
     const top_ = y - 26;
     const highest = Math.max(spot, average, ...paid.map((p) => p.price), 1);
-    const left = margin + 52;
+    const left = margin + 60;
     const at_ = (v: number) => base + ((top_ - base) * v) / (highest * 1.12);
     const rule = (
         v: number,
@@ -631,7 +671,7 @@ export async function renderRecap(
 
     // notes, on page one under the chart
     const first = shell.pdf.getPage(0);
-    const note = `Figures are shown at the spot price of ${draft.spot} ${draft.currency} per troy oz used when this recap was made. Readers that run form scripts (Adobe Reader and similar) recalculate when you change the spot field; other readers keep these figures.`;
+    const note = `This recap was made at a spot price of ${spotText} ${draft.currency} per troy oz. Readers that run form scripts (Adobe Reader and similar) recalculate the figures when you change the spot field, but not the chart; other readers keep the original figures. Cost is what was paid, including any premium. Value is the fine metal at the spot price: it is an estimate, not an offer to buy, and a buyback price can be lower.`;
     wrapText(note, fonts.pick(note, 'regular'), 7, RIGHT - margin).forEach(
         (line, i) =>
             drawText(first, line, {

@@ -95,7 +95,8 @@ describe('renderRecap', () => {
         const by = Object.fromEntries(fields.map((f) => [f.name, f.value]));
         expect(by.spot).toBe('39.47');
         expect(by.tot_val).toBe('11,841.00'); // 300 x 39.47
-        expect(by.tot_gain).toBe('-609.50');
+        expect(by.tot_gain).toBe('');
+        expect(by.tot_loss).toBe('-609.50');
         expect(by.lot1_val).toBe('3,947.00');
     });
 
@@ -113,7 +114,7 @@ describe('renderRecap', () => {
                 'tot_val',
                 'tot_gain',
                 'tot_pct',
-                'breakeven',
+                'average_note',
             ]),
         );
         const lots = draft.lots.map((l) => ({ oz: l.fineOz, cost: l.cost }));
@@ -121,6 +122,10 @@ describe('renderRecap', () => {
             '39,47',
             'EUR45.10',
             '1,234.50',
+            '3,462',
+            '3.462,33',
+            '3462.33.1',
+            '41.505',
             '',
             '-5',
             '0',
@@ -134,15 +139,57 @@ describe('renderRecap', () => {
                       lot2_val: r.lots[1].value,
                       lot2_gain: r.lots[1].gain,
                       tot_val: r.totalValue,
-                      tot_gain: r.totalGain,
-                      tot_pct: r.totalGainPct,
-                      breakeven: r.breakEven,
+                      ...(r.totalGain.startsWith('-')
+                          ? {
+                                tot_loss: r.totalGain,
+                                tot_pct_loss: r.totalGainPct,
+                            }
+                          : { tot_gain: r.totalGain, tot_pct: r.totalGainPct }),
+                      sum_value: r.totalValue,
+                      sum_gain: r.totalGain,
+                      average_note: r.averageNote,
                   }
                 : {};
             for (const f of calc)
                 expect([spot, f.name, runScript(f.js as string, spot)]).toEqual(
                     [spot, f.name, expected[f.name] ?? ''],
                 );
+        }
+    });
+
+    it('matches computeHoldings to the cent for awkward weights and many spots', async () => {
+        const awkward: RecapReady = {
+            ...draft,
+            lots: ['2', '1', '0.642951', '3.214753', '0.333333'].map(
+                (fineOz, i) => ({
+                    ...draft.lots[0],
+                    name: `Coin ${i}`,
+                    fineOz,
+                    cost: `${1000 * (i + 1)}.55`,
+                }),
+            ),
+        };
+        const calc = (await fieldsOf(await renderRecap(awkward, 'A'))).filter(
+            (f) => f.js,
+        );
+        const js = (name: string) =>
+            calc.find((f) => f.name === name)?.js as string;
+        const lots = awkward.lots.map((l) => ({ oz: l.fineOz, cost: l.cost }));
+        const amount = (t: string) =>
+            Math.round(Number(t.replace(/,/g, '')) * 100);
+        for (let n = 0; n < 60; n++) {
+            const spot = (2000 + n * 37.13).toFixed(2);
+            const r = computeHoldings(lots, spot);
+            const values = lots.map((_, i) =>
+                runScript(js(`lot${i + 1}_val`), spot),
+            );
+            expect(values).toEqual(r?.lots.map((l) => l.value));
+            expect(runScript(js('sum_value'), spot)).toBe(r?.totalValue);
+            expect(runScript(js('sum_gain'), spot)).toBe(r?.totalGain);
+            expect(runScript(js('average_note'), spot)).toBe(r?.averageNote);
+            expect(values.reduce((a, v) => a + amount(v), 0)).toBe(
+                amount(r?.totalValue ?? ''),
+            );
         }
     });
 
@@ -182,7 +229,7 @@ describe('renderRecap one row per bar', () => {
             (await fieldsOf(bytes)).map((f) => [f.name, f.value]),
         );
         expect(by.lot3_val).toBe('1,315.67'); // 100 / 3 oz x 39.47
-        expect(by.tot_val).toBe('3,947.00');
+        expect(by.tot_val).toBe('3,947.01'); // the three printed rows added up
     });
 
     it('continues onto more pages, with working fields on each and no row lost', async () => {

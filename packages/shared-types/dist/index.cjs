@@ -699,6 +699,7 @@ __export(index_exports, {
   metalAwareAlias: () => metalAwareAlias,
   metalInText: () => metalInText,
   metalsFitting: () => metalsFitting,
+  namedFineOz: () => namedFineOz,
   nextAction: () => nextAction,
   normaliseBackfillHeaders: () => normaliseBackfillHeaders,
   normaliseName: () => normaliseName,
@@ -10277,6 +10278,13 @@ function unitSpec(line) {
   }
   return { weight, purityPermille, assumed };
 }
+function namedFineOz(line) {
+  if (line.metal !== "GOLD") return null;
+  const coin = COINS.find((c) => c.name.test(line.itemName));
+  if (!coin?.gold || coin.weight?.unit !== "oz") return null;
+  const named = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null) ?? coin.weight;
+  return named.unit === "oz" ? named.value : null;
+}
 var round = (n, dp) => Math.round(n * 10 ** dp) / 10 ** dp;
 function certificateTotals(p) {
   const totalGramsRaw = p.unit === "oz" ? p.quantity * p.unitWeight * GRAMS_PER_TROY_OUNCE : p.quantity * p.unitWeight;
@@ -10359,7 +10367,11 @@ var SCALE2 = ONE * ONE;
 function parseSpotInput(raw) {
   let v = raw.replace(/[^0-9.,-]/g, "");
   if (v.includes("-")) return null;
-  v = v.includes(".") ? v.replace(/,/g, "") : v.replace(",", ".");
+  const dot = v.lastIndexOf(".");
+  const comma = v.lastIndexOf(",");
+  if (dot >= 0 && comma >= 0) v = dot > comma ? v.replace(/,/g, "") : v.replace(/\./g, "").replace(",", ".");
+  else if (/^[1-9]\d{0,2}((,\d{3})+|(\.\d{3}){2,})$/.test(v)) v = v.replace(/[.,]/g, "");
+  else v = v.replace(",", ".");
   if (!/^\d*\.?\d+$|^\d+\.$/.test(v)) return null;
   if (/^0*\.?0*$/.test(v)) return null;
   return v.endsWith(".") ? v.slice(0, -1) : v;
@@ -10390,6 +10402,7 @@ function pct(tenths) {
   const a = neg ? -tenths : tenths;
   return `${neg ? "-" : "+"}${a / 10n}.${a % 10n}%`;
 }
+var wholeCents = (scaled2) => divRound(scaled2, SCALE2 / 100n) * (SCALE2 / 100n);
 function computeHoldings(lots, spotRaw) {
   const spotText = parseSpotInput(spotRaw);
   if (spotText === null || lots.length === 0) return null;
@@ -10398,21 +10411,21 @@ function computeHoldings(lots, spotRaw) {
   let totalCost = 0n;
   const out = [];
   for (const lot of lots) {
-    const value = toScaled(lot.oz) * spot2;
-    const cost = toScaled(lot.cost) * ONE;
+    const value = wholeCents(toScaled(lot.oz) * spot2);
+    const cost = wholeCents(toScaled(lot.cost) * ONE);
     totalValue += value;
     totalCost += cost;
     out.push({ value: money(value, false), gain: money(value - cost, true) });
   }
   const gain = totalValue - totalCost;
   const totalGainPct = totalCost === 0n ? "\u2013" : pct(divRound(gain * 1000n, totalCost));
-  const breakEven = totalValue >= totalCost ? "Spot is above your break-even price" : totalValue === 0n ? "\u2013" : `Spot needs to rise ${(divRound((totalCost - totalValue) * 1000n, totalValue) / 10n).toString()}.${(divRound((totalCost - totalValue) * 1000n, totalValue) % 10n).toString()}% to break even`;
+  const averageNote = totalValue >= totalCost ? "Spot is at or above your average cost" : totalValue === 0n ? "\u2013" : `Spot needs to rise ${(divRound((totalCost - totalValue) * 1000n, totalValue) / 10n).toString()}.${(divRound((totalCost - totalValue) * 1000n, totalValue) % 10n).toString()}% to reach your average cost`;
   return {
     lots: out,
     totalValue: money(totalValue, false),
     totalGain: money(gain, true),
     totalGainPct,
-    breakEven
+    averageNote
   };
 }
 var RecapLotCandidateSchema = import_zod38.z.object({
@@ -10450,7 +10463,9 @@ function buildRecapLots(lines) {
     if (metal !== "GOLD" && metal !== "SILVER") continue;
     const { weight, purityPermille } = unitSpec({ ...line, metal });
     let fineOz = null;
-    if (weight && purityPermille) {
+    const coinOz = namedFineOz({ ...line, metal });
+    if (coinOz !== null) fineOz = plain(line.qty * coinOz);
+    else if (weight && purityPermille) {
       const oz = weight.unit === "oz" ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
       fineOz = plain(line.qty * oz * (purityPermille / 1e3));
     }
@@ -12228,6 +12243,7 @@ function readTargetPrice(text4) {
   metalAwareAlias,
   metalInText,
   metalsFitting,
+  namedFineOz,
   nextAction,
   normaliseBackfillHeaders,
   normaliseName,

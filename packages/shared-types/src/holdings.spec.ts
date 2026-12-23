@@ -13,11 +13,17 @@ describe('parseSpotInput', () => {
     ['39.47', '39.47'],
     ['EUR45.10', '45.10'],
     ['1,234.50', '1234.50'],
+    ['3,462', '3462'],
+    ['3.462,33', '3462.33'],
+    ['1,234,567', '1234567'],
+    ['3.462', '3.462'],
+    ['0,462', '0.462'],
+    ['39,4', '39.4'],
   ])('reads %s as %s', (raw, expected) => {
     expect(parseSpotInput(raw)).toBe(expected);
   });
 
-  it.each([[''], ['-5'], ['0'], ['abc'], ['0.00']])('rejects %j', (raw) => {
+  it.each([[''], ['-5'], ['0'], ['abc'], ['0.00'], ['3462.33.1'], ['3,46,2']])('rejects %j', (raw) => {
     expect(parseSpotInput(raw)).toBeNull();
   });
 });
@@ -29,7 +35,7 @@ describe('computeHoldings', () => {
     expect(r?.totalValue).toBe('13,530.00'); // 300 x 45.10
     expect(r?.totalGain).toBe('+1,079.50'); // 13,530.00 - 12,450.50
     expect(r?.totalGainPct).toBe('+8.7%'); // 1,079.50 / 12,450.50 = 8.67%
-    expect(r?.breakEven).toBe('Spot is above your break-even price'); // average cost 41.50 < 45.10
+    expect(r?.averageNote).toBe('Spot is at or above your average cost'); // average cost 41.50 < 45.10
     expect(r?.lots.map((l) => [l.value, l.gain])).toEqual([
       ['4,510.00', '+610.00'],
       ['9,020.00', '+469.50'],
@@ -41,7 +47,7 @@ describe('computeHoldings', () => {
     expect(r?.totalValue).toBe('11,841.00'); // 300 x 39.47
     expect(r?.totalGain).toBe('-609.50'); // 11,841.00 - 12,450.50
     expect(r?.totalGainPct).toBe('-4.9%'); // 609.50 / 12,450.50 = 4.90%
-    expect(r?.breakEven).toBe('Spot needs to rise 5.1% to break even'); // 41.5017 / 39.47 = 1.0515
+    expect(r?.averageNote).toBe('Spot needs to rise 5.1% to reach your average cost'); // 41.5017 / 39.47 = 1.0515
   });
 
   it('accepts a spot typed with a currency code and thousands separators', () => {
@@ -51,6 +57,14 @@ describe('computeHoldings', () => {
 
   it('returns null for an empty, negative, zero or unreadable spot', () => {
     for (const raw of ['', '-5', '0', 'abc']) expect(computeHoldings(LOTS, raw)).toBeNull();
+  });
+
+  it('prints rows that add up to the total', () => {
+    // 3 lots of 1/3 oz at 100.00: 33.33 each, so the total is 99.99 and not 100.00
+    const r = computeHoldings(Array.from({ length: 3 }, () => ({ oz: '0.333333', cost: '30' })), '100');
+    expect(r?.lots.map((l) => l.value)).toEqual(['33.33', '33.33', '33.33']);
+    expect(r?.totalValue).toBe('99.99');
+    expect(r?.totalGain).toBe('+9.99');
   });
 
   it('returns null when there are no lots', () => {
@@ -79,8 +93,19 @@ describe('buildRecapLots', () => {
     const [lot] = buildRecapLots([
       { ...base, key: 'a', itemName: 'Austrian Philharmonic 1oz Gold Coin', qty: 2, cost: 4000.5 },
     ]);
-    // 2 coins x 1 oz x 0.9999 = 1.9998 fine oz
-    expect(lot).toMatchObject({ key: 'a', fineOz: '1.9998', cost: '4000.5', included: true });
+    // the coin holds 1 oz of pure gold and weighs a little more, so 2 coins are 2 fine oz
+    expect(lot).toMatchObject({ key: 'a', fineOz: '2', cost: '4000.5', included: true });
+  });
+
+  it.each([
+    ['1oz Gold Krugerrand', 916.7, 2, '2'],
+    ['1oz Gold Krugerrand', 916.7, 100, '100'],
+    ['1/10oz Gold Krugerrand', 916.7, 3, '0.3'],
+    ['1oz Gold Australian Kangaroo', 999.9, 1, '1'],
+    ['1oz Gold Maple Leaf', 999.9, 10, '10'],
+    ['1oz Gold Bar', 999.9, 1, '0.9999'],
+  ])('%s at %d, %d of them: %s fine oz', (itemName, purityPermille, qty, fineOz) => {
+    expect(buildRecapLots([{ ...base, key: 'k', itemName, qty, cost: 1, purityPermille }])[0]?.fineOz).toBe(fineOz);
   });
 
   it('converts a 100 g bar to troy ounces', () => {

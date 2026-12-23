@@ -325,7 +325,7 @@ describe('DocumentsService.lookupRecap', () => {
         expect(r.lots).toHaveLength(1);
         expect(r.lots[0]).toMatchObject({
             invoiceRef: 'INV-TEST-1',
-            fineOz: '1.9998',
+            fineOz: '2',
             cost: '4000.5',
             included: true,
         });
@@ -391,7 +391,7 @@ describe('DocumentsService.lookupRecap', () => {
         const r = await service.lookupRecap({ invoiceRefs: ['BC-TEST-1'] });
         expect(r.lots[0]).toMatchObject({
             qty: 2,
-            fineOz: '1.9998',
+            fineOz: '2',
             cost: '4000',
         });
     });
