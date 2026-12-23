@@ -9,6 +9,8 @@ interface MessageInput {
     /** Which side the clerk is quoting - decides the closing paragraph. */
     transactionType: TradeTransactionType
     inStock: boolean
+    /** The customer's name for the greeting; left out keeps the unnamed one. */
+    customer?: string
     /** The quote on screen. */
     cart: TradeCartResponse
     /** The same items priced from the other side; when present, both Price and Buyback are shown. */
@@ -73,6 +75,15 @@ function whatsappBullet(row: Row): string {
     return `* ${row.name}${qty}: ${parts.join(" | ")}`
 }
 
+/** The first line's greeting. A company opening from Settings still names the customer. */
+function whatsappGreeting(opening: string | null | undefined, who: string | null): string {
+    const own = opening?.trim()
+    if (!who) return own || GREETING
+    if (!own) return GREETING.replace("Hello,", () => `Hello ${who},`)
+    const hello = /^(hello|hi)( there)?,/i
+    return hello.test(own) ? own.replace(hello, (_, word: string) => `${word} ${who},`) : `Hello ${who},\n\n${own}`
+}
+
 /**
  * Customer-facing reply for a price enquiry. The wording of the "Price"
  * (customer buying) WhatsApp message is the owner's own template; the
@@ -83,6 +94,7 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
     const { channel, transactionType, inStock, cart, otherCart, wording } = input
     const signOff = wording?.signOff.trim() || null
     const closingNote = wording?.closingNote?.trim() || null
+    const who = input.customer?.trim() || null
     const many = cart.lines.length > 1
     const isPrice = transactionType === "buying"
     const rows = buildRows(input)
@@ -107,7 +119,7 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
 
         return {
             text: [
-                `${wording?.opening?.trim() || GREETING} ${opening}, ${spotSentence(cart, bold)}:`,
+                `${whatsappGreeting(wording?.opening, who)} ${opening}, ${spotSentence(cart, bold)}:`,
                 "",
                 ...rows.map(whatsappBullet),
                 "",
@@ -153,7 +165,7 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
     const closing = isPrice ? priceProcess(true) : BUYBACK_CLOSING
 
     const text = [
-        "Dear Customer,",
+        `Dear ${who ?? "Customer"},`,
         "",
         intro,
         "",
@@ -168,7 +180,7 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
     const paragraph = (value: string) => `<p style="margin:0 0 12px;">${escapeHtml(value)}</p>`
 
     const html = `<div style="font-family:sans-serif;font-size:14px;">
-${paragraph("Dear Customer,")}
+${paragraph(`Dear ${who ?? "Customer"},`)}
 <p style="margin:0 0 12px;">${introHtml}</p>
 ${renderHtmlTable(headers, tableRows, (i) => i > 0 && !(showQty && i === 1))}
 ${paragraph(closing)}

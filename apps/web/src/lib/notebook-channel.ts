@@ -6,9 +6,6 @@ import { MetalTypeEnum, TradeTransactionTypeEnum } from "@goldilocks/shared-type
  * The notebook only ever reads a spot; nothing here writes to a card spot.
  */
 
-/** "Send to notebook" stays hidden until the notebook window exists. */
-export const NOTEBOOK_SEND_ENABLED: boolean = false
-
 const CHANNEL = "goldilocks-notebook"
 /** How long to wait for dashboard tabs to answer, or for the other side to acknowledge. */
 const WAIT_MS = 300
@@ -30,6 +27,8 @@ export const tradeListSchema = z.object({
         )
         .min(1)
         .max(100),
+    /** The "+2%" card/cash fee is on. */
+    cardFee: z.boolean().optional(),
 })
 export type TradeList = z.infer<typeof tradeListSchema>
 

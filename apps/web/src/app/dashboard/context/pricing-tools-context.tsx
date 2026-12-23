@@ -45,10 +45,13 @@ interface PricingToolsContextValue {
     transactionType: TradeTransactionType
     setTransactionType: (mode: TradeTransactionType) => void
     flipTransactionType: () => void
+    /** The "+2%" button: every selling price is shown and copied with the card/cash fee. Off again after a reload. */
+    cardFee: boolean
+    setCardFee: React.Dispatch<React.SetStateAction<boolean>>
     /** Unticks every product row (the Trade cart keeps whatever it already holds). */
     clearSelection: () => void
     /** The product table's current selection and visible columns, published by the table for the Trade tab's Easy Copy button. */
-    tableCopySource: React.MutableRefObject<{ selectedProducts: DisplayProduct[]; visibleColumnIds: string[] } | null>
+    tableCopySource: React.MutableRefObject<{ selectedProducts: DisplayProduct[]; products: DisplayProduct[]; visibleColumnIds: string[] } | null>
     /** Opens the Trade tab and puts the cursor in its first quantity field. */
     focusTradeQuantity: () => void
     /** What the Trade tool is quoting for the metal on screen, published by it for the notebook window. */
@@ -101,6 +104,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     const [selectedProduct, setSelectedProduct] = React.useState<Product | null>(null)
     const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
     const [transactionType, setTransactionType] = React.useState<TradeTransactionType>("buying")
+    const [cardFee, setCardFee] = React.useState(false)
 
     const selectedProductIds = React.useMemo(
         () => Object.keys(rowSelection).filter((id) => rowSelection[id]).map(Number),
@@ -122,7 +126,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedProductIds.length])
 
-    const tableCopySource = React.useRef<{ selectedProducts: DisplayProduct[]; visibleColumnIds: string[] } | null>(null)
+    const tableCopySource = React.useRef<{ selectedProducts: DisplayProduct[]; products: DisplayProduct[]; visibleColumnIds: string[] } | null>(null)
 
     const clearSelection = React.useCallback(() => setRowSelection({}), [])
     const flipTransactionType = React.useCallback(
@@ -186,6 +190,8 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
         setRowSelection({})
         setActiveMetal(list.metal)
         setTransactionType(list.side)
+        // A buyback list says nothing about the fee, so the button is left as it was.
+        if (list.side === "buying") setCardFee(Boolean(list.cardFee))
         setPendingTradeList(list)
         setActiveTab("trade")
         setOpen(true)
@@ -226,6 +232,8 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
             setTransactionType,
             flipTransactionType,
             clearSelection,
+            cardFee,
+            setCardFee,
             focusTradeQuantity,
             tableCopySource,
             tradeListRef,
@@ -237,7 +245,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
             open, activeTab, activeMetal, selectedProduct, rowSelection, selectedProductIds,
             toggleOpen, openTools, deselectProductId, openWithProduct,
             pendingTradeProductId, openInTrade, clearPendingTradeProduct,
-            transactionType, flipTransactionType, clearSelection, focusTradeQuantity,
+            transactionType, flipTransactionType, clearSelection, cardFee, focusTradeQuantity,
             pendingTradeList, openTradeList, clearPendingTradeList,
         ],
     )

@@ -131,5 +131,5 @@ export function useProductTable(
         setSearch("")
     }, [setColumnFilters, setSearch])
 
-    return { table, selectedTab, setSelectedTab, selectedProducts, search, setSearch, isFiltered, resetFilters }
+    return { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters }
 }

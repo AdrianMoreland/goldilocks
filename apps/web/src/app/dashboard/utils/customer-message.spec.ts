@@ -34,3 +34,24 @@ describe("buildCustomerMessage wording", () => {
         expect(html).toContain("&lt;b&gt;Maeve&lt;/b&gt;")
     })
 })
+
+describe("buildCustomerMessage customer name", () => {
+    const whatsapp = (opening: string, customer?: string) =>
+        buildCustomerMessage({
+            channel: "whatsapp",
+            transactionType: "buying",
+            inStock: true,
+            cart,
+            customer,
+            wording: { opening, closingNote: null, signOff: "" },
+        }).text
+
+    it("is kept alongside a company opening", () => {
+        expect(whatsapp("Good morning from the desk.", "Jane")).toMatch(/^Hello Jane,\n\nGood morning from the desk\. Here are/)
+        expect(whatsapp("Hi there, thanks for asking.", "Jane")).toMatch(/^Hi Jane, thanks for asking\./)
+    })
+
+    it("leaves the company opening as it is with no customer", () => {
+        expect(whatsapp("Hello, thanks for asking.")).toMatch(/^Hello, thanks for asking\. Here are/)
+    })
+})

@@ -143,8 +143,23 @@ function checkStatus(type: NotebookNoteType, status: NotebookStatus) {
     }
 }
 
-const corrections = (value: NotebookCorrections | null | undefined) =>
-    value === undefined ? undefined : (value ?? Prisma.DbNull);
+/**
+ * A correction the server owns: the date of the newest quote the trade sheet has closed. It outlives whatever the
+ * window saves, so a quote is closed from the sheet only once.
+ */
+export const SHEET_CLOSED_KEY = 'sheetClosed';
+
+const corrections = (
+    value: NotebookCorrections | null | undefined,
+    held?: unknown,
+) => {
+    if (value === undefined) return undefined;
+    const closed = (held as NotebookCorrections | null | undefined)?.[
+        SHEET_CLOSED_KEY
+    ];
+    if (closed) return { ...value, [SHEET_CLOSED_KEY]: closed };
+    return value ?? Prisma.DbNull;
+};
 
 /**
  * Every read and write is limited to the signed-in author: a note that belongs to someone else is "not found",
@@ -222,9 +237,16 @@ export class NotebookService {
         body: NotebookNoteUpdate,
     ): Promise<NotebookNote> {
         await this.prisma.$transaction(async (tx) => {
+            await this.claim(tx, id, user.id);
             const note = await tx.notebookNote.findFirst({
                 where: { id, authorId: user.id },
-                select: { id: true, type: true, status: true, contactId: true },
+                select: {
+                    id: true,
+                    type: true,
+                    status: true,
+                    contactId: true,
+                    corrections: true,
+                },
             });
             if (!note) throw new NotFoundException('Note not found.');
 
@@ -247,7 +269,10 @@ export class NotebookService {
                     type,
                     status,
                     text: body.text,
-                    corrections: corrections(body.corrections),
+                    corrections: corrections(
+                        body.corrections,
+                        note.corrections,
+                    ),
                     contactId,
                     // To-dos and contact details count as a change too.
                     updatedAt: new Date(),
@@ -280,7 +305,9 @@ export class NotebookService {
             authorId: user.id,
             type,
             status,
-            contactId,
+            contactId: contactId
+                ? { in: await this.samePerson(user.id, contactId) }
+                : undefined,
             ...(customerId ? { contact: { customerId } } : {}),
             ...(q
                 ? {
@@ -321,6 +348,46 @@ export class NotebookService {
             }),
         ]);
         return { total, rows: rows.map(toSummary) };
+    }
+
+    /**
+     * A contact record belongs to a note or a few, so one person has several: all of the author's own with the same
+     * phone number or linked customer. An id that is not the author's is left as it is and matches none of their notes.
+     */
+    private async samePerson(
+        authorId: string,
+        contactId: number,
+    ): Promise<number[]> {
+        const held = await this.prisma.notebookContact.findFirst({
+            where: { id: contactId, authorId },
+        });
+        const by: Prisma.NotebookContactWhereInput[] = [
+            { id: contactId },
+            ...(held?.phoneKey ? [{ phoneKey: held.phoneKey }] : []),
+            ...(held?.customerId ? [{ customerId: held.customerId }] : []),
+        ];
+        if (by.length === 1) return [contactId];
+        const same = await this.prisma.notebookContact.findMany({
+            where: { authorId, OR: by },
+            select: { id: true },
+        });
+        return same.map((c) => c.id);
+    }
+
+    /**
+     * First write of a transaction that changes a note: it matches only the author's own row and locks it, so a
+     * hand over cannot move the note to someone else before the rest is written.
+     */
+    private async claim(
+        tx: Prisma.TransactionClient,
+        noteId: number,
+        authorId: string,
+    ): Promise<void> {
+        const { count } = await tx.notebookNote.updateMany({
+            where: { id: noteId, authorId },
+            data: { updatedAt: new Date() },
+        });
+        if (count === 0) throw new NotFoundException('Note not found.');
     }
 
     // --- to-dos ------------------------------------------------------------------------------------
@@ -365,6 +432,7 @@ export class NotebookService {
                 where: { id, note: { authorId: user.id } },
             });
             if (!task) throw new NotFoundException('To-do not found.');
+            await this.claim(tx, task.noteId, user.id);
             const saved = await tx.notebookTask.update({
                 where: { id },
                 data: {
@@ -372,10 +440,6 @@ export class NotebookService {
                     dueAt: toDate(body.dueAt),
                     doneAt: doneAt(body.done, task.doneAt),
                 },
-            });
-            await tx.notebookNote.update({
-                where: { id: task.noteId },
-                data: { updatedAt: new Date() },
             });
             return toTask(saved);
         });
@@ -475,6 +539,7 @@ export class NotebookService {
         );
 
         const quote = await this.prisma.$transaction(async (tx) => {
+            await this.claim(tx, noteId, user.id);
             const last = await tx.notebookQuote.findFirst({
                 where: { noteId },
                 orderBy: { version: 'desc' },
@@ -526,6 +591,7 @@ export class NotebookService {
     ): Promise<NotebookQuote> {
         const quote = await this.ownQuote(user, quoteId);
         const saved = await this.prisma.$transaction(async (tx) => {
+            await this.claim(tx, quote.noteId, user.id);
             const updated = await tx.notebookQuote.update({
                 where: { id: quoteId },
                 // The first time it went out is the one that counts.
@@ -616,15 +682,17 @@ export class NotebookService {
         if (customers.length === 0) return [];
         const ids = customers.map((c) => c.id);
         const sales = { customerId: { in: ids }, missingFromImport: false };
+        // A quote on the trade sheet is not an order.
+        const trades = { ...sales, state: { not: 'QUOTE' as const } };
         const [open, lastSale, lastInvoice] = await Promise.all([
             this.prisma.trade.groupBy({
                 by: ['customerId'],
-                where: { ...sales, collected: false },
+                where: { ...trades, collected: false },
                 _count: { _all: true },
             }),
             this.prisma.trade.groupBy({
                 by: ['customerId'],
-                where: sales,
+                where: trades,
                 _max: { date: true },
             }),
             this.prisma.zohoInvoice.groupBy({

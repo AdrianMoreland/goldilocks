@@ -12,6 +12,7 @@ import { METAL_TABS } from "./metal-tabs"
 import { usePricingTools } from "../../context/pricing-tools-context"
 import { useSpotPrices } from "../../context/spot-prices-context"
 import { features } from "@/config/features"
+import { feeProducts } from "@/lib/card-fee"
 import { formatSpot } from "../../utils/formatters"
 import { copyRowsToClipboard } from "./copy-rows-button"
 
@@ -36,12 +37,13 @@ function initialTabFor(metal?: MetalType | null) {
 }
 
 export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry }: DataTableProps) {
-    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList } = usePricingTools()
+    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee } = usePricingTools()
+    const priced = React.useMemo(() => (cardFee ? feeProducts(data) : data), [data, cardFee])
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
     // the matching row here. See use-trade-tools.hook.ts / trade-tab.tsx.
-    const { table, selectedTab, setSelectedTab, selectedProducts, search, setSearch, isFiltered, resetFilters } =
-        useProductTable(data, rowSelection, setRowSelection, initialTabFor(activeMetal))
+    const { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters } =
+        useProductTable(priced, rowSelection, setRowSelection, initialTabFor(activeMetal))
 
     // The Trade tab's Easy Copy button copies whatever is ticked here, in the
     // columns currently shown. A ref, not state: it is only read on click, and
@@ -49,6 +51,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
     React.useEffect(() => {
         tableCopySource.current = {
             selectedProducts,
+            products: displayProducts,
             visibleColumnIds: table.getVisibleLeafColumns().map((c) => c.id),
         }
     })
@@ -111,6 +114,8 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                         selected: selectedProducts.length,
                         held: heldPrice,
                     }}
+                    cardFee={cardFee}
+                    onToggleCardFee={() => setCardFee((on) => !on)}
                     onCopy={() => copyRowsToClipboard(selectedProducts, table.getVisibleLeafColumns().map((c) => c.id))}
                 />
 

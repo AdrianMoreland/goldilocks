@@ -114,6 +114,7 @@ __export(index_exports, {
   BcShipmentRowSchema: () => BcShipmentRowSchema,
   BranchRegionEnum: () => BranchRegionEnum,
   BranchSchema: () => BranchSchema,
+  CARD_FEE_PERCENT: () => CARD_FEE_PERCENT,
   CASH_AML_THRESHOLD: () => CASH_AML_THRESHOLD,
   COIN_DESIGNS: () => COIN_DESIGNS,
   COIN_EXPORT_HEADERS: () => COIN_EXPORT_HEADERS,
@@ -329,6 +330,7 @@ __export(index_exports, {
   NotebookContactLookupSchema: () => NotebookContactLookupSchema,
   NotebookCorrectionsSchema: () => NotebookCorrectionsSchema,
   NotebookCustomerLookupSchema: () => NotebookCustomerLookupSchema,
+  NotebookHandOverSchema: () => NotebookHandOverSchema,
   NotebookNoteCreateSchema: () => NotebookNoteCreateSchema,
   NotebookNoteTypeEnum: () => NotebookNoteTypeEnum,
   NotebookNoteUpdateSchema: () => NotebookNoteUpdateSchema,
@@ -337,6 +339,7 @@ __export(index_exports, {
   NotebookRepriceRequestSchema: () => NotebookRepriceRequestSchema,
   NotebookSearchRequestSchema: () => NotebookSearchRequestSchema,
   NotebookStatusEnum: () => NotebookStatusEnum,
+  NotebookStockRequestSchema: () => NotebookStockRequestSchema,
   NotebookTaskInputSchema: () => NotebookTaskInputSchema,
   NotebookTaskUpdateSchema: () => NotebookTaskUpdateSchema,
   NotificationKindSchema: () => NotificationKindSchema,
@@ -763,6 +766,7 @@ __export(index_exports, {
   readForeignCoin: () => readForeignCoin,
   readImportWorkbook: () => readImportWorkbook,
   readProduct: () => readProduct,
+  readTargetPrice: () => readTargetPrice,
   recapRowCount: () => recapRowCount,
   recapRows: () => recapRows,
   referenceMatchKey: () => referenceMatchKey,
@@ -806,6 +810,7 @@ __export(index_exports, {
   unitSpec: () => unitSpec,
   unredactTables: () => unredactTables,
   variantGrams: () => variantGrams,
+  withCardFee: () => withCardFee,
   withoutOptionalColumns: () => withoutOptionalColumns
 });
 module.exports = __toCommonJS(index_exports);
@@ -1215,7 +1220,9 @@ var PortfolioBuildRequestSchema = import_zod7.z.object({
   priorityProductId: import_zod7.z.number().optional(),
   priorityStrength: PriorityStrengthEnum,
   /** The spot the user is quoting from (a card override) - omitted means the server's latest market spot. */
-  customSpot: import_zod7.z.number().min(1).optional()
+  customSpot: import_zod7.z.number().min(1).optional(),
+  /** Price every unit with the card/cash fee, so the budget covers it. */
+  cardFee: import_zod7.z.boolean().optional()
 });
 var PortfolioLineItemSchema = import_zod7.z.object({
   product: import_zod7.z.string(),
@@ -1276,6 +1283,10 @@ function computeTransactionPrice(basePrice, transactionType, percent) {
     return roundSellPrice(basePrice * (1 + percent / 100));
   }
   return roundBuyPrice(basePrice * (1 - percent / 100));
+}
+var CARD_FEE_PERCENT = 2;
+function withCardFee(unitPrice) {
+  return computeTransactionPrice(unitPrice, "buying", CARD_FEE_PERCENT);
 }
 function computeMeltValue(spotPerGram, meltFactor, purity, weight) {
   return spotPerGram * meltFactor * purity * weight;
@@ -1872,8 +1883,8 @@ function buildPortfolioStrategies(allProducts, budget, productType, priorityProd
       result: flexible
     }
   ];
-  return strategies.map(({ id: id2, name, badge, description, result }) => ({
-    strategy: { id: id2, name, badge, description },
+  return strategies.map(({ id: id3, name, badge, description, result }) => ({
+    strategy: { id: id3, name, badge, description },
     result: result ?? fallback() ?? {
       totalInvested: 0,
       unspent: budget,
@@ -3725,13 +3736,13 @@ function parseHeading(raw, group2, headingLine, taken) {
   });
   text4 = text4.replace(/`/g, "").replace(/\s*→\s*$/, "").replace(/\s+/g, " ").trim();
   const idMatch = /^(\d+\.\d+)\s+(.*)$/.exec(text4);
-  const id2 = idMatch ? idMatch[1] ?? null : null;
+  const id3 = idMatch ? idMatch[1] ?? null : null;
   const title = idMatch ? idMatch[2] ?? text4 : text4;
   const phase = /^PHASE (\d+)/.exec(title);
-  let key = id2 ?? (phase ? `phase-${phase[1]}` : slug(title).slice(0, 30).replace(/-$/, ""));
+  let key = id3 ?? (phase ? `phase-${phase[1]}` : slug(title).slice(0, 30).replace(/-$/, ""));
   while (taken.has(key)) key += "-2";
   taken.add(key);
-  return { key, id: id2, title, note, depends, priority, group: group2, headingLine, body: "", tasks: [] };
+  return { key, id: id3, title, note, depends, priority, group: group2, headingLine, body: "", tasks: [] };
 }
 function parseRoadmap(markdown) {
   const lines = linesOf(markdown);
@@ -6876,10 +6887,10 @@ function unredactTables(tables, mapRows) {
         if (typeof v === "string") checkCode(v);
       }
       if (isPeople) {
-        const id2 = String(row["id"] ?? "");
-        checkCode(id2);
-        next = { ...row, name: names.get(id2) ?? id2 };
-        if (names.has(id2)) replaced++;
+        const id3 = String(row["id"] ?? "");
+        checkCode(id3);
+        next = { ...row, name: names.get(id3) ?? id3 };
+        if (names.has(id3)) replaced++;
       }
       for (const col of textCols) {
         const v = row[col];
@@ -7234,7 +7245,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z45) => t.has(z45)),
+    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -8148,8 +8159,8 @@ function matchGeneric(norm2, refinery, key, salesProducts, done) {
 }
 function resolveProduct(input, data) {
   const byId = new Map(data.salesProducts.map((p) => [p.id, p]));
-  const done = (method, id2) => {
-    const p = byId.get(id2);
+  const done = (method, id3) => {
+    const p = byId.get(id3);
     return p ? { status: "RESOLVED", method, salesProductId: p.id, pricingProductId: p.pricingProductId } : null;
   };
   const norm2 = (input.productNorm?.trim() || normaliseProductText(input.productText)).trim();
@@ -8216,8 +8227,8 @@ function resolveRowProduct(input, data) {
     metalFromText: metalInText(text4),
     melt: MELT_RE2.test(key)
   };
-  const viaSales = (method, id2) => {
-    const p = byId.get(id2);
+  const viaSales = (method, id3) => {
+    const p = byId.get(id3);
     return p ? { ...base, refinery: p.refinery ?? refinery, pricingProductId: p.pricingProductId, salesProductId: p.id, method } : null;
   };
   const bcItemNo = input.bcItemNo?.trim();
@@ -8259,8 +8270,8 @@ function resolveRowProduct(input, data) {
   };
   const salesProducts = (data.salesProducts ?? []).filter(sameMetal);
   if (key && salesProducts.length > 0) {
-    const g = matchGeneric(key, refinery, aliasKey(key, refinery), salesProducts, (method, id2) => {
-      const p = byId.get(id2);
+    const g = matchGeneric(key, refinery, aliasKey(key, refinery), salesProducts, (method, id3) => {
+      const p = byId.get(id3);
       return p ? { status: "RESOLVED", method, salesProductId: p.id, pricingProductId: p.pricingProductId } : null;
     });
     if (g.status === "RESOLVED") {
@@ -10797,9 +10808,9 @@ var overrideIdentity = (o) => `${o.granted}|${o.expiresAt ? new Date(o.expiresAt
 function diffOverrides(before, after) {
   const a = new Map(before.map((o) => [o.key, o]));
   const b = new Map(after.map((o) => [o.key, o]));
-  const id2 = (o) => o ? overrideIdentity(o) : null;
+  const id3 = (o) => o ? overrideIdentity(o) : null;
   const text4 = (o) => o ? describeOverride(o) : null;
-  return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id2(a.get(k)) !== id2(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
+  return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id3(a.get(k)) !== id3(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
 }
 
 // src/activity.schema.ts
@@ -11512,6 +11523,30 @@ function parseNote(text4, options) {
   note.missing = missingFields(note);
   return note;
 }
+
+// src/notebook-links.schema.ts
+var import_zod45 = require("zod");
+var id2 = import_zod45.z.number().int().positive().max(2147483647);
+var NotebookStockRequestSchema = import_zod45.z.object({ productIds: import_zod45.z.array(id2).min(1).max(100) });
+var NotebookHandOverSchema = import_zod45.z.object({ toUserId: import_zod45.z.string().min(1).max(64) });
+var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
+function readTargetPrice(text4) {
+  const match = TARGET_RE.exec(text4);
+  if (!match) return null;
+  const [, metal, verb, preposition, figure, thousands] = match;
+  const word = (preposition && preposition.toLowerCase() !== "to" ? preposition : verb)?.toLowerCase() ?? "";
+  const direction = /^(below|under|drop|fall|dip)/.test(word) ? "below" : /^(above|over|rise|climb)/.test(word) ? "above" : null;
+  const price = Math.round(Number(figure.replace(/,/g, "")) * (thousands ? 1e3 : 1) * 100) / 100;
+  let named = metal?.toLowerCase();
+  if (named === "it") {
+    const others = new Set(text4.toLowerCase().match(/\b(?:gold|silver|platinum|palladium)\b/g));
+    const moves = /^(drop|fall|dip|rise|climb)/i.test(verb ?? "");
+    named = others.size === 1 ? [...others][0] : others.size === 0 && moves && price < 100 ? "silver" : void 0;
+  }
+  const metalType = named?.toUpperCase() ?? "GOLD";
+  if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
+  return { metalType, direction, price };
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -11608,6 +11643,7 @@ function parseNote(text4, options) {
   BcShipmentRowSchema,
   BranchRegionEnum,
   BranchSchema,
+  CARD_FEE_PERCENT,
   CASH_AML_THRESHOLD,
   COIN_DESIGNS,
   COIN_EXPORT_HEADERS,
@@ -11823,6 +11859,7 @@ function parseNote(text4, options) {
   NotebookContactLookupSchema,
   NotebookCorrectionsSchema,
   NotebookCustomerLookupSchema,
+  NotebookHandOverSchema,
   NotebookNoteCreateSchema,
   NotebookNoteTypeEnum,
   NotebookNoteUpdateSchema,
@@ -11831,6 +11868,7 @@ function parseNote(text4, options) {
   NotebookRepriceRequestSchema,
   NotebookSearchRequestSchema,
   NotebookStatusEnum,
+  NotebookStockRequestSchema,
   NotebookTaskInputSchema,
   NotebookTaskUpdateSchema,
   NotificationKindSchema,
@@ -12257,6 +12295,7 @@ function parseNote(text4, options) {
   readForeignCoin,
   readImportWorkbook,
   readProduct,
+  readTargetPrice,
   recapRowCount,
   recapRows,
   referenceMatchKey,
@@ -12300,5 +12339,6 @@ function parseNote(text4, options) {
   unitSpec,
   unredactTables,
   variantGrams,
+  withCardFee,
   withoutOptionalColumns
 });

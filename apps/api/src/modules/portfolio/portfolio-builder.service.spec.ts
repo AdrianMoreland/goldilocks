@@ -1,6 +1,10 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { RawProduct, RawSpotPrice } from '@goldilocks/shared-types';
-import { GRAMS_PER_TROY_OUNCE, roundSellPrice } from '@goldilocks/shared-types';
+import {
+    GRAMS_PER_TROY_OUNCE,
+    roundSellPrice,
+    withCardFee,
+} from '@goldilocks/shared-types';
 import type { MetalsProvider } from '../metals/metals.provider';
 import type { ProductsService } from '../products/products.service';
 import { PortfolioService } from './portfolio.service';
@@ -282,5 +286,36 @@ describe('PortfolioService.buildPortfolio', () => {
                 response.results.every((r) => r.priorityQuantity === 0),
             ).toBe(true);
         });
+    });
+});
+
+describe('PortfolioService.buildPortfolio with the card/cash fee', () => {
+    const request = {
+        metalType: 'GOLD' as const,
+        budget: 20_000,
+        productType: 'bar' as const,
+        priorityStrength: 'none' as const,
+    };
+
+    it('prices each unit 2% higher, rounded up, and stays inside the budget', async () => {
+        const { service } = build();
+        const plain = await service.buildPortfolio(request);
+        const fee = await service.buildPortfolio({ ...request, cardFee: true });
+
+        const before = new Map(
+            plain.results.flatMap((r) =>
+                r.items.map((i) => [i.product, i.unitPrice]),
+            ),
+        );
+        const items = fee.results.flatMap((r) => r.items);
+        for (const item of items) {
+            const base = before.get(item.product);
+            if (base !== undefined)
+                expect(item.unitPrice).toBe(withCardFee(base));
+        }
+        expect(items.some((i) => before.has(i.product))).toBe(true);
+        for (const result of fee.results) {
+            expect(result.totalInvested).toBeLessThanOrEqual(request.budget);
+        }
     });
 });

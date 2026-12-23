@@ -12,16 +12,19 @@ import { describeApiError } from "../../utils/describe-error"
 import { CustomerMessageButton } from "./customer-message-button"
 import { copyRowsToClipboard } from "../table/copy-rows-button"
 import { EasyCopyButton } from "./easy-copy-button"
+import { easyCopyRows, rowToUntick } from "../../utils/easy-copy-rows"
 import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/trade-sheet"
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
-import { useAuth } from "@/contexts/auth-context"
-import { NOTEBOOK_SEND_ENABLED, sendToNotebook } from "@/lib/notebook-channel"
+import { useMyPermissions } from "@/api/permissions.api"
+import { useMyPreferences } from "@/api/settings.api"
+import { sendToNotebook } from "@/lib/notebook-channel"
 import { tabThemeStyle } from "./tab-theme"
 import { FieldLabel, SectionLabel, ErrorBanner, ResultHighlight } from "./tab-widgets"
 import { cn } from "@/lib/utils"
-import { GRAMS_PER_TROY_OUNCE } from "@goldilocks/shared-types"
+import { CARD_FEE_PERCENT, GRAMS_PER_TROY_OUNCE } from "@goldilocks/shared-types"
+import { feeProducts } from "@/lib/card-fee"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { NumberInput } from "@/components/number-input"
 import { isVariantProduct, variantChoices } from "../table/product-grouping"
@@ -99,13 +102,15 @@ export function TradeTab() {
 type TradeTools = ReturnType<typeof useTradeTools>
 
 function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectProductId: (id: number) => void }) {
-    const { activeMetal, tableCopySource, selectedProductIds, tradeListRef } = usePricingTools()
-    const { isAdmin } = useAuth()
+    const { activeMetal, tableCopySource, selectedProductIds, tradeListRef, cardFee } = usePricingTools()
+    const { can } = useMyPermissions()
+    // A person's own initials and branch from Settings; empty (or never loaded) keeps the sheet's defaults.
+    const { prefs } = useMyPreferences()
     const { recalculate } = useMarketDataApi()
     const { displayPrices } = useSpotPrices()
     const percentLabel = trade.transactionType === "buying" ? "Premium %" : "Discount %"
     const cartError = trade.cartError ? describeApiError(trade.cartError, "calculate this order") : null
-    const totalLabel = trade.transactionType === "buying" ? "Total price to customer" : "Total buyback to customer"
+    const totalLabel = trade.transactionType === "buying" ? `Total price to customer${cardFee ? `, incl. ${CARD_FEE_PERCENT}% fee` : ""}` : "Total buyback to customer"
     const staleSpot = useStaleSpotGuard(activeMetal)
 
     return (
@@ -205,11 +210,12 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                 type="button"
                                 aria-label="Remove item"
                                 onClick={() => {
+                                    const row = rowToUntick(trade.items, item.id)
                                     trade.removeItem(item.id)
                                     // Keep the product table's checkbox in sync — otherwise
                                     // re-checking/unchecking that row would be the only way
                                     // to bring the item back, which is backwards from here.
-                                    if (item.productId !== null) deselectProductId(item.productId)
+                                    if (row !== null) deselectProductId(row)
                                 }}
                                 className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors max-[900px]:size-[44px]"
                             >
@@ -265,7 +271,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                         <span className="flex">
                             <EasyCopyButton
                                 disabled={selectedProductIds.length === 0 && !trade.cartResult?.lines.length}
-                                tableDisabled={selectedProductIds.length === 0}
+                                tableDisabled={selectedProductIds.length === 0 && !trade.items.length}
                                 isPrice={trade.transactionType === "buying"}
                                 beforeOpen={staleSpot.guard}
                                 tradeSheetTarget={trade.transactionType === "buying" ? "sales" : "purchases"}
@@ -276,23 +282,29 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                         return
                                     }
                                     navigator.clipboard
-                                        .writeText(trade.transactionType === "buying" ? buildTradeSheetRows(cart) : buildTradeSheetPurchaseRows(cart))
+                                        .writeText(
+                                            trade.transactionType === "buying"
+                                                ? buildTradeSheetRows(cart, new Date(), prefs.tradeSheet)
+                                                : buildTradeSheetPurchaseRows(cart, prefs.tradeSheet),
+                                        )
                                         .then(() => toast.success(`Copied ${cart.lines.length} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
                                         .catch(() => toast.error("Couldn't copy to clipboard"))
                                 }}
                                 onCopy={(scope) => {
                                     const source = tableCopySource.current
                                     if (!source) return
-                                    // The copy prices from the Trade tool spot. When it still follows the card, the table's own rows are already right.
+                                    // Each line is copied at its own premium or discount, from the Trade tool spot.
+                                    const quote = { side: trade.transactionType, spot: trade.spot, products: trade.products, cardFee }
+                                    // While that spot follows the card, the table's own prices are already right.
                                     if (!trade.spotDetached || trade.spot === null) {
-                                        void copyRowsToClipboard(source.selectedProducts, source.visibleColumnIds, scope)
+                                        void copyRowsToClipboard(easyCopyRows(source.selectedProducts, trade.items, source.products, quote), source.visibleColumnIds, scope)
                                         return
                                     }
                                     const overrides = { ...displayPrices, [activeMetal]: trade.spot }
                                     void recalculate(overrides)
                                         .then((priced) => {
-                                            const byId = new Map(buildDisplayProducts(priced).map((p) => [p.id, p]))
-                                            const rows = source.selectedProducts.map((row) => byId.get(row.id) ?? row)
+                                            const shown = buildDisplayProducts(cardFee ? feeProducts(priced) : priced)
+                                            const rows = easyCopyRows(source.selectedProducts, trade.items, shown, quote)
                                             return copyRowsToClipboard(rows, source.visibleColumnIds, scope)
                                         })
                                         .catch(() => toast.error("Couldn't price the copy at your spot"))
@@ -302,7 +314,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     </TooltipTrigger>
                     <TooltipContent side="top">
                         {selectedProductIds.length === 0
-                            ? "Add products to the trade to copy trade sheet rows, or tick rows in the product table to copy them as a table"
+                            ? "Copy the trade's products as a table or as trade sheet rows; tick rows in the product table to copy those instead"
                             : "Copy the ticked rows as a table, or the trade as trade sheet rows"}
                     </TooltipContent>
                 </Tooltip>
@@ -314,8 +326,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     quotedSpot={trade.spot}
                     beforeOpen={staleSpot.guard}
                 />
-                {/* Admin-only until the notebook has its own permission. */}
-                {NOTEBOOK_SEND_ENABLED && isAdmin && (
+                {can("page.notebook") && (
                     <Button
                         type="button"
                         variant="outline"

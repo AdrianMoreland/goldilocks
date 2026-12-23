@@ -153,6 +153,11 @@ function fakeDb() {
                     if (v !== undefined) row[k] = v;
                 return shape(table, row, a.include);
             }),
+            updateMany: jest.fn(async (a: Row) => {
+                const rows = where(a.where);
+                for (const row of rows) Object.assign(row, a.data);
+                return { count: rows.length };
+            }),
             deleteMany: jest.fn(async (a: Row) => remove(a.where)),
             groupBy: jest.fn(async () => []),
         };
@@ -297,6 +302,61 @@ describe('NotebookService for the author', () => {
         expect(hits.total).toBe(1);
     });
 
+    it.each([
+        ['other corrections', { type: 'quote' }],
+        ['no corrections', null],
+    ])(
+        'keeps the mark of a quote closed from the sheet when the window saves %s',
+        async (_what, sent) => {
+            const { service, tables, note } = await withNote();
+            const sheetClosed = '2026-10-05T10:00:00.000Z';
+            tables.notebookNote[0].corrections = { sheetClosed };
+            const saved = await service.update(AUTHOR, note.id, {
+                corrections: sent,
+            });
+            expect(saved.corrections).toEqual({ ...sent, sheetClosed });
+        },
+    );
+
+    it('lists every note of a person by phone or linked customer, never another author’s', async () => {
+        const { service, tables } = await withNote();
+        tables.notebookNote.length = 0;
+        tables.notebookContact.length = 0;
+        const make = (who: typeof AUTHOR, text: string, contact: object) =>
+            service.create(who, { text, contact });
+        const first = await make(AUTHOR, 'first', {
+            name: 'Test Person',
+            phone: '087 123 4567',
+        });
+        await make(AUTHOR, 'by phone', {
+            name: 'Test Person',
+            phone: '+353 87 123 4567',
+            customerId: 5,
+        });
+        const linked = await make(AUTHOR, 'by customer', {
+            name: 'Test Person',
+            customerId: 5,
+        });
+        await make(AUTHOR, 'same name only', { name: 'Test Person' });
+        const other = { ...AUTHOR, id: 'someone-else' };
+        const theirs = await make(other, 'theirs', {
+            name: 'Test Person',
+            phone: '087 123 4567',
+            customerId: 5,
+        });
+
+        const texts = async (contactId: number) =>
+            (await service.search(AUTHOR, { contactId } as any)).rows
+                .map((r) => r.text)
+                .sort();
+        expect(await texts(first.contact!.id)).toEqual(['by phone', 'first']);
+        expect(await texts(linked.contact!.id)).toEqual([
+            'by customer',
+            'by phone',
+        ]);
+        expect(await texts(theirs.contact!.id)).toEqual([]);
+    });
+
     it('never overwrites a contact another note uses', async () => {
         const { service, tables, note } = await withNote();
         const second = await service.create(AUTHOR, {
@@ -397,6 +457,18 @@ describe('NotebookService for the author', () => {
         ).rejects.toThrow(BadRequestException);
     });
 
+    it("leaves the trade sheet's quote rows out of the last order", async () => {
+        const { service, prisma, tables } = build();
+        tables.customer.push({ id: 5, name: 'Test Customer' });
+
+        await service.findCustomers('Test');
+
+        for (const [args] of prisma.trade.groupBy.mock.calls) {
+            expect(args.where.state).toEqual({ not: 'QUOTE' });
+        }
+        expect(prisma.trade.groupBy).toHaveBeenCalledTimes(2);
+    });
+
     it('prices through calculateCart, keeps the old version on re-price and marks a sent quote', async () => {
         const { service, trade, note, quote } = await withNote();
         expect(quote).toMatchObject({ version: 1, total: 300.3, sentAt: null });
@@ -461,6 +533,47 @@ describe('NotebookService for the author', () => {
             type: 'collect',
         });
         expect(changed.status).toBe('check_safe');
+    });
+});
+
+describe('NotebookService while a note is handed over', () => {
+    const cart = {
+        metalType: 'GOLD' as const,
+        items: [{ productId: 1, quantity: 1, percent: 1 }],
+    };
+
+    it('adds no quote to a note handed over while it was being priced', async () => {
+        const { service, tables, trade, note } = await withNote();
+        const price = trade.calculateCart.getMockImplementation()!;
+        trade.calculateCart.mockImplementation(async (r: Row) => {
+            tables.notebookNote[0].authorId = 'receiver';
+            return price(r);
+        });
+
+        await expect(
+            service.createQuote(AUTHOR, note.id, {
+                side: 'buying',
+                carts: [cart],
+            }),
+        ).rejects.toThrow(NotFoundException);
+        expect(tables.notebookQuote).toHaveLength(1);
+    });
+
+    it('writes nothing from a save that read the note before the hand over', async () => {
+        const { service, prisma, tables, note } = await withNote();
+        const stale = { ...tables.notebookNote[0] };
+        tables.notebookNote[0].authorId = 'receiver';
+        prisma.notebookNote.findFirst.mockResolvedValueOnce(stale);
+        const before = JSON.stringify(tables);
+
+        await expect(
+            service.update(AUTHOR, note.id, {
+                text: 'late autosave',
+                contact: { name: 'Somebody Else' },
+                tasks: [],
+            }),
+        ).rejects.toThrow(NotFoundException);
+        expect(JSON.stringify(tables)).toBe(before);
     });
 });
 

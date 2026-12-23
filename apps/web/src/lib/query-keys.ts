@@ -67,6 +67,20 @@ export const queryKeys = {
         salesProducts: ['review', 'sales-products'] as const,
         pricingProducts: ['review', 'pricing-products'] as const,
     },
+    // Keyed by user, like permissions: notes are private. Customer names and numbers are never part of a key.
+    notebook: {
+        all: ['notebook'] as const,
+        note: (userId: string, id: number) => ['notebook', userId, 'note', id] as const,
+        lists: (userId: string) => ['notebook', userId, 'list'] as const,
+        today: (userId: string) => ['notebook', userId, 'today'] as const,
+        links: (userId: string, noteId: number, customerId: number) => ['notebook', userId, 'links', noteId, customerId] as const,
+        stock: (userId: string, productIds: number[]) => ['notebook', userId, 'stock', productIds] as const,
+        colleagues: (userId: string) => ['notebook', userId, 'colleagues'] as const,
+        targets: (userId: string) => ['notebook', userId, 'targets'] as const,
+        requested: (userId: string) => ['notebook', userId, 'requested'] as const,
+    },
+    // Outside `notebook`: saving a note must not run the trade-sheet check again.
+    notebookClosePaid: (userId: string) => ['notebook-close-paid', userId] as const,
     roadmap: ['roadmap'] as const,
     roadmapInbox: ['roadmap', 'inbox'] as const,
     roadmapScope: ['roadmap', 'scope'] as const,

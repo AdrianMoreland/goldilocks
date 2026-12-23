@@ -19,6 +19,8 @@ const SHORTCUTS: ShortcutRow[] = [
     { keys: "g", label: "Toggle chart" },
 ]
 
+const NOTEBOOK_SHORTCUT: ShortcutRow = { keys: "n", label: "Open the Notebook" }
+
 const ADMIN_SHORTCUT: ShortcutRow = { keys: "a", label: "Admin console" }
 
 /**
@@ -26,8 +28,8 @@ const ADMIN_SHORTCUT: ShortcutRow = { keys: "a", label: "Admin console" }
  * keyboard badge — big enough to notice without competing with the pricing
  * data — and lists every shortcut on hover or keyboard focus.
  */
-export function KeyboardShortcutsHint({ isAdmin }: { isAdmin: boolean }) {
-    const rows = isAdmin ? [...SHORTCUTS, ADMIN_SHORTCUT] : SHORTCUTS
+export function KeyboardShortcutsHint({ isAdmin, notebook = false }: { isAdmin: boolean; notebook?: boolean }) {
+    const rows = [...SHORTCUTS, ...(notebook ? [NOTEBOOK_SHORTCUT] : []), ...(isAdmin ? [ADMIN_SHORTCUT] : [])]
 
     return (
         <div className="pointer-events-none fixed bottom-3 right-3 z-40">

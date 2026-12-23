@@ -201,6 +201,7 @@ const SHORTCUTS: { keys: string[]; what: string; single?: boolean }[] = [
     { keys: ["T"], what: "Show or hide the tools panel", single: true },
     { keys: ["G"], what: "Show or hide the chart", single: true },
     { keys: ["A"], what: "Open Admin (admins)", single: true },
+    { keys: ["N"], what: "Open the Notebook (where you have it)", single: true },
     { keys: ["↑", "↓"], what: "Move between rows in a table" },
     { keys: ["Enter"], what: "Open the selected row" },
     { keys: ["Ctrl", "Z"], what: "Unfreeze every metal and untick the selected rows" },
