@@ -38,6 +38,8 @@ export interface MockState {
     notes: NotebookNote[]
     today?: NotebookTodayResponse
     theme: "light" | "dark"
+    /** When a saved note says it was written; a test with its own clock must give the same day. */
+    createdAt?: string
 }
 
 const summary = (n: NotebookNote) => ({
@@ -125,7 +127,7 @@ export async function mockApi(context: BrowserContext, state: MockState = { note
                 customer: null,
                 tasks: (sent.tasks ?? []).map((t: object) => ({ id: ++ids, done: false, dueAt: null, ...t })),
                 quotes: [],
-                createdAt: now(),
+                createdAt: state.createdAt ?? now(),
                 updatedAt: now(),
             }
             state.notes.push(note)

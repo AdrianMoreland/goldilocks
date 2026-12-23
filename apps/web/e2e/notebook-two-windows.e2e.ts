@@ -60,9 +60,10 @@ test("drops the side warning with its note", async ({ context }) => {
 })
 
 test("moves tomorrow to today after midnight in Write", async ({ context }) => {
-    await mockApi(context)
+    const beforeMidnight = "2026-12-22T23:59:00Z"
+    await mockApi(context, { notes: [], theme: "light", createdAt: beforeMidnight })
     const notebook = await context.newPage()
-    await notebook.clock.install({ time: new Date(2026, 11, 22, 23, 59) })
+    await notebook.clock.install({ time: new Date(beforeMidnight) })
     await notebook.goto("/notebook")
     await notebook.getByRole("textbox", { name: "Note" }).fill("task\nring Jane tomorrow at 10")
     await expect(notebook.getByText("tomorrow 10:00")).toBeVisible()
