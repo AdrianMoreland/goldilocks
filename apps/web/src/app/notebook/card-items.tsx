@@ -2,7 +2,8 @@ import * as React from "react"
 import { X } from "lucide-react"
 import type { NoteDue, NoteProduct, ParsedNote, Product } from "@goldilocks/shared-types"
 import { Button } from "@/components/ui/button"
-import { controlClass } from "./card-fields"
+import { controlClass, CopyButton } from "./card-fields"
+import { RecapLink } from "./recap-link"
 import { useStockLines } from "./use-stock"
 import { useDay } from "./use-day"
 import { correctItem, formatDue, isCompleteDay, isoToDue, mergeTasks } from "./note-model"
@@ -58,6 +59,7 @@ function ProductRow({
                         </option>
                     ))}
                 </select>
+                <CopyButton value={current?.name ?? item.label} label={current?.name ?? item.label} />
                 <Button size="icon" variant="ghost" title="Remove product" aria-label={`Remove ${item.label}`} onClick={() => onChange({ removed: true })}>
                     <X className="size-4" />
                 </Button>
@@ -183,6 +185,7 @@ export function CardTodos({ session, state, parsed }: { session: NoteSession; st
                                     <span className={row.done ? "text-muted-foreground break-words line-through" : "break-words"}>{row.text}</span>
                                 </label>
                                 {due && <span className="text-muted-foreground shrink-0 text-xs tabular-nums">{formatDue(due)}</span>}
+                                <RecapLink task={row.text} />
                                 <Button
                                     size="icon"
                                     variant="ghost"

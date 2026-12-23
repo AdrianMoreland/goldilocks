@@ -94,7 +94,7 @@ export async function mockApi(context: BrowserContext, state: MockState = { note
             return json({ id: "test-user", email: "test@example.com", firstName: "Sam", lastName: "Sample", role: "ADMIN", admin: true, uiSettings: { mode: state.theme, look: null } })
         }
         if (path === "/auth/me/ui-settings") return route.fulfill({ status: 204, headers })
-        if (path === "/permissions/me") return json(["page.dashboard", "page.notebook", "feature.stock-levels"])
+        if (path === "/permissions/me") return json(["page.dashboard", "page.notebook", "page.documents", "feature.stock-levels"])
         if (path === "/settings/me") return json({ tradeSheet: { initials: "SS", branch: "DU" } })
         if (path === "/settings/quote-template") return json({ opening: "", closingNote: "" })
         if (path === "/market-mode") return json({ weekend: false, volatile: false, shortage: false, updatedBy: null, updatedAt: null })
