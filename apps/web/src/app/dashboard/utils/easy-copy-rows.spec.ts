@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { Product } from "@goldilocks/shared-types"
 import { buildClipboardPayload, toExportableColumnIds } from "../components/table/clipboard-table"
 import { buildDisplayProducts } from "../components/table/product-grouping"
-import { easyCopyRows } from "./easy-copy-rows"
+import { easyCopyRows, rowToUntick } from "./easy-copy-rows"
 
 const product = (id: number, name: string, weight: number, priceSell: number, spreadSell: number) =>
     ({
@@ -67,5 +67,65 @@ describe("easyCopyRows", () => {
         expect(easyCopyRows([row(REGULAR)], [], atCard)).toEqual([row(REGULAR)])
         expect(easyCopyRows([row(REGULAR)], [{ productId: 99, baseId: REGULAR }], atCard)).toEqual([row(REGULAR)])
         expect(easyCopyRows([row(REGULAR)], [], [])).toEqual([row(REGULAR)])
+    })
+})
+
+describe("easyCopyRows with a premium typed on a Trade line", () => {
+    // One troy ounce at a spot of 3000, so the figures are easy to check by hand.
+    const weights = [REGULAR, PAMP].map((id) => ({ id, weight: 31.1034768 }))
+    const buying = { side: "buying" as const, spot: 3000, products: weights }
+    const selling = { side: "selling" as const, spot: 3000, products: weights }
+
+    it("prices the Price side at the typed premium and leaves Buyback alone", () => {
+        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 7.5 }], atCard, buying)
+        expect(copied).toMatchObject({ priceSell: 3225, priceSellVatExcl: 3225, spreadSell: 0.075, priceBuy: 2900, spreadBuy: 0.03 })
+    })
+
+    it("prices the Buyback side at the typed discount, rounded down, and leaves Price alone", () => {
+        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 2.51 }], atCard, selling)
+        expect(copied).toMatchObject({ priceBuy: 2924, spreadBuy: -2.51 / 100, priceSell: 3180, spreadSell: 0.06 })
+    })
+
+    it("adds VAT to the Price but not to the ex. VAT figure", () => {
+        const taxed = { ...row(REGULAR), vatRate: 0.23 }
+        const [copied] = easyCopyRows([taxed], [{ productId: REGULAR, percent: 10 }], [taxed], buying)
+        expect(copied).toMatchObject({ priceSell: 4059, priceSellVatExcl: 3300 })
+    })
+
+    it("leaves the table's figures untouched when the line still has the product's own premium", () => {
+        expect(easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 6 }], atCard, buying)).toEqual([row(REGULAR)])
+    })
+
+    it("prices the picked variant at the premium typed for it", () => {
+        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: PAMP, baseId: REGULAR, percent: 10 }], atCard, buying)
+        expect(copied).toMatchObject({ id: PAMP, priceSell: 3300, spreadSell: 0.1 })
+    })
+})
+
+describe("easyCopyRows with no row ticked", () => {
+    it("copies what the Trade tool is quoting", () => {
+        expect(easyCopyRows([], [{ productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
+    })
+
+    it("lists a product once when two lines quote it at the same figure", () => {
+        expect(easyCopyRows([], [{ productId: REGULAR }, { productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
+    })
+
+    it("copies nothing when the tool is empty", () => {
+        expect(easyCopyRows([], [], atCard)).toEqual([])
+    })
+})
+
+describe("rowToUntick", () => {
+    it("unticks the row a switched line came from, not the variant it now shows", () => {
+        expect(rowToUntick([{ id: 1, productId: PAMP, baseId: REGULAR }], 1)).toBe(REGULAR)
+    })
+
+    it("unticks the line's own product when it was never switched", () => {
+        expect(rowToUntick([{ id: 1, productId: REGULAR }], 1)).toBe(REGULAR)
+    })
+
+    it("keeps the row ticked while another line still uses it", () => {
+        expect(rowToUntick([{ id: 1, productId: PAMP, baseId: REGULAR }, { id: 2, productId: REGULAR }], 1)).toBeNull()
     })
 })
