@@ -55,7 +55,7 @@ describe("easyCopyRows", () => {
     it("names the metal on each row once the list mixes metals", () => {
         const silver = buildDisplayProducts([{ ...product(9, "1 oz Silver Britannia", 31.1035, 40, 0.2), metalType: "SILVER" }])
         const rows = easyCopyRows([{ productId: REGULAR }, { productId: 9 }], [...atCard, ...silver])
-        expect(rows.map((p) => p.name)).toEqual([expect.stringMatching(/^Gold /), expect.stringMatching(/^Silver /)])
+        expect(rows.map((p) => p.name)).toEqual(["1oz Gold Bar", "1oz Silver Britannia"])
     })
 
     it("copies both premiums when the same product is listed twice", () => {

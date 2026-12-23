@@ -56,8 +56,8 @@ test("keeps one list across metals and copies all of it", async ({ context }) =>
     await expect(page.getByRole("menuitem", { name: "1oz Gold Bar" })).toHaveCount(0)
     await page.getByRole("menuitem", { name: "Britannia" }).hover()
     await page.screenshot({ path: "test-results/trade-menu.png" })
-    await page.getByRole("menuitem", { name: "1oz Britannia" }).click()
-    await expect(silverLine).toHaveText("1oz Britannia")
+    await page.getByRole("menuitem", { name: "1oz Silver Britannia" }).click()
+    await expect(silverLine).toHaveText("1oz Silver Britannia")
 
     // The gold line still offers gold.
     await goldLine.click()

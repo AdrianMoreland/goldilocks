@@ -53,9 +53,14 @@ export function originRow(line: TradeLine, ticked: number[]): number | null {
 
 const METAL_IN_NAME = /gold|silver|platinum|palladium/i
 
-/** Table names drop the metal word ("1oz Bar"), so a list with several metals has to put it back. */
-export const withMetalName = (name: string, metal: MetalType) =>
-    METAL_IN_NAME.test(name) ? name : `${formatMetalName(metal)} ${name}`
+const WEIGHT_IN_NAME = /\d[\d./]*\s*(?:kg|g|oz)\b/i
+
+/** "1kg Coin" -> "1kg Silver Coin": the metal goes after the weight, or in front when the name has none. */
+export function withMetalName(name: string, metal: MetalType): string {
+    if (METAL_IN_NAME.test(name)) return name
+    const word = formatMetalName(metal)
+    return WEIGHT_IN_NAME.test(name) ? name.replace(WEIGHT_IN_NAME, (weight) => `${weight} ${word}`) : `${word} ${name}`
+}
 
 export type ListCart = TradeCartResponse & {
     /** The spot each metal in the list was priced from. */

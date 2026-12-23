@@ -18,6 +18,7 @@ import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/tr
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
+import { withMetalName } from "@/lib/trade-list"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useMyPreferences } from "@/api/settings.api"
 import { sendToNotebook } from "@/lib/notebook-channel"
@@ -111,6 +112,11 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
     const { displayPrices } = useSpotPrices()
     const percentLabel = trade.transactionType === "buying" ? "Premium %" : "Discount %"
     const mixed = trade.listMetals.length > 1
+    // The product table keeps its short names; in the tool, where metals sit together, each name says its metal.
+    const named = (productId: number, name: string) => {
+        const metal = trade.products.find((p) => p.id === productId)?.metalType
+        return metal ? withMetalName(name, metal) : name
+    }
     const empty = !trade.cartResult?.lines.length
     const cartError = trade.cartError ? describeApiError(trade.cartError, "calculate this order") : null
     const totalLabel = trade.transactionType === "buying" ? `Total price to customer${cardFee ? `, incl. ${CARD_FEE_PERCENT}% fee` : ""}` : "Total buyback to customer"
@@ -160,7 +166,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                 {METAL_SYMBOL[item.metal]}
                             </span>
                             <ProductPicker
-                                products={options}
+                                products={options.map((p) => ({ ...p, name: withMetalName(p.name, item.metal) }))}
                                 value={productValue}
                                 onChange={(productId) => trade.updateItemProduct(item.id, productId)}
                                 label={`${formatMetalName(item.metal)} product`}
@@ -242,7 +248,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                 {trade.cartResult?.lines.map((line, index) => (
                     <div key={`${line.productId}-${index}`} className="flex items-center justify-between">
                         <div>
-                            <div className="font-medium">{line.quantity} × {line.product}</div>
+                            <div className="font-medium">{line.quantity} × {named(line.productId, line.product)}</div>
                             <div className="text-muted-foreground text-xs tabular-nums">
                                 {formatGrams(line.weight)} · {line.percent.toFixed(2)}%
                             </div>
