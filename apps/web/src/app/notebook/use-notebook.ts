@@ -76,6 +76,8 @@ export function useNotebook() {
         [open],
     )
 
+    const sessionFor = React.useCallback((id: number) => sessions.current.find((s) => s.getState().id === id), [])
+
     React.useEffect(() => {
         const warn = (event: BeforeUnloadEvent) => {
             if (!sessions.current.some((s) => s.pending())) return
@@ -93,5 +95,5 @@ export function useNotebook() {
 
     const pricesUnavailable = !!marketError && products.length === 0
 
-    return { current, newNote, openNote, deleteNote, products, catalogue, pricesUnavailable }
+    return { current, newNote, openNote, deleteNote, sessionFor, products, catalogue, pricesUnavailable }
 }

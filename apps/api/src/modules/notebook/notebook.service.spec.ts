@@ -153,6 +153,11 @@ function fakeDb() {
                     if (v !== undefined) row[k] = v;
                 return shape(table, row, a.include);
             }),
+            updateMany: jest.fn(async (a: Row) => {
+                const rows = where(a.where);
+                for (const row of rows) Object.assign(row, a.data);
+                return { count: rows.length };
+            }),
             deleteMany: jest.fn(async (a: Row) => remove(a.where)),
             groupBy: jest.fn(async () => []),
         };
@@ -461,6 +466,47 @@ describe('NotebookService for the author', () => {
             type: 'collect',
         });
         expect(changed.status).toBe('check_safe');
+    });
+});
+
+describe('NotebookService while a note is handed over', () => {
+    const cart = {
+        metalType: 'GOLD' as const,
+        items: [{ productId: 1, quantity: 1, percent: 1 }],
+    };
+
+    it('adds no quote to a note handed over while it was being priced', async () => {
+        const { service, tables, trade, note } = await withNote();
+        const price = trade.calculateCart.getMockImplementation()!;
+        trade.calculateCart.mockImplementation(async (r: Row) => {
+            tables.notebookNote[0].authorId = 'receiver';
+            return price(r);
+        });
+
+        await expect(
+            service.createQuote(AUTHOR, note.id, {
+                side: 'buying',
+                carts: [cart],
+            }),
+        ).rejects.toThrow(NotFoundException);
+        expect(tables.notebookQuote).toHaveLength(1);
+    });
+
+    it('writes nothing from a save that read the note before the hand over', async () => {
+        const { service, prisma, tables, note } = await withNote();
+        const stale = { ...tables.notebookNote[0] };
+        tables.notebookNote[0].authorId = 'receiver';
+        prisma.notebookNote.findFirst.mockResolvedValueOnce(stale);
+        const before = JSON.stringify(tables);
+
+        await expect(
+            service.update(AUTHOR, note.id, {
+                text: 'late autosave',
+                contact: { name: 'Somebody Else' },
+                tasks: [],
+            }),
+        ).rejects.toThrow(NotFoundException);
+        expect(JSON.stringify(tables)).toBe(before);
     });
 });
 

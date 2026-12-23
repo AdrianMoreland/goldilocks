@@ -8,17 +8,19 @@ import { cn } from "@/lib/utils"
 import { AllNotesView, NO_FILTERS, type NoteFilters } from "./all-notes-view"
 import { appendTradeList } from "./import-list"
 import { useKeepOnTop } from "./keep-on-top"
+import { TodayView } from "./today-view"
 import { useNotebook } from "./use-notebook"
 import { WriteView } from "./write-view"
 
 const VIEWS = [
     { id: "write", label: "Write" },
+    { id: "today", label: "Today" },
     { id: "all", label: "All notes" },
 ] as const
 
 /** The Notebook window: no app menu, only the notebook. */
 export default function NotebookPage() {
-    const { current, newNote, openNote, deleteNote, products, catalogue, pricesUnavailable } = useNotebook()
+    const { current, newNote, openNote, deleteNote, sessionFor, products, catalogue, pricesUnavailable } = useNotebook()
     const [view, setView] = React.useState<(typeof VIEWS)[number]["id"]>("write")
     const [filters, setFilters] = React.useState<NoteFilters>(NO_FILTERS)
     const keepOnTop = useKeepOnTop()
@@ -40,6 +42,11 @@ export default function NotebookPage() {
     const showContact = (contact: NotebookContact) => {
         setFilters({ ...NO_FILTERS, contact })
         setView("all")
+    }
+
+    const openInWrite = async (id: number) => {
+        await openNote(id)
+        setView("write")
     }
 
     const content = (
@@ -100,15 +107,10 @@ export default function NotebookPage() {
                     onDelete={deleteNote}
                     onShowContact={showContact}
                 />
+            ) : view === "today" ? (
+                <TodayView catalogue={catalogue} sessionFor={sessionFor} onOpen={openInWrite} />
             ) : (
-                <AllNotesView
-                    filters={filters}
-                    onFilters={setFilters}
-                    onOpen={async (id) => {
-                        await openNote(id)
-                        setView("write")
-                    }}
-                />
+                <AllNotesView filters={filters} onFilters={setFilters} onOpen={openInWrite} />
             )}
         </div>
     )
