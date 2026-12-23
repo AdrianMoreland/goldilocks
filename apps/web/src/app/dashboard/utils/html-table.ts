@@ -2,9 +2,10 @@
 
 export const escapeHtml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-/** Gold is the brand's own colour. Inline styles plus a bgcolor attribute: Outlook and Gmail drop most stylesheet rules but honour these. */
+/** Gold is the brand's own colour. Inline styles plus a bgcolor attribute: Outlook and Gmail drop most stylesheet rules but honour these.
+ * The text carries the gold as well as the cell: Outlook can put the message's white background behind pasted text that has none of its own. */
 const headerCell = (value: string) =>
-    `<th bgcolor="#DAAB69" style="border:1px solid #ddd;padding:6px 10px;text-align:left;background-color:#DAAB69;color:#1a1a1a;">${escapeHtml(value)}</th>`
+    `<th bgcolor="#DAAB69" style="border:1px solid #ddd;padding:6px 10px;text-align:left;background-color:#DAAB69;color:#1a1a1a;"><span style="background:#DAAB69;color:#1a1a1a;">${escapeHtml(value)}</span></th>`
 
 const bodyCell = (value: string, strong: boolean) =>
     `<td style="border:1px solid #ddd;padding:6px 10px;text-align:left;${strong ? "font-weight:bold;" : ""}">${escapeHtml(value)}</td>`

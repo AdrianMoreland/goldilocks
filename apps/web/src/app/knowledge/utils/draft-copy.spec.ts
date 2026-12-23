@@ -14,7 +14,7 @@ Both are in stock.
 
 Kind Regards,`
 
-const cells = (html: string, tag: "th" | "td") => [...html.matchAll(new RegExp(`<${tag}(?: [^>]*)?>(.*?)</${tag}>`, "g"))].map((m) => m[1])
+const cells = (html: string, tag: "th" | "td") => [...html.matchAll(new RegExp(`<${tag}(?: [^>]*)?>(.*?)</${tag}>`, "g"))].map((m) => m[1].replace(/<\/?span[^>]*>/g, ""))
 
 describe("draftEmailHtml", () => {
     it("turns the price lines into one table with a coloured header, and keeps every other line", () => {
