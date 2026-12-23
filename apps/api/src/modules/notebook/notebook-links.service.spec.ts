@@ -21,6 +21,8 @@ function build() {
             deleteMany: jest.fn(),
         },
         trade: { findMany: jest.fn(), findFirst: jest.fn() },
+        zohoInvoice: { findFirst: jest.fn() },
+        zohoInvoiceLine: { findMany: jest.fn() },
         user: {
             findMany: jest.fn().mockResolvedValue([
                 { id: 'ann', firstName: 'Ann', lastName: 'Test', admin: false },
@@ -50,6 +52,8 @@ function build() {
 const note = (id: number, status: string, name: string, productId = 1) => ({
     id,
     status,
+    corrections: null,
+    updatedAt: at('2026-10-05'),
     contact: { name, customerId: null },
     quotes: [{ createdAt: at('2026-10-05'), lines: [{ productId }] }],
 });
@@ -121,6 +125,45 @@ describe('NotebookLinksService.links', () => {
         const { openOrders } = await service.links(me, 4);
 
         expect(openOrders[0].allocated).toBe(allocated);
+    });
+});
+
+describe('NotebookLinksService.links last order', () => {
+    const withDates = (trade: string | null, invoice: string | null) => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findFirst.mockResolvedValue({
+            contact: { customerId: 5 },
+        });
+        prisma.trade.findFirst.mockResolvedValue(trade && { date: at(trade) });
+        prisma.zohoInvoice.findFirst.mockResolvedValue(
+            invoice && { date: at(invoice) },
+        );
+        prisma.trade.findMany.mockImplementation(
+            ({ where }: { where: { date?: Date } }) =>
+                Promise.resolve(
+                    where.date
+                        ? [{ productId: 1, productText: 'Sheet bar', qty: 2 }]
+                        : [],
+                ),
+        );
+        prisma.zohoInvoiceLine.findMany.mockResolvedValue([
+            { itemName: 'Invoiced coin', qty: '3.0000', salesProduct: null },
+        ]);
+        return service.links(me, 4);
+    };
+
+    it.each([
+        ['a newer invoice', '2026-10-01', '2026-10-09', 'Invoiced coin', 3],
+        ['an invoice alone', null, '2026-10-09', 'Invoiced coin', 3],
+        ['a newer trade row', '2026-10-09', '2026-10-01', 'Sheet bar', 2],
+        ['the same day', '2026-10-09', '2026-10-09', 'Sheet bar', 2],
+    ])('takes %s', async (_, trade, invoice, product, quantity) => {
+        const { lastOrder } = await withDates(trade, invoice);
+
+        expect(lastOrder).toMatchObject({
+            date: '2026-10-09',
+            lines: [{ product, quantity }],
+        });
     });
 });
 
@@ -218,6 +261,74 @@ describe('NotebookLinksService.closePaidQuotes', () => {
         ).resolves.toEqual({ noteIds: [1] });
     });
 
+    const linked = {
+        ...note(1, 'sent', 'John'),
+        contact: { name: 'John', customerId: 5 },
+    };
+
+    it.each([
+        ['another customer of that name', 6, []],
+        ['a row with no customer', null, [1]],
+        ['their own row', 5, [1]],
+    ])('for a linked note, matches %s: %s', async (_, customerId, noteIds) => {
+        await expect(
+            run([linked], [{ ...sale(1, 'John', '2026-10-06'), customerId }]),
+        ).resolves.toEqual({ noteIds });
+    });
+
+    it('records on the note which quote the sheet closed', async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findMany.mockResolvedValue([
+            {
+                ...note(1, 'sent', 'Test Person'),
+                corrections: { type: 'quote' },
+            },
+        ]);
+        prisma.trade.findMany.mockResolvedValue([
+            sale(1, 'Test Person', '2026-10-06'),
+        ]);
+
+        await service.closePaidQuotes(me, at('2026-10-20'));
+
+        expect(prisma.notebookNote.updateMany).toHaveBeenCalledWith({
+            where: expect.objectContaining({
+                id: 1,
+                authorId: 'me',
+                updatedAt: at('2026-10-05'),
+            }),
+            data: {
+                status: 'won',
+                corrections: {
+                    type: 'quote',
+                    sheetClosed: at('2026-10-05').toISOString(),
+                },
+            },
+        });
+    });
+
+    const closedBefore = (quotedAt: string) => ({
+        ...note(1, 'sent', 'Test Person'),
+        corrections: { sheetClosed: at(quotedAt).toISOString() },
+    });
+
+    it('leaves a note the person set back after it was closed', async () => {
+        await expect(
+            run(
+                [closedBefore('2026-10-05')],
+                [sale(1, 'Test Person', '2026-10-06')],
+            ),
+        ).resolves.toEqual({ noteIds: [] });
+    });
+
+    it('closes it again once there is a newer quote', async () => {
+        await expect(
+            run(
+                [closedBefore('2026-10-01')],
+                [sale(1, 'Test Person', '2026-10-06')],
+            ),
+        ).resolves.toEqual({ noteIds: [1] });
+    });
+
     it('does not use the order of a won note again', async () => {
         await expect(
             run(
@@ -243,6 +354,9 @@ describe('target prices', () => {
         ['ring if under 3.4k', 'GOLD', 'below', 3400],
         ['ring if under 3.4k.', 'GOLD', 'below', 3400],
         ['once silver is over 30, call', 'SILVER', 'above', 30],
+        ['if it drops below 28', 'SILVER', 'below', 28],
+        ['wants silver coins, ring if it goes over 40', 'SILVER', 'above', 40],
+        ['gold bar, ring if it drops below 3400', 'GOLD', 'below', 3400],
     ])('reads "%s"', (text, metalType, direction, price) => {
         expect(readTargetPrice(text)).toEqual({ metalType, direction, price });
     });
@@ -253,6 +367,8 @@ describe('target prices', () => {
         'if it is over 10% say no',
         'can open an account once over 18',
         'if under 3.4kg in the safe',
+        'he can open an account if it is over 18',
+        'gold buyer, if it drops below 28',
     ])('ignores "%s"', (text) => {
         expect(readTargetPrice(text)).toBeNull();
     });
@@ -270,5 +386,67 @@ describe('target prices', () => {
         const [target] = await service.targets(me);
 
         expect(target).toMatchObject({ noteId: 1, reached: true, spot: 3399 });
+    });
+});
+
+describe('NotebookLinksService items asked for and not in stock', () => {
+    const line = (productId: number, quantity: number) => ({
+        productId,
+        quantity,
+    });
+    const quoted = (
+        id: number,
+        side: string,
+        lines: ReturnType<typeof line>[],
+    ) => ({
+        id,
+        text: '',
+        createdAt: at('2026-10-05'),
+        quotes: [{ side, lines }],
+    });
+
+    it('lists own requested products that no location has, not buybacks', async () => {
+        const { service, prisma } = build();
+        prisma.notebookNote.findMany.mockResolvedValue([
+            quoted(2, 'buying', [line(1, 2), line(2, 1)]),
+            quoted(1, 'buying', [line(1, 3)]),
+            quoted(3, 'selling', [line(1, 50)]),
+        ]);
+        prisma.product.findMany.mockResolvedValue([
+            { id: 1, name: '1oz Gold Krugerrand', metalType: 'GOLD' },
+            { id: 2, name: '1oz Gold Britannia', metalType: 'GOLD' },
+        ]);
+        prisma.liveStockLine.findMany.mockResolvedValue([
+            {
+                metal: 'GOLD',
+                kind: 'COIN',
+                family: 'Britannia',
+                variant: '1oz',
+                refinery: '',
+                qty: 4,
+                lowThreshold: null,
+                branchCode: 'DUB',
+                branch: { name: 'Dublin' },
+            },
+        ]);
+        prisma.liveStockBranch.findMany.mockResolvedValue([]);
+
+        await expect(
+            service.requestedOutOfStock(me, at('2026-10-06')),
+        ).resolves.toEqual([
+            {
+                productId: 1,
+                product: '1oz Gold Krugerrand',
+                notes: 2,
+                quantity: 5,
+                noteId: 2,
+                lastAsked: at('2026-10-05').toISOString(),
+            },
+        ]);
+        expect(prisma.notebookNote.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                where: expect.objectContaining({ authorId: 'me' }),
+            }),
+        );
     });
 });

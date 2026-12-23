@@ -302,6 +302,22 @@ describe('NotebookService for the author', () => {
         expect(hits.total).toBe(1);
     });
 
+    it.each([
+        ['other corrections', { type: 'quote' }],
+        ['no corrections', null],
+    ])(
+        'keeps the mark of a quote closed from the sheet when the window saves %s',
+        async (_what, sent) => {
+            const { service, tables, note } = await withNote();
+            const sheetClosed = '2026-10-05T10:00:00.000Z';
+            tables.notebookNote[0].corrections = { sheetClosed };
+            const saved = await service.update(AUTHOR, note.id, {
+                corrections: sent,
+            });
+            expect(saved.corrections).toEqual({ ...sent, sheetClosed });
+        },
+    );
+
     it('never overwrites a contact another note uses', async () => {
         const { service, tables, note } = await withNote();
         const second = await service.create(AUTHOR, {
@@ -400,6 +416,18 @@ describe('NotebookService for the author', () => {
         await expect(
             service.update(AUTHOR, note.id, { contact: { customerId: 99 } }),
         ).rejects.toThrow(BadRequestException);
+    });
+
+    it("leaves the trade sheet's quote rows out of the last order", async () => {
+        const { service, prisma, tables } = build();
+        tables.customer.push({ id: 5, name: 'Test Customer' });
+
+        await service.findCustomers('Test');
+
+        for (const [args] of prisma.trade.groupBy.mock.calls) {
+            expect(args.where.state).toEqual({ not: 'QUOTE' });
+        }
+        expect(prisma.trade.groupBy).toHaveBeenCalledTimes(2);
     });
 
     it('prices through calculateCart, keeps the old version on re-price and marks a sent quote', async () => {

@@ -76,6 +76,15 @@ export function useNotebook() {
         [open],
     )
 
+    const handOver = React.useCallback(
+        async (session: NoteSession, toUserId: string) => {
+            await session.handOver((id) => latest.current.api.handOver(id, toUserId))
+            sessions.current = sessions.current.filter((s) => s !== session)
+            setCurrent(open())
+        },
+        [open],
+    )
+
     const sessionFor = React.useCallback((id: number) => sessions.current.find((s) => s.getState().id === id), [])
 
     React.useEffect(() => {
@@ -95,5 +104,5 @@ export function useNotebook() {
 
     const pricesUnavailable = !!marketError && products.length === 0
 
-    return { current, newNote, openNote, deleteNote, sessionFor, products, catalogue, pricesUnavailable }
+    return { current, newNote, openNote, deleteNote, handOver, sessionFor, products, catalogue, pricesUnavailable }
 }

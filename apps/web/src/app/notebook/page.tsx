@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button"
 import { onTradeListSent } from "@/lib/notebook-channel"
 import { cn } from "@/lib/utils"
 import { AllNotesView, NO_FILTERS, type NoteFilters } from "./all-notes-view"
-import { appendTradeList } from "./import-list"
+import { appendTradeList, sideWarning } from "./import-list"
 import { useKeepOnTop } from "./keep-on-top"
+import { useClosePaid } from "./use-close-paid"
+import { readNote } from "./note-model"
 import { TodayView } from "./today-view"
 import { useNotebook } from "./use-notebook"
 import { WriteView } from "./write-view"
@@ -20,10 +22,19 @@ const VIEWS = [
 
 /** The Notebook window: no app menu, only the notebook. */
 export default function NotebookPage() {
-    const { current, newNote, openNote, deleteNote, sessionFor, products, catalogue, pricesUnavailable } = useNotebook()
+    const { current, newNote, openNote, deleteNote, handOver, sessionFor, products, catalogue, pricesUnavailable } = useNotebook()
     const [view, setView] = React.useState<(typeof VIEWS)[number]["id"]>("write")
     const [filters, setFilters] = React.useState<NoteFilters>(NO_FILTERS)
     const keepOnTop = useKeepOnTop()
+    const [notice, setNotice] = React.useState("")
+    useClosePaid(sessionFor, setNotice)
+    // About the note on screen, so it goes when another note does.
+    const [warning, setWarning] = React.useState("")
+    const [warned, setWarned] = React.useState(current)
+    if (warned !== current) {
+        setWarned(current)
+        setWarning("")
+    }
 
     React.useEffect(() => {
         document.title = "Notebook"
@@ -33,7 +44,10 @@ export default function NotebookPage() {
     React.useEffect(
         () =>
             onTradeListSent((list) => {
-                current.change((draft) => appendTradeList(draft, list, catalogue, current.getState().writtenAt))
+                const { id, draft, writtenAt } = current.getState()
+                const was = id === null && !draft.text ? null : readNote(draft.text, draft.corrections, catalogue, writtenAt).type
+                current.change((d) => appendTradeList(d, list, catalogue, current.getState().writtenAt))
+                setWarning(sideWarning(was, list.side) ?? "")
                 setView("write")
             }),
         [current, catalogue],
@@ -98,6 +112,20 @@ export default function NotebookPage() {
                     Prices and products are unavailable, so products in your notes are not matched.
                 </p>
             )}
+            {[
+                { text: warning, dismiss: setWarning },
+                { text: notice, dismiss: setNotice },
+            ].map(
+                ({ text, dismiss }, i) =>
+                    text && (
+                        <div key={i} role="status" className="border-border flex items-center gap-2 border-b px-4 py-1 text-xs">
+                            <span className="flex-1">{text}</span>
+                            <Button size="sm" variant="ghost" onClick={() => dismiss("")}>
+                                Dismiss
+                            </Button>
+                        </div>
+                    ),
+            )}
             {view === "write" ? (
                 <WriteView
                     key={current.getState().key}
@@ -105,6 +133,7 @@ export default function NotebookPage() {
                     products={products}
                     catalogue={catalogue}
                     onDelete={deleteNote}
+                    onHandOver={handOver}
                     onShowContact={showContact}
                 />
             ) : view === "today" ? (

@@ -3,6 +3,8 @@ import { X } from "lucide-react"
 import type { NoteDue, NoteProduct, ParsedNote, Product } from "@goldilocks/shared-types"
 import { Button } from "@/components/ui/button"
 import { controlClass } from "./card-fields"
+import { useStockLines } from "./use-stock"
+import { useDay } from "./use-day"
 import { correctItem, formatDue, isCompleteDay, isoToDue, mergeTasks } from "./note-model"
 import type { NoteSession, NoteSessionState } from "./note-session"
 
@@ -13,8 +15,11 @@ function ProductRow({
     item,
     products,
     buyback,
+    stock,
     onChange,
 }: {
+    /** "Dublin: 4 in stock", for those allowed to see stock. */
+    stock: string | null
     item: NoteProduct
     products: readonly Product[]
     buyback: boolean
@@ -83,12 +88,13 @@ function ProductRow({
                         max={1000}
                         step={0.1}
                         placeholder="usual"
-                        className={`${controlClass} w-20 tabular-nums`}
+                        className={`${controlClass} w-24 tabular-nums`}
                         value={item.percent ?? ""}
                         onChange={(e) => onChange({ percent: e.target.value === "" ? null : Number(e.target.value) })}
                     />
                 </label>
             </div>
+            {stock && <p className="text-muted-foreground text-xs tabular-nums">{stock}</p>}
             {item.question && <p className="text-muted-foreground text-xs">{item.question}</p>}
         </li>
     )
@@ -103,6 +109,8 @@ export function CardProducts({
     parsed: ParsedNote
     products: readonly Product[]
 }) {
+    const buyback = parsed.type === "buyback"
+    const stockFor = useStockLines(buyback ? [] : parsed.products.flatMap((p) => (p.productId ? [p.productId] : [])))
     if (parsed.products.length === 0) return null
     return (
         <ul aria-label="Products" className="flex flex-col gap-2">
@@ -111,7 +119,8 @@ export function CardProducts({
                     key={item.key}
                     item={item}
                     products={products}
-                    buyback={parsed.type === "buyback"}
+                    buyback={buyback}
+                    stock={item.productId ? stockFor(item.productId) : null}
                     onChange={(change) => session.change((d) => ({ corrections: correctItem(d.corrections, item.key, change) }))}
                 />
             ))}
@@ -145,6 +154,7 @@ function DayInput({ label, value, onPick }: { label: string; value: string; onPi
 
 export function CardTodos({ session, state, parsed }: { session: NoteSession; state: NoteSessionState; parsed: ParsedNote }) {
     const { draft } = state
+    useDay()
     const rows = mergeTasks(parsed.todos, draft.tasks, draft.ticks, draft.corrections)
     if (rows.length === 0) return null
 
