@@ -303,12 +303,15 @@ describe('PortfolioService.buildPortfolio with the card/cash fee', () => {
         const fee = await service.buildPortfolio({ ...request, cardFee: true });
 
         const before = new Map(
-            plain.results.flatMap((r) => r.items.map((i) => [i.product, i.unitPrice])),
+            plain.results.flatMap((r) =>
+                r.items.map((i) => [i.product, i.unitPrice]),
+            ),
         );
         const items = fee.results.flatMap((r) => r.items);
         for (const item of items) {
             const base = before.get(item.product);
-            if (base !== undefined) expect(item.unitPrice).toBe(withCardFee(base));
+            if (base !== undefined)
+                expect(item.unitPrice).toBe(withCardFee(base));
         }
         expect(items.some((i) => before.has(i.product))).toBe(true);
         for (const result of fee.results) {
