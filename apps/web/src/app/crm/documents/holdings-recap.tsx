@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import type { RecapLotCandidate } from "@goldilocks/shared-types"
-import { recapRowCount } from "@goldilocks/shared-types"
+import { isBarLine, recapRowCount } from "@goldilocks/shared-types"
 import { useDocumentsApi } from "@/api/documents.api"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -125,7 +125,8 @@ export function RecapReview({ found, onChange, onDone }: { found: Found; onChang
                             <input type="checkbox" checked={l.included} onChange={() => setLots(toggleLot(lots, l.key))} aria-label={`Include ${l.name}`} />
                             {l.name}{" "}
                             <span className="text-muted-foreground font-normal">
-                                · {recapRowCount(l)} {recapRowCount(l) === 1 ? "row" : "rows"}
+                                · {isBarLine(l) || l.qty <= 1 ? "" : `${l.qty} items in `}
+                                {recapRowCount(l)} {recapRowCount(l) === 1 ? "row" : "rows"}
                             </span>
                         </label>
                         <div className="grid gap-3 sm:grid-cols-2">
@@ -138,7 +139,7 @@ export function RecapReview({ found, onChange, onDone }: { found: Found; onChang
                                 <Input aria-label={`Refiner, ${l.key}`} maxLength={60} value={l.refinery} onChange={(e) => setLots(setRefinery(lots, l.key, e.target.value))} />
                             </div>
                         </div>
-                        <div className="space-y-1">
+                        <div className={isBarLine(l) || l.serials.length > 0 ? "space-y-1" : "hidden"}>
                             <Label className="text-xs">Serial numbers, one per bar</Label>
                             <div className="grid gap-2 sm:grid-cols-2">
                                 {Array.from({ length: recapRowCount(l) }, (_, i) => (
