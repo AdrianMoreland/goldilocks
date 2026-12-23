@@ -55,7 +55,7 @@ describe("mergeCarts", () => {
 
     it("puts the lines back in list order, names the metal and adds the totals", () => {
         const merged = mergeCarts(lines, { GOLD: cart("GOLD", 3000, ["1oz Bar"], 3150.1), SILVER: cart("SILVER", 30, ["1oz Britannia", "1kg Silver Bar"], 1000.2) })!
-        expect(merged.lines.map((l) => l.product)).toEqual(["Silver 1oz Britannia", "Gold 1oz Bar", "1kg Silver Bar"])
+        expect(merged.lines.map((l) => l.product)).toEqual(["1oz Silver Britannia", "1oz Gold Bar", "1kg Silver Bar"])
         expect(merged.totalPrice).toBe(4150.3)
         expect(merged.spots).toEqual([{ metalType: "GOLD", spot: 3000 }, { metalType: "SILVER", spot: 30 }])
     })
@@ -67,6 +67,14 @@ describe("mergeCarts", () => {
 
     it("has no result for an empty list", () => {
         expect(mergeCarts([line(4, "GOLD", null)], {})).toBeUndefined()
+    })
+
+    it.each([
+        ["1kg Coin", "1kg Silver Coin"],
+        ["1/10oz US Eagle", "1/10oz Silver US Eagle"],
+        ["Full Sovereign", "Silver Full Sovereign"],
+    ])("adds the metal to %s", (name, shown) => {
+        expect(withMetalName(name, "SILVER")).toBe(shown)
     })
 
     it("does not repeat a metal word already in the name", () => {
