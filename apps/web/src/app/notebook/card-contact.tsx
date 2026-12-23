@@ -3,12 +3,13 @@ import type { NotebookContact, NotebookCustomer, ParsedNote } from "@goldilocks/
 import { useNotebookApi } from "@/api/notebook.api"
 import { Button } from "@/components/ui/button"
 import { controlClass, CopyButton, Field } from "./card-fields"
+import { knownContact, takeContact } from "./known-contact"
 import type { NoteSession, NoteSessionState } from "./note-session"
 
 const FIELDS = [
     { key: "name", label: "Name", type: "text", max: 200 },
-    { key: "email", label: "Email", type: "email", max: 254 },
     { key: "phone", label: "Phone", type: "tel", max: 40 },
+    { key: "email", label: "Email", type: "email", max: 254 },
 ] as const
 
 const lastOrder = (c: NotebookCustomer) =>
@@ -66,9 +67,11 @@ export function CardContact({
 
     const asked = !linked && name.length >= 2 && draft.corrections.noCustomer !== name.slice(0, 500)
     const customers = useLookup(asked ? name.slice(0, 80) : "", () => api.findCustomers(name.slice(0, 80)))
-    const known = useLookup(phone || email ? `${phone}|${email}` : "", () =>
-        api.findContacts({ ...(phone ? { phone } : {}), ...(email ? { email } : {}) }),
-    ).find((c) => c.id !== saved?.contact?.id && c.name && c.name !== name)
+    // Offered once: after "Use", other records of the same person would only offer them again.
+    const [usedFor, setUsedFor] = React.useState<string | null>(null)
+    const details = phone || email ? `${phone}|${email}` : ""
+    const found = useLookup(details, () => api.findContacts({ ...(phone ? { phone } : {}), ...(email ? { email } : {}) }))
+    const known = usedFor === details ? undefined : knownContact(found, saved?.contact?.id)
 
     const correct = (values: Record<string, string | null>) =>
         session.change((d) => ({ corrections: { ...d.corrections, ...values } }))
@@ -87,7 +90,7 @@ export function CardContact({
                             onChange={(e) => correct({ [key]: e.target.value || null })}
                         />
                     </Field>
-                    {key !== "name" && parsed[key] && <CopyButton value={parsed[key]} label={label.toLowerCase()} />}
+                    {parsed[key] && <CopyButton value={parsed[key]} label={label.toLowerCase()} />}
                 </div>
             ))}
 
@@ -99,17 +102,10 @@ export function CardContact({
                     <Button
                         size="sm"
                         variant="outline"
-                        onClick={() =>
-                            session.change((d) => ({
-                                contactId: known.id,
-                                corrections: {
-                                    ...d.corrections,
-                                    name: known.name,
-                                    ...(known.email ? { email: known.email } : {}),
-                                    ...(known.phone ? { phone: known.phone } : {}),
-                                },
-                            }))
-                        }
+                        onClick={() => {
+                            setUsedFor(`${known.phone ?? phone}|${known.email ?? email}`)
+                            session.change((d) => takeContact(d, known, linked?.id))
+                        }}
                     >
                         Use
                     </Button>

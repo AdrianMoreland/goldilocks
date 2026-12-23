@@ -305,7 +305,9 @@ export class NotebookService {
             authorId: user.id,
             type,
             status,
-            contactId,
+            contactId: contactId
+                ? { in: await this.samePerson(user.id, contactId) }
+                : undefined,
             ...(customerId ? { contact: { customerId } } : {}),
             ...(q
                 ? {
@@ -346,6 +348,30 @@ export class NotebookService {
             }),
         ]);
         return { total, rows: rows.map(toSummary) };
+    }
+
+    /**
+     * A contact record belongs to a note or a few, so one person has several: all of the author's own with the same
+     * phone number or linked customer. An id that is not the author's is left as it is and matches none of their notes.
+     */
+    private async samePerson(
+        authorId: string,
+        contactId: number,
+    ): Promise<number[]> {
+        const held = await this.prisma.notebookContact.findFirst({
+            where: { id: contactId, authorId },
+        });
+        const by: Prisma.NotebookContactWhereInput[] = [
+            { id: contactId },
+            ...(held?.phoneKey ? [{ phoneKey: held.phoneKey }] : []),
+            ...(held?.customerId ? [{ customerId: held.customerId }] : []),
+        ];
+        if (by.length === 1) return [contactId];
+        const same = await this.prisma.notebookContact.findMany({
+            where: { authorId, OR: by },
+            select: { id: true },
+        });
+        return same.map((c) => c.id);
     }
 
     /**
