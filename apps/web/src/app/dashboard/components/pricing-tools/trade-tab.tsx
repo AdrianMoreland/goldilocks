@@ -23,7 +23,8 @@ import { sendToNotebook } from "@/lib/notebook-channel"
 import { tabThemeStyle } from "./tab-theme"
 import { FieldLabel, SectionLabel, ErrorBanner, ResultHighlight } from "./tab-widgets"
 import { cn } from "@/lib/utils"
-import { GRAMS_PER_TROY_OUNCE } from "@goldilocks/shared-types"
+import { CARD_FEE_PERCENT, GRAMS_PER_TROY_OUNCE } from "@goldilocks/shared-types"
+import { feeProducts } from "@/lib/card-fee"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { NumberInput } from "@/components/number-input"
 import { isVariantProduct, variantChoices } from "../table/product-grouping"
@@ -101,7 +102,7 @@ export function TradeTab() {
 type TradeTools = ReturnType<typeof useTradeTools>
 
 function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectProductId: (id: number) => void }) {
-    const { activeMetal, tableCopySource, selectedProductIds, tradeListRef } = usePricingTools()
+    const { activeMetal, tableCopySource, selectedProductIds, tradeListRef, cardFee } = usePricingTools()
     const { can } = useMyPermissions()
     // A person's own initials and branch from Settings; empty (or never loaded) keeps the sheet's defaults.
     const { prefs } = useMyPreferences()
@@ -109,7 +110,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
     const { displayPrices } = useSpotPrices()
     const percentLabel = trade.transactionType === "buying" ? "Premium %" : "Discount %"
     const cartError = trade.cartError ? describeApiError(trade.cartError, "calculate this order") : null
-    const totalLabel = trade.transactionType === "buying" ? "Total price to customer" : "Total buyback to customer"
+    const totalLabel = trade.transactionType === "buying" ? `Total price to customer${cardFee ? `, incl. ${CARD_FEE_PERCENT}% fee` : ""}` : "Total buyback to customer"
     const staleSpot = useStaleSpotGuard(activeMetal)
 
     return (
@@ -293,7 +294,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                     const source = tableCopySource.current
                                     if (!source) return
                                     // Each line is copied at its own premium or discount, from the Trade tool spot.
-                                    const quote = { side: trade.transactionType, spot: trade.spot, products: trade.products }
+                                    const quote = { side: trade.transactionType, spot: trade.spot, products: trade.products, cardFee }
                                     // While that spot follows the card, the table's own prices are already right.
                                     if (!trade.spotDetached || trade.spot === null) {
                                         void copyRowsToClipboard(easyCopyRows(source.selectedProducts, trade.items, source.products, quote), source.visibleColumnIds, scope)
@@ -302,7 +303,8 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                     const overrides = { ...displayPrices, [activeMetal]: trade.spot }
                                     void recalculate(overrides)
                                         .then((priced) => {
-                                            const rows = easyCopyRows(source.selectedProducts, trade.items, buildDisplayProducts(priced), quote)
+                                            const shown = buildDisplayProducts(cardFee ? feeProducts(priced) : priced)
+                                            const rows = easyCopyRows(source.selectedProducts, trade.items, shown, quote)
                                             return copyRowsToClipboard(rows, source.visibleColumnIds, scope)
                                         })
                                         .catch(() => toast.error("Couldn't price the copy at your spot"))

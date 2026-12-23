@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeMeltValue, computeTransactionPrice, roundBuyPrice, roundSellPrice } from './pricing-math';
+import { computeMeltValue, computeTransactionPrice, roundBuyPrice, roundSellPrice, withCardFee } from './pricing-math';
 
 describe('computeTransactionPrice float noise', () => {
   it('does not push a whole-euro Sell price up by €1', () => {
@@ -82,5 +82,17 @@ describe('roundSellPrice / roundBuyPrice (whole-euro quoted prices)', () => {
   it('ignores float noise below a cent instead of adding or losing a euro', () => {
     expect(roundSellPrice(2948.0000000004)).toBe(2948);
     expect(roundBuyPrice(2947.9999999996)).toBe(2948);
+  });
+});
+
+describe('withCardFee', () => {
+  it('adds 2% without float noise pushing a whole figure up', () => {
+    // 3600 * 1.02 is 3672.0000000000005 in floating point.
+    expect(withCardFee(3600)).toBe(3672);
+  });
+
+  it('always rounds up to the next whole euro', () => {
+    expect(withCardFee(3816)).toBe(3893); // 3892.32
+    expect(withCardFee(101)).toBe(104); // 103.02
   });
 });

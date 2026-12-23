@@ -71,6 +71,8 @@ export const PortfolioBuildRequestSchema = z.object({
   priorityStrength: PriorityStrengthEnum,
   /** The spot the user is quoting from (a card override) - omitted means the server's latest market spot. */
   customSpot: z.number().min(1).optional(),
+  /** Price every unit with the card/cash fee, so the budget covers it. */
+  cardFee: z.boolean().optional(),
 });
 export type PortfolioBuildRequest = z.infer<typeof PortfolioBuildRequestSchema>;
 

@@ -4,6 +4,7 @@ import { useTradeApi } from '@/api/trade.api';
 import { usePortfolioApi } from '@/api/portfolio.api';
 import { queryKeys } from '@/lib/query-keys';
 import type { MetalType } from '@/lib/types';
+import { usePricingTools } from '@/app/dashboard/context/pricing-tools-context';
 import { useToolSpot } from '@/app/dashboard/context/tool-spots-context';
 import { findDefaultProduct } from '@/lib/default-product';
 import type {
@@ -183,6 +184,7 @@ export function usePortfolioBuilder(metal: MetalType) {
     const portfolioApi = usePortfolioApi();
     const { spot } = useToolSpot('portfolio', metal);
     const customSpot = spot !== null && spot > 0 ? spot : undefined;
+    const { cardFee } = usePricingTools();
 
     const bootstrapQuery = useQuery({
         queryKey: queryKeys.trade.bootstrap(metal),
@@ -213,8 +215,13 @@ export function usePortfolioBuilder(metal: MetalType) {
                 priorityProductId: priorityProductId ?? undefined,
                 priorityStrength,
                 customSpot,
+                cardFee: cardFee || undefined,
             }),
     });
+
+    // Options priced with the fee must not stay on screen once it is switched off, and the other way round.
+    const { reset } = mutation;
+    useEffect(() => reset(), [cardFee, reset]);
 
     const build = useCallback(() => {
         if (budget <= 0) return;

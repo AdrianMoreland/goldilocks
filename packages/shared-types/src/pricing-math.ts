@@ -65,6 +65,14 @@ export function computeTransactionPrice(
   return roundBuyPrice(basePrice * (1 - percent / 100));
 }
 
+/** Handling fee for paying by card or cash, in percent. It sits on top of a selling price; the premium is unchanged. */
+export const CARD_FEE_PERCENT = 2;
+
+/** A selling price per unit with the card/cash fee, rounded up to the next whole euro. Buyback prices never take it. */
+export function withCardFee(unitPrice: number): number {
+  return computeTransactionPrice(unitPrice, 'buying', CARD_FEE_PERCENT);
+}
+
 export function computeMeltValue(
   spotPerGram: number,
   meltFactor: number,

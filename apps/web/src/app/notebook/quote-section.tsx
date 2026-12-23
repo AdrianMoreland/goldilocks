@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
+    CARD_FEE_PERCENT,
     isCashOverThreshold,
     renderQuoteText,
     type MetalType,
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { features } from "@/config/features"
 import { useAuth } from "@/contexts/auth-context"
 import { useMarketData } from "@/hooks/use-market-data.hook"
+import { feeQuote } from "@/lib/card-fee"
 import { openInTradeTool, requestTradeList } from "@/lib/notebook-channel"
 import { queryKeys } from "@/lib/query-keys"
 import { PricingSettingsProvider, usePricingSettings } from "../dashboard/context/pricing-settings-context"
@@ -25,6 +27,7 @@ import { appendTradeList } from "./import-list"
 import { catalogueFrom } from "./note-model"
 import type { NoteSession } from "./note-session"
 import {
+    CARD_FEE_KEY,
     cartOf,
     cartsFrom,
     contactDetails,
@@ -96,6 +99,9 @@ function Quotes({ session, parsed }: QuoteProps) {
         : marketMode.isError
           ? "Could not load the market mode, so this cannot be priced. Reload and try again."
           : "Loading the market mode..."
+    // The fee is put on what is shown, copied and sent; the saved quote stays at the plain prices.
+    const cardFee = corrections[CARD_FEE_KEY] === "on"
+    const withFee = (quote: NotebookQuote) => (cardFee ? feeQuote(quote) : quote)
     const quotes = state.saved?.quotes ?? []
     const latest = quotes[0]
     const current = latest && typeof carts !== "string" && quoteMatches(latest, carts, side, corrections) ? latest : undefined
@@ -160,7 +166,7 @@ function Quotes({ session, parsed }: QuoteProps) {
                     ...Object.fromEntries(live.map((c) => [spotKey(c.metalType), null])),
                 },
             }))
-            return `Quoted ${formatPrice(quote.total)} at ${when(quote.createdAt)}, now ${formatPrice(next.total)}.`
+            return `Quoted ${formatPrice(withFee(quote).total)} at ${when(quote.createdAt)}, now ${formatPrice(withFee(next).total)}.`
         })
 
     /** Writes first, while the click still allows it, then records that the price went out. */
@@ -195,7 +201,7 @@ function Quotes({ session, parsed }: QuoteProps) {
     }
 
     const copyRows = (element: Element, quote: NotebookQuote, metal: MetalType) => {
-        const cart = cartOf(quote, metal)
+        const cart = cartOf(withFee(quote), metal)
         const party = { customer, ...prefs.tradeSheet }
         const rows = quote.side === "buying" ? buildTradeSheetRows(cart, new Date(), party) : buildTradeSheetPurchaseRows(cart, party)
         void copy(element, `${METAL_NAMES[metal]} rows`, rows, undefined, quote)
@@ -210,7 +216,7 @@ function Quotes({ session, parsed }: QuoteProps) {
             channel,
             transactionType: quote.side,
             inStock,
-            cart: cartOf(quote, metal),
+            cart: cartOf(withFee(quote), metal),
             customer,
             wording: features.redesign
                 ? { opening: fill(template.data?.opening), closingNote: fill(template.data?.closingNote), signOff: prefs.quote.signOff }
@@ -221,7 +227,7 @@ function Quotes({ session, parsed }: QuoteProps) {
 
     const openTrade = (quote: NotebookQuote, metal: MetalType) =>
         run("Could not open the Trade tool.", async () =>
-            (await openInTradeTool(tradeListOf(quote, metal)))
+            (await openInTradeTool({ ...tradeListOf(quote, metal), cardFee }))
                 ? "Opened in the Trade tool."
                 : "Open the dashboard in this browser first.",
         )
@@ -290,10 +296,10 @@ function Quotes({ session, parsed }: QuoteProps) {
                         <span>
                             {latest.side === "buying" ? "Price" : "Buyback"} at {when(latest.createdAt)}
                         </span>
-                        <span className="tabular-nums">{formatPrice(latest.total)}</span>
+                        <span className="tabular-nums">{formatPrice(withFee(latest).total)}</span>
                     </p>
                     <ul className="flex flex-col gap-0.5 text-xs">
-                        {latest.lines.map((l, i) => (
+                        {withFee(latest).lines.map((l, i) => (
                             <li key={i} className="flex justify-between gap-2">
                                 <span>
                                     {l.quantity} x {l.product} ({l.percent}%)
@@ -305,10 +311,24 @@ function Quotes({ session, parsed }: QuoteProps) {
                     <p className="text-muted-foreground text-xs">
                         Spot {quoteMetals(latest).map((m) => `${formatSpot(m, cartOf(latest, m).spot)}`).join(", ")}
                     </p>
-                    {parsed.payment === "CASH" && isCashOverThreshold("cash", latest.total) && (
+                    {parsed.payment === "CASH" && isCashOverThreshold("cash", withFee(latest).total) && (
                         <p role="alert" className="text-destructive">
                             Cash of EUR 10,000 or more: do the extra checks.
                         </p>
+                    )}
+                    {latest.side === "buying" && (
+                        <label className="flex items-center gap-2 text-xs">
+                            <input
+                                type="checkbox"
+                                className="accent-primary size-4"
+                                checked={cardFee}
+                                onChange={(e) => {
+                                    const value = e.target.checked ? "on" : null
+                                    session.change((d) => ({ corrections: { ...d.corrections, [CARD_FEE_KEY]: value } }))
+                                }}
+                            />
+                            +{CARD_FEE_PERCENT}% card/cash fee
+                        </label>
                     )}
                     {!current && <p className="text-muted-foreground text-xs">The note has changed. Save the new price before copying.</p>}
                     {current && current.side === "buying" && (
@@ -393,7 +413,7 @@ function Quotes({ session, parsed }: QuoteProps) {
                                         Version {q.version}, {when(q.createdAt)}
                                         {q.sentAt ? ", sent" : ""}
                                     </span>
-                                    <span className="tabular-nums">{formatPrice(q.total)}</span>
+                                    <span className="tabular-nums">{formatPrice(withFee(q).total)}</span>
                                 </li>
                             ))}
                         </ul>

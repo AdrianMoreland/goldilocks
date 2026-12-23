@@ -102,6 +102,22 @@ describe("easyCopyRows with a premium typed on a Trade line", () => {
     })
 })
 
+describe("easyCopyRows with the card/cash fee on", () => {
+    const buying = { side: "buying" as const, spot: 3000, products: [{ id: REGULAR, weight: 31.1034768 }] }
+
+    it("adds the fee to a typed premium's price, not to the buyback", () => {
+        const [copied] = easyCopyRows([row(REGULAR)], [{ productId: REGULAR, percent: 7.5 }], atCard, { ...buying, cardFee: true })
+        // 3225 before the fee.
+        expect(copied).toMatchObject({ priceSell: 3290, priceSellVatExcl: 3290, priceBuy: 2900 })
+    })
+
+    it("does not add it again to a row that already carries it", () => {
+        const fee = { ...row(REGULAR), priceSell: 3244 }
+        const [copied] = easyCopyRows([fee], [{ productId: REGULAR, percent: 6 }], [fee], { ...buying, cardFee: true })
+        expect(copied.priceSell).toBe(3244)
+    })
+})
+
 describe("easyCopyRows with no row ticked", () => {
     it("copies what the Trade tool is quoting", () => {
         expect(easyCopyRows([], [{ productId: REGULAR }], atCard)).toEqual([row(REGULAR)])
