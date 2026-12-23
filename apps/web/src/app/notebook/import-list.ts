@@ -2,10 +2,11 @@ import type { MatchCatalogue } from "@goldilocks/shared-types"
 import type { TradeList } from "@/lib/notebook-channel"
 import type { NoteDraft } from "./note-body"
 import { correctItem, readNote } from "./note-model"
+import { spotKey } from "./quote-model"
 
 /**
  * A list sent from the Trade tool: one line of text per product, with the product, quantity, percent and metal pinned
- * so the reading cannot drift. The spot stays with the Trade tool until the quote is priced.
+ * so the reading cannot drift. The spot quoted from is kept with the note until priced.
  */
 export function appendTradeList(draft: NoteDraft, list: TradeList, catalogue: MatchCatalogue, writtenAt: Date): Partial<NoteDraft> {
     const before = draft.text.trimEnd()
@@ -13,7 +14,7 @@ export function appendTradeList(draft: NoteDraft, list: TradeList, catalogue: Ma
     const text = before ? `${before}\n${lines.join("\n")}` : lines.join("\n")
     const firstLine = before ? before.split("\n").length : 0
 
-    let corrections = draft.corrections
+    let corrections: NoteDraft["corrections"] = { ...draft.corrections, [spotKey(list.metal)]: String(list.spot) }
     const read = readNote(text, corrections, catalogue, writtenAt)
     if (read.type === null) corrections = { ...corrections, type: list.side === "buying" ? "quote" : "buyback" }
 
