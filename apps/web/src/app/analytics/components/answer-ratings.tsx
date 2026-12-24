@@ -18,7 +18,7 @@ export function AnswerRatings({ preset }: { preset: AnalyticsPreset }) {
 
 /** Split out so that someone without the permission never asks the API. */
 function AnswerRatingsData({ preset, canOpenAssistant }: { preset: AnalyticsPreset; canOpenAssistant: boolean }) {
-    const q = useAnalyticsTab("chatbot", preset)
+    const q = useAnalyticsTab("ratings", preset)
     return (
         <ChartCard
             title="Assistant answer ratings"
@@ -31,7 +31,7 @@ function AnswerRatingsData({ preset, canOpenAssistant }: { preset: AnalyticsPres
                 )
             }
         >
-            {q.isPending ? <TabSkeleton /> : q.isError ? <TabError onRetry={() => void q.refetch()} /> : <AnswerRatingsView feedback={q.data.feedback} />}
+            {q.isPending ? <TabSkeleton /> : q.isError ? <TabError onRetry={() => void q.refetch()} /> : <AnswerRatingsView feedback={q.data} />}
         </ChartCard>
     )
 }

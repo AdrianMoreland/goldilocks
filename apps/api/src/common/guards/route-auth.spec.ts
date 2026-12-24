@@ -991,6 +991,19 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         });
     });
 
+    describe('assistant answer ratings', () => {
+        const ratings = { method: 'GET', url: '/analytics/ai-ratings' };
+
+        it.each(['staff', 'market'])('refuses %s', async (who) => {
+            await send(ratings, who).expect(403);
+        });
+
+        it('lets an admin past the guards', async () => {
+            const res = await send(ratings, 'admin');
+            expect([401, 403, 404]).not.toContain(res.status);
+        });
+    });
+
     describe('held cut-off', () => {
         const put = (token?: string) => {
             const req = request(app.getHttpServer() as Server).put(

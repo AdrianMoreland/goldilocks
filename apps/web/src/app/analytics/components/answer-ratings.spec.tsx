@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom"
 import { AnswerRatings, AnswerRatingsView } from "./answer-ratings"
 
 let held: PermissionKey[] = []
-const useTab = vi.fn((_tab: string, _preset: string) => ({ isPending: false, isError: false, data: { feedback: { helpful: 9, notHelpful: 3, since: "2026-12-05" } } }))
+const useTab = vi.fn((_tab: string, _preset: string) => ({ isPending: false, isError: false, data: { helpful: 9, notHelpful: 3, since: "2026-12-05" } }))
 vi.mock("@/api/permissions.api", () => ({ useMyPermissions: () => ({ can: (k: PermissionKey) => held.includes(k) }) }))
 vi.mock("../tabs/use-tab", () => ({ useAnalyticsTab: (tab: string, preset: string) => useTab(tab, preset) }))
 
@@ -26,7 +26,7 @@ describe("AnswerRatings", () => {
     it("shows the counts for the page's range, with a link for someone who may open the Assistant", () => {
         held = ["assistant.usage", "page.assistant"]
         const out = text(<AnswerRatings preset="90d" />)
-        expect(useTab).toHaveBeenCalledWith("chatbot", "90d")
+        expect(useTab).toHaveBeenCalledWith("ratings", "90d")
         expect(out).toContain("Assistant answer ratings")
         expect(out).toContain("75%")
         expect(out).toContain("/assistant?tab=usage")
