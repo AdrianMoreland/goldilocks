@@ -2143,3 +2143,17 @@ model NotebookQuoteLine {
   @@index([quoteId])
   @@map("notebook_quote_lines")
 }
+
+/// Message wording with {{placeholders}}, edited by admins in Settings. No customer data is stored.
+model MessageTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String
+  /// "whatsapp" or "email", as MessageFormatSchema.
+  format    String
+  body      String
+  updatedBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("message_templates")
+}

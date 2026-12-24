@@ -302,6 +302,7 @@ __export(index_exports, {
   MAX_LISTED_ISSUES: () => MAX_LISTED_ISSUES,
   MAX_RECAP_ROWS: () => MAX_RECAP_ROWS,
   MELT_CATEGORIES: () => MELT_CATEGORIES,
+  MESSAGE_PLACEHOLDERS: () => MESSAGE_PLACEHOLDERS,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
   MarkNotificationsReadSchema: () => MarkNotificationsReadSchema,
   MarketDataResponseSchema: () => MarketDataResponseSchema,
@@ -310,7 +311,11 @@ __export(index_exports, {
   MeltCalculatorResponseSchema: () => MeltCalculatorResponseSchema,
   MeltCategoryDataSchema: () => MeltCategoryDataSchema,
   MeltCategoryKeyEnum: () => MeltCategoryKeyEnum,
+  MessageFormatSchema: () => MessageFormatSchema,
   MessageResponseSchema: () => MessageResponseSchema,
+  MessageTemplateInputSchema: () => MessageTemplateInputSchema,
+  MessageTemplateListSchema: () => MessageTemplateListSchema,
+  MessageTemplateSchema: () => MessageTemplateSchema,
   MetalSymbolSchema: () => MetalSymbolSchema,
   MetalTypeEnum: () => MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS: () => NOTEBOOK_FOLLOW_UP_DAYS,
@@ -780,6 +785,7 @@ __export(index_exports, {
   refineryMatch: () => refineryMatch,
   refineryOfRest: () => refineryOfRest,
   refineryWords: () => refineryWords,
+  renderMessageTemplate: () => renderMessageTemplate,
   renderQuoteText: () => renderQuoteText,
   resolveAnalyticsPeriod: () => resolveAnalyticsPeriod,
   resolveProduct: () => resolveProduct,
@@ -814,6 +820,7 @@ __export(index_exports, {
   toPlainText: () => toPlainText,
   totalCounted: () => totalCounted,
   unitSpec: () => unitSpec,
+  unknownPlaceholders: () => unknownPlaceholders,
   unredactTables: () => unredactTables,
   variantGrams: () => variantGrams,
   withCardFee: () => withCardFee,
@@ -7251,7 +7258,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z47) => t.has(z47)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11831,6 +11838,32 @@ function readTargetPrice(text4) {
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
 }
+
+// src/message-template.ts
+var MESSAGE_PLACEHOLDERS = ["customerName", "items", "validity", "signature"];
+var TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
+var isKnown = (key) => MESSAGE_PLACEHOLDERS.includes(key);
+function renderMessageTemplate(template, values) {
+  return template.replace(TOKEN, (whole, key) => isKnown(key) ? values[key] : whole);
+}
+function unknownPlaceholders(template) {
+  return [...new Set([...template.matchAll(TOKEN)].map((m) => m[1]).filter((key) => !isKnown(key)))];
+}
+
+// src/message-template.schema.ts
+var import_zod46 = require("zod");
+var MessageFormatSchema = import_zod46.z.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = import_zod46.z.object({
+  name: import_zod46.z.string().trim().min(1, "Give the template a name.").max(80),
+  format: MessageFormatSchema,
+  body: import_zod46.z.string().trim().min(1, "Write the message.").max(4e3)
+});
+var MessageTemplateSchema = MessageTemplateInputSchema.extend({
+  id: import_zod46.z.number().int(),
+  updatedBy: import_zod46.z.string(),
+  updatedAt: import_zod46.z.iso.datetime()
+});
+var MessageTemplateListSchema = import_zod46.z.array(MessageTemplateSchema);
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -12115,6 +12148,7 @@ function readTargetPrice(text4) {
   MAX_LISTED_ISSUES,
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
+  MESSAGE_PLACEHOLDERS,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
   MarketDataResponseSchema,
@@ -12123,7 +12157,11 @@ function readTargetPrice(text4) {
   MeltCalculatorResponseSchema,
   MeltCategoryDataSchema,
   MeltCategoryKeyEnum,
+  MessageFormatSchema,
   MessageResponseSchema,
+  MessageTemplateInputSchema,
+  MessageTemplateListSchema,
+  MessageTemplateSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,
@@ -12593,6 +12631,7 @@ function readTargetPrice(text4) {
   refineryMatch,
   refineryOfRest,
   refineryWords,
+  renderMessageTemplate,
   renderQuoteText,
   resolveAnalyticsPeriod,
   resolveProduct,
@@ -12627,6 +12666,7 @@ function readTargetPrice(text4) {
   toPlainText,
   totalCounted,
   unitSpec,
+  unknownPlaceholders,
   unredactTables,
   variantGrams,
   withCardFee,

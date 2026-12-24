@@ -6428,7 +6428,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z47) => t.has(z47)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11008,6 +11008,32 @@ function readTargetPrice(text4) {
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
 }
+
+// src/message-template.ts
+var MESSAGE_PLACEHOLDERS = ["customerName", "items", "validity", "signature"];
+var TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
+var isKnown = (key) => MESSAGE_PLACEHOLDERS.includes(key);
+function renderMessageTemplate(template, values) {
+  return template.replace(TOKEN, (whole, key) => isKnown(key) ? values[key] : whole);
+}
+function unknownPlaceholders(template) {
+  return [...new Set([...template.matchAll(TOKEN)].map((m) => m[1]).filter((key) => !isKnown(key)))];
+}
+
+// src/message-template.schema.ts
+import { z as z46 } from "zod";
+var MessageFormatSchema = z46.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = z46.object({
+  name: z46.string().trim().min(1, "Give the template a name.").max(80),
+  format: MessageFormatSchema,
+  body: z46.string().trim().min(1, "Write the message.").max(4e3)
+});
+var MessageTemplateSchema = MessageTemplateInputSchema.extend({
+  id: z46.number().int(),
+  updatedBy: z46.string(),
+  updatedAt: z46.iso.datetime()
+});
+var MessageTemplateListSchema = z46.array(MessageTemplateSchema);
 export {
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
@@ -11291,6 +11317,7 @@ export {
   MAX_LISTED_ISSUES,
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
+  MESSAGE_PLACEHOLDERS,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
   MarketDataResponseSchema,
@@ -11299,7 +11326,11 @@ export {
   MeltCalculatorResponseSchema,
   MeltCategoryDataSchema,
   MeltCategoryKeyEnum,
+  MessageFormatSchema,
   MessageResponseSchema,
+  MessageTemplateInputSchema,
+  MessageTemplateListSchema,
+  MessageTemplateSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,
@@ -11769,6 +11800,7 @@ export {
   refineryMatch,
   refineryOfRest,
   refineryWords,
+  renderMessageTemplate,
   renderQuoteText,
   resolveAnalyticsPeriod,
   resolveProduct,
@@ -11803,6 +11835,7 @@ export {
   toPlainText,
   totalCounted,
   unitSpec,
+  unknownPlaceholders,
   unredactTables,
   variantGrams,
   withCardFee,
