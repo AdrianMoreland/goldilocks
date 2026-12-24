@@ -2172,6 +2172,20 @@ model NotebookQuoteLine {
   @@map("notebook_quote_lines")
 }
 
+/// Message wording with {{placeholders}}, edited by admins in Settings. No customer data is stored.
+model MessageTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String
+  /// "whatsapp" or "email", as MessageFormatSchema.
+  format    String
+  body      String
+  updatedBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("message_templates")
+}
+
 /// A website order request (POST /public/order-requests). Rows are written only while ORDER_REQUESTS_ENABLED is
 /// "true"; it is off by default. Holds what the shop's request page collects, priced by the server.
 model OrderRequest {

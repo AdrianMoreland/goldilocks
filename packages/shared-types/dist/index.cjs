@@ -312,6 +312,7 @@ __export(index_exports, {
   MAX_LISTED_ISSUES: () => MAX_LISTED_ISSUES,
   MAX_RECAP_ROWS: () => MAX_RECAP_ROWS,
   MELT_CATEGORIES: () => MELT_CATEGORIES,
+  MESSAGE_PLACEHOLDERS: () => MESSAGE_PLACEHOLDERS,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
   MarkNotificationsReadSchema: () => MarkNotificationsReadSchema,
   MarketDataResponseSchema: () => MarketDataResponseSchema,
@@ -320,7 +321,11 @@ __export(index_exports, {
   MeltCalculatorResponseSchema: () => MeltCalculatorResponseSchema,
   MeltCategoryDataSchema: () => MeltCategoryDataSchema,
   MeltCategoryKeyEnum: () => MeltCategoryKeyEnum,
+  MessageFormatSchema: () => MessageFormatSchema,
   MessageResponseSchema: () => MessageResponseSchema,
+  MessageTemplateInputSchema: () => MessageTemplateInputSchema,
+  MessageTemplateListSchema: () => MessageTemplateListSchema,
+  MessageTemplateSchema: () => MessageTemplateSchema,
   MetalSymbolSchema: () => MetalSymbolSchema,
   MetalTypeEnum: () => MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS: () => NOTEBOOK_FOLLOW_UP_DAYS,
@@ -798,6 +803,7 @@ __export(index_exports, {
   refineryMatch: () => refineryMatch,
   refineryOfRest: () => refineryOfRest,
   refineryWords: () => refineryWords,
+  renderMessageTemplate: () => renderMessageTemplate,
   renderQuoteText: () => renderQuoteText,
   resolveAnalyticsPeriod: () => resolveAnalyticsPeriod,
   resolveProduct: () => resolveProduct,
@@ -832,6 +838,7 @@ __export(index_exports, {
   toPlainText: () => toPlainText,
   totalCounted: () => totalCounted,
   unitSpec: () => unitSpec,
+  unknownPlaceholders: () => unknownPlaceholders,
   unredactTables: () => unredactTables,
   variantGrams: () => variantGrams,
   withCardFee: () => withCardFee,
@@ -7340,7 +7347,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z48) => t.has(z48)),
+    match: (t) => t.has("year") && ZODIAC.some((z49) => t.has(z49)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11921,37 +11928,63 @@ function readTargetPrice(text4) {
   return { metalType, direction, price };
 }
 
-// src/order-request.schema.ts
+// src/message-template.ts
+var MESSAGE_PLACEHOLDERS = ["customerName", "items", "validity", "signature"];
+var TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
+var isKnown = (key) => MESSAGE_PLACEHOLDERS.includes(key);
+function renderMessageTemplate(template, values) {
+  return template.replace(TOKEN, (whole, key) => isKnown(key) ? values[key] : whole);
+}
+function unknownPlaceholders(template) {
+  return [...new Set([...template.matchAll(TOKEN)].map((m) => m[1]).filter((key) => !isKnown(key)))];
+}
+
+// src/message-template.schema.ts
 var import_zod47 = require("zod");
+var MessageFormatSchema = import_zod47.z.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = import_zod47.z.object({
+  name: import_zod47.z.string().trim().min(1, "Give the template a name.").max(80),
+  format: MessageFormatSchema,
+  body: import_zod47.z.string().trim().min(1, "Write the message.").max(4e3)
+});
+var MessageTemplateSchema = MessageTemplateInputSchema.extend({
+  id: import_zod47.z.number().int(),
+  updatedBy: import_zod47.z.string(),
+  updatedAt: import_zod47.z.iso.datetime()
+});
+var MessageTemplateListSchema = import_zod47.z.array(MessageTemplateSchema);
+
+// src/order-request.schema.ts
+var import_zod48 = require("zod");
 var ORDER_REQUEST_MAX_LINES = 50;
 var ORDER_REQUEST_MAX_QUANTITY = 99;
 var ORDER_REQUEST_NOTES_MAX = 1e3;
-var OrderRequestPaymentMethodEnum = import_zod47.z.enum(["bank", "card", "cash"]);
-var OrderRequestLineSchema = import_zod47.z.object({
-  productId: import_zod47.z.number().int().positive().max(2147483647),
-  quantity: import_zod47.z.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+var OrderRequestPaymentMethodEnum = import_zod48.z.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = import_zod48.z.object({
+  productId: import_zod48.z.number().int().positive().max(2147483647),
+  quantity: import_zod48.z.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
 });
-var CreateOrderRequestSchema = import_zod47.z.object({
+var CreateOrderRequestSchema = import_zod48.z.object({
   /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
-  reference: import_zod47.z.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
-  name: import_zod47.z.string().trim().min(2).max(200),
-  email: import_zod47.z.string().trim().max(254).pipe(import_zod47.z.email()),
-  phone: import_zod47.z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  reference: import_zod48.z.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: import_zod48.z.string().trim().min(2).max(200),
+  email: import_zod48.z.string().trim().max(254).pipe(import_zod48.z.email()),
+  phone: import_zod48.z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
   branch: PublicBranchEnum,
-  notes: import_zod47.z.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  notes: import_zod48.z.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
   paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
   /** Both boxes must be ticked. */
-  paymentAck: import_zod47.z.literal(true),
-  terms: import_zod47.z.literal(true),
-  lines: import_zod47.z.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+  paymentAck: import_zod48.z.literal(true),
+  terms: import_zod48.z.literal(true),
+  lines: import_zod48.z.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
 });
-var OrderRequestResponseSchema = import_zod47.z.object({
+var OrderRequestResponseSchema = import_zod48.z.object({
   /** False while saving is switched off: nothing was kept. */
-  stored: import_zod47.z.boolean(),
+  stored: import_zod48.z.boolean(),
   /** Null when nothing was stored. */
-  reference: import_zod47.z.string().nullable(),
+  reference: import_zod48.z.string().nullable(),
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
-  indicativeTotal: import_zod47.z.number().nullable()
+  indicativeTotal: import_zod48.z.number().nullable()
 });
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
@@ -12247,6 +12280,7 @@ var OrderRequestResponseSchema = import_zod47.z.object({
   MAX_LISTED_ISSUES,
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
+  MESSAGE_PLACEHOLDERS,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
   MarketDataResponseSchema,
@@ -12255,7 +12289,11 @@ var OrderRequestResponseSchema = import_zod47.z.object({
   MeltCalculatorResponseSchema,
   MeltCategoryDataSchema,
   MeltCategoryKeyEnum,
+  MessageFormatSchema,
   MessageResponseSchema,
+  MessageTemplateInputSchema,
+  MessageTemplateListSchema,
+  MessageTemplateSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,
@@ -12733,6 +12771,7 @@ var OrderRequestResponseSchema = import_zod47.z.object({
   refineryMatch,
   refineryOfRest,
   refineryWords,
+  renderMessageTemplate,
   renderQuoteText,
   resolveAnalyticsPeriod,
   resolveProduct,
@@ -12767,6 +12806,7 @@ var OrderRequestResponseSchema = import_zod47.z.object({
   toPlainText,
   totalCounted,
   unitSpec,
+  unknownPlaceholders,
   unredactTables,
   variantGrams,
   withCardFee,

@@ -20,6 +20,7 @@ import { PermissionGuard } from './permission.guard';
 import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
+import { MessageTemplatesController } from '../../modules/message-templates/message-templates.controller';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -112,6 +113,7 @@ import { StocktakePhysicalController } from '../../modules/stocktake/stocktake-p
 import { TradesheetImportController } from '../../modules/tradesheet-import/tradesheet-import.controller';
 
 const CONTROLLERS: Type<unknown>[] = [
+    MessageTemplatesController,
     NotebookController,
     NotebookLinksController,
     AppController,

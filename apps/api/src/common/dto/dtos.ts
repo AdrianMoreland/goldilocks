@@ -2,6 +2,7 @@ import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
     CompanyQuoteTemplateSchema,
+    MessageTemplateInputSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
@@ -778,6 +779,11 @@ export class UserPreferencesDto extends createDto(
 export class CompanyQuoteTemplateDto extends createDto(
     CompanyQuoteTemplateSchema,
     'CompanyQuoteTemplateDto',
+) {}
+
+export class MessageTemplateInputDto extends createDto(
+    MessageTemplateInputSchema,
+    'MessageTemplateInputDto',
 ) {}
 
 export class MarkNotificationsReadDto extends createDto(

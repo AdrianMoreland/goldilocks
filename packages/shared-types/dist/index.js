@@ -6499,7 +6499,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z48) => t.has(z48)),
+    match: (t) => t.has("year") && ZODIAC.some((z49) => t.has(z49)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11080,37 +11080,63 @@ function readTargetPrice(text4) {
   return { metalType, direction, price };
 }
 
-// src/order-request.schema.ts
+// src/message-template.ts
+var MESSAGE_PLACEHOLDERS = ["customerName", "items", "validity", "signature"];
+var TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
+var isKnown = (key) => MESSAGE_PLACEHOLDERS.includes(key);
+function renderMessageTemplate(template, values) {
+  return template.replace(TOKEN, (whole, key) => isKnown(key) ? values[key] : whole);
+}
+function unknownPlaceholders(template) {
+  return [...new Set([...template.matchAll(TOKEN)].map((m) => m[1]).filter((key) => !isKnown(key)))];
+}
+
+// src/message-template.schema.ts
 import { z as z47 } from "zod";
+var MessageFormatSchema = z47.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = z47.object({
+  name: z47.string().trim().min(1, "Give the template a name.").max(80),
+  format: MessageFormatSchema,
+  body: z47.string().trim().min(1, "Write the message.").max(4e3)
+});
+var MessageTemplateSchema = MessageTemplateInputSchema.extend({
+  id: z47.number().int(),
+  updatedBy: z47.string(),
+  updatedAt: z47.iso.datetime()
+});
+var MessageTemplateListSchema = z47.array(MessageTemplateSchema);
+
+// src/order-request.schema.ts
+import { z as z48 } from "zod";
 var ORDER_REQUEST_MAX_LINES = 50;
 var ORDER_REQUEST_MAX_QUANTITY = 99;
 var ORDER_REQUEST_NOTES_MAX = 1e3;
-var OrderRequestPaymentMethodEnum = z47.enum(["bank", "card", "cash"]);
-var OrderRequestLineSchema = z47.object({
-  productId: z47.number().int().positive().max(2147483647),
-  quantity: z47.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+var OrderRequestPaymentMethodEnum = z48.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = z48.object({
+  productId: z48.number().int().positive().max(2147483647),
+  quantity: z48.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
 });
-var CreateOrderRequestSchema = z47.object({
+var CreateOrderRequestSchema = z48.object({
   /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
-  reference: z47.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
-  name: z47.string().trim().min(2).max(200),
-  email: z47.string().trim().max(254).pipe(z47.email()),
-  phone: z47.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  reference: z48.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: z48.string().trim().min(2).max(200),
+  email: z48.string().trim().max(254).pipe(z48.email()),
+  phone: z48.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
   branch: PublicBranchEnum,
-  notes: z47.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  notes: z48.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
   paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
   /** Both boxes must be ticked. */
-  paymentAck: z47.literal(true),
-  terms: z47.literal(true),
-  lines: z47.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+  paymentAck: z48.literal(true),
+  terms: z48.literal(true),
+  lines: z48.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
 });
-var OrderRequestResponseSchema = z47.object({
+var OrderRequestResponseSchema = z48.object({
   /** False while saving is switched off: nothing was kept. */
-  stored: z47.boolean(),
+  stored: z48.boolean(),
   /** Null when nothing was stored. */
-  reference: z47.string().nullable(),
+  reference: z48.string().nullable(),
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
-  indicativeTotal: z47.number().nullable()
+  indicativeTotal: z48.number().nullable()
 });
 export {
   ACTIVITY_ACTION_LABELS,
@@ -11405,6 +11431,7 @@ export {
   MAX_LISTED_ISSUES,
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
+  MESSAGE_PLACEHOLDERS,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
   MarketDataResponseSchema,
@@ -11413,7 +11440,11 @@ export {
   MeltCalculatorResponseSchema,
   MeltCategoryDataSchema,
   MeltCategoryKeyEnum,
+  MessageFormatSchema,
   MessageResponseSchema,
+  MessageTemplateInputSchema,
+  MessageTemplateListSchema,
+  MessageTemplateSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,
@@ -11891,6 +11922,7 @@ export {
   refineryMatch,
   refineryOfRest,
   refineryWords,
+  renderMessageTemplate,
   renderQuoteText,
   resolveAnalyticsPeriod,
   resolveProduct,
@@ -11925,6 +11957,7 @@ export {
   toPlainText,
   totalCounted,
   unitSpec,
+  unknownPlaceholders,
   unredactTables,
   variantGrams,
   withCardFee,
