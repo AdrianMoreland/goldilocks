@@ -42,6 +42,7 @@ import { PriceAlertsModule } from '../price-alerts/price-alerts.module';
         HistoricSpotService, // MarketDataModule reads the chart history and runs the manual backfills
         HistoricSpotCacheStore, // AdminModule's DB browser clears it after an edit of historic_spot_prices
         FetchAttemptService, // AppModule's /health endpoint needs "last successful API call"
+        PriceRefreshSchedule, // AdminModule's health data reports whether the price cron is running (read-only)
     ],
 })
 export class MetalsModule {}
