@@ -9,7 +9,7 @@ import { controlClass } from "./card-fields"
 import { formatDue, isoToDue, STATUS_LABELS, TYPE_LABELS } from "./note-model"
 import type { NoteSession } from "./note-session"
 import { RecapLink } from "./recap-link"
-import { appointmentWhen, formatTarget, groupTasks, quickTask, shortDay, tickInSession } from "./today-model"
+import { appointmentWhen, formatTarget, groupTasks, quickTask, shortDay, tickInSession, waitingTotal } from "./today-model"
 import { useCanSeeStock } from "./use-stock"
 import { useDay } from "./use-day"
 
@@ -114,7 +114,7 @@ export function TodayView({
             </Section>
         )
 
-    const noteList = (title: string, notes: NotebookNoteSummary[], meta: (note: NotebookNoteSummary) => string) =>
+    const noteList = <T extends NotebookNoteSummary>(title: string, notes: T[], meta: (note: T) => string) =>
         notes.length > 0 && (
             <Section title={title}>
                 {notes.map((note) => (
@@ -183,7 +183,8 @@ export function TodayView({
                         )}
                         {noteList("Quotes with no answer", today.data.waitingQuotes, (n) => {
                             const quote = n.latestQuote
-                            return [TYPE_LABELS[n.type], quote && euro.format(quote.total), quote?.sentAt && `sent ${shortDay(quote.sentAt)}`]
+                            const total = waitingTotal(n)
+                            return [TYPE_LABELS[n.type], total !== null && euro.format(total), quote?.sentAt && `sent ${shortDay(quote.sentAt)}`]
                                 .filter(Boolean)
                                 .join(" · ")
                         })}

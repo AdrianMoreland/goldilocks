@@ -26,6 +26,7 @@ import {
     type NotebookTaskInput,
     type NotebookTaskUpdate,
     type NotebookTodayResponse,
+    type NotebookWaitingQuote,
     type TradeTransactionType,
 } from '@goldilocks/shared-types';
 import { Prisma } from '../../../prisma/generated/client';
@@ -61,9 +62,20 @@ const summaryInclude = {
     quotes: { orderBy: { version: 'desc' }, take: 1 },
 } satisfies Prisma.NotebookNoteInclude;
 
+const waitingInclude = {
+    ...summaryInclude,
+    quotes: {
+        ...summaryInclude.quotes,
+        include: { lines: { orderBy: { position: 'asc' } } },
+    },
+} satisfies Prisma.NotebookNoteInclude;
+
 type NoteRow = Prisma.NotebookNoteGetPayload<{ include: typeof noteInclude }>;
 type SummaryRow = Prisma.NotebookNoteGetPayload<{
     include: typeof summaryInclude;
+}>;
+type WaitingRow = Prisma.NotebookNoteGetPayload<{
+    include: typeof waitingInclude;
 }>;
 type QuoteRow = NoteRow['quotes'][number];
 
@@ -133,6 +145,12 @@ const toSummary = (n: SummaryRow): NotebookNoteSummary => ({
     latestQuote: n.quotes[0] ? toQuoteHead(n.quotes[0]) : null,
     createdAt: n.createdAt.toISOString(),
     updatedAt: n.updatedAt.toISOString(),
+});
+
+const toWaiting = (n: WaitingRow): NotebookWaitingQuote => ({
+    ...toSummary(n),
+    latestQuote: n.quotes[0] ? toQuote(n.quotes[0]) : null,
+    corrections: n.corrections as NotebookCorrections | null,
 });
 
 function checkStatus(type: NotebookNoteType, status: NotebookStatus) {
@@ -472,12 +490,18 @@ export class NotebookService {
                 take: TODAY_ROWS,
             }),
             notes({ type: 'collect', status: { not: 'collected' } }),
-            notes({
-                status: 'sent',
-                quotes: {
-                    some: { sentAt: { lte: cutoff } },
-                    none: { sentAt: { gt: cutoff } },
+            this.prisma.notebookNote.findMany({
+                where: {
+                    authorId: user.id,
+                    status: 'sent',
+                    quotes: {
+                        some: { sentAt: { lte: cutoff } },
+                        none: { sentAt: { gt: cutoff } },
+                    },
                 },
+                include: waitingInclude,
+                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+                take: TODAY_ROWS,
             }),
         ]);
         return {
@@ -488,7 +512,7 @@ export class NotebookService {
                 contactName: t.note.contact?.name ?? null,
             })),
             collections: collections.map(toSummary),
-            waitingQuotes: waiting.map(toSummary),
+            waitingQuotes: waiting.map(toWaiting),
         };
     }
 
