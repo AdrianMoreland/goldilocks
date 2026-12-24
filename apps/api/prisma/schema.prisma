@@ -157,6 +157,23 @@ model FetchAttempt {
   @@map("fetch_attempts")
 }
 
+/// One dependency's state at one moment, written every 15 minutes (health-check.service.ts).
+/// Pruned after RETENTION_HEALTH_CHECKS_DAYS. `detail` is a fixed sentence, never a raw error.
+model HealthCheck {
+  id         BigInt   @id @default(autoincrement())
+  checkedAt  DateTime @default(now()) @db.Timestamptz(6)
+  /// postgres | redis | metalsVendor
+  dependency String
+  /// up | degraded | down | unknown
+  status     String
+  latencyMs  Int?
+  detail     String
+
+  @@index([checkedAt])
+  @@index([dependency, checkedAt])
+  @@map("health_checks")
+}
+
 enum FetchTrigger {
   CRON
   REFRESH
