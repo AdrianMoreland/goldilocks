@@ -42,6 +42,8 @@ import { ReplyStyleService } from '../../modules/ai/reply-style.service';
 import { QuestionLogService } from '../../modules/ai/question-log.service';
 import { AppController } from '../../app.controller';
 import { AdminController } from '../../modules/admin/admin.controller';
+import { HealthCheckController } from '../../modules/admin/health-check.controller';
+import { HealthCheckService } from '../../modules/admin/health-check.service';
 import { AdminOverviewService } from '../../modules/admin/admin-overview.service';
 import { ApiCatalogueService } from '../../modules/admin/api-catalogue.service';
 import { AuditLogService } from '../../modules/audit-log/audit-log.service';
@@ -114,6 +116,7 @@ const CONTROLLERS: Type<unknown>[] = [
     NotebookLinksController,
     AppController,
     AdminController,
+    HealthCheckController,
     AnalyticsController,
     AuthController,
     BranchesController,
@@ -370,6 +373,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     useValue: { getStatus: () => ({}), getHealth: () => ({}) },
                 },
                 { provide: AdminOverviewService, useValue: {} },
+                { provide: HealthCheckService, useValue: {} },
                 { provide: ApiCatalogueService, useValue: {} },
                 { provide: AuditLogService, useValue: {} },
                 { provide: AppLogsService, useValue: {} },
@@ -626,6 +630,16 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     });
 
     describe('vendor-quota and write endpoints', () => {
+        it.each([
+            '/admin/health',
+            '/admin/health/history',
+            '/admin/health/fetch-history',
+            '/admin/health/settings',
+            '/admin/health/diagnostics',
+        ])('GET %s is admin-only', async (url) => {
+            await send({ method: 'GET', url }, 'staff').expect(403);
+        });
+
         it('POST /market-data/seed-history is admin-only', async () => {
             await send(
                 { method: 'POST', url: '/market-data/seed-history' },

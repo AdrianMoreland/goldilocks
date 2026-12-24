@@ -2,11 +2,7 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import {
-    LLM_PROVIDER_KEY,
-    llmModelMismatch,
-    resolveLlmProvider,
-} from './infrastructure/llm/llm.module';
+import { validateEnv } from './env.schema';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -25,41 +21,6 @@ import {
 } from './common/http/cors';
 
 const logger = new Logger('Bootstrap');
-
-// Fails fast with a clear message instead of an obscure error deep inside
-// whichever service first touches the missing variable (e.g. Prisma's own
-// "Environment variable not found" a few layers down the stack).
-const REQUIRED_ENV_VARS = [
-    'DATABASE_URL',
-    'DIRECT_URL',
-    'SUPABASE_URL',
-    'SUPABASE_ANON_KEY',
-    'SUPABASE_SERVICE_ROLE_KEY',
-    'SUPABASE_KEY',
-    'METALPRICE_API_KEY',
-    'REDIS_URL',
-] as const;
-
-function validateEnv(config: ConfigService): void {
-    const missing: string[] = REQUIRED_ENV_VARS.filter(
-        (key) => !config.get<string>(key),
-    );
-    // The assistant's key is only required once the assistant is switched on.
-    if (config.get<string>('AI_ENABLED') === 'true') {
-        const aiKey = LLM_PROVIDER_KEY[resolveLlmProvider(config)];
-        if (!config.get<string>(aiKey)) {
-            missing.push(`${aiKey} (required because AI_ENABLED=true)`);
-        }
-        // Not fatal (the rest of the app works), but every assistant question would fail.
-        const mismatch = llmModelMismatch(config);
-        if (mismatch) new Logger('Bootstrap').error(mismatch);
-    }
-    if (missing.length > 0) {
-        throw new Error(
-            `Missing required environment variable(s): ${missing.join(', ')}`,
-        );
-    }
-}
 
 async function bootstrap() {
     // bufferLogs holds Nest's own startup lines until pino is attached, so none go to the default logger.
