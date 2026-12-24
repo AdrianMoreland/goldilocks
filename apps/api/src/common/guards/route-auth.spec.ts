@@ -42,6 +42,8 @@ import { ReplyStyleService } from '../../modules/ai/reply-style.service';
 import { QuestionLogService } from '../../modules/ai/question-log.service';
 import { AppController } from '../../app.controller';
 import { AdminController } from '../../modules/admin/admin.controller';
+import { HealthCheckController } from '../../modules/admin/health-check.controller';
+import { HealthCheckService } from '../../modules/admin/health-check.service';
 import { AdminOverviewService } from '../../modules/admin/admin-overview.service';
 import { ApiCatalogueService } from '../../modules/admin/api-catalogue.service';
 import { AuditLogService } from '../../modules/audit-log/audit-log.service';
@@ -100,6 +102,8 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
+import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
 import { ReviewController } from '../../modules/review/review.controller';
 import { SheetApplyController } from '../../modules/live-stock/sheet-apply.controller';
 import { SheetTasksController } from '../../modules/orders/orders.controller';
@@ -112,6 +116,7 @@ const CONTROLLERS: Type<unknown>[] = [
     NotebookLinksController,
     AppController,
     AdminController,
+    HealthCheckController,
     AnalyticsController,
     AuthController,
     BranchesController,
@@ -147,6 +152,7 @@ const CONTROLLERS: Type<unknown>[] = [
     LiveStockController,
     OrdersController,
     PublicCatalogController,
+    OrderRequestsController,
     ReviewController,
     SheetApplyController,
     SheetTasksController,
@@ -169,6 +175,8 @@ const PUBLIC_ROUTES = new Set([
     // The public shop reads prices without an account; both routes are rate-limited and return only indicative prices.
     'GET /public/catalog',
     'POST /public/catalog/refresh',
+    // A website order request: rate-limited, and stores nothing unless ORDER_REQUESTS_ENABLED is "true".
+    'POST /public/order-requests',
 ]);
 
 const METHOD_NAMES: Record<number, string> = {
@@ -365,6 +373,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     useValue: { getStatus: () => ({}), getHealth: () => ({}) },
                 },
                 { provide: AdminOverviewService, useValue: {} },
+                { provide: HealthCheckService, useValue: {} },
                 { provide: ApiCatalogueService, useValue: {} },
                 { provide: AuditLogService, useValue: {} },
                 { provide: AppLogsService, useValue: {} },
@@ -381,6 +390,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: QuestionLogService, useValue: {} },
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
+                { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },
                 {
@@ -620,6 +630,16 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     });
 
     describe('vendor-quota and write endpoints', () => {
+        it.each([
+            '/admin/health',
+            '/admin/health/history',
+            '/admin/health/fetch-history',
+            '/admin/health/settings',
+            '/admin/health/diagnostics',
+        ])('GET %s is admin-only', async (url) => {
+            await send({ method: 'GET', url }, 'staff').expect(403);
+        });
+
         it('POST /market-data/seed-history is admin-only', async () => {
             await send(
                 { method: 'POST', url: '/market-data/seed-history' },

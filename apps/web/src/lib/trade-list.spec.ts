@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TradeCartResponse } from "@goldilocks/shared-types"
-import { mergeCarts, originRow, syncTicked, withEmptyLine, withMetalName, type TradeLine } from "./trade-list"
+import { listTotal, mergeCarts, originRow, syncTicked, withEmptyLine, withMetalName, type TradeLine } from "./trade-list"
 
 const line = (id: number, metal: TradeLine["metal"], productId: number | null, baseId?: number | null): TradeLine =>
     ({ id, metal, productId, baseId, quantity: 1, percent: 5 })
@@ -34,6 +34,17 @@ describe("syncTicked", () => {
         const switched = line(1, "GOLD", 12, 10)
         expect(syncTicked([switched], "GOLD", [10], make)).toEqual([switched])
     })
+
+    it("adds the row's own product back when a switched line's row is unticked and ticked again", () => {
+        const unticked = syncTicked([line(1, "GOLD", 12, 10)], "GOLD", [], make)
+        expect(unticked.map((l) => l.productId)).toEqual([12])
+        expect(syncTicked(unticked, "GOLD", [10], make).map((l) => l.productId)).toEqual([10])
+    })
+
+    it("leaves the list untouched when nothing is ticked and no line is tied to a row", () => {
+        const before = [line(1, "GOLD", 10), line(2, "SILVER", 22, 20)]
+        expect(syncTicked(before, "GOLD", [], make)).toBe(before)
+    })
 })
 
 describe("originRow", () => {
@@ -44,13 +55,33 @@ describe("originRow", () => {
     })
 })
 
-describe("mergeCarts", () => {
-    const cart = (metalType: "GOLD" | "SILVER", spot: number, names: string[], totalPrice: number) =>
-        ({
-            metalType, spot, transactionType: "buying", totalWeight: names.length * 31, totalPrice, averagePerGram: 1,
-            lines: names.map((product, i) => ({ productId: i, product, sku: product, weight: 31, quantity: 1, percent: 5, unitPrice: 1, lineTotal: 1 })),
-        }) as TradeCartResponse
+const cart = (metalType: "GOLD" | "SILVER", spot: number, names: string[], totalPrice: number) =>
+    ({
+        metalType, spot, transactionType: "buying", totalWeight: names.length * 31, totalPrice, averagePerGram: 1,
+        lines: names.map((product, i) => ({ productId: i, product, sku: product, weight: 31, quantity: 1, percent: 5, unitPrice: 1, lineTotal: 1 })),
+    }) as TradeCartResponse
 
+describe("listTotal", () => {
+    const lines = [line(1, "GOLD", 10), line(2, "SILVER", 20)]
+    const gold = cart("GOLD", 3000, ["1oz Bar"], 3150)
+    const silver = cart("SILVER", 30, ["1kg Silver Bar"], 1000)
+
+    it("is the total once every metal in the list is priced", () => {
+        expect(listTotal(lines, mergeCarts(lines, { GOLD: gold, SILVER: silver }))).toBe(4150)
+    })
+
+    it("is not given while a metal in the list has no price", () => {
+        expect(listTotal(lines, mergeCarts(lines, { GOLD: gold }))).toBeUndefined()
+        expect(listTotal(lines, undefined)).toBeUndefined()
+    })
+
+    it("does not wait for a metal that only has an unfilled line", () => {
+        const waiting = [line(1, "GOLD", 10), line(2, "SILVER", null)]
+        expect(listTotal(waiting, mergeCarts(waiting, { GOLD: gold }))).toBe(3150)
+    })
+})
+
+describe("mergeCarts", () => {
     const lines = [line(1, "SILVER", 20), line(2, "GOLD", 10), line(3, "SILVER", 21), line(4, "GOLD", null)]
 
     it("puts the lines back in list order, names the metal and adds the totals", () => {

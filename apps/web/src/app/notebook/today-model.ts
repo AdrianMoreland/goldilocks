@@ -1,8 +1,10 @@
 /** What the Today view shows and writes, apart from its markup. Pure but for the note session it ticks through. */
-import type { MatchCatalogue, NotebookNoteCreate, NotebookTargetPrice, NotebookTodayTask, NoteWarning } from "@goldilocks/shared-types"
+import type { MatchCatalogue, NotebookNoteCreate, NotebookTargetPrice, NotebookTodayTask, NotebookWaitingQuote, NoteWarning } from "@goldilocks/shared-types"
+import { feeQuote } from "@/lib/card-fee"
 import { noteBody } from "./note-body"
 import { formatDue, isoToDue, mergeTasks, readNote } from "./note-model"
 import type { NoteSession } from "./note-session"
+import { CARD_FEE_KEY } from "./quote-model"
 
 export interface TaskGroups {
     /** Due before today and still not done. */
@@ -22,6 +24,12 @@ export function groupTasks(tasks: readonly NotebookTodayTask[], now = new Date()
         groups[due === null ? "today" : due < start ? "carried" : due < end ? "today" : "later"].push(task)
     }
     return groups
+}
+
+/** A waiting quote's total as its note shows it: with the card/cash fee while the note's switch is on. */
+export function waitingTotal({ latestQuote, corrections }: NotebookWaitingQuote): number | null {
+    if (!latestQuote) return null
+    return (corrections?.[CARD_FEE_KEY] === "on" ? feeQuote(latestQuote) : latestQuote).total
 }
 
 export const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short" })

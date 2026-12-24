@@ -157,6 +157,23 @@ model FetchAttempt {
   @@map("fetch_attempts")
 }
 
+/// One dependency's state at one moment, written every 15 minutes (health-check.service.ts).
+/// Pruned after RETENTION_HEALTH_CHECKS_DAYS. `detail` is a fixed sentence, never a raw error.
+model HealthCheck {
+  id         BigInt   @id @default(autoincrement())
+  checkedAt  DateTime @default(now()) @db.Timestamptz(6)
+  /// postgres | redis | metalsVendor
+  dependency String
+  /// up | degraded | down | unknown
+  status     String
+  latencyMs  Int?
+  detail     String
+
+  @@index([checkedAt])
+  @@index([dependency, checkedAt])
+  @@map("health_checks")
+}
+
 enum FetchTrigger {
   CRON
   REFRESH
@@ -2153,4 +2170,28 @@ model NotebookQuoteLine {
 
   @@index([quoteId])
   @@map("notebook_quote_lines")
+}
+
+/// A website order request (POST /public/order-requests). Rows are written only while ORDER_REQUESTS_ENABLED is
+/// "true"; it is off by default. Holds what the shop's request page collects, priced by the server.
+model OrderRequest {
+  id              Int      @id @default(autoincrement())
+  reference       String   @unique
+  name            String
+  email           String
+  phone           String
+  /// Collection branch code: DU, BL or CO.
+  branch          String
+  notes           String   @default("")
+  /// "bank", "card" or "cash".
+  paymentMethod   String
+  /// [{ productId, name, quantity, unitPrice, lineTotal }] as priced when the request arrived.
+  lines           Json
+  /// Goods total, without any payment fee.
+  indicativeTotal Decimal  @db.Decimal(14, 4)
+  spotAsOf        DateTime @db.Timestamptz(6)
+  pricesStale     Boolean
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("order_requests")
 }
