@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { allowedSteps, customerSafeRow, deriveOrder, hedgeAsksToOrder, isOpenOrder, isCashOverThreshold, nextAction, sheetTasksForStep, taskShowsDone, ordersCsv, paidQuoteAction, paidQuotes, type OrderFacts, type QuoteCheckRow } from './orders';
+import { allowedSteps, customerSafeRow, deriveOrder, hedgeAsksToOrder, isOpenOrder, isCashOverThreshold, nextAction, sheetTasksForStep, taskShowsDone, type OrderFacts } from './orders';
+import { ordersCsv, paidQuoteAction, paidQuotes, type QuoteCheckRow } from './orders-export';
 
 const base: OrderFacts = { cptyKind: 'HEDGED', collected: false, hasLot: false, supplierInvoice: null, steps: [], bcOpen: null };
 const d = (o: Partial<OrderFacts>) => deriveOrder({ ...base, ...o });
