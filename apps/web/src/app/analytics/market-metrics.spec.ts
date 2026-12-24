@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { average, chargedVsList, latest, premiumByCategory, ratioSeries, rollingVolatility, stdDev, weekStart, weeklyAverage } from "./market-metrics"
+import { average, chargedVsList, chartSeries, latest, percentChange, percentileText, percentileOfLatest, thinForChart, premiumByCategory, ratioSeries, rollingVolatility, stdDev, weekStart, weeklyAverage } from "./market-metrics"
 
 const row = (day: string, GOLD: number | null, SILVER: number | null = null, PLATINUM: number | null = null, PALLADIUM: number | null = null) => ({ day, GOLD, SILVER, PLATINUM, PALLADIUM })
 
@@ -99,5 +99,65 @@ describe("chargedVsList", () => {
         expect(r.rows[0].list).toBeCloseTo(3)
         expect(r.rows[1].list).toBeNull()
         expect(r.rows[2]).toEqual({ week: "2026-01-19", charged: null, list: 5 })
+    })
+})
+
+describe("percentileOfLatest", () => {
+    it("is the share of the other days that the latest value is higher than, gaps ignored", () => {
+        expect(percentileOfLatest([{ value: 1 }, { value: null }, { value: 3 }, { value: 9 }, { value: 4 }])).toBeCloseTo(66.67, 1)
+        expect(percentileOfLatest([{ value: 5 }, { value: 5 }])).toBe(0)
+        expect(percentileOfLatest([{ value: 2 }, { value: null }])).toBeNull()
+    })
+})
+
+describe("percentChange", () => {
+    it("measures each metal from its own first close and keeps gaps", () => {
+        const row = (day: string, GOLD: number | null, SILVER: number | null) => ({ day, GOLD, SILVER, PLATINUM: null, PALLADIUM: null })
+        const out = percentChange([row("2026-01-02", 110, 20), row("2026-01-01", 100, null), row("2026-01-03", null, 30)], ["GOLD", "SILVER"])
+        expect(out.rows.map((r) => [r.day, r.GOLD === null ? null : Math.round(r.GOLD!), r.SILVER])).toEqual([
+            ["2026-01-01", 0, null],
+            ["2026-01-02", 10, 0],
+            ["2026-01-03", null, 50],
+        ])
+        expect(out.since).toEqual({ GOLD: "2026-01-01", SILVER: "2026-01-02" })
+        expect(out.last.SILVER).toBe(50)
+    })
+})
+
+describe("thinForChart", () => {
+    it("leaves short series alone and keeps the last row of long ones", () => {
+        expect(thinForChart([1, 2, 3], 5)).toEqual([1, 2, 3])
+        const out = thinForChart(Array.from({ length: 1001 }, (_, i) => i), 100)
+        expect(out.length).toBeLessThanOrEqual(100)
+        expect(out.at(-1)).toBe(1000)
+    })
+})
+
+describe("percentileText", () => {
+    it("rounds down and never claims all or none when it is not", () => {
+        expect(percentileText(99.8)).toBe("99%")
+        expect(percentileText(100)).toBe("100%")
+        expect(percentileText(0.4)).toBe("less than 1%")
+        expect(percentileText(0)).toBe("0%")
+        expect(percentileText(percentileOfLatest([...Array.from({ length: 57 }, () => ({ value: 1 })), ...Array.from({ length: 43 }, () => ({ value: 3 })), { value: 2 }])!)).toBe("57%")
+    })
+})
+
+describe("chartSeries", () => {
+    // A spike on a day the thinning drops.
+    const rows = Array.from({ length: 100 }, (_, i) => ({ date: `d${String(i).padStart(3, "0")}`, gold: i === 50 ? 500 : 100 }))
+
+    it("takes averages and extremes from every row, and thins only what is drawn", () => {
+        const out = chartSeries(rows, ["gold"] as const, false, 10)
+        expect(out.drawn.length).toBeLessThanOrEqual(11)
+        expect(out.drawn.some((r) => r.gold === 500)).toBe(false)
+        expect(out.averages.gold).toBeCloseTo(104)
+        expect(out.extremes.gold).toEqual({ min: 100, max: 500 })
+    })
+
+    it("measures each metal in percent from its own first close", () => {
+        const out = chartSeries<"gold" | "silver">([{ date: "a", gold: 100 }, { date: "b", gold: 150, silver: 20 }, { date: "c", silver: 30 }], ["gold", "silver"], true)
+        expect(out.drawn).toEqual([{ date: "a", gold: 0 }, { date: "b", gold: 50, silver: 0 }, { date: "c", silver: 50 }])
+        expect(out.averages).toEqual({ gold: 25, silver: 25 })
     })
 })
