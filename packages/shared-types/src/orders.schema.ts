@@ -5,7 +5,7 @@ export const OrderLifecycleEnum = z.enum(ORDER_LIFECYCLE);
 export const OrderStepEnum = z.enum(ORDER_STEPS);
 export const SheetNameEnum = z.enum(SHEETS);
 export const OrderSourceEnum = z.enum(['STOCK', 'SUPPLIER', 'UNDECIDED', 'NEEDS_ORDER']);
-export const OrderQueueEnum = z.enum(['order', 'arrive', 'alloc', 'pline', 'nopost', 'tsmark', 'bcanom', 'over', 'defer', 'quote']);
+export const OrderQueueEnum = z.enum(['order', 'arrive', 'alloc', 'pline', 'nopost', 'tsmark', 'bcanom', 'over', 'defer', 'paidquote', 'quote']);
 export const TaskCheckEnum = z.enum(['TRADE_COLLECTED', 'TRADE_CPTY', 'MANUAL']);
 
 const dateOnly = z.iso.date();

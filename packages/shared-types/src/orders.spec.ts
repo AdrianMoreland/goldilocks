@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedSteps, customerSafeRow, deriveOrder, hedgeAsksToOrder, isOpenOrder, isCashOverThreshold, nextAction, sheetTasksForStep, taskShowsDone, type OrderFacts } from './orders';
+import { allowedSteps, customerSafeRow, deriveOrder, hedgeAsksToOrder, isOpenOrder, isCashOverThreshold, nextAction, sheetTasksForStep, taskShowsDone, ordersCsv, paidQuoteAction, paidQuotes, type OrderFacts, type QuoteCheckRow } from './orders';
 
 const base: OrderFacts = { cptyKind: 'HEDGED', collected: false, hasLot: false, supplierInvoice: null, steps: [], bcOpen: null };
 const d = (o: Partial<OrderFacts>) => deriveOrder({ ...base, ...o });
@@ -132,5 +132,72 @@ describe('cash threshold', () => {
     expect(isCashOverThreshold('Cash', 10000)).toBe(true);
     expect(isCashOverThreshold('cash', 9999.99)).toBe(false);
     expect(isCashOverThreshold('Bank Transfer', 50000)).toBe(false);
+  });
+});
+
+describe('quotes that look paid', () => {
+  const row = (id: number, over: Partial<QuoteCheckRow> = {}): QuoteCheckRow => ({
+    id,
+    reference: `DU-G${id}`,
+    client: 'Test Client',
+    customerId: null,
+    productId: 7,
+    productText: '1oz Krugerrand',
+    date: '2026-12-01',
+    quoteOnly: false,
+    receipt: null,
+    collected: false,
+    ...over,
+  });
+  const quote = (id: number, over: Partial<QuoteCheckRow> = {}) => row(id, { quoteOnly: true, ...over });
+  const paid = (id: number, over: Partial<QuoteCheckRow> = {}) => row(id, { receipt: 3000, ...over });
+
+  it('pairs a quote with a paid row from the quote day to seven days after it', () => {
+    expect(paidQuotes([quote(1), paid(2, { date: '2026-12-08', client: ' test client ' })]).get(1)).toEqual({ reference: 'DU-G2', date: '2026-12-08' });
+    expect(paidQuotes([quote(1), paid(2)]).has(1)).toBe(true);
+    expect(paidQuotes([quote(1), paid(2, { date: '2026-12-09' })]).size).toBe(0);
+    expect(paidQuotes([quote(1), paid(2, { date: '2026-11-30' })]).size).toBe(0);
+  });
+
+  it('needs the same customer, the same product and money received', () => {
+    expect(paidQuotes([quote(1), paid(2, { client: 'Someone Else' })]).size).toBe(0);
+    expect(paidQuotes([quote(1, { customerId: 4 }), paid(2, { customerId: 5 })]).size).toBe(0);
+    expect(paidQuotes([quote(1), paid(2, { productId: 8 })]).size).toBe(0);
+    expect(paidQuotes([quote(1), paid(2, { receipt: 0 })]).size).toBe(0);
+    expect(paidQuotes([quote(1, { productId: null }), paid(2, { productText: '1OZ KRUGERRAND ' })]).size).toBe(1);
+    expect(paidQuotes([quote(1, { customerId: 4, client: 'A' }), paid(2, { customerId: 4, client: 'B' })]).size).toBe(1);
+  });
+
+  it('lets one paid row answer one quote, the latest before it', () => {
+    const found = paidQuotes([quote(1), quote(2, { date: '2026-12-03' }), paid(3, { date: '2026-12-04' })]);
+    expect([...found.keys()]).toEqual([2]);
+  });
+
+  it('counts a quote row marked collected', () => {
+    expect(paidQuotes([quote(1, { collected: true, date: null })]).get(1)).toBeNull();
+    expect(paidQuoteAction(null).step).toBeNull();
+  });
+
+  it('writes a CSV that a spreadsheet cannot run', () => {
+    const csv = ordersCsv([
+      {
+        date: null,
+        reference: 'DU-G1',
+        client: '=HYPERLINK("x")',
+        branchCode: null,
+        metal: 'GOLD',
+        qty: 2,
+        product: '\t+1oz',
+        amount: 3000.5,
+        cpty: '@cmd',
+        supplierInvoice: null,
+        lifecycle: 'PAID',
+        nextAction: { label: '-1+1' },
+        openTasks: 0,
+      },
+    ]);
+    const [head, line] = csv.split('\r\n');
+    expect(head!.startsWith('Date,Reference,Customer')).toBe(true);
+    expect(line).toBe(`,DU-G1,"'=HYPERLINK(""x"")",,GOLD,2,'\t+1oz,3000.5,'@cmd,,Paid,'-1+1,0`);
   });
 });

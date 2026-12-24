@@ -11,7 +11,12 @@ import {
     deriveOrder,
     isOpenOrder,
     nextAction,
+    paidQuoteAction,
+    paidQuotes,
+    QUOTE_LINK_DAYS,
     sheetTasksForStep,
+    type PaidQuote,
+    type QuoteCheckRow,
     type OrderDetail,
     type OrderEvent,
     type OrderListQuery,
@@ -52,6 +57,8 @@ const listSelect = {
     collected: true,
     lotId: true,
     supplierInvoice: true,
+    customerId: true,
+    productId: true,
     events: { select: { step: true }, orderBy: { id: 'asc' } },
     tasks: { select: { status: true } },
 } satisfies Prisma.TradeSelect;
@@ -77,6 +84,27 @@ export const toSheetTask = (t: TradeWithSteps['tasks'][number]): SheetTask => ({
     closedBy: t.closedBy,
     closedVia: t.closedVia,
 });
+
+const toQuoteCheckRow = (t: TradeListed | TradeWithSteps): QuoteCheckRow => ({
+    id: t.id,
+    reference: t.reference,
+    client: t.client,
+    customerId: t.customerId,
+    productId: t.productId,
+    productText: t.productText,
+    date: dateOnly(t.date),
+    quoteOnly: t.cptyKind === 'QUOTE_ONLY',
+    receipt: num(t.receipt),
+    collected: t.collected,
+});
+
+/** Puts a quote that looks paid in its queue, with a check as its next action. */
+const flagPaidQuote = (row: OrderRow, paid: Map<number, PaidQuote>) => {
+    const hit = paid.get(row.id);
+    if (hit === undefined) return;
+    row.queues = [...row.queues, 'paidquote'];
+    row.nextAction = paidQuoteAction(hit);
+};
 
 const toEvent = (e: TradeWithSteps['events'][number]): OrderEvent => ({
     id: e.id,
@@ -156,6 +184,8 @@ export class OrdersService {
             row: this.toRow(t),
             d: this.facts(t),
         }));
+        const paid = paidQuotes(trades.map(toQuoteCheckRow));
+        for (const { row } of all) flagPaidQuote(row, paid);
         const open = all.filter(({ d }) => isOpenOrder(d, null));
         const counts: Record<string, number> = { all: open.length };
         for (const { row } of all)
@@ -190,7 +220,31 @@ export class OrdersService {
             include: tradeInclude,
         });
         if (!t) throw new NotFoundException(`Order ${id} not found`);
-        return this.toDetail(t);
+        const detail = this.toDetail(t);
+        if (t.cptyKind === 'QUOTE_ONLY')
+            flagPaidQuote(detail, await this.paidQuoteFor(t));
+        return detail;
+    }
+
+    /** Only rows from the quote's day to QUOTE_LINK_DAYS after it can decide whether it looks paid. */
+    private async paidQuoteFor(t: TradeWithSteps) {
+        const near = t.date
+            ? await this.prisma.trade.findMany({
+                  where: {
+                      missingFromImport: false,
+                      date: {
+                          gte: t.date,
+                          lte: new Date(
+                              t.date.getTime() + QUOTE_LINK_DAYS * 86_400_000,
+                          ),
+                      },
+                  },
+                  select: listSelect,
+              })
+            : [];
+        return paidQuotes(
+            [t, ...near.filter((x) => x.id !== t.id)].map(toQuoteCheckRow),
+        );
     }
 
     private toDetail(t: TradeWithSteps): OrderDetail {
