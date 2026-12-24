@@ -23,6 +23,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthenticatedUser } from '../auth/auth.service';
 import { LiveStockService } from './live-stock.service';
+import { DAY_MS } from '../../common/utils/durations';
 
 const day = (d: Date): string => d.toISOString().slice(0, 10);
 const keyOf = (kind: SheetKind, referenceKey: string, occurrence: number) =>
@@ -303,7 +304,7 @@ export class SheetApplyService {
         }[] = [];
         const skipped: Record<string, number> = {};
         // Tomorrow (UTC), so a row dated today in Ireland is never caught by the time zone.
-        const latestDate = day(new Date(Date.now() + 24 * 60 * 60 * 1000));
+        const latestDate = day(new Date(Date.now() + DAY_MS));
         for (const row of g.rows) {
             const prior =
                 g.priors.get(

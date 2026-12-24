@@ -13,6 +13,7 @@ import { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { changedFields } from './workbook-tables';
 import { matchShipments } from './shipment-matcher';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 type Db = Prisma.TransactionClient | PrismaService;
 type Row = Record<string, unknown>;
@@ -75,7 +76,7 @@ export class BcHistoryImportService {
     commit(dto: BcHistoryRequest, actor: string): Promise<BcHistoryResult> {
         return this.prisma.$transaction(
             (tx) => this.run(dto, tx, actor, false),
-            { timeout: 300_000, maxWait: 10_000 },
+            { timeout: 5 * MINUTE_MS, maxWait: 10 * SECOND_MS },
         );
     }
 

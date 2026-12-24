@@ -26,6 +26,7 @@ import {
     type NotebookTaskInput,
     type NotebookTaskUpdate,
     type NotebookTodayResponse,
+    type NotebookWaitingQuote,
     type TradeTransactionType,
 } from '@goldilocks/shared-types';
 import { Prisma } from '../../../prisma/generated/client';
@@ -36,13 +37,13 @@ import {
     phoneKey,
     resolveContact,
 } from './notebook-contact';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
 export interface NotebookAuthor {
     id: string;
     branchId: number | null;
 }
 
-const DAY_MS = 86_400_000;
 const CUSTOMER_MATCHES = 8;
 const TODAY_ROWS = 200;
 
@@ -61,9 +62,20 @@ const summaryInclude = {
     quotes: { orderBy: { version: 'desc' }, take: 1 },
 } satisfies Prisma.NotebookNoteInclude;
 
+const waitingInclude = {
+    ...summaryInclude,
+    quotes: {
+        ...summaryInclude.quotes,
+        include: { lines: { orderBy: { position: 'asc' } } },
+    },
+} satisfies Prisma.NotebookNoteInclude;
+
 type NoteRow = Prisma.NotebookNoteGetPayload<{ include: typeof noteInclude }>;
 type SummaryRow = Prisma.NotebookNoteGetPayload<{
     include: typeof summaryInclude;
+}>;
+type WaitingRow = Prisma.NotebookNoteGetPayload<{
+    include: typeof waitingInclude;
 }>;
 type QuoteRow = NoteRow['quotes'][number];
 
@@ -133,6 +145,12 @@ const toSummary = (n: SummaryRow): NotebookNoteSummary => ({
     latestQuote: n.quotes[0] ? toQuoteHead(n.quotes[0]) : null,
     createdAt: n.createdAt.toISOString(),
     updatedAt: n.updatedAt.toISOString(),
+});
+
+const toWaiting = (n: WaitingRow): NotebookWaitingQuote => ({
+    ...toSummary(n),
+    latestQuote: n.quotes[0] ? toQuote(n.quotes[0]) : null,
+    corrections: n.corrections as NotebookCorrections | null,
 });
 
 function checkStatus(type: NotebookNoteType, status: NotebookStatus) {
@@ -449,9 +467,7 @@ export class NotebookService {
         user: NotebookAuthor,
         now = new Date(),
     ): Promise<NotebookTodayResponse> {
-        const cutoff = new Date(
-            now.getTime() - NOTEBOOK_FOLLOW_UP_DAYS * DAY_MS,
-        );
+        const cutoff = dayWindowStart(NOTEBOOK_FOLLOW_UP_DAYS, now);
         const notes = (where: Prisma.NotebookNoteWhereInput) =>
             this.prisma.notebookNote.findMany({
                 where: { ...where, authorId: user.id },
@@ -472,12 +488,18 @@ export class NotebookService {
                 take: TODAY_ROWS,
             }),
             notes({ type: 'collect', status: { not: 'collected' } }),
-            notes({
-                status: 'sent',
-                quotes: {
-                    some: { sentAt: { lte: cutoff } },
-                    none: { sentAt: { gt: cutoff } },
+            this.prisma.notebookNote.findMany({
+                where: {
+                    authorId: user.id,
+                    status: 'sent',
+                    quotes: {
+                        some: { sentAt: { lte: cutoff } },
+                        none: { sentAt: { gt: cutoff } },
+                    },
                 },
+                include: waitingInclude,
+                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+                take: TODAY_ROWS,
             }),
         ]);
         return {
@@ -488,7 +510,7 @@ export class NotebookService {
                 contactName: t.note.contact?.name ?? null,
             })),
             collections: collections.map(toSummary),
-            waitingQuotes: waiting.map(toSummary),
+            waitingQuotes: waiting.map(toWaiting),
         };
     }
 

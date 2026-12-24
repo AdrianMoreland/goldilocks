@@ -1,4 +1,3 @@
-import { safeErrorText } from '../../common/utils/safe-log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
@@ -10,17 +9,15 @@ import {
     type LlmStreamEvent,
     type LlmToolCall,
 } from './llm.port';
+import {
+    LlmErrorTranslator,
+    type LlmFailure,
+    type LlmVendor,
+} from './llm-error-translator';
+import { SECOND_MS } from '../../common/utils/durations';
 
 export const DEFAULT_AI_MODEL = 'gpt-4o-mini';
-const REQUEST_TIMEOUT_MS = 30_000;
-
-/** Certificate errors that mean something between this machine and OpenAI is presenting its own certificate. */
-const TLS_INTERCEPTION_CODES = new Set([
-    'SELF_SIGNED_CERT_IN_CHAIN',
-    'DEPTH_ZERO_SELF_SIGNED_CERT',
-    'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-    'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
-]);
+const REQUEST_TIMEOUT_MS = 30 * SECOND_MS;
 
 type Usage =
     | {
@@ -37,6 +34,61 @@ const toUsage = (usage: Usage) => ({
     outputTokens: usage?.completion_tokens ?? 0,
 });
 
+const OPENAI_VENDOR = (model: () => string): LlmVendor => ({
+    name: 'OpenAI',
+    host: 'api.openai.com',
+    status: (error) => {
+        const status =
+            typeof error === 'object' && error !== null
+                ? (error as { status?: unknown }).status
+                : undefined;
+        return typeof status === 'number' ? status : undefined;
+    },
+    classify: (error, status): LlmFailure => {
+        if (status === 401 || status === 403) {
+            return {
+                kind: 'misconfigured',
+                message: 'The OpenAI key was not accepted.',
+            };
+        }
+        if (status === 404) {
+            return {
+                kind: 'misconfigured',
+                message: `The model "${model()}" is not available to this key.`,
+            };
+        }
+        // OpenAI uses 429 both for "too fast" and for "no credit left"; only the error code tells them apart.
+        const code =
+            typeof error === 'object' && error !== null
+                ? (error as { code?: unknown }).code
+                : undefined;
+        if (status === 429 && code === 'insufficient_quota') {
+            return {
+                kind: 'out_of_credit',
+                message:
+                    'The OpenAI account has no credit left or has reached its spending limit.',
+            };
+        }
+        if (status === 429) {
+            return {
+                kind: 'rate_limited',
+                message: 'OpenAI is rate limiting requests.',
+            };
+        }
+        if (status !== undefined && status >= 400 && status < 500) {
+            return {
+                kind: 'rejected',
+                message: 'OpenAI rejected the request.',
+            };
+        }
+        // 5xx, connection failures and timeouts carry no (or a 5xx) status.
+        return {
+            kind: 'unavailable',
+            message: 'OpenAI could not be reached.',
+        };
+    },
+});
+
 /**
  * OpenAI implementation of LlmPort - the only file in the app that imports the
  * OpenAI SDK. Uses Chat Completions, with the model, key and optional
@@ -50,6 +102,10 @@ const toUsage = (usage: Usage) => ({
 @Injectable()
 export class OpenAiLlmClient implements LlmPort {
     private readonly logger = new Logger(OpenAiLlmClient.name);
+    private readonly errors = new LlmErrorTranslator(
+        OPENAI_VENDOR(() => this.model),
+        this.logger,
+    );
     private client: OpenAI | null = null;
 
     constructor(private readonly config: ConfigService) {}
@@ -102,7 +158,7 @@ export class OpenAiLlmClient implements LlmPort {
                 truncated: choice?.finish_reason === 'length',
             };
         } catch (error) {
-            throw this.translate(error);
+            throw this.errors.translate(error);
         }
     }
 
@@ -157,7 +213,7 @@ export class OpenAiLlmClient implements LlmPort {
                 if (chunk.usage) usage = chunk.usage;
             }
         } catch (error) {
-            throw this.translate(error);
+            throw this.errors.translate(error);
         }
 
         if (finishReason === 'content_filter') {
@@ -264,81 +320,5 @@ export class OpenAiLlmClient implements LlmPort {
         }
         this.client = this.createClient(apiKey);
         return this.client;
-    }
-
-    /** The deepest error code or message in a chain of causes - the real reason behind "fetch failed". */
-    private rootCause(error: unknown): string | undefined {
-        let current: unknown = error;
-        let found: string | undefined;
-        for (let depth = 0; depth < 6 && current instanceof Error; depth++) {
-            const code = (current as { code?: unknown }).code;
-            if (typeof code === 'string') found = code;
-            current = current.cause;
-        }
-        return found;
-    }
-
-    /** Vendor errors → LlmError. The raw SDK error is kept as `cause` for the log, never shown to a user. */
-    private translate(error: unknown): LlmError {
-        if (error instanceof LlmError) return error;
-
-        const status =
-            typeof error === 'object' && error !== null
-                ? (error as { status?: unknown }).status
-                : undefined;
-        const rootCause = this.rootCause(error);
-        const detail =
-            // The vendor's message can quote part of the request (the customer's text), so only a redacted first line is kept.
-            safeErrorText(error) +
-            (rootCause ? ` [${rootCause}]` : '') +
-            (rootCause && TLS_INTERCEPTION_CODES.has(rootCause)
-                ? ' - something on this machine or network is re-signing HTTPS traffic (antivirus HTTPS scanning or a proxy). Trust its root certificate with NODE_EXTRA_CA_CERTS, or exclude api.openai.com from scanning. Never disable certificate checks: that exposes the API key.'
-                : '');
-        this.logger.warn(
-            `OpenAI call failed (status ${typeof status === 'number' ? status : 'none'}): ${detail}`,
-        );
-
-        if (status === 401 || status === 403) {
-            return new LlmError(
-                'misconfigured',
-                'The OpenAI key was not accepted.',
-                { cause: error },
-            );
-        }
-        if (status === 404) {
-            return new LlmError(
-                'misconfigured',
-                `The model "${this.model}" is not available to this key.`,
-                { cause: error },
-            );
-        }
-        // OpenAI uses 429 both for "too fast" and for "no credit left"; only the error code tells them apart.
-        const code =
-            typeof error === 'object' && error !== null
-                ? (error as { code?: unknown }).code
-                : undefined;
-        if (status === 429 && code === 'insufficient_quota') {
-            return new LlmError(
-                'out_of_credit',
-                'The OpenAI account has no credit left or has reached its spending limit.',
-                { cause: error },
-            );
-        }
-        if (status === 429) {
-            return new LlmError(
-                'rate_limited',
-                'OpenAI is rate limiting requests.',
-                { cause: error },
-            );
-        }
-        if (typeof status === 'number' && status >= 400 && status < 500) {
-            return new LlmError('rejected', 'OpenAI rejected the request.', {
-                cause: error,
-            });
-        }
-        // 5xx, connection failures and timeouts carry no (or a 5xx) status.
-        return new LlmError('unavailable', 'OpenAI could not be reached.', {
-            cause: error,
-        });
     }
 }

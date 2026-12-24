@@ -8,6 +8,8 @@ import { RequestMetricsModule } from '../request-metrics/request-metrics.module'
 import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
 import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { AdminController } from './admin.controller';
+import { HealthCheckController } from './health-check.controller';
+import { HealthCheckService as HealthDataService } from './health-check.service';
 import { AdminOverviewService } from './admin-overview.service';
 import { AppLogsService } from './app-logs.service';
 import { ApiCatalogueService } from './api-catalogue.service';
@@ -25,13 +27,14 @@ import { SystemHealthService } from './system-health.service';
         RequestMetricsModule,
         RedisModule,
     ],
-    controllers: [AdminController],
+    controllers: [AdminController, HealthCheckController],
     providers: [
         AdminOverviewService,
         ApiCatalogueService,
         AppLogsService,
         DbBrowserService,
         SystemHealthService,
+        HealthDataService,
     ],
 })
 export class AdminModule {}

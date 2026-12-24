@@ -32,6 +32,8 @@ export function useLiveStockApi() {
         history: (lineId: number) => client.get(`/live-stock/lines/${lineId}/history`, z.array(LiveStockMovementSchema)),
         adjust: (lineId: number, body: AdjustLiveStockRequest) =>
             client.post(`/live-stock/lines/${lineId}/adjust`, body, z.object({ qty: z.number().int(), movementId: z.number().int() })),
+        setThreshold: (lineId: number, lowThreshold: number | null) =>
+            client.patch(`/live-stock/lines/${lineId}/threshold`, { lowThreshold }, z.unknown()),
         createLine: (body: CreateLiveStockLineRequest) => client.post('/live-stock/lines', body, z.object({ id: z.number().int() })),
         transfer: (lineId: number, body: TransferLiveStockRequest) =>
             client.post(`/live-stock/lines/${lineId}/transfer`, body, z.object({ fromQty: z.number().int(), toQty: z.number().int() })),

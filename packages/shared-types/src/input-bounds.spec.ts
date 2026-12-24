@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DbUpdateRequestSchema } from './admin.schema';
-import { CreateProductDtoSchema } from './product.schema';
+import { CreateProductDtoSchema, UpdateProductFullDtoSchema } from './product.schema';
 import { RoadmapEditRequestSchema } from './roadmap.schema';
 import { CreateUserRequestSchema, LoginRequestSchema } from './session.schema';
 
@@ -58,6 +58,14 @@ describe('input string bounds', () => {
     expect(product(text(200), text(2000)).success).toBe(true);
     expect(product(text(201), 'd').success).toBe(false);
     expect(product('n', text(2001)).success).toBe(false);
+  });
+
+  it('caps what a product edit can save, above the create limits', () => {
+    const edit = (body: Record<string, string>) => UpdateProductFullDtoSchema.safeParse(body).success;
+    expect(edit({ sku: text(200), name: text(500), description: text(20_000) })).toBe(true);
+    expect(edit({ sku: text(201) })).toBe(false);
+    expect(edit({ name: text(501) })).toBe(false);
+    expect(edit({ description: text(20_001) })).toBe(false);
   });
 
   it('caps a roadmap edit text at 2000', () => {

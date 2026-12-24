@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { SECOND_MS } from '../../../common/utils/durations';
 
 /** One piece of text on a page. y counts up from the bottom, and later pages sit below earlier ones. */
 export interface TextBox {
@@ -19,7 +20,7 @@ export class ImportRefused extends Error {}
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 const MAX_PAGES = 3;
 const PAGE_GAP = 10_000;
-const READ_TIMEOUT_MS = 15_000;
+const READ_TIMEOUT_MS = 15 * SECOND_MS;
 
 interface PdfJs {
     getDocument(options: Record<string, unknown>): {
