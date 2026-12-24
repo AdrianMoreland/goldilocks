@@ -2,9 +2,9 @@
 
 import * as React from "react"
 import {
-    type ColumnDef, type Row, flexRender,
+    type ColumnDef, type Row, type RowData, flexRender,
 } from "@tanstack/react-table"
-import { EllipsisVertical, EyeOff, Pencil, Trash2 } from "lucide-react"
+import { EllipsisVertical, EyeOff, Pencil, Star, Trash2 } from "lucide-react"
 import type { Product } from "@goldilocks/shared-types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,15 @@ import { StockFlag } from "./stock-flag"
 import type { DisplayProduct, ProductGroup } from "./product-grouping"
 import { formatPercent, formatPrice } from "../../utils/formatters"
 import { features } from "@/config/features"
+import { cn } from "@/lib/utils"
+
+declare module "@tanstack/react-table" {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    interface TableMeta<TData extends RowData> {
+        /** Stars or unstars a product (the product table only). */
+        toggleFavourite?: (productId: number) => void
+    }
+}
 
 /** `isFocused` reflects arrow-key row navigation (see use-row-navigation.hook.ts) — a keyboard-only affordance, distinct from `getIsSelected()`'s checkbox state. */
 export function ProductRow({ row, isFocused }: { row: Row<DisplayProduct>; isFocused?: boolean }) {
@@ -80,9 +89,25 @@ function PriceCell({
     )
 }
 
-function NameCell({ item }: { item: DisplayProduct }) {
+function FavouriteButton({ item, onToggle }: { item: DisplayProduct; onToggle: () => void }) {
     return (
-        <div className="flex w-full items-center justify-start gap-2 pl-2">
+        <button
+            type="button"
+            aria-pressed={!!item.favourite}
+            aria-label={`Favourite ${item.name}`}
+            title={item.favourite ? "Remove from favourites" : "Add to favourites: listed first in its section"}
+            onClick={onToggle}
+            className="text-muted-foreground hover:text-foreground grid size-7 shrink-0 cursor-pointer place-items-center rounded-md pointer-coarse:size-11"
+        >
+            <Star aria-hidden className={cn("size-4", item.favourite && "fill-primary text-primary-text")} />
+        </button>
+    )
+}
+
+function NameCell({ item, onToggleFavourite }: { item: DisplayProduct; onToggleFavourite?: () => void }) {
+    return (
+        <div className="flex w-full items-center justify-start gap-2">
+            {onToggleFavourite && <FavouriteButton item={item} onToggle={onToggleFavourite} />}
             <TableCellViewer item={item} />
             <StockFlag productId={item.id} />
         </div>
@@ -272,7 +297,10 @@ export const productColumns: ColumnDef<DisplayProduct>[] = [
         id: "name",
         accessorKey: "name",
         header: ({ column }) => <DataTableColumnHeader column={column} title="Product" />,
-        cell: ({ row }) => <NameCell item={row.original} />,
+        cell: ({ row, table }) => {
+            const toggle = table.options.meta?.toggleFavourite
+            return <NameCell item={row.original} onToggleFavourite={toggle && (() => toggle(row.original.id))} />
+        },
         enableHiding: false,
     },
     {
@@ -334,6 +362,13 @@ export const productColumns: ColumnDef<DisplayProduct>[] = [
         // interleaving the sections.
         sortingFn: (a, b) =>
             PRODUCT_GROUP_ORDER[a.original.productType] - PRODUCT_GROUP_ORDER[b.original.productType],
+    },
+    {
+        // Sort-only, never shown: applied right after the section key so favourites lead their section.
+        id: "favourite",
+        accessorFn: (row) => !!row.favourite,
+        enableHiding: false,
+        sortingFn: (a, b) => Number(!!b.original.favourite) - Number(!!a.original.favourite),
     },
     {
         id: "priceBucket",
