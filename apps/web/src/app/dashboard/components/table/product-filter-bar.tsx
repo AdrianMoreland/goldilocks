@@ -8,7 +8,7 @@ import { CustomizeColumnsMenu } from "./customize-columns-menu"
 import type { DisplayProduct } from "./product-grouping"
 import { PRODUCT_TYPE_OPTIONS, PRICE_BUCKET_OPTIONS } from "./product-columns"
 import { features } from "@/config/features"
-import { Copy } from "lucide-react"
+import { Copy, Download } from "lucide-react"
 import { CARD_FEE_PERCENT } from "@goldilocks/shared-types"
 
 interface ProductFilterBarProps {
@@ -20,6 +20,8 @@ interface ProductFilterBarProps {
     /** The redesign's status line: which metal, how many products, how many ticked, and the held price if there is one. */
     summary?: { metalLabel: string; count: number; selected: number; held: string | null }
     onCopy?: () => void
+    /** Saves the rows on screen as a CSV file. */
+    onExport: () => void
     /** The card/cash fee is on, so every selling price below includes it. */
     cardFee: boolean
     onToggleCardFee: () => void
@@ -34,6 +36,7 @@ export function ProductFilterBar({
     onResetFilters,
     summary,
     onCopy,
+    onExport,
     cardFee,
     onToggleCardFee,
 }: ProductFilterBarProps) {
@@ -57,6 +60,21 @@ export function ProductFilterBar({
                     : "Add the 2% card/cash fee to every selling price. Buyback prices do not change."}
             </TooltipContent>
         </Tooltip>
+    )
+
+    const exportButton = (
+        <Button
+            variant="outline"
+            size="sm"
+            className="h-8 cursor-pointer"
+            onClick={onExport}
+            data-own-keys
+            disabled={table.getRowModel().rows.length === 0}
+            aria-label="Export CSV"
+            title="Save the rows and columns on screen as a CSV file (opens in Excel)"
+        >
+            <Download /> CSV
+        </Button>
     )
 
     return (
@@ -114,11 +132,13 @@ export function ProductFilterBar({
                             <Copy /> Copy
                         </Button>
                     )}
+                    {exportButton}
                     {feeButton}
                     <CustomizeColumnsMenu table={table} />
                 </div>
             ) : (
                 <div className="ml-auto flex items-center gap-2">
+                    {exportButton}
                     {feeButton}
                     <CustomizeColumnsMenu table={table} />
                 </div>
