@@ -168,6 +168,7 @@ const listeners = new Set<(c: Catalog) => void>();
 let shared: Catalog | null = null;
 let lastGood = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
+let timerStartedAt = 0;
 
 function publish(catalog: Catalog) {
   shared = catalog;
@@ -232,9 +233,16 @@ async function postRefresh(fetcher: typeof fetch = fetch, apiUrl: string = API_U
   return toCatalog(publicCatalogSchema.parse(await res.json()) as PublicCatalog);
 }
 
+/** Whole seconds until the store asks the API for prices again (1 to a full interval). */
+export const secondsToNextPoll = (startedAt: number, now: number, interval: number = POLL_MS) => Math.ceil((interval - ((now - startedAt) % interval)) / 1000);
+
+/** The same for the running store; null when it is not polling a live API. */
+export const nextCheckSeconds = (now: number = Date.now()): number | null => (API_URL && timer ? secondsToNextPoll(timerStartedAt, now) : null);
+
 function start() {
   if (timer || typeof window === "undefined") return;
   void (API_URL ? loadFresh() : refresh());
+  timerStartedAt = Date.now();
   timer = setInterval(() => {
     if (document.visibilityState === "visible") void refresh();
   }, POLL_MS);

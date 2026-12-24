@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 
 import { BuyControl } from "../components/buy-control";
 import { Cell } from "../components/product-details-sheet";
+import { PriceFacts } from "../components/price-facts";
 import { ProductImage } from "../components/product-image";
 import { RefreshPricesButton } from "../components/refresh-prices-button";
 import { StockBadge } from "../components/stock-badge";
@@ -93,6 +94,8 @@ export default function ProductPage() {
               )}
 
               <BuyControl product={product} />
+
+              {!loading && <PriceFacts product={product} catalog={catalog} />}
 
               <dl className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-md border">
                 <Cell label={en.product.metal}>{en.filters.metals[product.metal]}</Cell>

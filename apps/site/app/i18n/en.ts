@@ -168,6 +168,16 @@ export const en = {
     metaTitle: (name: string) => `${name} | Merrion Gold`,
     metaDescription: (name: string, weight: string, metal: string) => `${name}: ${weight} of ${metal}. See the price, price per gram and availability at Merrion Gold.`,
   },
+  priceFacts: {
+    title: "What makes up the price",
+    metalValue: "Value of the metal in it",
+    aboveMetal: "Above the metal value",
+    price: "Indicative sell price",
+    note: (metal: string, spot: string) => `Metal value is the weight at the ${metal.toLowerCase()} spot price of ${spot} per troy ounce. The rest of the price is everything else.`,
+    asOf: (time: string) => `Spot price as of ${time}.`,
+    delayed: (time: string) => `Prices are delayed. These figures use the last spot price we had, from ${time}; we cannot say when the next one arrives.`,
+    nextCheck: (seconds: number) => `This page checks for a newer price in ${seconds} s.`,
+  },
   budget: {
     title: "Not sure what to buy? Tell us a budget",
     hint: "We suggest a basket at today's prices.",
