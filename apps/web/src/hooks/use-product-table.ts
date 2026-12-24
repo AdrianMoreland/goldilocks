@@ -7,11 +7,15 @@ import {
 import type { Product } from "@/lib/types"
 import { useAuth } from "@/contexts/auth-context"
 import { useLocalStorageState } from "@/hooks/use-local-storage-state.hook"
+import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { METAL_TABS, MetalTabValue } from "@/app/dashboard/components/table/metal-tabs"
 import { buildDisplayProducts, isVariantProduct, type DisplayProduct } from "@/app/dashboard/components/table/product-grouping"
 import {productColumns} from "@/app/dashboard/components/table/product-columns.tsx";
 
 const SECTION_SORT = { id: "productType", desc: false } as const
+const FAVOURITE_SORT = { id: "favourite", desc: false } as const
+/** Sorts the app applies itself, ahead of the person's own: never stored, never shown in a header. */
+const FIXED_SORT_IDS: string[] = [SECTION_SORT.id, FAVOURITE_SORT.id]
 
 function filterByMetalTab(data: DisplayProduct[], tab: MetalTabValue): DisplayProduct[] {
     const metalType = METAL_TABS.find((t) => t.value === tab)?.metalType
@@ -48,6 +52,7 @@ export function useProductTable(
         metalType: false,
         productType: false,
         priceBucket: false,
+        favourite: false,
         marketValue: false,
         weight: false,
     })
@@ -62,14 +67,14 @@ export function useProductTable(
     // is added here and stripped on write, so it never reaches storage or
     // the column headers' own sort indicators.
     const tableSorting = React.useMemo<SortingState>(
-        () => [SECTION_SORT, ...sorting.filter((s) => s.id !== SECTION_SORT.id)],
+        () => [SECTION_SORT, FAVOURITE_SORT, ...sorting.filter((s) => !FIXED_SORT_IDS.includes(s.id))],
         [sorting],
     )
     const onSortingChange = React.useCallback<React.Dispatch<React.SetStateAction<SortingState>>>(
         (updater) => {
             setSorting((prev) => {
-                const next = typeof updater === "function" ? updater([SECTION_SORT, ...prev]) : updater
-                return next.filter((s) => s.id !== SECTION_SORT.id)
+                const next = typeof updater === "function" ? updater([SECTION_SORT, FAVOURITE_SORT, ...prev]) : updater
+                return next.filter((s) => !FIXED_SORT_IDS.includes(s.id))
             })
         },
         [setSorting],
@@ -82,7 +87,16 @@ export function useProductTable(
     }, [initialData])
 
     // Bars (by weight) then coins (reverse weight) - see product-grouping.ts.
-    const displayProducts = React.useMemo(() => buildDisplayProducts(data), [data])
+    // Favourites are kept per person on this browser, like the sort and filters.
+    const [favouriteIds, setFavouriteIds] = useUserPreference<number[]>("favourite-products", [])
+    const toggleFavourite = React.useCallback(
+        (id: number) => setFavouriteIds((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id])),
+        [setFavouriteIds],
+    )
+    const displayProducts = React.useMemo(
+        () => buildDisplayProducts(data).map((p) => ({ ...p, favourite: favouriteIds.includes(p.id) })),
+        [data, favouriteIds],
+    )
 
     const filteredData = React.useMemo(
         () => filterBySearch(filterByMetalTab(displayProducts, selectedTab), search),
@@ -101,6 +115,7 @@ export function useProductTable(
     const table = useReactTable({
         data: filteredData,
         columns,
+        meta: { toggleFavourite },
         state: { sorting: tableSorting, columnVisibility, rowSelection, columnFilters },
         getRowId: (row) => row.id.toString(),
         enableRowSelection: true,
