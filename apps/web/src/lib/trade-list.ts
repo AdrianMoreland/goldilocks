@@ -31,8 +31,15 @@ export function withEmptyLine(lines: TradeLine[], metal: MetalType, newId: () =>
 /**
  * Copies one metal's ticked table rows into the list: lines of that metal that are not ticked go, the ones that are keep
  * their place and figures, newly ticked rows are added at the end. Other metals are left alone.
+ *
+ * With nothing ticked every line stays, but no longer belongs to a row: ticking a row again then adds its own product,
+ * not the one a line was switched to.
  */
 export function syncTicked(lines: TradeLine[], metal: MetalType, ticked: number[], make: (productId: number) => TradeLine): TradeLine[] {
+    if (!ticked.length) {
+        const tied = (line: TradeLine) => line.metal === metal && line.baseId != null
+        return lines.some(tied) ? lines.map((line) => (tied(line) ? { ...line, baseId: null } : line)) : lines
+    }
     const rowOf = (line: TradeLine) => line.baseId ?? line.productId
     const used = new Set<number>()
     const kept = lines.filter((line) => {
@@ -67,9 +74,15 @@ export type ListCart = TradeCartResponse & {
     spots: { metalType: MetalType; spot: number }[]
 }
 
+/** The list's total, only when every metal with a filled line is in it: a total that leaves a metal out is never shown. */
+export function listTotal(lines: TradeLine[], result: ListCart | undefined): number | undefined {
+    const complete = lines.every((line) => line.productId === null || result?.spots.some((s) => s.metalType === line.metal))
+    return complete ? result?.totalPrice : undefined
+}
+
 /**
  * One result for the whole list from the per-metal carts, lines back in list order. A metal whose cart is missing is
- * left out, so callers that copy must first check every metal is priced.
+ * left out, so the total is read through listTotal and callers that copy must first check every metal is priced.
  */
 export function mergeCarts(lines: TradeLine[], carts: Partial<Record<MetalType, TradeCartResponse>>): ListCart | undefined {
     const metals = TRADE_METALS.filter((metal) => carts[metal] && lines.some((l) => l.metal === metal && l.productId !== null))
