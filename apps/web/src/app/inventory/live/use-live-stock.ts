@@ -72,6 +72,13 @@ export function useBoardMutations(branch: string, metal: string) {
         onSettled: refresh,
     })
 
+    const setThreshold = useMutation({
+        mutationFn: ({ lineId, lowThreshold }: { lineId: number; lowThreshold: number | null }) => api.setThreshold(lineId, lowThreshold),
+        onSuccess: (_d, v) => toast.success(v.lowThreshold === null ? "Low mark cleared" : `Low mark set to ${v.lowThreshold}`, at),
+        onError: fail,
+        onSettled: refresh,
+    })
+
     const createLine = useMutation({ mutationFn: api.createLine, onSuccess: () => toast.success("Line added", at), onError: fail, onSettled: refresh })
     const transfer = useMutation({
         mutationFn: ({ lineId, body }: { lineId: number; body: Parameters<typeof api.transfer>[1] }) => api.transfer(lineId, body),
@@ -125,5 +132,5 @@ export function useBoardMutations(branch: string, metal: string) {
         onError: fail,
         onSettled: refresh,
     })
-    return { adjust, undo, createLine, transfer, addBar, barStatus, saveCounts }
+    return { adjust, undo, createLine, transfer, addBar, barStatus, saveCounts, setThreshold }
 }

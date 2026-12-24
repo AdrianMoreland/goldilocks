@@ -8526,7 +8526,12 @@ var LiveStockBranchSchema = z32.object({
 var LiveStockBoardSchema = z32.object({
   branch: LiveStockBranchSchema,
   metal: LiveMetalSchema,
-  lines: z32.array(LiveStockLineSchema)
+  lines: z32.array(LiveStockLineSchema),
+  /** Pieces held for customers, shown beside the counts and never taken off them. Optional so an older API still parses. */
+  held: z32.object({
+    lines: z32.array(z32.object({ kind: LiveKindSchema, family: z32.string(), variant: z32.string(), quantity: z32.number().int() })),
+    unmatched: z32.number().int()
+  }).optional()
 });
 var LiveStockBranchesResponseSchema = z32.object({
   branches: z32.array(LiveStockBranchSchema),
@@ -8817,6 +8822,38 @@ function planRow(row, prior, ctx) {
     return { type: "ASK_COUNTED", delta: target, lineId: only.lineId };
   }
   return { type: "APPLY", delta: target, lineId: only.lineId };
+}
+
+// src/held-stock.ts
+var HELD_ORDER_STATUSES = CUSTOMER_ORDER_STATUSES.filter(isPhysicallyHere);
+var heldKey = (l) => l.kind === "BAR" ? `BAR|${l.variant}` : `COIN|${l.family}|${l.variant}`;
+function heldStock(lines, orders) {
+  const candidates = lines.map((l, i) => ({
+    lineId: i,
+    kind: l.kind,
+    family: l.family,
+    variant: l.variant,
+    refinery: "",
+    qty: 0,
+    lastManualOn: null
+  }));
+  const held = /* @__PURE__ */ new Map();
+  let unmatched = 0;
+  for (const order of orders) {
+    const product = order.metal && !/combi/i.test(order.product) ? readProduct(order.product) : null;
+    const found = product ? matchLines2(product, candidates) : [];
+    const keys = new Set(found.map(heldKey));
+    const first = found[0];
+    if (!first || keys.size !== 1) {
+      unmatched += order.quantity;
+      continue;
+    }
+    const key = heldKey(first);
+    const cur = held.get(key);
+    if (cur) cur.quantity += order.quantity;
+    else held.set(key, { kind: first.kind, family: first.kind === "BAR" ? "" : first.family, variant: first.variant, quantity: order.quantity });
+  }
+  return { lines: [...held.values()], unmatched };
 }
 
 // src/product-names.ts
@@ -11192,6 +11229,7 @@ export {
   FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE,
   HELD_CUTOFF_SETTING_KEY,
+  HELD_ORDER_STATUSES,
   HandoverSchema,
   HealthCheckSchema,
   HealthItemSchema,
@@ -11650,6 +11688,8 @@ export {
   guideLibraryTargets,
   headingAnchor,
   hedgeAsksToOrder,
+  heldKey,
+  heldStock,
   homePathFor,
   indexKbDocument,
   isBarLine,

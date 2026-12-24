@@ -203,6 +203,7 @@ __export(index_exports, {
   FetchTriggerEnum: () => FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE: () => GRAMS_PER_TROY_OUNCE,
   HELD_CUTOFF_SETTING_KEY: () => HELD_CUTOFF_SETTING_KEY,
+  HELD_ORDER_STATUSES: () => HELD_ORDER_STATUSES,
   HandoverSchema: () => HandoverSchema,
   HealthCheckSchema: () => HealthCheckSchema,
   HealthItemSchema: () => HealthItemSchema,
@@ -661,6 +662,8 @@ __export(index_exports, {
   guideLibraryTargets: () => guideLibraryTargets,
   headingAnchor: () => headingAnchor,
   hedgeAsksToOrder: () => hedgeAsksToOrder,
+  heldKey: () => heldKey,
+  heldStock: () => heldStock,
   homePathFor: () => homePathFor,
   indexKbDocument: () => indexKbDocument,
   isBarLine: () => isBarLine,
@@ -9349,7 +9352,12 @@ var LiveStockBranchSchema = import_zod32.z.object({
 var LiveStockBoardSchema = import_zod32.z.object({
   branch: LiveStockBranchSchema,
   metal: LiveMetalSchema,
-  lines: import_zod32.z.array(LiveStockLineSchema)
+  lines: import_zod32.z.array(LiveStockLineSchema),
+  /** Pieces held for customers, shown beside the counts and never taken off them. Optional so an older API still parses. */
+  held: import_zod32.z.object({
+    lines: import_zod32.z.array(import_zod32.z.object({ kind: LiveKindSchema, family: import_zod32.z.string(), variant: import_zod32.z.string(), quantity: import_zod32.z.number().int() })),
+    unmatched: import_zod32.z.number().int()
+  }).optional()
 });
 var LiveStockBranchesResponseSchema = import_zod32.z.object({
   branches: import_zod32.z.array(LiveStockBranchSchema),
@@ -9640,6 +9648,38 @@ function planRow(row, prior, ctx) {
     return { type: "ASK_COUNTED", delta: target, lineId: only.lineId };
   }
   return { type: "APPLY", delta: target, lineId: only.lineId };
+}
+
+// src/held-stock.ts
+var HELD_ORDER_STATUSES = CUSTOMER_ORDER_STATUSES.filter(isPhysicallyHere);
+var heldKey = (l) => l.kind === "BAR" ? `BAR|${l.variant}` : `COIN|${l.family}|${l.variant}`;
+function heldStock(lines, orders) {
+  const candidates = lines.map((l, i) => ({
+    lineId: i,
+    kind: l.kind,
+    family: l.family,
+    variant: l.variant,
+    refinery: "",
+    qty: 0,
+    lastManualOn: null
+  }));
+  const held = /* @__PURE__ */ new Map();
+  let unmatched = 0;
+  for (const order of orders) {
+    const product = order.metal && !/combi/i.test(order.product) ? readProduct(order.product) : null;
+    const found = product ? matchLines2(product, candidates) : [];
+    const keys = new Set(found.map(heldKey));
+    const first = found[0];
+    if (!first || keys.size !== 1) {
+      unmatched += order.quantity;
+      continue;
+    }
+    const key = heldKey(first);
+    const cur = held.get(key);
+    if (cur) cur.quantity += order.quantity;
+    else held.set(key, { kind: first.kind, family: first.kind === "BAR" ? "" : first.family, variant: first.variant, quantity: order.quantity });
+  }
+  return { lines: [...held.values()], unmatched };
 }
 
 // src/product-names.ts
@@ -12016,6 +12056,7 @@ function readTargetPrice(text4) {
   FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE,
   HELD_CUTOFF_SETTING_KEY,
+  HELD_ORDER_STATUSES,
   HandoverSchema,
   HealthCheckSchema,
   HealthItemSchema,
@@ -12474,6 +12515,8 @@ function readTargetPrice(text4) {
   guideLibraryTargets,
   headingAnchor,
   hedgeAsksToOrder,
+  heldKey,
+  heldStock,
   homePathFor,
   indexKbDocument,
   isBarLine,
