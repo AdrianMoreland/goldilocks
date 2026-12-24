@@ -100,6 +100,8 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
+import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
 import { ReviewController } from '../../modules/review/review.controller';
 import { SheetApplyController } from '../../modules/live-stock/sheet-apply.controller';
 import { SheetTasksController } from '../../modules/orders/orders.controller';
@@ -147,6 +149,7 @@ const CONTROLLERS: Type<unknown>[] = [
     LiveStockController,
     OrdersController,
     PublicCatalogController,
+    OrderRequestsController,
     ReviewController,
     SheetApplyController,
     SheetTasksController,
@@ -169,6 +172,8 @@ const PUBLIC_ROUTES = new Set([
     // The public shop reads prices without an account; both routes are rate-limited and return only indicative prices.
     'GET /public/catalog',
     'POST /public/catalog/refresh',
+    // A website order request: rate-limited, and stores nothing unless ORDER_REQUESTS_ENABLED is "true".
+    'POST /public/order-requests',
 ]);
 
 const METHOD_NAMES: Record<number, string> = {
@@ -381,6 +386,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: QuestionLogService, useValue: {} },
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
+                { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },
                 {

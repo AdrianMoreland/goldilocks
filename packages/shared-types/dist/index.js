@@ -6428,7 +6428,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z47) => t.has(z47)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11008,6 +11008,39 @@ function readTargetPrice(text4) {
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
 }
+
+// src/order-request.schema.ts
+import { z as z46 } from "zod";
+var ORDER_REQUEST_MAX_LINES = 50;
+var ORDER_REQUEST_MAX_QUANTITY = 99;
+var ORDER_REQUEST_NOTES_MAX = 1e3;
+var OrderRequestPaymentMethodEnum = z46.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = z46.object({
+  productId: z46.number().int().positive().max(2147483647),
+  quantity: z46.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+});
+var CreateOrderRequestSchema = z46.object({
+  /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
+  reference: z46.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: z46.string().trim().min(2).max(200),
+  email: z46.string().trim().max(254).pipe(z46.email()),
+  phone: z46.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  branch: PublicBranchEnum,
+  notes: z46.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
+  /** Both boxes must be ticked. */
+  paymentAck: z46.literal(true),
+  terms: z46.literal(true),
+  lines: z46.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+});
+var OrderRequestResponseSchema = z46.object({
+  /** False while saving is switched off: nothing was kept. */
+  stored: z46.boolean(),
+  /** Null when nothing was stored. */
+  reference: z46.string().nullable(),
+  /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
+  indicativeTotal: z46.number().nullable()
+});
 export {
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
@@ -11134,6 +11167,7 @@ export {
   CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,
+  CreateOrderRequestSchema,
   CreateProductDtoSchema,
   CreateSalesProductRequestSchema,
   CreateSpotPriceDtoSchema,
@@ -11337,6 +11371,9 @@ export {
   OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_MAX_LINES,
+  ORDER_REQUEST_MAX_QUANTITY,
+  ORDER_REQUEST_NOTES_MAX,
   ORDER_STEPS,
   OrderDetailSchema,
   OrderEventSchema,
@@ -11344,6 +11381,9 @@ export {
   OrderListQuerySchema,
   OrderListResponseSchema,
   OrderQueueEnum,
+  OrderRequestLineSchema,
+  OrderRequestPaymentMethodEnum,
+  OrderRequestResponseSchema,
   OrderRowSchema,
   OrderSourceEnum,
   OrderStepEnum,

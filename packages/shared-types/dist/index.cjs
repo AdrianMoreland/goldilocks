@@ -145,6 +145,7 @@ __export(index_exports, {
   CreateCustomerOrderRequestSchema: () => CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema: () => CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema: () => CreateLiveStockLineRequestSchema,
+  CreateOrderRequestSchema: () => CreateOrderRequestSchema,
   CreateProductDtoSchema: () => CreateProductDtoSchema,
   CreateSalesProductRequestSchema: () => CreateSalesProductRequestSchema,
   CreateSpotPriceDtoSchema: () => CreateSpotPriceDtoSchema,
@@ -348,6 +349,9 @@ __export(index_exports, {
   OPTIONAL_COLUMNS: () => OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE: () => ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS: () => ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_MAX_LINES: () => ORDER_REQUEST_MAX_LINES,
+  ORDER_REQUEST_MAX_QUANTITY: () => ORDER_REQUEST_MAX_QUANTITY,
+  ORDER_REQUEST_NOTES_MAX: () => ORDER_REQUEST_NOTES_MAX,
   ORDER_STEPS: () => ORDER_STEPS,
   OrderDetailSchema: () => OrderDetailSchema,
   OrderEventSchema: () => OrderEventSchema,
@@ -355,6 +359,9 @@ __export(index_exports, {
   OrderListQuerySchema: () => OrderListQuerySchema,
   OrderListResponseSchema: () => OrderListResponseSchema,
   OrderQueueEnum: () => OrderQueueEnum,
+  OrderRequestLineSchema: () => OrderRequestLineSchema,
+  OrderRequestPaymentMethodEnum: () => OrderRequestPaymentMethodEnum,
+  OrderRequestResponseSchema: () => OrderRequestResponseSchema,
   OrderRowSchema: () => OrderRowSchema,
   OrderSourceEnum: () => OrderSourceEnum,
   OrderStepEnum: () => OrderStepEnum,
@@ -7251,7 +7258,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z47) => t.has(z47)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11831,6 +11838,39 @@ function readTargetPrice(text4) {
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
 }
+
+// src/order-request.schema.ts
+var import_zod46 = require("zod");
+var ORDER_REQUEST_MAX_LINES = 50;
+var ORDER_REQUEST_MAX_QUANTITY = 99;
+var ORDER_REQUEST_NOTES_MAX = 1e3;
+var OrderRequestPaymentMethodEnum = import_zod46.z.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = import_zod46.z.object({
+  productId: import_zod46.z.number().int().positive().max(2147483647),
+  quantity: import_zod46.z.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+});
+var CreateOrderRequestSchema = import_zod46.z.object({
+  /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
+  reference: import_zod46.z.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: import_zod46.z.string().trim().min(2).max(200),
+  email: import_zod46.z.string().trim().max(254).pipe(import_zod46.z.email()),
+  phone: import_zod46.z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  branch: PublicBranchEnum,
+  notes: import_zod46.z.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
+  /** Both boxes must be ticked. */
+  paymentAck: import_zod46.z.literal(true),
+  terms: import_zod46.z.literal(true),
+  lines: import_zod46.z.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+});
+var OrderRequestResponseSchema = import_zod46.z.object({
+  /** False while saving is switched off: nothing was kept. */
+  stored: import_zod46.z.boolean(),
+  /** Null when nothing was stored. */
+  reference: import_zod46.z.string().nullable(),
+  /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
+  indicativeTotal: import_zod46.z.number().nullable()
+});
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -11958,6 +11998,7 @@ function readTargetPrice(text4) {
   CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,
+  CreateOrderRequestSchema,
   CreateProductDtoSchema,
   CreateSalesProductRequestSchema,
   CreateSpotPriceDtoSchema,
@@ -12161,6 +12202,9 @@ function readTargetPrice(text4) {
   OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_MAX_LINES,
+  ORDER_REQUEST_MAX_QUANTITY,
+  ORDER_REQUEST_NOTES_MAX,
   ORDER_STEPS,
   OrderDetailSchema,
   OrderEventSchema,
@@ -12168,6 +12212,9 @@ function readTargetPrice(text4) {
   OrderListQuerySchema,
   OrderListResponseSchema,
   OrderQueueEnum,
+  OrderRequestLineSchema,
+  OrderRequestPaymentMethodEnum,
+  OrderRequestResponseSchema,
   OrderRowSchema,
   OrderSourceEnum,
   OrderStepEnum,
