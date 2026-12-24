@@ -6,6 +6,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
     return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable
 }
 
+/** Enter and Space belong to a control marked `data-own-keys`: they press it rather than tick the focused row. */
+export function keepsOwnKeys(target: EventTarget | null): boolean {
+    return !!(target as Partial<Element> | null)?.closest?.("[data-own-keys]")
+}
+
 /**
  * Arrow-key navigation over the table's currently visible rows (already
  * sorted/filtered) - Up/Down moves a keyboard-only focus highlight, Enter
@@ -32,7 +37,7 @@ export function useRowNavigation<TData>(rows: Row<TData>[]) {
                 return
             }
 
-            if (event.key === "Enter" || event.key === " ") {
+            if ((event.key === "Enter" || event.key === " ") && !keepsOwnKeys(event.target)) {
                 const row = rows.find((r) => r.id === focusedRowId)
                 if (row?.getCanSelect()) {
                     event.preventDefault()

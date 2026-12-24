@@ -68,6 +68,7 @@ export function ProductFilterBar({
             size="sm"
             className="h-8 cursor-pointer"
             onClick={onExport}
+            data-own-keys
             disabled={table.getRowModel().rows.length === 0}
             aria-label="Export CSV"
             title="Save the rows and columns on screen as a CSV file (opens in Excel)"

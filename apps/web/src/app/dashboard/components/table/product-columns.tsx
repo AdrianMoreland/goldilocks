@@ -46,6 +46,8 @@ export function ProductRow({ row, isFocused }: { row: Row<DisplayProduct>; isFoc
         <TableRow
             ref={rowRef}
             data-state={row.getIsSelected() && "selected"}
+            // The pinned cells are opaque and cover the row's outline, so index.css draws it on them too.
+            data-focused={isFocused || undefined}
             className={isFocused ? "outline outline-2 -outline-offset-2 outline-primary-text" : undefined}
         >
             {row.getVisibleCells().map((cell) => (
@@ -93,6 +95,7 @@ function FavouriteButton({ item, onToggle }: { item: DisplayProduct; onToggle: (
     return (
         <button
             type="button"
+            data-own-keys
             aria-pressed={!!item.favourite}
             aria-label={`Favourite ${item.name}`}
             title={item.favourite ? "Remove from favourites" : "Add to favourites: listed first in its section"}

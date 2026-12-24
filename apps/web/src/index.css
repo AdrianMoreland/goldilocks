@@ -411,6 +411,13 @@ html[data-redesign] [data-product-table] tbody tr:hover > td:nth-child(-n+2):not
 html[data-redesign] [data-product-table] tbody tr[data-state="selected"] > td:nth-child(-n+2):not([colspan]) {
   background-image: linear-gradient(var(--muted), var(--muted));
 }
+/* The arrow-key focus ring, redrawn on the pinned cells that cover the row's own outline. */
+html[data-redesign] [data-product-table] tbody tr[data-focused] > td:nth-child(1):not([colspan]) {
+  box-shadow: inset 2px 0 0 var(--primary-text), inset 0 2px 0 var(--primary-text), inset 0 -2px 0 var(--primary-text);
+}
+html[data-redesign] [data-product-table] tbody tr[data-focused] > td:nth-child(2) {
+  box-shadow: inset 0 2px 0 var(--primary-text), inset 0 -2px 0 var(--primary-text), 1px 0 0 var(--border);
+}
 
 /* The prototype's active sidebar item: filled with the theme's primary colour. */
 html[data-redesign] [data-sidebar="menu-button"][data-active="true"] {
