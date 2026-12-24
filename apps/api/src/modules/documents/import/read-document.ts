@@ -36,7 +36,10 @@ async function readPurchase(bytes: Uint8Array): Promise<ImportedDocument> {
         if (!isPurchaseOrder(pdf)) {
             throw new ImportRefused('This purchase document cannot be read.');
         }
-        const { model } = readPurchaseOrder(pdf);
+        const more = new Map<number, string[]>();
+        const { model } = readPurchaseOrder(pdf, (line, rows) =>
+            more.set(line, rows),
+        );
         const vats = lineVats(model);
         return {
             kind: documentKindOf(model.invoiceNo) ?? 'PURCHASE_ORDER',
@@ -44,7 +47,7 @@ async function readPurchase(bytes: Uint8Array): Promise<ImportedDocument> {
             customerName: model.customerBlock.split('\n')[0] ?? '',
             lines: model.lines.map((l, i) => ({
                 name: l.productName,
-                description: [],
+                description: more.get(i) ?? [],
                 quantity: Number(l.quantity.replace(/,/g, '')),
                 unitPrice: l.unitPrice,
                 amount: l.lineTotal,

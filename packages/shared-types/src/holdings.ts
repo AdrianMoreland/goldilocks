@@ -7,7 +7,8 @@
 import { z } from 'zod';
 import { DocumentKindSchema } from './document-kind';
 import { GRAMS_PER_TROY_OUNCE } from './pricing-math';
-import { namedFineOz, unitSpec } from './documents';
+import { namedFineOz, parseUnitWeight, unitSpec } from './documents';
+import { readBars, recapProduct, refineryLabel, refineryOfRest, type PrintedBar } from './recap-line';
 
 /** Decimal places kept while multiplying (ounces and spot are read to 6 places). */
 const DP = 6;
@@ -144,7 +145,11 @@ export interface RecapSourceLine {
   purityPermille: number | null;
   /** What was paid for the line. Null when the data has no amount. */
   cost: number | null;
-  /** Serial numbers of the bars on the line, when the document lists them. */
+  /** The name printed on the document, when `itemName` is the product table's. */
+  printedName?: string | null;
+  /** Everything printed under the name; the serials staff typed there are read from it. */
+  description?: string | null;
+  /** Serial numbers the document or the ledger lists as such, apart from the description. */
   serials?: string[];
   /** The bars' refiner or mint, when the product or the printed text names it. */
   refinery?: string | null;
@@ -175,51 +180,105 @@ function plain(n: number): string {
   return n.toFixed(DP).replace(/\.?0+$/, '');
 }
 
-const SERIAL_REFINER = /^([A-Z]{2,5})\s*:\s*(\S.*)$/;
+/** A quantity in ounces, not bars: "Silver - 1000oz Bars - Total Ounces", 3,037.5. */
+const inOunces = (line: RecapSourceLine): boolean => line.qty >= 100 && /total ounces/i.test(`${line.itemName} ${line.printedName ?? ''} ${line.description ?? ''}`);
 
-/** Takes a refiner written in front of the serials ("RCM: 1234") out of them, when they all name the same one. */
-export function splitRefiner(serials: string[]): { refiner: string; serials: string[] } {
-  const found = serials.map((s) => SERIAL_REFINER.exec(s.trim()));
-  const names = new Set(found.map((m) => m?.[1]));
-  const [refiner] = names;
-  if (names.size !== 1 || !refiner) return { refiner: '', serials };
-  return { refiner, serials: found.map((m) => m![2]!) };
+/** The bars of a line: from the listed serials when there are any, else from what is typed in the description. */
+function barsOf(line: RecapSourceLine, isBar: boolean, count: number): PrintedBar[] {
+  // a refinery on its own row, or "Collected: ...", is in the list too but is not a serial
+  const listed = (line.serials ?? []).map((s) => s.trim()).filter((s) => /\d/.test(s) && !/collect|deliver/i.test(s));
+  if (listed.length > 0) {
+    const read = readBars((line.serials ?? []).join('\n'), count);
+    // a listed serial of any shape counts, even one that would not be recognised in a sentence
+    return read.length >= listed.length ? read : listed.map((serial) => ({ serial, refinery: '' }));
+  }
+  return isBar ? readBars(line.description ?? '', count) : [];
+}
+
+/** Splits an amount over groups of bars, in steps of 1/scale, so the parts add up to it again. */
+function splitOver(total: string | null, sizes: number[], scale: number): (string | null)[] {
+  if (total === null) return sizes.map(() => null);
+  const each = shares(total, sizes.reduce((a, n) => a + n, 0), scale);
+  let at = 0;
+  return sizes.map((n) => plain(each.slice(at, (at += n)).reduce((a, v) => a + Math.round(Number(v) * scale), 0) / scale));
 }
 
 /**
- * Pure: purchase lines to recap lots. Fine ounces come from unitSpec's weight and purity; a line it
- * cannot work out is left out until staff fill it in.
+ * Pure: purchase lines to recap lots, with what staff should check. The product is weight and type only, with its
+ * refinery or mint and serials apart; a line with bars of several refineries becomes one lot for each. Fine ounces
+ * come from unitSpec's weight and purity; a line it cannot work out is left out until staff fill it in.
  */
-export function buildRecapLots(lines: RecapSourceLine[]): RecapLotCandidate[] {
+export function draftRecapLots(lines: RecapSourceLine[]): { lots: RecapLotCandidate[]; notes: string[] } {
   const lots: RecapLotCandidate[] = [];
+  const notes: string[] = [];
   for (const line of lines) {
     const metal = line.metal?.toUpperCase();
     if (metal !== 'GOLD' && metal !== 'SILVER') continue;
-    const { weight, purityPermille } = unitSpec({ ...line, metal });
+    const { product, type, mint } = recapProduct({ ...line, metal });
+    const quote = `${line.invoiceRef}, "${line.printedName || line.itemName || product}"`;
+
+    // a coin named only in the description ("1oz Gold Bullion Coin", "Philharmonic") still has its usual fineness
+    const itemName = [line.itemName, parseUnitWeight(line.itemName) ? '' : line.printedName, type === 'coin' ? mint : ''].filter(Boolean).join(' ');
+    const { weight, purityPermille } = unitSpec({ ...line, itemName, metal });
+    const loose = inOunces(line);
     let fineOz: string | null = null;
-    const coinOz = namedFineOz({ ...line, metal });
-    if (coinOz !== null) fineOz = plain(line.qty * coinOz);
+    const coinOz = type === 'bar' ? null : namedFineOz({ ...line, itemName, metal });
+    if (loose && purityPermille) fineOz = plain(line.qty * (purityPermille / 1000));
+    else if (coinOz !== null) fineOz = plain(line.qty * coinOz);
     else if (weight && purityPermille) {
       const oz = weight.unit === 'oz' ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
       fineOz = plain(line.qty * oz * (purityPermille / 1000));
     }
     const cost = line.cost === null ? null : plain(line.cost);
-    const printed = splitRefiner(line.serials ?? []);
-    lots.push({
-      key: line.key,
-      invoiceRef: line.invoiceRef,
-      name: line.itemName,
-      metal,
-      qty: line.qty,
-      fineOz,
-      cost,
-      included: fineOz !== null && cost !== null,
-      serials: printed.serials,
-      refinery: printed.refiner || (line.refinery ?? ''),
-    });
+
+    let bars = barsOf(line, type !== 'coin', line.qty);
+    const count = loose ? Math.max(1, bars.length) : line.qty;
+    if (Number.isInteger(count) && bars.length > count && type !== 'coin') {
+      notes.push(`${quote}: ${bars.length} possible serials for ${count} ${count === 1 ? 'bar' : 'bars'}, so none is filled in (${bars.map((b) => b.serial).join(', ')}).`);
+      bars = [];
+    } else if (Number.isInteger(count) && bars.length > 0 && bars.length < count && type !== 'coin') {
+      notes.push(`${quote}: ${bars.length} of ${count} serials found. Add the others.`);
+    }
+    if (type === 'coin' && !mint) notes.push(`${quote}: the coin is not named. Enter its mint.`);
+
+    // one group of bars per refinery, in printed order, then the bars with no serial
+    const groups: { refinery: string; serials: string[]; qty: number }[] = [];
+    const add = (refinery: string, serials: string[], qty: number): void => {
+      const same = groups.find((g) => g.refinery === refinery);
+      if (same) {
+        same.serials.push(...serials);
+        same.qty += qty;
+      } else groups.push({ refinery, serials: [...serials], qty });
+    };
+    const whole = Number.isInteger(count) && type !== 'coin';
+    if (whole) {
+      for (const b of bars) add(refineryLabel(b.refinery) || mint, [b.serial], 1);
+      const rest = count - bars.length;
+      if (rest > 0) add(bars.length === 0 ? mint : refineryOfRest(line.description ?? '', bars), [], rest);
+    }
+    if (groups.length === 0) groups.push({ refinery: mint, serials: bars.map((b) => b.serial), qty: count });
+    const sizes = groups.map((g) => g.qty);
+    const ozOf = groups.length === 1 ? [fineOz] : splitOver(fineOz, sizes, 10 ** DP);
+    const costOf = groups.length === 1 ? [cost] : splitOver(cost, sizes, 100);
+    groups.forEach((g, i) =>
+      lots.push({
+        key: groups.length === 1 ? line.key : `${line.key}/${i + 1}`,
+        invoiceRef: line.invoiceRef,
+        name: product,
+        metal,
+        qty: g.qty,
+        fineOz: ozOf[i] ?? null,
+        cost: costOf[i] ?? null,
+        included: fineOz !== null && cost !== null,
+        serials: g.serials,
+        refinery: g.refinery,
+      }),
+    );
   }
-  return lots;
+  return { lots, notes };
 }
+
+export const buildRecapLots = (lines: RecapSourceLine[]): RecapLotCandidate[] => draftRecapLots(lines).lots;
 
 /** The most rows one recap PDF holds: one per bar or item. */
 export const MAX_RECAP_ROWS = 200;

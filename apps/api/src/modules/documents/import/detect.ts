@@ -1,3 +1,5 @@
+import { lineType } from '@goldilocks/shared-types';
+
 /** What can be read off the text of an imported line, when the product is not in the product table. */
 
 /** Gold or silver when the text names exactly one of them. Platinum, palladium and fees are not on the statement. */
@@ -8,6 +10,27 @@ export function detectMetal(text: string): 'GOLD' | 'SILVER' | null {
     if (gold === silver) return null;
     return gold ? 'GOLD' : 'SILVER';
 }
+
+/**
+ * The metal of a printed line: what its name says, else its description. Invoices write "Silver" on silver but often
+ * leave "Gold" out ("Half Sovereign", "50g CombiBar"), so a coin or bar that names no metal is gold, and `assumed`.
+ */
+export function printedMetal(
+    name: string,
+    description: string,
+): { metal: 'GOLD' | 'SILVER' | null; assumed: boolean } {
+    const text = `${name} ${description}`;
+    const metal = detectMetal(name) ?? detectMetal(text);
+    if (metal || /\b(gold|silver|platinum|palladium|copper)\b/i.test(text)) {
+        return { metal, assumed: false };
+    }
+    return lineType(name) !== null
+        ? { metal: 'GOLD', assumed: true }
+        : { metal: null, assumed: false };
+}
+
+export const assumedGoldNote = (name: string): string =>
+    `"${name}": no metal is printed, so it is taken as gold. Check it.`;
 
 /**
  * The fineness printed on the line, in parts per thousand, or null. Reads "0.999/.9999 Purity" (the last

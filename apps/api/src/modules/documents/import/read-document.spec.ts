@@ -1,6 +1,6 @@
 import { documentKindOf } from '@goldilocks/shared-types';
 import { readDocument } from './read-document';
-import { ImportRefused, type PageText, type PdfTextReader } from './pdf-text';
+import { type PageText, type PdfTextReader } from './pdf-text';
 import { buildImportFixture } from '../testing/import-fixture';
 import { buildPurchaseOrderFixture } from '../testing/purchase-order-fixture';
 import { readPdf } from '../testing/pdf-read';
@@ -76,12 +76,11 @@ describe('readDocument', () => {
         });
     });
 
-    it('refuses a purchase order it cannot read as an import problem', async () => {
+    it('keeps the further description lines of a purchase, where serials can be', async () => {
         const bytes = await buildPurchaseOrderFixture({
-            overflow: 'a second description line',
+            overflow: 'Umicore: 123456',
         });
-        await expect(readDocument(reader, bytes)).rejects.toThrow(
-            ImportRefused,
-        );
+        const doc = await readDocument(reader, bytes);
+        expect(doc.lines[0]?.description).toEqual(['Umicore: 123456']);
     });
 });

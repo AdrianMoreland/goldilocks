@@ -121,6 +121,7 @@ export * from './permissions';
 export * from './brand';
 export * from './document-kind';
 export * from './documents';
+export * from './recap-line';
 export * from './holdings';
 export * from './invoice-correction';
 export * from './analytics.schema';

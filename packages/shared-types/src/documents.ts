@@ -128,6 +128,7 @@ const COINS: CoinSpec[] = [
   { name: /britannia/i, mint: 'Royal Mint', gold: 999.9, silver: 999, weight: ONE_OZ },
   { name: /maple/i, mint: 'Royal Canadian Mint', gold: 999.9, silver: 999.9, weight: ONE_OZ },
   { name: /philharmoni/i, mint: 'Austrian Mint', gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /buffalo/i, mint: 'United States Mint', gold: 999.9, silver: 999, weight: ONE_OZ },
   { name: /kangaroo|nugget/i, mint: 'Perth Mint', gold: 999.9, weight: ONE_OZ },
 ];
 const BAR_PURITY = { GOLD: 999.9, SILVER: 999 };
@@ -146,6 +147,11 @@ export function unitSpec(line: {
   const coin = COINS.find((c) => c.name.test(line.itemName));
   const usual = coin ? coin[line.metal === 'GOLD' ? 'gold' : 'silver'] : /\bbars?\b/i.test(line.itemName) ? BAR_PURITY[line.metal] : undefined;
   let weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+  // a "0.1867oz melt" label is the coin's fine gold already, so the struck coin weighs more
+  if (weight && line.purityPermille && !parseUnitWeight(line.itemName) && /\bmelt\b/i.test(line.weightLabel ?? '')) {
+    const grams = weight.unit === 'oz' ? weight.value * GRAMS_PER_TROY_OUNCE : weight.value;
+    weight = { unit: 'g', value: Math.round((grams / (line.purityPermille / 1000)) * 1e4) / 1e4 };
+  }
   if (!weight && coin?.weight && usual) {
     weight = coin.weight;
     assumed.push('weight');

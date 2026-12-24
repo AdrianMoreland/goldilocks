@@ -4,7 +4,7 @@ import { ImportRefused, type PageText, type TextBox } from './pdf-text';
 
 export interface ImportedLine {
     name: string;
-    /** Description lines under the name, without the serial block. */
+    /** Description lines under the name, without the serial block. Serials staff typed there are still in it. */
     description: string[];
     quantity: number;
     unitPrice: string;
@@ -12,7 +12,7 @@ export interface ImportedLine {
     amount: string;
     /** The line's own VAT, on documents that print it per line. */
     vat?: string;
-    /** Serial numbers, from a "Serial numbers" block or from a printed line like "A1 | A2 | A3". */
+    /** What is listed under a "Serial numbers" heading, as printed. */
     serials: string[];
 }
 
@@ -33,18 +33,6 @@ const TOTALS = /^(Items in Total|Sub Total|Total Without VAT|Total|VAT|Tax)\b/i;
 const QUANTITY =
     /([\d,]+(?:\.\d+)?)\s*(?:[A-Za-z]+\s*)?x\s*[^\d\s]?\s*([\d,]+(?:\.\d+)?)/i;
 
-const SERIAL_TOKEN = /^(?=.*\d)[A-Za-z0-9][A-Za-z0-9\-/]{2,}$/;
-
-/** Reads a description line that holds only serial numbers ("A200696 | A335755" or "164618"), else null. */
-export function serialsOfLine(line: string): string[] | null {
-    const tokens = line
-        .split('|')
-        .map((t) => t.trim())
-        .filter((t) => t !== '');
-    if (tokens.length === 0) return null;
-    return tokens.every((t) => SERIAL_TOKEN.test(t)) ? tokens : null;
-}
-
 const unrecognised = (what: string): ImportRefused =>
     new ImportRefused(
         `This PDF is not an invoice or sales order that can be read here (${what}).`,
@@ -54,13 +42,6 @@ const sameRow = (a: TextBox, b: TextBox): boolean =>
     Math.abs(a.y - b.y) <= SAME_ROW;
 
 const NUMBER = /^[\d,]+(?:\.\d+)?$/;
-/** Serials listed at the end of a description, after a vault's prefix: "... - AB E1001, E1002". */
-const TRAILING_SERIALS =
-    /(?:(?<![A-Za-z])([A-Z]{2,5})\s+)?((?:[A-Z]{0,3}\d{4,}\s*,\s*)+[A-Z]{0,3}\d{4,})$/;
-/** A whole description line of serials under a refiner's short name: "RCM - B1001,B1002". */
-const PREFIXED_SERIALS =
-    /^([A-Z]{2,5})\s*[-:]\s*([A-Z]{0,3}\d{4,}(?:\s*,\s*[A-Z]{0,3}\d{4,})*)$/;
-
 /** Quantity, rate and amount from their own columns, on the older invoice layout. */
 function columnFigures(block: TextBox[], name: TextBox, left: number) {
     const [qty, rate, amount] = block
@@ -207,27 +188,33 @@ export function readImportedDocument(page: PageText): ImportedDocument {
             )
             .sort((a, b) => a.x - b.x)[0];
         if (!name) throw unrecognised('a product row has no name');
-        const rows = [...new Set(block.map((t) => Math.round(t.y)))].filter(
-            (y) => Math.abs(y - n.y) > SAME_ROW,
-        );
-        const rowTexts = rows
-            .sort((a, b) => b - a)
-            .map((y) => {
-                const cells = block.filter(
-                    (t) => Math.abs(t.y - y) <= SAME_ROW,
-                );
-                return {
-                    left: cells
-                        .filter((t) => Math.abs(t.x - hItem.x) <= SAME_COLUMN)
-                        .map((t) => t.str)
-                        .join(' '),
-                    right: cells
-                        .filter((t) => t.x > hItem.x + page.width * 0.4)
-                        .sort((a, b) => a.x - b.x)
-                        .map((t) => t.str)
-                        .join(' '),
-                };
-            });
+        // one entry per printed row: pieces of text at nearly the same height are read once, left to right
+        const rows: number[] = [];
+        for (const y of block.map((t) => t.y).sort((a, b) => b - a)) {
+            if (Math.abs(y - n.y) <= SAME_ROW) continue;
+            if (rows.length === 0 || rows[rows.length - 1] - y > SAME_ROW) {
+                rows.push(y);
+            }
+        }
+        const rowTexts = rows.map((y) => {
+            const cells = block.filter((t) => t.y <= y && y - t.y <= SAME_ROW);
+            return {
+                left: cells
+                    .filter(
+                        (t) =>
+                            t.x >= hItem.x - SAME_COLUMN &&
+                            t.x <= hItem.x + page.width * 0.4,
+                    )
+                    .sort((a, b) => a.x - b.x)
+                    .map((t) => t.str)
+                    .join(' '),
+                right: cells
+                    .filter((t) => t.x > hItem.x + page.width * 0.4)
+                    .sort((a, b) => a.x - b.x)
+                    .map((t) => t.str)
+                    .join(' '),
+            };
+        });
         const printed = columns
             ? columnFigures(block, name, hItem.x + page.width * 0.4)
             : null;
@@ -243,7 +230,7 @@ export function readImportedDocument(page: PageText): ImportedDocument {
             if (heading) {
                 // a corrected invoice lists them after the heading, on the same line
                 serials.push(
-                    ...(heading[1]?.split(',') ?? [])
+                    ...(heading[1]?.split(/[,;|]/) ?? [])
                         .map((t) => t.trim())
                         .filter(Boolean),
                 );
@@ -252,12 +239,15 @@ export function readImportedDocument(page: PageText): ImportedDocument {
             }
             if (r.left === '' || /^_+$/.test(r.left)) continue;
             if (inBlock) {
-                serials.push(r.left);
+                serials.push(
+                    ...r.left
+                        .split(/[,;|]/)
+                        .map((t) => t.trim())
+                        .filter(Boolean),
+                );
                 continue;
             }
-            const listed = serialsOfLine(r.left);
-            if (listed) serials.push(...listed);
-            else description.push(r.left);
+            description.push(r.left);
         }
         const amount = block
             .filter(
@@ -268,27 +258,6 @@ export function readImportedDocument(page: PageText): ImportedDocument {
             )
             .sort((a, b) => b.x - a.x)[0];
         const quantity = Number((q[1] ?? '0').replace(/,/g, ''));
-        if (serials.length === 0) {
-            for (const [at, row] of description.entries()) {
-                const found = PREFIXED_SERIALS.exec(row);
-                const list = found?.[2]?.split(',').map((t) => t.trim()) ?? [];
-                // only a list with one serial per item is trusted
-                if (!found || list.length !== quantity) continue;
-                serials.push(...list.map((t) => `${found[1]}: ${t}`));
-                description.splice(at, 1);
-                break;
-            }
-        }
-        if (columns && serials.length === 0) {
-            const end = TRAILING_SERIALS.exec(description.join(' '));
-            const list = end?.[2]?.split(',').map((t) => t.trim()) ?? [];
-            // only a list with one serial per item is trusted
-            if (list.length === quantity) {
-                serials.push(
-                    ...list.map((t) => (end?.[1] ? `${end[1]}: ${t}` : t)),
-                );
-            }
-        }
         return {
             name: name.str,
             description,
