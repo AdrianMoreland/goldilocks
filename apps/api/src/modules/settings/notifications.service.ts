@@ -7,6 +7,7 @@ import {
 } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
+import { HOUR_MS } from '../../common/utils/durations';
 
 export interface NewNotification {
     kind: NotificationKind;
@@ -16,7 +17,7 @@ export interface NewNotification {
 }
 
 const LIST_SIZE = 30;
-const FEED_ALERT_GAP_MS = 60 * 60_000;
+const FEED_ALERT_GAP_MS = HOUR_MS;
 const dublinHour = (d: Date) =>
     Number(
         new Intl.DateTimeFormat('en-GB', {

@@ -6,10 +6,11 @@ import {
 } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
+import { MINUTE_SECONDS } from '../../common/utils/durations';
 
 /** Presets change rarely and only through Roles & permissions, which clears this key. */
 export const ROLE_PRESETS_CACHE_KEY = 'permissions:role-presets';
-const PRESETS_TTL_SECONDS = 300;
+const PRESETS_TTL_SECONDS = 5 * MINUTE_SECONDS;
 
 export interface PermissionUser {
     id: string;

@@ -7,11 +7,16 @@ import {
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { AiSettings } from './ai.settings';
 import { dublinDate } from './dublin-day';
+import {
+    MINUTE_MS,
+    MINUTE_SECONDS,
+    DAY_SECONDS,
+} from '../../common/utils/durations';
 
 /** A safety net only: if a request dies without releasing its slot, the slot frees itself. */
 const OPEN_SLOT_TTL_SECONDS = 90;
-const MINUTE_TTL_SECONDS = 120;
-const DAY_TTL_SECONDS = 2 * 24 * 60 * 60;
+const MINUTE_TTL_SECONDS = 2 * MINUTE_SECONDS;
+const DAY_TTL_SECONDS = 2 * DAY_SECONDS;
 
 export interface QuotaSlot {
     /** Frees the user's "one question at a time" slot. Safe to call more than once. */
@@ -53,7 +58,7 @@ export class QuotaService {
             }
 
             const minute = await this.redis.increment(
-                `ai:min:${userId}:${Math.floor(now.getTime() / 60_000)}`,
+                `ai:min:${userId}:${Math.floor(now.getTime() / MINUTE_MS)}`,
                 MINUTE_TTL_SECONDS,
             );
             if (minute === null) throw this.limitsUnavailable();

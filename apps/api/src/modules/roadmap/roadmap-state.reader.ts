@@ -1,4 +1,5 @@
 import { ROADMAP_SCOPE_FILES } from '@goldilocks/shared-types';
+import { SECOND_MS } from '../../common/utils/durations';
 
 /** Where the roadmap lives in the state repository, unless the environment says otherwise. */
 export const STATE_DEFAULTS = {
@@ -8,7 +9,7 @@ export const STATE_DEFAULTS = {
 } as const;
 
 const API = 'https://api.github.com';
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 10 * SECOND_MS;
 
 /** Where each scope file sits inside the state folder (the NOW file keeps its name there). */
 const STATE_NAMES: Record<string, string> = {
