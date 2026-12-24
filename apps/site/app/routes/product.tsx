@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useParams } from "react-router";
 
 import { BuyControl } from "../components/buy-control";
+import { PriceHistory } from "../components/price-history";
 import { Cell } from "../components/product-details-sheet";
 import { ProductImage } from "../components/product-image";
 import { RefreshPricesButton } from "../components/refresh-prices-button";
@@ -110,6 +111,8 @@ export default function ProductPage() {
             </div>
           </article>
         )}
+
+        {product && <PriceHistory metal={product.metal} />}
       </div>
     </StoreLayout>
   );
