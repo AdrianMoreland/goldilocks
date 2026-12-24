@@ -318,3 +318,82 @@ describe('KnowledgeService.importDocuments', () => {
         expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 });
+
+describe('KnowledgeService.importDocuments, what it keeps and reports', () => {
+    const stored = (markdown: string, version = 1) => ({
+        slug: 'a',
+        markdown,
+        version,
+        contentHash: 'old',
+    });
+
+    it('updates a changed SOP without force when the file version is the same or higher', async () => {
+        for (const version of ['2', '3']) {
+            const { service, prisma } = build([stored('## Purpose\nold', 2)]);
+
+            const report = await service.importDocuments([
+                sop('a', '## Purpose\nnew', { version }),
+            ]);
+
+            expect(report.results[0].action).toBe('updated');
+            expect(
+                prisma.kbDocument.upsert.mock.calls[0][0].create,
+            ).toMatchObject({ markdown: '## Purpose\nnew' });
+        }
+    });
+
+    it('treats a change of line endings as no change', async () => {
+        const first = build();
+        const file = sop('a', '## Purpose\nDo it.');
+        await first.service.importDocuments([file]);
+        const { contentHash } =
+            first.prisma.kbDocument.upsert.mock.calls[0][0].create;
+
+        const { service } = build([
+            { ...stored('## Purpose\nDo it.'), contentHash },
+        ]);
+        const report = await service.importDocuments([
+            { ...file, raw: file.raw.replace(/\n/g, '\r\n') },
+        ]);
+
+        expect(report.results[0].action).toBe('unchanged');
+    });
+
+    it('reports results in the order the files were given', async () => {
+        const { service } = build();
+
+        const report = await service.importDocuments([
+            sop('c', '## Purpose\nx'),
+            sop('a', '## Purpose\nx', { category: 'cooking' }),
+            sop('b', '## Purpose\nx'),
+        ]);
+
+        expect(report.results.map((r) => r.file)).toEqual([
+            'c.md',
+            'a.md',
+            'b.md',
+        ]);
+    });
+
+    it('gives one entry per file and lists each broken link once', async () => {
+        const { service } = build();
+
+        const report = await service.importDocuments([
+            sop('a', '## Purpose\n[[ghost]] [[ghost]] [[other]]'),
+        ]);
+
+        expect(report.results).toHaveLength(1);
+        expect(report.results[0].errors).toHaveLength(2);
+    });
+
+    it('accepts a draft or retired SOP that still has a [TODO]', async () => {
+        const { service } = build();
+
+        const report = await service.importDocuments([
+            sop('a', '## Purpose\n[TODO: confirm]'),
+            sop('b', '## Purpose\n[TODO: confirm]', { status: 'retired' }),
+        ]);
+
+        expect(report.applied).toBe(true);
+    });
+});
