@@ -32,6 +32,7 @@ __export(index_exports, {
   ALIAS_VIEWS: () => ALIAS_VIEWS,
   ANALYTICS_PRESETS: () => ANALYTICS_PRESETS,
   ASSISTANT_DRAFT_MODES: () => ASSISTANT_DRAFT_MODES,
+  AcceptInviteRequestSchema: () => AcceptInviteRequestSchema,
   ActivityBatchSchema: () => ActivityBatchSchema,
   ActivityEventSchema: () => ActivityEventSchema,
   AddBarRequestSchema: () => AddBarRequestSchema,
@@ -224,6 +225,8 @@ __export(index_exports, {
   IMPORT_SCHEMA_VERSION: () => IMPORT_SCHEMA_VERSION,
   IMPORT_TABLE_NAMES: () => IMPORT_TABLE_NAMES,
   IMPORT_TABLE_SPECS: () => IMPORT_TABLE_SPECS,
+  INVITE_PASSWORD_MAX: () => INVITE_PASSWORD_MAX,
+  INVITE_PASSWORD_MIN: () => INVITE_PASSWORD_MIN,
   ISSUE_TYPE_LABELS: () => ISSUE_TYPE_LABELS,
   ITEM_EVENT_KINDS: () => ITEM_EVENT_KINDS,
   ITEM_STATUSES: () => ITEM_STATUSES,
@@ -2044,6 +2047,12 @@ var SessionUserSchema = import_zod10.z.object({
 var LoginRequestSchema = import_zod10.z.object({
   email: import_zod10.z.string().max(254).email(),
   password: import_zod10.z.string().max(128).min(1)
+});
+var INVITE_PASSWORD_MIN = 8;
+var INVITE_PASSWORD_MAX = 72;
+var AcceptInviteRequestSchema = import_zod10.z.object({
+  accessToken: import_zod10.z.string().min(1).max(4096),
+  password: import_zod10.z.string().min(INVITE_PASSWORD_MIN, `Use at least ${INVITE_PASSWORD_MIN} characters`).max(INVITE_PASSWORD_MAX, `Use at most ${INVITE_PASSWORD_MAX} characters`)
 });
 var LoginResponseSchema = import_zod10.z.object({
   accessToken: import_zod10.z.string(),
@@ -12441,6 +12450,7 @@ var OrderRequestResponseSchema = import_zod52.z.object({
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
   ASSISTANT_DRAFT_MODES,
+  AcceptInviteRequestSchema,
   ActivityBatchSchema,
   ActivityEventSchema,
   AddBarRequestSchema,
@@ -12633,6 +12643,8 @@ var OrderRequestResponseSchema = import_zod52.z.object({
   IMPORT_SCHEMA_VERSION,
   IMPORT_TABLE_NAMES,
   IMPORT_TABLE_SPECS,
+  INVITE_PASSWORD_MAX,
+  INVITE_PASSWORD_MIN,
   ISSUE_TYPE_LABELS,
   ITEM_EVENT_KINDS,
   ITEM_STATUSES,
