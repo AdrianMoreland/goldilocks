@@ -40,8 +40,11 @@ function inForce(period: { effectiveFrom?: string; effectiveUntil?: string }, at
  * The version that applies at a moment: the highest published one whose start date has come. Drafts and rolled-back
  * versions never apply, so rolling one back brings the one before it into use again.
  */
-export function activeRuleVersion(versions: readonly RuleVersion[], at: Date): RuleVersion | null {
-  let active: RuleVersion | null = null;
+export function activeRuleVersion<T extends Pick<RuleVersion, 'version' | 'status' | 'effectiveFrom'>>(
+  versions: readonly T[],
+  at: Date,
+): T | null {
+  let active: T | null = null;
   for (const version of versions) {
     if (version.status !== 'published' || !inForce({ effectiveFrom: version.effectiveFrom }, at)) continue;
     if (!active || version.version > active.version) active = version;

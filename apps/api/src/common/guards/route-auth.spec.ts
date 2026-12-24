@@ -21,6 +21,8 @@ import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
 import { MessageTemplatesController } from '../../modules/message-templates/message-templates.controller';
+import { RulesController } from '../../modules/rules/rules.controller';
+import { RulesService } from '../../modules/rules/rules.service';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -114,6 +116,7 @@ import { TradesheetImportController } from '../../modules/tradesheet-import/trad
 
 const CONTROLLERS: Type<unknown>[] = [
     MessageTemplatesController,
+    RulesController,
     NotebookController,
     NotebookLinksController,
     AppController,
@@ -329,6 +332,8 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             if (token === 'admin') return admin;
             if (token === 'uk') return ukStaff;
             if (token === 'market') return marketOnly;
+            if (token === 'manager') return manager;
+            if (token === 'rule-editor') return ruleEditor;
             throw new (await import('@nestjs/common')).UnauthorizedException(
                 'Invalid or expired token',
             );
@@ -359,6 +364,27 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     };
     const productsService = { updateStock: jest.fn().mockResolvedValue({}) };
     const tradeService = { getBootstrap: jest.fn().mockResolvedValue({}) };
+    const rulesService = {
+        overview: jest.fn().mockResolvedValue({}),
+        version: jest.fn().mockResolvedValue({}),
+        saveDraft: jest.fn().mockResolvedValue({}),
+        publish: jest.fn().mockResolvedValue({}),
+        rollBack: jest.fn().mockResolvedValue({}),
+    };
+    // Sales rules (F-53): who holds the keys through the shipped presets or their own overrides.
+    const manager = {
+        id: 'u9',
+        email: 'manager@example.com',
+        admin: false,
+        role: 'MANAGER',
+    };
+    const ruleEditor = {
+        id: 'u10',
+        email: 'editor@example.com',
+        admin: false,
+        role: 'SALES',
+        overrides: [{ key: 'rules.edit', granted: true, expiresAt: null }],
+    };
 
     beforeAll(async () => {
         const moduleRef = await Test.createTestingModule({
@@ -424,6 +450,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: PeopleService, useValue: {} },
                 { provide: SettingsService, useValue: {} },
                 { provide: NotebookService, useValue: {} },
+                { provide: RulesService, useValue: rulesService },
                 { provide: SessionsService, useValue: {} },
                 { provide: NotificationsService, useValue: {} },
                 { provide: MarketDataService, useValue: marketData },
@@ -854,6 +881,84 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 examples: '',
             });
             expect(res.status).toBe(403);
+        });
+    });
+
+    describe('sales rules', () => {
+        const draft = {
+            revision: 0,
+            rules: { offers: [], offerRules: {}, fallbacks: {}, limits: {} },
+        };
+        const calls = {
+            read: (token: string) =>
+                send({ method: 'GET', url: '/rules' }, token),
+            readVersion: (token: string) =>
+                send({ method: 'GET', url: '/rules/versions/1' }, token),
+            save: (token: string) =>
+                send({ method: 'PUT', url: '/rules/draft' }, token).send(draft),
+            publish: (token: string) =>
+                send(
+                    { method: 'POST', url: '/rules/draft/publish' },
+                    token,
+                ).send({ revision: 1 }),
+            rollBack: (token: string) =>
+                send(
+                    { method: 'POST', url: '/rules/versions/1/rollback' },
+                    token,
+                ),
+        };
+
+        it.each(['manager', 'admin'])(
+            'lets a %s read, save, publish and roll back',
+            async (token) => {
+                for (const call of Object.values(calls))
+                    await call(token).expect(200);
+            },
+        );
+
+        it.each(['staff', 'accounting'])(
+            'refuses %s everything, reading included',
+            async (token) => {
+                for (const call of Object.values(calls))
+                    await call(token).expect(403);
+                for (const stub of Object.values(rulesService))
+                    expect(stub).not.toHaveBeenCalled();
+            },
+        );
+
+        it('keeps publishing and rolling back apart from editing', async () => {
+            await calls.read('rule-editor').expect(200);
+            await calls.save('rule-editor').expect(200);
+            await calls.publish('rule-editor').expect(403);
+            await calls.rollBack('rule-editor').expect(403);
+        });
+
+        it('refuses an admin viewing the app as Sales', async () => {
+            await calls.save('admin').set('X-View-As', 'SALES').expect(403);
+        });
+
+        it.each([
+            ['no revision', { rules: draft.rules }],
+            ['no rules', { revision: 0 }],
+            [
+                'a rule naming a missing offer',
+                {
+                    revision: 0,
+                    rules: { ...draft.rules, fallbacks: { all: 'nothing' } },
+                },
+            ],
+        ])('answers 400 to a draft with %s', async (_why, body) => {
+            await send({ method: 'PUT', url: '/rules/draft' }, 'manager')
+                .send(body)
+                .expect(400);
+            expect(rulesService.saveDraft).not.toHaveBeenCalled();
+        });
+
+        it('answers 400 to a version that is not a number', async () => {
+            await send(
+                { method: 'GET', url: '/rules/versions/abc' },
+                'manager',
+            ).expect(400);
         });
     });
 

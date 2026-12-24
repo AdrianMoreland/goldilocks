@@ -6499,7 +6499,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z51) => t.has(z51)),
+    match: (t) => t.has("year") && ZODIAC.some((z52) => t.has(z52)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9308,6 +9308,9 @@ var PERMISSION_KEYS = [
   "page.invoices",
   "page.tradesheets",
   "page.rules",
+  // The sales rules behind the Rules hub (F-53): saving a draft, and publishing or rolling back a version.
+  "rules.edit",
+  "rules.publish",
   "page.assistant",
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
@@ -9340,6 +9343,8 @@ var PERMISSION_LABELS = {
   "page.invoices": { group: "Pages", label: "Invoices" },
   "page.tradesheets": { group: "Pages", label: "Trade sheets" },
   "page.rules": { group: "Pages", label: "Rules" },
+  "rules.edit": { group: "Rules", label: "Edit sales rules (save a draft)" },
+  "rules.publish": { group: "Rules", label: "Publish and roll back sales rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
   "page.documents": { group: "Pages", label: "Documents" },
   "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
@@ -9351,12 +9356,13 @@ var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
 var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
 var ASSISTANT_ASK = ["assistant.use"];
 var ASSISTANT_DRAFT = ["assistant.use", "assistant.draft"];
+var RULES_WRITE = ["rules.edit", "rules.publish"];
 var DEFAULT_ROLE_PERMISSIONS = {
   ADMIN: PERMISSION_KEYS,
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders"],
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, ...RULES_WRITE, "page.stocktake", "page.customer-orders"],
   SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
   ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
   AUDITOR: ["admin.audit", ...EVERYONE_PAGES, ...ASSISTANT_ASK]
@@ -11237,7 +11243,7 @@ var RuleOfferSchema = z48.object({
   quantity: z48.number().int().min(1).max(1e4).default(1),
   premium: OfferPremiumSchema.default({ mode: "normal" }),
   /** The offer is only for stated budgets up to this many euros. */
-  maxBudget: z48.number().min(0).optional()
+  maxBudget: z48.number().min(0).max(1e8).multipleOf(0.01).optional()
 });
 var OfferRuleSchema = z48.object({
   id: id3,
@@ -11362,6 +11368,60 @@ function quoteOffer(input) {
   };
 }
 
+// src/rules/api.schema.ts
+import { z as z49 } from "zod";
+function setProblems(rules) {
+  const problems = [];
+  const unique = (ids, what) => {
+    const repeated = ids.find((id4, index) => ids.indexOf(id4) !== index);
+    if (repeated !== void 0) problems.push(`${what} id "${repeated}" is used twice`);
+  };
+  const offers = new Set(rules.offers.map((offer) => offer.id));
+  const offerRules = Object.values(rules.offerRules).flatMap((list2) => list2 ?? []);
+  const limits = Object.values(rules.limits).flatMap((list2) => list2 ?? []);
+  unique(rules.offers.map((offer) => offer.id), "Offer");
+  unique(offerRules.map((rule) => rule.id), "Offer rule");
+  unique(limits.map((rule) => rule.id), "Limit");
+  for (const id4 of [...offerRules.map((rule) => rule.offerId), ...Object.values(rules.fallbacks)]) {
+    if (id4 !== void 0 && !offers.has(id4)) problems.push(`There is no offer "${id4}"`);
+  }
+  for (const rule of [...offerRules, ...limits]) {
+    const { effectiveFrom: from, effectiveUntil: until } = rule;
+    if (from && until && Date.parse(until) <= Date.parse(from)) problems.push(`Rule "${rule.id}" ends before it starts`);
+  }
+  return problems;
+}
+var SaveRuleDraftSchema = z49.object({
+  revision: z49.number().int().min(0),
+  rules: RuleSetSchema.superRefine((rules, ctx) => {
+    for (const message of setProblems(rules)) ctx.addIssue({ code: "custom", message });
+  })
+});
+var PublishRuleDraftSchema = z49.object({
+  revision: z49.number().int().min(1),
+  effectiveFrom: z49.iso.datetime({ offset: true }).optional()
+});
+var RuleVersionSummarySchema = z49.object({
+  version: z49.number().int().min(1),
+  status: RuleVersionSchema.shape.status,
+  revision: z49.number().int().min(1),
+  effectiveFrom: z49.iso.datetime().optional(),
+  updatedBy: z49.string(),
+  updatedAt: z49.iso.datetime(),
+  publishedBy: z49.string().optional(),
+  publishedAt: z49.iso.datetime().optional(),
+  rolledBackBy: z49.string().optional(),
+  rolledBackAt: z49.iso.datetime().optional()
+});
+var RuleVersionDetailSchema = RuleVersionSummarySchema.extend({ rules: RuleSetSchema });
+var RulesOverviewSchema = z49.object({
+  /** The published version in force now. */
+  active: RuleVersionDetailSchema.nullable(),
+  draft: RuleVersionDetailSchema.nullable(),
+  /** Every version, newest first. */
+  versions: z49.array(RuleVersionSummarySchema)
+});
+
 // src/message-template.ts
 var MESSAGE_PLACEHOLDERS = ["customerName", "items", "validity", "signature"];
 var TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
@@ -11374,51 +11434,51 @@ function unknownPlaceholders(template) {
 }
 
 // src/message-template.schema.ts
-import { z as z49 } from "zod";
-var MessageFormatSchema = z49.enum(["whatsapp", "email"]);
-var MessageTemplateInputSchema = z49.object({
-  name: z49.string().trim().min(1, "Give the template a name.").max(80),
+import { z as z50 } from "zod";
+var MessageFormatSchema = z50.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = z50.object({
+  name: z50.string().trim().min(1, "Give the template a name.").max(80),
   format: MessageFormatSchema,
-  body: z49.string().trim().min(1, "Write the message.").max(4e3)
+  body: z50.string().trim().min(1, "Write the message.").max(4e3)
 });
 var MessageTemplateSchema = MessageTemplateInputSchema.extend({
-  id: z49.number().int(),
-  updatedBy: z49.string(),
-  updatedAt: z49.iso.datetime()
+  id: z50.number().int(),
+  updatedBy: z50.string(),
+  updatedAt: z50.iso.datetime()
 });
-var MessageTemplateListSchema = z49.array(MessageTemplateSchema);
+var MessageTemplateListSchema = z50.array(MessageTemplateSchema);
 
 // src/order-request.schema.ts
-import { z as z50 } from "zod";
+import { z as z51 } from "zod";
 var ORDER_REQUEST_MAX_LINES = 50;
 var ORDER_REQUEST_MAX_QUANTITY = 99;
 var ORDER_REQUEST_NOTES_MAX = 1e3;
-var OrderRequestPaymentMethodEnum = z50.enum(["bank", "card", "cash"]);
-var OrderRequestLineSchema = z50.object({
-  productId: z50.number().int().positive().max(2147483647),
-  quantity: z50.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+var OrderRequestPaymentMethodEnum = z51.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = z51.object({
+  productId: z51.number().int().positive().max(2147483647),
+  quantity: z51.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
 });
-var CreateOrderRequestSchema = z50.object({
+var CreateOrderRequestSchema = z51.object({
   /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
-  reference: z50.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
-  name: z50.string().trim().min(2).max(200),
-  email: z50.string().trim().max(254).pipe(z50.email()),
-  phone: z50.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  reference: z51.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: z51.string().trim().min(2).max(200),
+  email: z51.string().trim().max(254).pipe(z51.email()),
+  phone: z51.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
   branch: PublicBranchEnum,
-  notes: z50.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  notes: z51.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
   paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
   /** Both boxes must be ticked. */
-  paymentAck: z50.literal(true),
-  terms: z50.literal(true),
-  lines: z50.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+  paymentAck: z51.literal(true),
+  terms: z51.literal(true),
+  lines: z51.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
 });
-var OrderRequestResponseSchema = z50.object({
+var OrderRequestResponseSchema = z51.object({
   /** False while saving is switched off: nothing was kept. */
-  stored: z50.boolean(),
+  stored: z51.boolean(),
   /** Null when nothing was stored. */
-  reference: z50.string().nullable(),
+  reference: z51.string().nullable(),
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
-  indicativeTotal: z50.number().nullable()
+  indicativeTotal: z51.number().nullable()
 });
 export {
   ACTIVITY_ACTION_LABELS,
@@ -11833,6 +11893,7 @@ export {
   PublicBranchEnum,
   PublicProductSchema,
   PublicSpotSchema,
+  PublishRuleDraftSchema,
   QUOTE_LINK_DAYS,
   QUOTE_PLACEHOLDERS,
   QuoteRowSchema,
@@ -11909,7 +11970,10 @@ export {
   RouteStatsSchema,
   RuleOfferSchema,
   RuleSetSchema,
+  RuleVersionDetailSchema,
   RuleVersionSchema,
+  RuleVersionSummarySchema,
+  RulesOverviewSchema,
   SAFE_STATUSES,
   SALE_FIELDS,
   SHEETS,
@@ -11924,6 +11988,7 @@ export {
   SalesProductListSchema,
   SalesProductSchema,
   SaveHandoverRequestSchema,
+  SaveRuleDraftSchema,
   SerialsCheckedEnum,
   SessionBranchSchema,
   SessionUserRoleEnum,
