@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useAuthApi } from "@/api/auth.api"
-import { capabilitiesFor, type Capabilities, type SessionUser } from "@goldilocks/shared-types"
+import { capabilitiesFor, type Capabilities, type LoginResponse, type SessionUser } from "@goldilocks/shared-types"
 import { endSession, SESSION_EXPIRED_EVENT, tokenStore, viewAsStore } from "@/lib/session"
 
 interface AuthContextValue {
@@ -21,6 +21,8 @@ interface AuthContextValue {
     /** Switch the view (null returns to the admin's own). Reloads the page so every screen starts clean. */
     setViewAs: (value: string | null) => void
     login: (email: string, password: string) => Promise<void>
+    /** Sets the first password from an invite link and signs that person in. */
+    acceptInvite: (accessToken: string, password: string) => Promise<void>
     logout: () => void
 }
 
@@ -68,15 +70,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
     }, [queryClient])
 
-    const login = React.useCallback(
-        async (email: string, password: string) => {
-            const result = await api.login({ email, password })
+    const startSession = React.useCallback(
+        (result: LoginResponse) => {
             // Nothing cached for a previous account may reach this one.
             queryClient.clear()
             tokenStore.set(result.accessToken, result.refreshToken)
             setUser(result.user)
         },
-        [api, queryClient],
+        [queryClient],
+    )
+
+    const login = React.useCallback(
+        async (email: string, password: string) => startSession(await api.login({ email, password })),
+        [api, startSession],
+    )
+
+    const acceptInvite = React.useCallback(
+        async (accessToken: string, password: string) => {
+            const result = await api.acceptInvite({ accessToken, password })
+            // A "view as" choice left by whoever used this tab does not carry over.
+            viewAsStore.set(null)
+            startSession(result)
+        },
+        [api, startSession],
     )
 
     const setViewAs = React.useCallback((value: string | null) => {
@@ -102,9 +118,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             viewAs: user?.viewAs ?? null,
             setViewAs,
             login,
+            acceptInvite,
             logout,
         }),
-        [user, isLoading, login, logout, setViewAs],
+        [user, isLoading, login, acceptInvite, logout, setViewAs],
     )
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

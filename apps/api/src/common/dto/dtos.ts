@@ -15,6 +15,7 @@ import {
     AiUnansweredQuerySchema,
     MessageResponseSchema,
     RawSpotPriceSchema,
+    AcceptInviteRequestSchema,
     LoginRequestSchema,
     LoginResponseSchema,
     RefreshRequestSchema,
@@ -151,6 +152,11 @@ import { createDto } from './dto-generator';
 export class LoginRequestDto extends createDto(
     LoginRequestSchema,
     'LoginRequestDto',
+) {}
+
+export class AcceptInviteRequestDto extends createDto(
+    AcceptInviteRequestSchema,
+    'AcceptInviteRequestDto',
 ) {}
 
 export class LoginResponseDto extends createDto(
