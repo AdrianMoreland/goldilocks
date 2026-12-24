@@ -330,6 +330,9 @@ __export(index_exports, {
   MessageTemplateSchema: () => MessageTemplateSchema,
   MetalSymbolSchema: () => MetalSymbolSchema,
   MetalTypeEnum: () => MetalTypeEnum,
+  NEWS_METALS: () => NEWS_METALS,
+  NEWS_THEMES: () => NEWS_THEMES,
+  NEWS_THEME_LABELS: () => NEWS_THEME_LABELS,
   NOTEBOOK_FOLLOW_UP_DAYS: () => NOTEBOOK_FOLLOW_UP_DAYS,
   NOTEBOOK_PAGE_MAX: () => NOTEBOOK_PAGE_MAX,
   NOTEBOOK_RETENTION_MONTHS: () => NOTEBOOK_RETENTION_MONTHS,
@@ -343,6 +346,10 @@ __export(index_exports, {
   NameSuggestionDecisionRequestSchema: () => NameSuggestionDecisionRequestSchema,
   NameSuggestionDecisionResultSchema: () => NameSuggestionDecisionResultSchema,
   NameSuggestionTargetSchema: () => NameSuggestionTargetSchema,
+  NewsItemSchema: () => NewsItemSchema,
+  NewsListSchema: () => NewsListSchema,
+  NewsMetalSchema: () => NewsMetalSchema,
+  NewsThemeSchema: () => NewsThemeSchema,
   NotebookContactInputSchema: () => NotebookContactInputSchema,
   NotebookContactLookupSchema: () => NotebookContactLookupSchema,
   NotebookCorrectionsSchema: () => NotebookCorrectionsSchema,
@@ -7368,7 +7375,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z51) => t.has(z51)),
+    match: (t) => t.has("year") && ZODIAC.some((z52) => t.has(z52)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -10178,6 +10185,7 @@ var PERMISSION_KEYS = [
   "page.tradesheets",
   "page.rules",
   "page.assistant",
+  "page.news",
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
   "page.documents",
@@ -10210,6 +10218,7 @@ var PERMISSION_LABELS = {
   "page.tradesheets": { group: "Pages", label: "Trade sheets" },
   "page.rules": { group: "Pages", label: "Rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
+  "page.news": { group: "Pages", label: "Market news" },
   "page.documents": { group: "Pages", label: "Documents" },
   "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
   "documents.correct-invoice": { group: "Documents", label: "Correct an issued invoice (PDF copy)" },
@@ -10217,7 +10226,7 @@ var PERMISSION_LABELS = {
   "feature.stock-levels": { group: "Features", label: "Stock levels in the pricing workbook" }
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
-var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
+var EVERYONE_PAGES = ["page.dashboard", "page.knowledge", "page.news"];
 var ASSISTANT_ASK = ["assistant.use"];
 var ASSISTANT_DRAFT = ["assistant.use", "assistant.draft"];
 var DEFAULT_ROLE_PERMISSIONS = {
@@ -11229,6 +11238,7 @@ var ACTIVITY_AREAS = [
   "import",
   "knowledge",
   "assistant",
+  "news",
   "analytics",
   "rules",
   "project",
@@ -11249,6 +11259,7 @@ var ACTIVITY_AREA_LABELS = {
   import: "Import",
   knowledge: "Knowledge",
   assistant: "Assistant",
+  news: "Market news",
   analytics: "Analytics",
   rules: "Rules",
   project: "Project",
@@ -12289,6 +12300,36 @@ var OrderRequestResponseSchema = import_zod50.z.object({
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
   indicativeTotal: import_zod50.z.number().nullable()
 });
+
+// src/news.schema.ts
+var import_zod51 = require("zod");
+var NEWS_METALS = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"];
+var NewsMetalSchema = import_zod51.z.enum(NEWS_METALS);
+var NEWS_THEMES = ["central-banks", "inflation", "currencies", "geopolitics", "supply-demand"];
+var NewsThemeSchema = import_zod51.z.enum(NEWS_THEMES);
+var NEWS_THEME_LABELS = {
+  "central-banks": "Central banks",
+  inflation: "Inflation",
+  currencies: "Currencies",
+  geopolitics: "Geopolitics",
+  "supply-demand": "Supply & demand"
+};
+var NewsItemSchema = import_zod51.z.object({
+  title: import_zod51.z.string(),
+  url: import_zod51.z.url({ protocol: /^https?$/ }),
+  source: import_zod51.z.string(),
+  publishedAt: import_zod51.z.string().nullable(),
+  excerpt: import_zod51.z.string(),
+  metals: import_zod51.z.array(NewsMetalSchema),
+  themes: import_zod51.z.array(NewsThemeSchema)
+});
+var NewsListSchema = import_zod51.z.object({
+  items: import_zod51.z.array(NewsItemSchema),
+  /** When a source last answered; null until one has. */
+  fetchedAt: import_zod51.z.string().nullable(),
+  /** Sources that did not answer at the last try; their earlier headlines are still listed. */
+  unavailable: import_zod51.z.array(import_zod51.z.string())
+});
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -12601,6 +12642,9 @@ var OrderRequestResponseSchema = import_zod50.z.object({
   MessageTemplateSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
+  NEWS_METALS,
+  NEWS_THEMES,
+  NEWS_THEME_LABELS,
   NOTEBOOK_FOLLOW_UP_DAYS,
   NOTEBOOK_PAGE_MAX,
   NOTEBOOK_RETENTION_MONTHS,
@@ -12614,6 +12658,10 @@ var OrderRequestResponseSchema = import_zod50.z.object({
   NameSuggestionDecisionRequestSchema,
   NameSuggestionDecisionResultSchema,
   NameSuggestionTargetSchema,
+  NewsItemSchema,
+  NewsListSchema,
+  NewsMetalSchema,
+  NewsThemeSchema,
   NotebookContactInputSchema,
   NotebookContactLookupSchema,
   NotebookCorrectionsSchema,

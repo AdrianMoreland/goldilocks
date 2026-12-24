@@ -8,6 +8,7 @@ import {
   ListChecks,
   KanbanSquare,
   LayoutDashboard,
+  Newspaper,
   ShieldCheck,
   Sparkles,
   type LucideIcon,
@@ -82,6 +83,13 @@ const navGroups: NavGroup[] = [
         icon: BookOpen,
         page: "page.knowledge",
         keywords: ["procedures", "sop", "help", "how to"],
+      },
+      {
+        title: "News",
+        url: "/news",
+        icon: Newspaper,
+        page: "page.news",
+        keywords: ["market news", "headlines", "gold", "silver"],
       },
       {
         title: "Assistant",

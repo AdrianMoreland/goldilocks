@@ -10,6 +10,7 @@ export const queryKeys = {
     // GET /market-data/spot-status: the light 2-minute poll behind the price status.
     spotStatus: ['spot-status'] as const,
     marketMode: ['market-mode'] as const,
+    news: ['news'] as const,
     // Keyed by user: signing in as someone else in the same browser must never show the previous person's tabs.
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
     analyticsAll: ['analytics'] as const,

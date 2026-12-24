@@ -65,8 +65,8 @@ describe('page defaults', () => {
   });
 
   it('keeps what managers and everyone already had', () => {
-    expect(pages('MANAGER')).toEqual(['page.customer-orders', 'page.dashboard', 'page.knowledge', 'page.stocktake']);
-    expect(pages('SALES')).toEqual(['page.dashboard', 'page.knowledge']);
+    expect(pages('MANAGER')).toEqual(['page.customer-orders', 'page.dashboard', 'page.knowledge', 'page.news', 'page.stocktake']);
+    expect(pages('SALES')).toEqual(['page.dashboard', 'page.knowledge', 'page.news']);
   });
 });
 

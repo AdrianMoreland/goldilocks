@@ -21,6 +21,8 @@ import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
 import { MessageTemplatesController } from '../../modules/message-templates/message-templates.controller';
+import { NewsController } from '../../modules/news/news.controller';
+import { NewsService } from '../../modules/news/news.service';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -114,6 +116,7 @@ import { TradesheetImportController } from '../../modules/tradesheet-import/trad
 
 const CONTROLLERS: Type<unknown>[] = [
     MessageTemplatesController,
+    NewsController,
     NotebookController,
     NotebookLinksController,
     AppController,
@@ -288,6 +291,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         overrides: [
             { key: 'page.dashboard', granted: false, expiresAt: null },
             { key: 'analytics.market', granted: true, expiresAt: null },
+            { key: 'page.news', granted: false, expiresAt: null },
         ],
     };
     // Assistant policy (D-24, D-25): Accounting asks about procedures but drafts only with a personal grant; Spain and the
@@ -387,6 +391,12 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: BranchesService, useValue: branches },
                 { provide: ErrorLogService, useValue: {} },
                 { provide: KnowledgeService, useValue: {} },
+                {
+                    provide: NewsService,
+                    useValue: {
+                        list: jest.fn().mockResolvedValue({ items: [] }),
+                    },
+                },
                 { provide: AskService, useValue: {} },
                 { provide: AskStreamResponder, useValue: {} },
                 { provide: QuestionLogService, useValue: {} },
@@ -698,6 +708,17 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
 
     // The API is the real boundary for branch rules: a UK branch calling these directly is refused,
     // whatever the web app shows. The controllers are the ones marked @RequiresCapability.
+    it.each([
+        ['staff', 200],
+        ['uk', 200],
+        ['market', 403],
+    ])('GET /news as %s answers %i', async (token, status) => {
+        await request(app.getHttpServer() as Server)
+            .get('/news')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(status);
+    });
+
     describe('branch capabilities', () => {
         const gated = (cap: string) =>
             protectedRoutes.filter((r) =>

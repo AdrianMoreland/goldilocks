@@ -51,6 +51,7 @@ apps/api/src/
     ├── metals/
     ├── market-data/
     ├── market-mode/       # shared Weekend / Volatile / Shortage state
+    ├── news/              # market news headlines from fixed RSS addresses, kept in memory (no table)
     ├── branches/
     ├── customer-orders/
     ├── stocktake/
