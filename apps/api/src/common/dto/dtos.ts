@@ -2,6 +2,7 @@ import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
     CompanyQuoteTemplateSchema,
+    MessageTemplateInputSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
@@ -21,6 +22,8 @@ import {
     AuditQuerySchema,
     ErrorLogQuerySchema,
     FetchLogQuerySchema,
+    HealthFetchHistoryQuerySchema,
+    HealthHistoryQuerySchema,
     DbRowsQuerySchema,
     BackfillHistoryQuerySchema,
     SessionUserSchema,
@@ -277,6 +280,16 @@ export class ErrorLogQueryDto extends createDto(
 export class FetchLogQueryDto extends createDto(
     FetchLogQuerySchema,
     'FetchLogQueryDto',
+) {}
+
+export class HealthHistoryQueryDto extends createDto(
+    HealthHistoryQuerySchema,
+    'HealthHistoryQueryDto',
+) {}
+
+export class HealthFetchHistoryQueryDto extends createDto(
+    HealthFetchHistoryQuerySchema,
+    'HealthFetchHistoryQueryDto',
 ) {}
 
 export class DbRowsQueryDto extends createDto(
@@ -778,6 +791,11 @@ export class UserPreferencesDto extends createDto(
 export class CompanyQuoteTemplateDto extends createDto(
     CompanyQuoteTemplateSchema,
     'CompanyQuoteTemplateDto',
+) {}
+
+export class MessageTemplateInputDto extends createDto(
+    MessageTemplateInputSchema,
+    'MessageTemplateInputDto',
 ) {}
 
 export class MarkNotificationsReadDto extends createDto(

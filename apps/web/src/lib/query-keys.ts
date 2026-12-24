@@ -24,6 +24,7 @@ export const queryKeys = {
     settings: {
         me: (userId: string) => ['settings', 'me', userId] as const,
         quoteTemplate: ['settings', 'quote-template'] as const,
+        messageTemplates: ['settings', 'message-templates'] as const,
         sessions: (userId: string) => ['settings', 'sessions', userId] as const,
     },
     notifications: (userId: string) => ['notifications', userId] as const,
