@@ -1,6 +1,7 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
@@ -721,6 +722,11 @@ export class ResolveSheetApplicationRequestDto extends createDto(
 export class AnalyticsQueryDto extends createDto(
     AnalyticsQuerySchema,
     'AnalyticsQueryDto',
+) {}
+
+export class PriceOnDateQueryDto extends createDto(
+    PriceOnDateQuerySchema,
+    'PriceOnDateQueryDto',
 ) {}
 
 export class AiUnansweredQueryDto extends createDto(

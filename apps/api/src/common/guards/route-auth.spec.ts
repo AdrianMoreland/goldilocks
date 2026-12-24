@@ -29,6 +29,8 @@ import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
 import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
+import { PriceHistoryController } from '../../modules/analytics/price-history.controller';
+import { PriceHistoryService } from '../../modules/analytics/price-history.service';
 import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
 import {
     DEFAULT_ROLE_PERMISSIONS,
@@ -113,6 +115,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AppController,
     AdminController,
     AnalyticsController,
+    PriceHistoryController,
     AuthController,
     BranchesController,
     ErrorLogController,
@@ -381,6 +384,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: QuestionLogService, useValue: {} },
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
+                { provide: PriceHistoryService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },
                 {

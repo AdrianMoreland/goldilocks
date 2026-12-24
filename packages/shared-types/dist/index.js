@@ -6428,7 +6428,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z47) => t.has(z47)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -10192,63 +10192,70 @@ var HeldCutoffSchema = z40.object({
   date: z40.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the form YYYY-MM-DD").refine(isRealIsoDate, "That is not a real date")
 });
 
-// src/people.schema.ts
+// src/price-history.schema.ts
 import { z as z41 } from "zod";
-var Reason2 = z41.string().trim().min(3, "Say why, in a few words").max(300);
-var ROLES = SessionUserRoleEnum.options;
-var PermissionOverrideSchema = z41.object({
-  key: PermissionKeySchema,
-  granted: z41.boolean(),
-  /** ISO date-time; null means no end date. */
-  expiresAt: z41.string().max(64).datetime().nullable()
+var PriceOnDateQuerySchema = z41.object({
+  /** YYYY-MM-DD. Left out: the latest recorded day. */
+  date: z41.iso.date().optional()
 });
-var AdminUserSchema = z41.object({
-  id: z41.string(),
-  email: z41.string(),
-  firstName: z41.string(),
-  lastName: z41.string(),
+
+// src/people.schema.ts
+import { z as z42 } from "zod";
+var Reason2 = z42.string().trim().min(3, "Say why, in a few words").max(300);
+var ROLES = SessionUserRoleEnum.options;
+var PermissionOverrideSchema = z42.object({
+  key: PermissionKeySchema,
+  granted: z42.boolean(),
+  /** ISO date-time; null means no end date. */
+  expiresAt: z42.string().max(64).datetime().nullable()
+});
+var AdminUserSchema = z42.object({
+  id: z42.string(),
+  email: z42.string(),
+  firstName: z42.string(),
+  lastName: z42.string(),
   role: SessionUserRoleEnum,
-  admin: z41.boolean(),
-  isActive: z41.boolean(),
+  admin: z42.boolean(),
+  isActive: z42.boolean(),
   branch: SessionBranchSchema.nullable(),
-  lastLoginAt: z41.string().nullable(),
-  overrides: z41.array(
-    PermissionOverrideSchema.extend({ reason: z41.string(), createdBy: z41.string(), createdAt: z41.string() })
+  lastLoginAt: z42.string().nullable(),
+  overrides: z42.array(
+    PermissionOverrideSchema.extend({ reason: z42.string(), createdBy: z42.string(), createdAt: z42.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: z41.array(PermissionKeySchema)
+  permissions: z42.array(PermissionKeySchema)
 });
-var AdminUserListSchema = z41.array(AdminUserSchema);
-var UpdateUserRequestSchema = z41.object({
+var AdminUserListSchema = z42.array(AdminUserSchema);
+var UpdateUserRequestSchema = z42.object({
   role: SessionUserRoleEnum.optional(),
-  admin: z41.boolean().optional(),
-  isActive: z41.boolean().optional(),
-  branchId: z41.number().int().positive().nullable().optional(),
+  admin: z42.boolean().optional(),
+  isActive: z42.boolean().optional(),
+  branchId: z42.number().int().positive().nullable().optional(),
   reason: Reason2
 }).refine((v) => v.role !== void 0 || v.admin !== void 0 || v.isActive !== void 0 || v.branchId !== void 0, {
   message: "Nothing to change"
 });
-var SetOverridesRequestSchema = z41.object({
+var SetOverridesRequestSchema = z42.object({
   /** The person's full set of overrides after the change (replaces what they had). */
-  overrides: z41.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
+  overrides: z42.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
     message: "One override per permission"
   }),
   reason: Reason2
 });
-var PermissionMatrixSchema = z41.object(
-  Object.fromEntries(ROLES.map((r) => [r, z41.array(PermissionKeySchema)]))
+var PermissionMatrixSchema = z42.object(
+  Object.fromEntries(ROLES.map((r) => [r, z42.array(PermissionKeySchema)]))
 );
-var UpdatePermissionMatrixRequestSchema = z41.object({
-  changes: z41.array(z41.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: z41.boolean() })).min(1, "Nothing to change"),
+var UpdatePermissionMatrixRequestSchema = z42.object({
+  changes: z42.array(z42.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: z42.boolean() })).min(1, "Nothing to change"),
   reason: Reason2
 });
-var InviteUserRequestSchema = z41.object({
-  email: z41.string().max(254).trim().toLowerCase().email(),
-  firstName: z41.string().max(200).min(1, "First name is required"),
-  lastName: z41.string().max(200).min(1, "Last name is required"),
+var InviteUserRequestSchema = z42.object({
+  email: z42.string().max(254).trim().toLowerCase().email(),
+  firstName: z42.string().max(200).min(1, "First name is required"),
+  lastName: z42.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
-  admin: z41.boolean().default(false),
-  branchId: z41.number().int().positive().nullable().default(null)
+  admin: z42.boolean().default(false),
+  branchId: z42.number().int().positive().nullable().default(null)
 });
 function diffPermissionMatrix(before, after) {
   const out = [];
@@ -10275,7 +10282,7 @@ function diffOverrides(before, after) {
 }
 
 // src/activity.schema.ts
-import { z as z42 } from "zod";
+import { z as z43 } from "zod";
 var ACTIVITY_AREAS = [
   "dashboard",
   "pricing",
@@ -10337,24 +10344,24 @@ var ACTIVITY_ACTION_LABELS = {
   "export.csv": "Exported a file"
 };
 var activityActionLabel = (key) => ACTIVITY_ACTION_LABELS[key] ?? key;
-var ActivityEventSchema = z42.object({
-  kind: z42.enum(["view", "action"]),
-  area: z42.enum(ACTIVITY_AREAS),
-  action: z42.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
-  detail: z42.string().trim().max(120).optional(),
+var ActivityEventSchema = z43.object({
+  kind: z43.enum(["view", "action"]),
+  area: z43.enum(ACTIVITY_AREAS),
+  action: z43.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
+  detail: z43.string().trim().max(120).optional(),
   /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
-  at: z42.string().max(64).datetime().optional()
+  at: z43.string().max(64).datetime().optional()
 });
-var ActivityBatchSchema = z42.object({
-  events: z42.array(ActivityEventSchema).max(50).default([]),
+var ActivityBatchSchema = z43.object({
+  events: z43.array(ActivityEventSchema).max(50).default([]),
   /** Seconds of active use since the last batch (tab visible and touched); capped server-side. */
-  activeSeconds: z42.number().int().min(0).max(600).default(0)
+  activeSeconds: z43.number().int().min(0).max(600).default(0)
 });
 
 // src/settings.schema.ts
-import { z as z43 } from "zod";
+import { z as z44 } from "zod";
 var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
-var NotificationKindSchema = z43.enum(NOTIFICATION_KINDS);
+var NotificationKindSchema = z44.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
@@ -10362,27 +10369,27 @@ var NOTIFICATION_LABELS = {
   permission_changed: "Someone\u2019s role or permissions changed"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
-var TradeSheetCodeSchema = z43.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
-var UserPreferencesSchema = z43.object({
+var TradeSheetCodeSchema = z44.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
+var UserPreferencesSchema = z44.object({
   /** The page-wide Simple / Detailed switch. */
-  detail: z43.enum(["simple", "detailed"]).default("detailed"),
+  detail: z44.enum(["simple", "detailed"]).default("detailed"),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
-  singleKeyShortcuts: z43.boolean().default(true),
-  quote: z43.object({
-    signOff: z43.string().max(300).default(""),
-    defaultChannel: z43.enum(["whatsapp", "email"]).nullable().default(null)
+  singleKeyShortcuts: z44.boolean().default(true),
+  quote: z44.object({
+    signOff: z44.string().max(300).default(""),
+    defaultChannel: z44.enum(["whatsapp", "email"]).nullable().default(null)
   }).default({ signOff: "", defaultChannel: null }),
-  board: z43.object({
-    view: z43.string().max(40).default("GOLD"),
-    pins: z43.array(z43.number().int().positive()).max(60).default([])
+  board: z44.object({
+    view: z44.string().max(40).default("GOLD"),
+    pins: z44.array(z44.number().int().positive()).max(60).default([])
   }).default({ view: "GOLD", pins: [] }),
   /** This person's own initials and branch code on copied trade sheet rows. */
-  tradeSheet: z43.object({ initials: TradeSheetCodeSchema, branch: TradeSheetCodeSchema }).default({ initials: "", branch: "" }),
-  notifications: z43.object({ muted: z43.array(NotificationKindSchema).default([]) }).default({ muted: [] })
+  tradeSheet: z44.object({ initials: TradeSheetCodeSchema, branch: TradeSheetCodeSchema }).default({ initials: "", branch: "" }),
+  notifications: z44.object({ muted: z44.array(NotificationKindSchema).default([]) }).default({ muted: [] })
 }).refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: "Those settings are too large to save." });
-var CompanyQuoteTemplateSchema = z43.object({
-  opening: z43.string().trim().max(500).nullable(),
-  closingNote: z43.string().trim().max(1e3).nullable()
+var CompanyQuoteTemplateSchema = z44.object({
+  opening: z44.string().trim().max(500).nullable(),
+  closingNote: z44.string().trim().max(1e3).nullable()
 });
 var QUOTE_PLACEHOLDERS = ["name", "spot_time"];
 function renderQuoteText(template, values) {
@@ -10391,35 +10398,35 @@ function renderQuoteText(template, values) {
     (whole, key) => QUOTE_PLACEHOLDERS.includes(key) ? values[key] : whole
   );
 }
-var NotificationSchema = z43.object({
-  id: z43.number().int(),
+var NotificationSchema = z44.object({
+  id: z44.number().int(),
   kind: NotificationKindSchema,
-  title: z43.string(),
-  body: z43.string(),
-  link: z43.string().nullable(),
-  createdAt: z43.string(),
-  readAt: z43.string().nullable()
+  title: z44.string(),
+  body: z44.string(),
+  link: z44.string().nullable(),
+  createdAt: z44.string(),
+  readAt: z44.string().nullable()
 });
-var NotificationListSchema = z43.object({ items: z43.array(NotificationSchema), unread: z43.number().int() });
+var NotificationListSchema = z44.object({ items: z44.array(NotificationSchema), unread: z44.number().int() });
 function isMuted(prefs, kind) {
   return prefs.muted.includes(kind);
 }
-var SignedInSessionSchema = z43.object({
-  id: z43.string(),
-  device: z43.string(),
-  ip: z43.string().nullable(),
-  createdAt: z43.string(),
-  lastActiveAt: z43.string(),
-  current: z43.boolean()
+var SignedInSessionSchema = z44.object({
+  id: z44.string(),
+  device: z44.string(),
+  ip: z44.string().nullable(),
+  createdAt: z44.string(),
+  lastActiveAt: z44.string(),
+  current: z44.boolean()
 });
-var SignedInSessionListSchema = z43.array(SignedInSessionSchema);
+var SignedInSessionListSchema = z44.array(SignedInSessionSchema);
 function parseUserAgent(ua) {
   if (!ua) return "Unknown device";
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown system";
   return `${browser} on ${system}`;
 }
-var MarkNotificationsReadSchema = z43.object({ ids: z43.array(z43.number().int().positive()).max(200).optional() });
+var MarkNotificationsReadSchema = z44.object({ ids: z44.array(z44.number().int().positive()).max(200).optional() });
 
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
@@ -10437,16 +10444,16 @@ function parseViewAs(raw) {
 }
 
 // src/notebook.schema.ts
-import { z as z44 } from "zod";
+import { z as z45 } from "zod";
 var NOTEBOOK_TEXT_MAX = 2e4;
 var NOTEBOOK_TASKS_MAX = 200;
 var NOTEBOOK_PAGE_MAX = 100;
 var NOTEBOOK_RETENTION_MONTHS = 12;
 var NOTEBOOK_FOLLOW_UP_DAYS = 2;
-var id = z44.number().int().positive().max(2147483647);
-var at = z44.string().max(40).datetime({ offset: true });
-var NotebookNoteTypeEnum = z44.enum(["quote", "buyback", "collect", "task", "call", "note"]);
-var NotebookStatusEnum = z44.enum([
+var id = z45.number().int().positive().max(2147483647);
+var at = z45.string().max(40).datetime({ offset: true });
+var NotebookNoteTypeEnum = z45.enum(["quote", "buyback", "collect", "task", "call", "note"]);
+var NotebookStatusEnum = z45.enum([
   "missing",
   "ready",
   "sent",
@@ -10469,72 +10476,72 @@ var NOTEBOOK_STATUSES = {
   call: TODO_STATUSES,
   note: TODO_STATUSES
 };
-var NotebookCorrectionsSchema = z44.record(z44.string().max(64), z44.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
-var NotebookContactInputSchema = z44.object({
-  name: z44.string().trim().max(200).nullable().optional(),
-  email: z44.string().trim().max(254).nullable().optional(),
-  phone: z44.string().trim().max(40).nullable().optional(),
+var NotebookCorrectionsSchema = z45.record(z45.string().max(64), z45.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
+var NotebookContactInputSchema = z45.object({
+  name: z45.string().trim().max(200).nullable().optional(),
+  email: z45.string().trim().max(254).nullable().optional(),
+  phone: z45.string().trim().max(40).nullable().optional(),
   /** Only set when the person confirmed the link. */
   customerId: id.nullable().optional()
 });
-var NotebookTaskInputSchema = z44.object({
+var NotebookTaskInputSchema = z45.object({
   /** Given for a to-do the note already has; left out for a new one. */
   id: id.optional(),
-  text: z44.string().max(500),
+  text: z45.string().max(500),
   dueAt: at.nullable().optional(),
-  done: z44.boolean().optional()
+  done: z45.boolean().optional()
 });
 var noteFields = {
   type: NotebookNoteTypeEnum,
   status: NotebookStatusEnum,
   /** Exactly as typed. */
-  text: z44.string().max(NOTEBOOK_TEXT_MAX),
+  text: z45.string().max(NOTEBOOK_TEXT_MAX),
   corrections: NotebookCorrectionsSchema.nullable(),
   /** Links one of the person's own contacts (found by phone or email). */
   contactId: id,
   /** null takes the contact off the note. */
   contact: NotebookContactInputSchema.nullable(),
   /** The full list: a to-do of the note that is not in it is deleted. Left out, the to-dos are not touched. */
-  tasks: z44.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
+  tasks: z45.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
 };
-var NotebookNoteCreateSchema = z44.object(noteFields).partial();
-var NotebookNoteUpdateSchema = z44.object(noteFields).partial();
-var NotebookTaskUpdateSchema = z44.object({
-  text: z44.string().max(500).optional(),
+var NotebookNoteCreateSchema = z45.object(noteFields).partial();
+var NotebookNoteUpdateSchema = z45.object(noteFields).partial();
+var NotebookTaskUpdateSchema = z45.object({
+  text: z45.string().max(500).optional(),
   dueAt: at.nullable().optional(),
-  done: z44.boolean().optional()
+  done: z45.boolean().optional()
 });
-var NotebookSearchRequestSchema = z44.object({
-  q: z44.string().trim().max(200).optional(),
+var NotebookSearchRequestSchema = z45.object({
+  q: z45.string().trim().max(200).optional(),
   type: NotebookNoteTypeEnum.optional(),
   status: NotebookStatusEnum.optional(),
   contactId: id.optional(),
   customerId: id.optional(),
-  limit: z44.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
-  offset: z44.number().int().min(0).default(0)
+  limit: z45.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
+  offset: z45.number().int().min(0).default(0)
 });
-var spot = z44.number().positive().max(1e6);
+var spot = z45.number().positive().max(1e6);
 var quoteItem = TradeCartItemRequestSchema.extend({
-  quantity: z44.coerce.number().int().min(1).max(1e4).default(1),
-  percent: z44.coerce.number().min(0).max(1e3)
+  quantity: z45.coerce.number().int().min(1).max(1e4).default(1),
+  percent: z45.coerce.number().min(0).max(1e3)
 });
-var NotebookQuoteCartSchema = z44.object({
+var NotebookQuoteCartSchema = z45.object({
   metalType: MetalTypeEnum,
   customSpot: spot.optional(),
-  items: z44.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
+  items: z45.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
 });
-var NotebookQuoteCreateSchema = z44.object({
+var NotebookQuoteCreateSchema = z45.object({
   side: TradeTransactionTypeEnum,
-  carts: z44.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
+  carts: z45.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
   /** True when the price is being copied or sent now. */
-  sent: z44.boolean().optional()
+  sent: z45.boolean().optional()
 });
 var spotShape = { GOLD: spot, SILVER: spot, PLATINUM: spot, PALLADIUM: spot };
-var NotebookRepriceRequestSchema = z44.object({
-  spots: z44.object(spotShape).partial().optional()
+var NotebookRepriceRequestSchema = z45.object({
+  spots: z45.object(spotShape).partial().optional()
 });
-var NotebookContactLookupSchema = z44.object({ phone: z44.string().trim().max(40).optional(), email: z44.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
-var NotebookCustomerLookupSchema = z44.object({ q: z44.string().trim().min(2).max(80) });
+var NotebookContactLookupSchema = z45.object({ phone: z45.string().trim().max(40).optional(), email: z45.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
+var NotebookCustomerLookupSchema = z45.object({ q: z45.string().trim().min(2).max(80) });
 
 // src/notebook-parse.ts
 var IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,3})?\b/gi;
@@ -10986,10 +10993,10 @@ function parseNote(text4, options) {
 }
 
 // src/notebook-links.schema.ts
-import { z as z45 } from "zod";
-var id2 = z45.number().int().positive().max(2147483647);
-var NotebookStockRequestSchema = z45.object({ productIds: z45.array(id2).min(1).max(100) });
-var NotebookHandOverSchema = z45.object({ toUserId: z45.string().min(1).max(64) });
+import { z as z46 } from "zod";
+var id2 = z46.number().int().positive().max(2147483647);
+var NotebookStockRequestSchema = z46.object({ productIds: z46.array(id2).min(1).max(100) });
+var NotebookHandOverSchema = z46.object({ toUserId: z46.string().min(1).max(64) });
 var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 function readTargetPrice(text4) {
   const match = TARGET_RE.exec(text4);
@@ -11376,6 +11383,7 @@ export {
   PortfolioLineItemSchema,
   PortfolioProductTypeFilterEnum,
   PortfolioStrategyResultSchema,
+  PriceOnDateQuerySchema,
   PricingProductOptionListSchema,
   PricingProductOptionSchema,
   PriorityStrengthEnum,
