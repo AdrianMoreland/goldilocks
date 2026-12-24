@@ -195,9 +195,13 @@ describe('ReviewService', () => {
     it('a confirmed shipment suggestion names the sale and rejects the others', async () => {
         const { service, prisma } = setup();
         prisma.entityLink.updateMany.mockResolvedValue({ count: 1 });
-        prisma.entityLink.findMany.mockResolvedValue([
-            { fromKey: 'SHP-100200|1101', toKey: 'trade#42' },
-        ]);
+        // Only the shipment query finds the link; the receipt queries find none.
+        prisma.entityLink.findMany.mockImplementation(
+            async ({ where }: { where: { fromTable: unknown } }) =>
+                where.fromTable === 'bc_shipments'
+                    ? [{ fromKey: 'SHP-100200|1101', toKey: 'trade#42' }]
+                    : [],
+        );
         await service.decide({ ids: [7], decision: 'CONFIRMED' }, 'a@b.c');
         expect(prisma.bcShipment.updateMany).toHaveBeenCalledWith({
             where: { no: 'SHP-100200', tradeId: null },
@@ -217,6 +221,80 @@ describe('ReviewService', () => {
                 status: 'PENDING',
             }),
             data: expect.objectContaining({ status: 'REJECTED' }),
+        });
+    });
+
+    const receiptLink = (id: number, fromKey: string, toKey: string) => ({
+        id,
+        fromKey,
+        toKey,
+        linkType: 'bc_receipt_lot',
+    });
+
+    /** Receipt links answered by the state asked for; lot#1 has since got the workbook key LOT|1. */
+    function receiptSetup(links: {
+        chosen: object[];
+        done?: object[];
+        pending?: object[];
+    }) {
+        const { service, prisma } = setup();
+        Object.assign(prisma, {
+            purchaseLot: {
+                findMany: jest
+                    .fn()
+                    .mockResolvedValue([{ id: 1, sourceKey: 'LOT|1' }]),
+            },
+        });
+        prisma.entityLink.updateMany.mockResolvedValue({ count: 1 });
+        prisma.entityLink.findMany.mockImplementation(
+            async ({ where }: { where: Record<string, unknown> }) => {
+                if (!where['fromTable']) return [];
+                if (where['id']) return links.chosen;
+                return (
+                    (where['status'] === 'CONFIRMED'
+                        ? links.done
+                        : links.pending) ?? []
+                );
+            },
+        );
+        return { service, prisma };
+    }
+
+    it('a confirmed receipt suggestion closes its other purchases and the same purchase elsewhere', async () => {
+        const { service, prisma } = receiptSetup({
+            chosen: [receiptLink(9, 'GRN-1|1101', 'LOT|1')],
+            pending: [
+                receiptLink(10, 'GRN-1|1101', 'LOT|2'),
+                receiptLink(11, 'GRN-2|1101', 'lot#1'),
+                receiptLink(12, 'GRN-3|1101', 'LOT|3'),
+            ],
+        });
+        await service.decide({ ids: [9], decision: 'CONFIRMED' }, 'a@b.c');
+        expect(prisma.entityLink.updateMany).toHaveBeenLastCalledWith({
+            where: { id: { in: [10, 11] }, status: 'PENDING' },
+            data: expect.objectContaining({ status: 'REJECTED' }),
+        });
+    });
+
+    it('does not confirm two purchases for a receipt, two receipts for a purchase, or a purchase already linked', async () => {
+        const { service, prisma } = receiptSetup({
+            chosen: [
+                receiptLink(1, 'GRN-1|1101', 'LOT|2'),
+                receiptLink(2, 'GRN-1|1101', 'LOT|3'),
+                receiptLink(3, 'GRN-2|1101', 'LOT|4'),
+                receiptLink(4, 'GRN-3|1101', 'LOT|4'),
+                receiptLink(5, 'GRN-4|1101', 'LOT|1'),
+                receiptLink(6, 'GRN-5|1101', 'LOT|5'),
+            ],
+            done: [receiptLink(20, 'GRN-9|1101', 'lot#1')],
+        });
+        await service.decide(
+            { ids: [1, 2, 3, 4, 5, 6, 7], decision: 'CONFIRMED' },
+            'a@b.c',
+        );
+        expect(prisma.entityLink.updateMany).toHaveBeenNthCalledWith(1, {
+            where: { id: { in: [6, 7] }, status: 'PENDING' },
+            data: expect.objectContaining({ status: 'CONFIRMED' }),
         });
     });
 

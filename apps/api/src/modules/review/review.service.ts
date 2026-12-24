@@ -32,6 +32,11 @@ import {
     applyShipmentLink,
     tradeIdOfKey,
 } from '../imports/shipment-matcher';
+import {
+    RECEIPT_INVOICE_LINK,
+    RECEIPT_LOT_LINK,
+    currentLotKeys,
+} from '../imports/receipt-matcher';
 
 /** A name nobody has settled yet: no specific product, no pricing product, not marked as a non-product. */
 const UNSETTLED_ALIAS = {
@@ -228,11 +233,16 @@ export class ReviewService {
                 }
             }
         } else if (table === 'purchase_lots') {
+            // A purchase row without a workbook key is named by its id (see lotLinkKey).
+            const ids = keys
+                .map((k) => /^lot#(\d+)$/.exec(k)?.[1])
+                .filter((x): x is string => x !== undefined)
+                .map(Number);
             for (const l of await this.prisma.purchaseLot.findMany({
-                where: by,
+                where: ids.length ? { OR: [by, { id: { in: ids } }] } : by,
             })) {
                 put(
-                    l.sourceKey!,
+                    keys.includes(`lot#${l.id}`) ? `lot#${l.id}` : l.sourceKey!,
                     join(
                         l.reference,
                         l.qty !== null ? `${l.qty} ×` : null,
@@ -328,6 +338,45 @@ export class ReviewService {
                     ),
                 );
             }
+        } else if (table === 'bc_receipts') {
+            // Key is "receipt no|BC item no" for a private seller, "receipt no" for a company.
+            const nos = [...new Set(keys.map((k) => k.split('|')[0]))];
+            const [receipts, ledger] = await Promise.all([
+                this.prisma.bcReceipt.findMany({
+                    where: { no: { in: nos } },
+                    include: { seller: true },
+                }),
+                this.prisma.bcLedgerEntry.findMany({
+                    where: { documentNo: { in: nos }, entryType: 'Purchase' },
+                }),
+            ]);
+            const receiptOf = new Map(receipts.map((x) => [x.no, x]));
+            for (const key of keys) {
+                const [no, itemNo] = key.split('|');
+                const rc = receiptOf.get(no);
+                if (!rc) continue;
+                const lines = ledger.filter(
+                    (l) =>
+                        l.documentNo === no && (!itemNo || l.itemNo === itemNo),
+                );
+                const qty = lines.reduce((n, l) => n + Number(l.quantity), 0);
+                const amount = lines.reduce(
+                    (n, l) => n + Number(l.costAmount ?? 0),
+                    0,
+                );
+                put(
+                    key,
+                    join(
+                        no,
+                        itemNo ? `${qty} × item ${itemNo}` : `${qty} items`,
+                    ),
+                    join(
+                        day(rc.documentDate),
+                        amount ? `€${Math.round(amount * 100) / 100}` : null,
+                        rc.seller?.name ?? rc.vendorNo,
+                    ),
+                );
+            }
         } else if (table === 'bc_tracking_entries') {
             for (const e of await this.prisma.bcTrackingEntry.findMany({
                 where: by,
@@ -404,15 +453,20 @@ export class ReviewService {
         actor: string,
     ): Promise<LinkDecisionResult> {
         return this.prisma.$transaction(async (tx) => {
+            const ids =
+                body.decision === 'CONFIRMED'
+                    ? await this.oneReceiptOnePurchase(tx, body.ids)
+                    : body.ids;
             const res = await tx.entityLink.updateMany({
-                where: { id: { in: body.ids }, status: 'PENDING' },
+                where: { id: { in: ids }, status: 'PENDING' },
                 data: {
                     status: body.decision,
                     confirmedBy: actor,
                     confirmedAt: new Date(),
                 },
             });
-            await this.applyShipmentLinks(tx, body.ids, actor);
+            await this.applyShipmentLinks(tx, ids, actor);
+            await this.closeReceiptSuggestions(tx, ids, actor);
             await this.audit.record(
                 actor,
                 'review-links',
@@ -458,6 +512,93 @@ export class ReviewService {
                 },
             });
         }
+    }
+
+    /** Receipt links matching `where`, with each purchase named by the key it has now. */
+    private async receiptLinks(
+        tx: Prisma.TransactionClient,
+        where: Prisma.EntityLinkWhereInput,
+    ) {
+        const rows = await tx.entityLink.findMany({
+            where: {
+                ...where,
+                fromTable: RECEIPT_LOT_LINK.fromTable,
+                linkType: {
+                    in: [
+                        RECEIPT_LOT_LINK.linkType,
+                        RECEIPT_INVOICE_LINK.linkType,
+                    ],
+                },
+            },
+        });
+        const current = await currentLotKeys(
+            tx,
+            rows
+                .filter((l) => l.linkType === RECEIPT_LOT_LINK.linkType)
+                .map((l) => l.toKey),
+        );
+        return rows.map((l) => ({
+            id: l.id,
+            receipt: l.fromKey,
+            purchase: `${l.linkType} ${current.get(l.toKey) ?? l.toKey}`,
+        }));
+    }
+
+    /**
+     * One receipt has one confirmed purchase, and one purchase one confirmed receipt. Receipt suggestions that would
+     * break that, against each other or against a link already confirmed, are left waiting for a person to pick.
+     */
+    private async oneReceiptOnePurchase(
+        tx: Prisma.TransactionClient,
+        ids: number[],
+    ): Promise<number[]> {
+        const chosen = await this.receiptLinks(tx, {
+            id: { in: ids },
+            status: 'PENDING',
+        });
+        if (chosen.length === 0) return ids;
+        const done = await this.receiptLinks(tx, { status: 'CONFIRMED' });
+        const same = (a: (typeof chosen)[number], b: (typeof chosen)[number]) =>
+            a.receipt === b.receipt || a.purchase === b.purchase;
+        const held = new Set(
+            chosen
+                .filter(
+                    (l) =>
+                        done.some((d) => same(d, l)) ||
+                        chosen.some((c) => c !== l && same(c, l)),
+                )
+                .map((l) => l.id),
+        );
+        return ids.filter((id) => !held.has(id));
+    }
+
+    /** Confirming rejects what else was offered for that receipt, and that purchase offered to other receipts. */
+    private async closeReceiptSuggestions(
+        tx: Prisma.TransactionClient,
+        ids: number[],
+        actor: string,
+    ): Promise<void> {
+        const confirmed = await this.receiptLinks(tx, {
+            id: { in: ids },
+            status: 'CONFIRMED',
+        });
+        if (confirmed.length === 0) return;
+        const others = (await this.receiptLinks(tx, { status: 'PENDING' }))
+            .filter((p) =>
+                confirmed.some(
+                    (c) => c.receipt === p.receipt || c.purchase === p.purchase,
+                ),
+            )
+            .map((p) => p.id);
+        if (others.length)
+            await tx.entityLink.updateMany({
+                where: { id: { in: others }, status: 'PENDING' },
+                data: {
+                    status: 'REJECTED',
+                    confirmedBy: actor,
+                    confirmedAt: new Date(),
+                },
+            });
     }
 
     // --- unresolved purchase lines and duplicate references --------------------------------------

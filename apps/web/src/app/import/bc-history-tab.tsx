@@ -196,6 +196,9 @@ function ResultCard({ result, saved }: { result: BcHistoryResult; saved: boolean
         ["Shipments without a reference matched to a sale", result.shipmentLinesLinked],
         ["Shipments with a sale to confirm in Review", result.shipmentLinesSuggested],
         ["Shipments with no sale found", result.shipmentLinesUnmatched],
+        ["Receipts matched to a purchase", result.receiptsLinked],
+        ["Receipts with a purchase to confirm in Review", result.receiptsSuggested],
+        ["Receipts with no purchase found", result.receiptsUnmatched],
         ["Serials waiting for their ledger entry", result.trackingWithoutLedger],
     ] as const
     return (

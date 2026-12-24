@@ -45,8 +45,14 @@ function db() {
     const tables = {
         importBatch: table(),
         customer: table([
-            { redactionCode: 'C000101', bcCustomerNo: null, bcVendorNo: null },
             {
+                name: 'Jane Doe',
+                redactionCode: 'C000101',
+                bcCustomerNo: null,
+                bcVendorNo: null,
+            },
+            {
+                name: 'John Doe',
                 redactionCode: 'C000202',
                 bcCustomerNo: null,
                 bcVendorNo: 'PRV77777',
@@ -86,6 +92,9 @@ function db() {
         bcItem: table([{ itemNo: '1101', productId: 7 }]),
         item: table(),
         itemEvent: table(),
+        entityLink: table(),
+        purchaseLot: table(),
+        supplierInvoice: table(),
     };
     return tables;
 }

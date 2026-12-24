@@ -6385,7 +6385,9 @@ var LINK_TYPES = [
   "serial_customer_safe",
   "serial_stock_bar",
   "lot_supplier_invoice",
-  "bc_trade"
+  "bc_trade",
+  "bc_receipt_lot",
+  "bc_receipt_supplier_invoice"
 ];
 var LINK_CONFIDENCES = ["EXACT", "PROBABLE"];
 var SAFE_STATUSES = ["ALLOCATED", "COLLECTED", "ORDERED", "TO_ORDER"];
@@ -9757,7 +9759,13 @@ var BcHistoryResultSchema = import_zod34.z.object({
   /** Shipment lines with sales suggested in the Review tab for a person to confirm. */
   shipmentLinesSuggested: import_zod34.z.number().int(),
   /** Shipment lines no sale fits. */
-  shipmentLinesUnmatched: import_zod34.z.number().int()
+  shipmentLinesUnmatched: import_zod34.z.number().int(),
+  /** Receipts linked to the one gold purchase row (private seller) or supplier invoice (company) that fits exactly. */
+  receiptsLinked: import_zod34.z.number().int(),
+  /** Receipts with purchases suggested in the Review tab. */
+  receiptsSuggested: import_zod34.z.number().int(),
+  /** Receipts nothing fits. */
+  receiptsUnmatched: import_zod34.z.number().int()
 });
 var ITEM_EVENT_KINDS = [
   "RECEIVED",
