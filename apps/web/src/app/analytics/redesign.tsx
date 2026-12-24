@@ -18,6 +18,7 @@ import { ChartCard, Empty, KpiRow, TabSkeleton } from "./components/kit"
 import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "./components/charts"
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
 import { MarketMetrics } from "./components/market-metrics-block"
+import { PriceLookup } from "./components/price-lookup"
 import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
 import { BLUE, METAL_COLOR, SINGLE } from "./components/colors"
@@ -166,6 +167,7 @@ function Market({ range }: { range: Range }) {
             </div>
             <SectionTitle>Market metrics</SectionTitle>
             <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
+            <PriceLookup />
             <ChartCard title="Market modes" description="Company-wide switches, set in Admin">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     {(["weekend", "volatile", "shortage"] as const).map((m) => (
