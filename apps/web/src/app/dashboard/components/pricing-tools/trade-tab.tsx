@@ -18,7 +18,7 @@ import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/tr
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
-import { withMetalName } from "@/lib/trade-list"
+import { listTotal, withMetalName } from "@/lib/trade-list"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useMyPreferences } from "@/api/settings.api"
 import { sendToNotebook } from "@/lib/notebook-channel"
@@ -283,7 +283,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     </>
                 )}
 
-                <ResultHighlight label={totalLabel} value={formatPrice(trade.cartResult?.totalPrice)} />
+                <ResultHighlight label={totalLabel} value={formatPrice(listTotal(trade.items, trade.cartResult))} />
 
                 <Tooltip>
                     <TooltipTrigger asChild>
