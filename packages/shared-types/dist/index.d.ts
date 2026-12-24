@@ -5955,7 +5955,7 @@ type ColumnKind = 's' | 'n' | 'i' | 'b' | 'd' | 'm' | {
 declare const SYSTEMS: readonly ["ZOHO", "BC"];
 declare const CPTY_KINDS: readonly ["LOT_REF", "QUOTE_ONLY", "DEFERRED", "SUPPLIER_INVOICE", "HEDGED", "EMPTY", "OTHER"];
 declare const COLLECTED_FLAGS: readonly ["YES", "NO", "CHECK"];
-declare const LINK_TYPES: readonly ["trade_lot", "invoice_line_trade", "line_serial_bc_tracking", "trade_supplier_invoice", "stock_bar_bc_tracking", "safe_trade", "serial_customer_safe", "serial_stock_bar", "lot_supplier_invoice", "bc_trade"];
+declare const LINK_TYPES: readonly ["trade_lot", "invoice_line_trade", "line_serial_bc_tracking", "trade_supplier_invoice", "stock_bar_bc_tracking", "safe_trade", "serial_customer_safe", "serial_stock_bar", "lot_supplier_invoice", "bc_trade", "bc_receipt_lot", "bc_receipt_supplier_invoice"];
 declare const LINK_CONFIDENCES: readonly ["EXACT", "PROBABLE"];
 declare const SAFE_STATUSES: readonly ["ALLOCATED", "COLLECTED", "ORDERED", "TO_ORDER"];
 /** Column kinds for every table, in the script's column order. */
@@ -6259,7 +6259,7 @@ declare const IMPORT_TABLE_SPECS: {
     readonly links: {
         readonly id: "s";
         readonly link_type: {
-            readonly oneOf: readonly ["trade_lot", "invoice_line_trade", "line_serial_bc_tracking", "trade_supplier_invoice", "stock_bar_bc_tracking", "safe_trade", "serial_customer_safe", "serial_stock_bar", "lot_supplier_invoice", "bc_trade"];
+            readonly oneOf: readonly ["trade_lot", "invoice_line_trade", "line_serial_bc_tracking", "trade_supplier_invoice", "stock_bar_bc_tracking", "safe_trade", "serial_customer_safe", "serial_stock_bar", "lot_supplier_invoice", "bc_trade", "bc_receipt_lot", "bc_receipt_supplier_invoice"];
         };
         readonly from_table: "s";
         readonly from_id: "s";
@@ -6953,6 +6953,8 @@ declare const ReviewLinkTypeSchema: z.ZodEnum<{
     serial_stock_bar: "serial_stock_bar";
     lot_supplier_invoice: "lot_supplier_invoice";
     bc_trade: "bc_trade";
+    bc_receipt_lot: "bc_receipt_lot";
+    bc_receipt_supplier_invoice: "bc_receipt_supplier_invoice";
 }>;
 declare const ReviewSummarySchema: z.ZodObject<{
     links: z.ZodRecord<z.ZodString, z.ZodNumber>;
@@ -7021,6 +7023,8 @@ declare const ReviewLinksQuerySchema: z.ZodObject<{
         serial_stock_bar: "serial_stock_bar";
         lot_supplier_invoice: "lot_supplier_invoice";
         bc_trade: "bc_trade";
+        bc_receipt_lot: "bc_receipt_lot";
+        bc_receipt_supplier_invoice: "bc_receipt_supplier_invoice";
     }>>;
     limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
     offset: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
@@ -9039,6 +9043,9 @@ declare const BcHistoryResultSchema: z.ZodObject<{
     shipmentLinesLinked: z.ZodNumber;
     shipmentLinesSuggested: z.ZodNumber;
     shipmentLinesUnmatched: z.ZodNumber;
+    receiptsLinked: z.ZodNumber;
+    receiptsSuggested: z.ZodNumber;
+    receiptsUnmatched: z.ZodNumber;
 }, z.core.$strip>;
 type BcHistoryResult = z.infer<typeof BcHistoryResultSchema>;
 declare const ITEM_EVENT_KINDS: readonly ["RECEIVED", "OPENING_BALANCE", "ADJUSTED_IN", "ADJUSTED_OUT", "TRANSFERRED", "COLLECTED", "RETURNED_BY_CUSTOMER", "RETURNED_TO_VENDOR"];

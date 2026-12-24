@@ -13,6 +13,7 @@ import { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { changedFields } from './workbook-tables';
 import { matchShipments } from './shipment-matcher';
+import { matchReceipts } from './receipt-matcher';
 
 type Db = Prisma.TransactionClient | PrismaService;
 type Row = Record<string, unknown>;
@@ -61,7 +62,7 @@ const ZOHO_INVOICE = /^INV-\d+$/i;
  * and item ledger entries, upserted by their BC numbers. Afterwards every serial in the item tracking entries (imported
  * with the workbook) gets an Item and one ItemEvent per ledger entry that moved it, so a bar can be followed from the
  * receipt to the shipment, which is posted when the customer collects. Shipments whose External Document No. is a
- * tradesheet reference are linked to that sale. Customers learn their BC numbers; a number already set is never
+ * tradesheet reference are linked to that sale; receipts are matched to purchases (receipt-matcher). Customers learn their BC numbers; a number already set is never
  * overwritten. A preview runs the same plan and writes nothing.
  */
 @Injectable()
@@ -263,6 +264,9 @@ export class BcHistoryImportService {
         // Shipments with no reference: match them to sales by customer, product, quantity and amount.
         const matched = await matchShipments(db, dry);
 
+        // Receipts carry no reference: match them to purchase rows and supplier invoices.
+        const bought = await matchReceipts(db, dry);
+
         const result: BcHistoryResult = {
             batchId,
             shipments,
@@ -284,6 +288,9 @@ export class BcHistoryImportService {
             shipmentLinesLinked: matched.linked,
             shipmentLinesSuggested: matched.suggested,
             shipmentLinesUnmatched: matched.unmatched,
+            receiptsLinked: bought.linked,
+            receiptsSuggested: bought.suggested,
+            receiptsUnmatched: bought.unmatched,
         };
         if (!dry)
             await db.importBatch.update({

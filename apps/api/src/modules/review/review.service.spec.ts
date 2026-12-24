@@ -220,6 +220,30 @@ describe('ReviewService', () => {
         });
     });
 
+    it('a confirmed receipt suggestion rejects the other purchases offered for it', async () => {
+        const { service, prisma } = setup();
+        prisma.entityLink.updateMany.mockResolvedValue({ count: 1 });
+        prisma.entityLink.findMany
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([
+                {
+                    linkType: 'bc_receipt_lot',
+                    fromTable: 'bc_receipts',
+                    fromKey: 'GRN-1|1101',
+                },
+            ]);
+        await service.decide({ ids: [9], decision: 'CONFIRMED' }, 'a@b.c');
+        expect(prisma.entityLink.updateMany).toHaveBeenLastCalledWith({
+            where: {
+                linkType: 'bc_receipt_lot',
+                fromTable: 'bc_receipts',
+                fromKey: 'GRN-1|1101',
+                status: 'PENDING',
+            },
+            data: expect.objectContaining({ status: 'REJECTED' }),
+        });
+    });
+
     it('lists sales whose purchase line is not loaded, and repeated references', async () => {
         const { service, prisma } = setup();
         prisma.trade.count.mockResolvedValue(1);

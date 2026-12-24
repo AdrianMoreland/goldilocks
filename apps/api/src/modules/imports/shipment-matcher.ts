@@ -11,12 +11,12 @@ export const SHIPMENT_LINK = {
 } as const;
 
 /** How far before the collection a sale can be; collection usually follows the sale within weeks. */
-const WINDOW_BEFORE_DAYS = 120;
+export const WINDOW_BEFORE_DAYS = 120;
 /** Sheets are sometimes filled in a day or two after BC posts. */
-const WINDOW_AFTER_DAYS = 3;
+export const WINDOW_AFTER_DAYS = 3;
 const DAY = 86_400_000;
 /** At most this many sales are suggested for one shipment line. */
-const MAX_SUGGESTIONS = 3;
+export const MAX_SUGGESTIONS = 3;
 
 /** The key a link stores for a sale: the workbook key when it has one, else its id. */
 export function tradeLinkKey(t: {

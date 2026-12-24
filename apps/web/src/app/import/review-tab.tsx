@@ -31,6 +31,8 @@ const LINK_LABELS: Record<string, string> = {
     serial_stock_bar: "Serial to stock bar",
     lot_supplier_invoice: "Purchase line to supplier invoice",
     bc_trade: "BC order to sale",
+    bc_receipt_lot: "BC receipt to purchase line",
+    bc_receipt_supplier_invoice: "BC receipt to supplier invoice",
 }
 
 type Queue = "links" | "overallocated" | "lots" | "duplicates" | "aliases"

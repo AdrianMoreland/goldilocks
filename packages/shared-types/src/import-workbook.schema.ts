@@ -17,6 +17,7 @@ export const COLLECTED_FLAGS = ['YES', 'NO', 'CHECK'] as const;
 export const LINK_TYPES = [
   'trade_lot', 'invoice_line_trade', 'line_serial_bc_tracking', 'trade_supplier_invoice', 'stock_bar_bc_tracking',
   'safe_trade', 'serial_customer_safe', 'serial_stock_bar', 'lot_supplier_invoice', 'bc_trade',
+  'bc_receipt_lot', 'bc_receipt_supplier_invoice',
 ] as const;
 export const LINK_CONFIDENCES = ['EXACT', 'PROBABLE'] as const;
 export const SAFE_STATUSES = ['ALLOCATED', 'COLLECTED', 'ORDERED', 'TO_ORDER'] as const;

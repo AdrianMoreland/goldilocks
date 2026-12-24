@@ -32,6 +32,10 @@ import {
     applyShipmentLink,
     tradeIdOfKey,
 } from '../imports/shipment-matcher';
+import {
+    RECEIPT_INVOICE_LINK,
+    RECEIPT_LOT_LINK,
+} from '../imports/receipt-matcher';
 
 /** A name nobody has settled yet: no specific product, no pricing product, not marked as a non-product. */
 const UNSETTLED_ALIAS = {
@@ -228,11 +232,16 @@ export class ReviewService {
                 }
             }
         } else if (table === 'purchase_lots') {
+            // A purchase row without a workbook key is named by its id (see lotLinkKey).
+            const ids = keys
+                .map((k) => /^lot#(\d+)$/.exec(k)?.[1])
+                .filter((x): x is string => x !== undefined)
+                .map(Number);
             for (const l of await this.prisma.purchaseLot.findMany({
-                where: by,
+                where: ids.length ? { OR: [by, { id: { in: ids } }] } : by,
             })) {
                 put(
-                    l.sourceKey!,
+                    keys.includes(`lot#${l.id}`) ? `lot#${l.id}` : l.sourceKey!,
                     join(
                         l.reference,
                         l.qty !== null ? `${l.qty} ×` : null,
@@ -328,6 +337,45 @@ export class ReviewService {
                     ),
                 );
             }
+        } else if (table === 'bc_receipts') {
+            // Key is "receipt no|BC item no" for a private seller, "receipt no" for a company.
+            const nos = [...new Set(keys.map((k) => k.split('|')[0]))];
+            const [receipts, ledger] = await Promise.all([
+                this.prisma.bcReceipt.findMany({
+                    where: { no: { in: nos } },
+                    include: { seller: true },
+                }),
+                this.prisma.bcLedgerEntry.findMany({
+                    where: { documentNo: { in: nos }, entryType: 'Purchase' },
+                }),
+            ]);
+            const receiptOf = new Map(receipts.map((x) => [x.no, x]));
+            for (const key of keys) {
+                const [no, itemNo] = key.split('|');
+                const rc = receiptOf.get(no);
+                if (!rc) continue;
+                const lines = ledger.filter(
+                    (l) =>
+                        l.documentNo === no && (!itemNo || l.itemNo === itemNo),
+                );
+                const qty = lines.reduce((n, l) => n + Number(l.quantity), 0);
+                const amount = lines.reduce(
+                    (n, l) => n + Number(l.costAmount ?? 0),
+                    0,
+                );
+                put(
+                    key,
+                    join(
+                        no,
+                        itemNo ? `${qty} × item ${itemNo}` : `${qty} items`,
+                    ),
+                    join(
+                        day(rc.documentDate),
+                        amount ? `€${Math.round(amount * 100) / 100}` : null,
+                        rc.seller?.name ?? rc.vendorNo,
+                    ),
+                );
+            }
         } else if (table === 'bc_tracking_entries') {
             for (const e of await this.prisma.bcTrackingEntry.findMany({
                 where: by,
@@ -413,6 +461,7 @@ export class ReviewService {
                 },
             });
             await this.applyShipmentLinks(tx, body.ids, actor);
+            await this.closeReceiptSuggestions(tx, body.ids, actor);
             await this.audit.record(
                 actor,
                 'review-links',
@@ -458,6 +507,41 @@ export class ReviewService {
                 },
             });
         }
+    }
+
+    /** A receipt has one purchase: confirming a suggestion rejects the others offered for it. */
+    private async closeReceiptSuggestions(
+        tx: Prisma.TransactionClient,
+        ids: number[],
+        actor: string,
+    ): Promise<void> {
+        const confirmed = await tx.entityLink.findMany({
+            where: {
+                id: { in: ids },
+                status: 'CONFIRMED',
+                fromTable: RECEIPT_LOT_LINK.fromTable,
+                linkType: {
+                    in: [
+                        RECEIPT_LOT_LINK.linkType,
+                        RECEIPT_INVOICE_LINK.linkType,
+                    ],
+                },
+            },
+        });
+        for (const l of confirmed)
+            await tx.entityLink.updateMany({
+                where: {
+                    linkType: l.linkType,
+                    fromTable: l.fromTable,
+                    fromKey: l.fromKey,
+                    status: 'PENDING',
+                },
+                data: {
+                    status: 'REJECTED',
+                    confirmedBy: actor,
+                    confirmedAt: new Date(),
+                },
+            });
     }
 
     // --- unresolved purchase lines and duplicate references --------------------------------------

@@ -115,6 +115,12 @@ export const BcHistoryResultSchema = z.object({
   shipmentLinesSuggested: z.number().int(),
   /** Shipment lines no sale fits. */
   shipmentLinesUnmatched: z.number().int(),
+  /** Receipts linked to the one gold purchase row (private seller) or supplier invoice (company) that fits exactly. */
+  receiptsLinked: z.number().int(),
+  /** Receipts with purchases suggested in the Review tab. */
+  receiptsSuggested: z.number().int(),
+  /** Receipts nothing fits. */
+  receiptsUnmatched: z.number().int(),
 });
 export type BcHistoryResult = z.infer<typeof BcHistoryResultSchema>;
 
