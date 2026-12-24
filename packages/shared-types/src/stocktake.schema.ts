@@ -172,6 +172,10 @@ export type BcItemsResponse = z.infer<typeof BcItemsResponseSchema>;
 export const StockMetalEnum = z.enum(STOCK_METALS);
 export const BarStatusEnum = z.enum(BAR_STATUSES);
 
+/** How a bar got into the register. Only one added by hand may be deleted. */
+export const BarOriginEnum = z.enum(['HAND', 'PASTE', 'CARRIED', 'WORKBOOK']);
+export type BarOrigin = z.infer<typeof BarOriginEnum>;
+
 export const StocktakeBarSchema = z.object({
   id: z.number(),
   metal: StockMetalEnum,
@@ -184,6 +188,7 @@ export const StocktakeBarSchema = z.object({
   status: BarStatusEnum,
   /** The bar row in the earlier stocktake this one was carried from; null for bars found or pasted in. */
   carriedFromId: z.number().nullable(),
+  origin: BarOriginEnum,
   /** Another live bar in this stocktake has the same serial. */
   duplicateSerial: z.boolean(),
 });

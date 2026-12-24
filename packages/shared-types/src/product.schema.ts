@@ -94,6 +94,10 @@ export const UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, created
   priceSell: z.number().optional(),
   priceBuy: z.number().optional(),
   isActive: z.boolean().optional(),
+  // Wider than the create limits, so a product saved before these existed can still be edited.
+  sku: z.string().max(200).optional(),
+  name: z.string().max(500).optional(),
+  description: z.string().max(20_000).optional(),
   // The `updatedAt` the edit form was opened with. When given and the product has changed since, the
   // API refuses the save (409) instead of silently overwriting another admin's change. Optional so
   // callers that do not send it behave as before.
