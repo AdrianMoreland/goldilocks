@@ -2160,3 +2160,27 @@ model NotebookQuoteLine {
   @@index([quoteId])
   @@map("notebook_quote_lines")
 }
+
+/// A website order request (POST /public/order-requests). Rows are written only while ORDER_REQUESTS_ENABLED is
+/// "true"; it is off by default. Holds what the shop's request page collects, priced by the server.
+model OrderRequest {
+  id              Int      @id @default(autoincrement())
+  reference       String   @unique
+  name            String
+  email           String
+  phone           String
+  /// Collection branch code: DU, BL or CO.
+  branch          String
+  notes           String   @default("")
+  /// "bank", "card" or "cash".
+  paymentMethod   String
+  /// [{ productId, name, quantity, unitPrice, lineTotal }] as priced when the request arrived.
+  lines           Json
+  /// Goods total, without any payment fee.
+  indicativeTotal Decimal  @db.Decimal(14, 4)
+  spotAsOf        DateTime @db.Timestamptz(6)
+  pricesStale     Boolean
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("order_requests")
+}

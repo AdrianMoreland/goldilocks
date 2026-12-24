@@ -30,6 +30,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { LiveStockModule } from './modules/live-stock/live-stock.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { OrderRequestsModule } from './modules/order-requests/order-requests.module';
 import { MarketModeModule } from './modules/market-mode/market-mode.module';
 import { RoadmapModule } from './modules/roadmap/roadmap.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
@@ -120,6 +121,7 @@ function prettyStream() {
         ProductsModule,
         MarketDataModule,
         PublicCatalogModule,
+        OrderRequestsModule,
         TradeModule,
         PortfolioModule,
         BranchesModule,
