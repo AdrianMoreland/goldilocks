@@ -30,6 +30,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { LiveStockModule } from './modules/live-stock/live-stock.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { OrderRequestsModule } from './modules/order-requests/order-requests.module';
 import { MarketModeModule } from './modules/market-mode/market-mode.module';
 import { RoadmapModule } from './modules/roadmap/roadmap.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
@@ -47,6 +48,7 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { PeopleModule } from './modules/people/people.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { MessageTemplatesModule } from './modules/message-templates/message-templates.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
@@ -121,6 +123,7 @@ function prettyStream() {
         ProductsModule,
         MarketDataModule,
         PublicCatalogModule,
+        OrderRequestsModule,
         TradeModule,
         PortfolioModule,
         BranchesModule,
@@ -139,6 +142,7 @@ function prettyStream() {
         AnalyticsModule,
         PeopleModule,
         SettingsModule,
+        MessageTemplatesModule,
         NotebookModule,
         RoadmapModule,
         PrismaModule,

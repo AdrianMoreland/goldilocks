@@ -101,8 +101,9 @@ export class StocktakePhysicalController {
         @Param('id', ParseIntPipe) id: number,
         @Param('barId', ParseIntPipe) barId: number,
         @Body() body: UpdateBarRequestDto,
+        @Req() req: RequestWithUser,
     ): Promise<StocktakeBar> {
-        return this.service.updateBar(id, barId, body);
+        return this.service.updateBar(id, barId, body, req.user.email);
     }
 
     @Delete('bars/:barId')
@@ -111,8 +112,9 @@ export class StocktakePhysicalController {
     async deleteBar(
         @Param('id', ParseIntPipe) id: number,
         @Param('barId', ParseIntPipe) barId: number,
+        @Req() req: RequestWithUser,
     ): Promise<void> {
-        await this.service.deleteBar(id, barId);
+        await this.service.deleteBar(id, barId, req.user.email);
     }
 
     @Post('coins/import')

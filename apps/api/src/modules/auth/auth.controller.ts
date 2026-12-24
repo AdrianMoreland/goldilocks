@@ -24,6 +24,7 @@ import {
 } from '../../common/decorators/roles.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import {
+    AcceptInviteRequestDto,
     CreateUserRequestDto,
     LoginRequestDto,
     LoginResponseDto,
@@ -44,7 +45,7 @@ export class AuthController {
         private readonly metrics: RequestMetricsService,
     ) {}
 
-    // The only public write endpoint: tight, per IP, to make password guessing impractical.
+    // Public write: tight, per IP, to make password guessing impractical.
     @Public()
     @Throttle({ default: { limit: 10, ttl: MINUTE_MS } })
     @Post('login')
@@ -72,6 +73,20 @@ export class AuthController {
     @ApiOperation({ summary: 'Exchange a refresh token for a new session' })
     async refresh(@Body() body: RefreshRequestDto): Promise<LoginResponseDto> {
         return this.authService.refresh(body.refreshToken);
+    }
+
+    // Public because the person has no password yet; the token from their invite email is the credential.
+    @Public()
+    @Throttle({ default: { limit: 10, ttl: 60_000 } })
+    @Post('accept-invite')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({
+        summary: 'Set a first password from an invite link and sign in',
+    })
+    async acceptInvite(
+        @Body() body: AcceptInviteRequestDto,
+    ): Promise<LoginResponseDto> {
+        return this.authService.acceptInvite(body.accessToken, body.password);
     }
 
     @AnySignedInUser()
