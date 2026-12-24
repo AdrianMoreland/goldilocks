@@ -497,9 +497,11 @@ describe('NotebookService for the author', () => {
         await service.markSent(AUTHOR, quote.id);
         expect((await service.today(AUTHOR)).waitingQuotes).toHaveLength(0);
         const later = new Date(Date.now() + 3 * 86_400_000);
-        expect((await service.today(AUTHOR, later)).waitingQuotes).toHaveLength(
-            1,
-        );
+        const waiting = (await service.today(AUTHOR, later)).waitingQuotes;
+        expect(waiting).toHaveLength(1);
+        // What the Today view needs to show the total as the note does, with or without the fee.
+        expect(waiting[0].latestQuote!.lines).toEqual(quote.lines);
+        expect(waiting[0]).toHaveProperty('corrections');
     });
 
     it('ticks to-dos, replaces the list and rejects another note’s to-do', async () => {
