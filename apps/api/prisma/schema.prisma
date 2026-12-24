@@ -2184,6 +2184,8 @@ model MessageTemplate {
   updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("message_templates")
+}
+
 /// A website order request (POST /public/order-requests). Rows are written only while ORDER_REQUESTS_ENABLED is
 /// "true"; it is off by default. Holds what the shop's request page collects, priced by the server.
 model OrderRequest {
