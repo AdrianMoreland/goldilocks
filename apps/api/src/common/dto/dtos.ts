@@ -1,6 +1,7 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    ManagementFiguresQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
     HeldCutoffSchema,
@@ -874,4 +875,9 @@ export class NotebookSearchRequestDto extends createDto(
 export class NotebookTaskUpdateDto extends createDto(
     NotebookTaskUpdateSchema,
     'NotebookTaskUpdateDto',
+) {}
+
+export class ManagementFiguresQueryDto extends createDto(
+    ManagementFiguresQuerySchema,
+    'ManagementFiguresQueryDto',
 ) {}

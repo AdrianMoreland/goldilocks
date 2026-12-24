@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import type { AnalyticsMetal, MoneyAnalytics, MoneyFigures, PermissionKey } from "@goldilocks/shared-types"
 import { useMyPermissions } from "@/api/permissions.api"
+import { useAuth } from "@/contexts/auth-context"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { CountTabs } from "@/components/ui/count-tabs"
 import { Button } from "@/components/ui/button"
@@ -44,6 +45,7 @@ const read = () => {
 
 export function AnalyticsRedesign() {
     const permissions = useMyPermissions()
+    const { user } = useAuth()
     const [chosen, setChosen] = useState<TabId | null>(read)
     const [range, setRange] = useState<Range>({ preset: "90d" })
     const visible = TABS.filter((t) => permissions.can(t.permission))
@@ -57,7 +59,19 @@ export function AnalyticsRedesign() {
         }
     }
     return (
-        <BaseLayout title="Analytics" description="Market, trade and stock" headerActions={() => <RangeSelect value={range} onChange={setRange} />}>
+        <BaseLayout title="Analytics" description="Market, trade and stock" headerActions={() => (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+                {user?.admin === true && (
+                    <Button asChild size="sm" variant="outline" className="cursor-pointer">
+                        <Link to="/analytics/management" aria-label="Management figures">
+                            <span className="sm:hidden">Figures</span>
+                            <span className="hidden sm:inline">Management figures</span>
+                        </Link>
+                    </Button>
+                )}
+                <RangeSelect value={range} onChange={setRange} />
+            </div>
+        )}>
             <div className="space-y-4 px-4 lg:px-6">
                 {permissions.isPending ? (
                     <TabSkeleton />
