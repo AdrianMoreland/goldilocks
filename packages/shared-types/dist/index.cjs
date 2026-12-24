@@ -145,6 +145,7 @@ __export(index_exports, {
   CreateCustomerOrderRequestSchema: () => CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema: () => CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema: () => CreateLiveStockLineRequestSchema,
+  CreatePriceAlertSchema: () => CreatePriceAlertSchema,
   CreateProductDtoSchema: () => CreateProductDtoSchema,
   CreateSalesProductRequestSchema: () => CreateSalesProductRequestSchema,
   CreateSpotPriceDtoSchema: () => CreateSpotPriceDtoSchema,
@@ -366,6 +367,8 @@ __export(index_exports, {
   PORTFOLIO_MAX_BUDGET: () => PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY: () => PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT: () => PORTFOLIO_SMALL_INVESTOR_LIMIT,
+  PRICE_ALERT_DIRECTIONS: () => PRICE_ALERT_DIRECTIONS,
+  PRICE_ALERT_MAX_PER_PERSON: () => PRICE_ALERT_MAX_PER_PERSON,
   PRODUCT_FAMILIES: () => PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES: () => PRODUCT_NORM_EXAMPLES,
   PUBLIC_BRANCH_CODES: () => PUBLIC_BRANCH_CODES,
@@ -387,6 +390,9 @@ __export(index_exports, {
   PortfolioLineItemSchema: () => PortfolioLineItemSchema,
   PortfolioProductTypeFilterEnum: () => PortfolioProductTypeFilterEnum,
   PortfolioStrategyResultSchema: () => PortfolioStrategyResultSchema,
+  PriceAlertDirectionSchema: () => PriceAlertDirectionSchema,
+  PriceAlertListSchema: () => PriceAlertListSchema,
+  PriceAlertSchema: () => PriceAlertSchema,
   PricingProductOptionListSchema: () => PricingProductOptionListSchema,
   PricingProductOptionSchema: () => PricingProductOptionSchema,
   PriorityStrengthEnum: () => PriorityStrengthEnum,
@@ -7251,7 +7257,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z47) => t.has(z47)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11176,13 +11182,14 @@ var ActivityBatchSchema = import_zod42.z.object({
 
 // src/settings.schema.ts
 var import_zod43 = require("zod");
-var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
+var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed", "price_alert"];
 var NotificationKindSchema = import_zod43.z.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
   import_review: "An import finished or items wait for review",
-  permission_changed: "Someone\u2019s role or permissions changed"
+  permission_changed: "Someone\u2019s role or permissions changed",
+  price_alert: "A metal price crossed your alert"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
 var TradeSheetCodeSchema = import_zod43.z.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
@@ -11244,6 +11251,27 @@ function parseUserAgent(ua) {
 }
 var MarkNotificationsReadSchema = import_zod43.z.object({ ids: import_zod43.z.array(import_zod43.z.number().int().positive()).max(200).optional() });
 
+// src/price-alert.schema.ts
+var import_zod44 = require("zod");
+var PRICE_ALERT_MAX_PER_PERSON = 10;
+var PRICE_ALERT_DIRECTIONS = ["above", "below"];
+var PriceAlertDirectionSchema = import_zod44.z.enum(PRICE_ALERT_DIRECTIONS);
+var PriceAlertMetalSchema = import_zod44.z.enum(["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]);
+var CreatePriceAlertSchema = import_zod44.z.object({
+  metalType: PriceAlertMetalSchema,
+  direction: PriceAlertDirectionSchema,
+  priceEur: import_zod44.z.number().positive().max(1e6)
+});
+var PriceAlertSchema = import_zod44.z.object({
+  id: import_zod44.z.number().int(),
+  metalType: PriceAlertMetalSchema,
+  direction: PriceAlertDirectionSchema,
+  priceEur: import_zod44.z.number(),
+  createdAt: import_zod44.z.string(),
+  lastNotifiedAt: import_zod44.z.string().nullable()
+});
+var PriceAlertListSchema = import_zod44.z.array(PriceAlertSchema);
+
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
 var VIEW_AS_OPTIONS = [
@@ -11260,16 +11288,16 @@ function parseViewAs(raw) {
 }
 
 // src/notebook.schema.ts
-var import_zod44 = require("zod");
+var import_zod45 = require("zod");
 var NOTEBOOK_TEXT_MAX = 2e4;
 var NOTEBOOK_TASKS_MAX = 200;
 var NOTEBOOK_PAGE_MAX = 100;
 var NOTEBOOK_RETENTION_MONTHS = 12;
 var NOTEBOOK_FOLLOW_UP_DAYS = 2;
-var id = import_zod44.z.number().int().positive().max(2147483647);
-var at = import_zod44.z.string().max(40).datetime({ offset: true });
-var NotebookNoteTypeEnum = import_zod44.z.enum(["quote", "buyback", "collect", "task", "call", "note"]);
-var NotebookStatusEnum = import_zod44.z.enum([
+var id = import_zod45.z.number().int().positive().max(2147483647);
+var at = import_zod45.z.string().max(40).datetime({ offset: true });
+var NotebookNoteTypeEnum = import_zod45.z.enum(["quote", "buyback", "collect", "task", "call", "note"]);
+var NotebookStatusEnum = import_zod45.z.enum([
   "missing",
   "ready",
   "sent",
@@ -11292,72 +11320,72 @@ var NOTEBOOK_STATUSES = {
   call: TODO_STATUSES,
   note: TODO_STATUSES
 };
-var NotebookCorrectionsSchema = import_zod44.z.record(import_zod44.z.string().max(64), import_zod44.z.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
-var NotebookContactInputSchema = import_zod44.z.object({
-  name: import_zod44.z.string().trim().max(200).nullable().optional(),
-  email: import_zod44.z.string().trim().max(254).nullable().optional(),
-  phone: import_zod44.z.string().trim().max(40).nullable().optional(),
+var NotebookCorrectionsSchema = import_zod45.z.record(import_zod45.z.string().max(64), import_zod45.z.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
+var NotebookContactInputSchema = import_zod45.z.object({
+  name: import_zod45.z.string().trim().max(200).nullable().optional(),
+  email: import_zod45.z.string().trim().max(254).nullable().optional(),
+  phone: import_zod45.z.string().trim().max(40).nullable().optional(),
   /** Only set when the person confirmed the link. */
   customerId: id.nullable().optional()
 });
-var NotebookTaskInputSchema = import_zod44.z.object({
+var NotebookTaskInputSchema = import_zod45.z.object({
   /** Given for a to-do the note already has; left out for a new one. */
   id: id.optional(),
-  text: import_zod44.z.string().max(500),
+  text: import_zod45.z.string().max(500),
   dueAt: at.nullable().optional(),
-  done: import_zod44.z.boolean().optional()
+  done: import_zod45.z.boolean().optional()
 });
 var noteFields = {
   type: NotebookNoteTypeEnum,
   status: NotebookStatusEnum,
   /** Exactly as typed. */
-  text: import_zod44.z.string().max(NOTEBOOK_TEXT_MAX),
+  text: import_zod45.z.string().max(NOTEBOOK_TEXT_MAX),
   corrections: NotebookCorrectionsSchema.nullable(),
   /** Links one of the person's own contacts (found by phone or email). */
   contactId: id,
   /** null takes the contact off the note. */
   contact: NotebookContactInputSchema.nullable(),
   /** The full list: a to-do of the note that is not in it is deleted. Left out, the to-dos are not touched. */
-  tasks: import_zod44.z.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
+  tasks: import_zod45.z.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
 };
-var NotebookNoteCreateSchema = import_zod44.z.object(noteFields).partial();
-var NotebookNoteUpdateSchema = import_zod44.z.object(noteFields).partial();
-var NotebookTaskUpdateSchema = import_zod44.z.object({
-  text: import_zod44.z.string().max(500).optional(),
+var NotebookNoteCreateSchema = import_zod45.z.object(noteFields).partial();
+var NotebookNoteUpdateSchema = import_zod45.z.object(noteFields).partial();
+var NotebookTaskUpdateSchema = import_zod45.z.object({
+  text: import_zod45.z.string().max(500).optional(),
   dueAt: at.nullable().optional(),
-  done: import_zod44.z.boolean().optional()
+  done: import_zod45.z.boolean().optional()
 });
-var NotebookSearchRequestSchema = import_zod44.z.object({
-  q: import_zod44.z.string().trim().max(200).optional(),
+var NotebookSearchRequestSchema = import_zod45.z.object({
+  q: import_zod45.z.string().trim().max(200).optional(),
   type: NotebookNoteTypeEnum.optional(),
   status: NotebookStatusEnum.optional(),
   contactId: id.optional(),
   customerId: id.optional(),
-  limit: import_zod44.z.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
-  offset: import_zod44.z.number().int().min(0).default(0)
+  limit: import_zod45.z.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
+  offset: import_zod45.z.number().int().min(0).default(0)
 });
-var spot = import_zod44.z.number().positive().max(1e6);
+var spot = import_zod45.z.number().positive().max(1e6);
 var quoteItem = TradeCartItemRequestSchema.extend({
-  quantity: import_zod44.z.coerce.number().int().min(1).max(1e4).default(1),
-  percent: import_zod44.z.coerce.number().min(0).max(1e3)
+  quantity: import_zod45.z.coerce.number().int().min(1).max(1e4).default(1),
+  percent: import_zod45.z.coerce.number().min(0).max(1e3)
 });
-var NotebookQuoteCartSchema = import_zod44.z.object({
+var NotebookQuoteCartSchema = import_zod45.z.object({
   metalType: MetalTypeEnum,
   customSpot: spot.optional(),
-  items: import_zod44.z.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
+  items: import_zod45.z.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
 });
-var NotebookQuoteCreateSchema = import_zod44.z.object({
+var NotebookQuoteCreateSchema = import_zod45.z.object({
   side: TradeTransactionTypeEnum,
-  carts: import_zod44.z.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
+  carts: import_zod45.z.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
   /** True when the price is being copied or sent now. */
-  sent: import_zod44.z.boolean().optional()
+  sent: import_zod45.z.boolean().optional()
 });
 var spotShape = { GOLD: spot, SILVER: spot, PLATINUM: spot, PALLADIUM: spot };
-var NotebookRepriceRequestSchema = import_zod44.z.object({
-  spots: import_zod44.z.object(spotShape).partial().optional()
+var NotebookRepriceRequestSchema = import_zod45.z.object({
+  spots: import_zod45.z.object(spotShape).partial().optional()
 });
-var NotebookContactLookupSchema = import_zod44.z.object({ phone: import_zod44.z.string().trim().max(40).optional(), email: import_zod44.z.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
-var NotebookCustomerLookupSchema = import_zod44.z.object({ q: import_zod44.z.string().trim().min(2).max(80) });
+var NotebookContactLookupSchema = import_zod45.z.object({ phone: import_zod45.z.string().trim().max(40).optional(), email: import_zod45.z.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
+var NotebookCustomerLookupSchema = import_zod45.z.object({ q: import_zod45.z.string().trim().min(2).max(80) });
 
 // src/notebook-parse.ts
 var IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,3})?\b/gi;
@@ -11809,10 +11837,10 @@ function parseNote(text4, options) {
 }
 
 // src/notebook-links.schema.ts
-var import_zod45 = require("zod");
-var id2 = import_zod45.z.number().int().positive().max(2147483647);
-var NotebookStockRequestSchema = import_zod45.z.object({ productIds: import_zod45.z.array(id2).min(1).max(100) });
-var NotebookHandOverSchema = import_zod45.z.object({ toUserId: import_zod45.z.string().min(1).max(64) });
+var import_zod46 = require("zod");
+var id2 = import_zod46.z.number().int().positive().max(2147483647);
+var NotebookStockRequestSchema = import_zod46.z.object({ productIds: import_zod46.z.array(id2).min(1).max(100) });
+var NotebookHandOverSchema = import_zod46.z.object({ toUserId: import_zod46.z.string().min(1).max(64) });
 var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 function readTargetPrice(text4) {
   const match = TARGET_RE.exec(text4);
@@ -11958,6 +11986,7 @@ function readTargetPrice(text4) {
   CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,
+  CreatePriceAlertSchema,
   CreateProductDtoSchema,
   CreateSalesProductRequestSchema,
   CreateSpotPriceDtoSchema,
@@ -12179,6 +12208,8 @@ function readTargetPrice(text4) {
   PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
+  PRICE_ALERT_DIRECTIONS,
+  PRICE_ALERT_MAX_PER_PERSON,
   PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES,
   PUBLIC_BRANCH_CODES,
@@ -12200,6 +12231,9 @@ function readTargetPrice(text4) {
   PortfolioLineItemSchema,
   PortfolioProductTypeFilterEnum,
   PortfolioStrategyResultSchema,
+  PriceAlertDirectionSchema,
+  PriceAlertListSchema,
+  PriceAlertSchema,
   PricingProductOptionListSchema,
   PricingProductOptionSchema,
   PriorityStrengthEnum,

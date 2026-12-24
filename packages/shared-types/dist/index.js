@@ -6428,7 +6428,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z47) => t.has(z47)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -10353,13 +10353,14 @@ var ActivityBatchSchema = z42.object({
 
 // src/settings.schema.ts
 import { z as z43 } from "zod";
-var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
+var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed", "price_alert"];
 var NotificationKindSchema = z43.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
   import_review: "An import finished or items wait for review",
-  permission_changed: "Someone\u2019s role or permissions changed"
+  permission_changed: "Someone\u2019s role or permissions changed",
+  price_alert: "A metal price crossed your alert"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
 var TradeSheetCodeSchema = z43.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
@@ -10421,6 +10422,27 @@ function parseUserAgent(ua) {
 }
 var MarkNotificationsReadSchema = z43.object({ ids: z43.array(z43.number().int().positive()).max(200).optional() });
 
+// src/price-alert.schema.ts
+import { z as z44 } from "zod";
+var PRICE_ALERT_MAX_PER_PERSON = 10;
+var PRICE_ALERT_DIRECTIONS = ["above", "below"];
+var PriceAlertDirectionSchema = z44.enum(PRICE_ALERT_DIRECTIONS);
+var PriceAlertMetalSchema = z44.enum(["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]);
+var CreatePriceAlertSchema = z44.object({
+  metalType: PriceAlertMetalSchema,
+  direction: PriceAlertDirectionSchema,
+  priceEur: z44.number().positive().max(1e6)
+});
+var PriceAlertSchema = z44.object({
+  id: z44.number().int(),
+  metalType: PriceAlertMetalSchema,
+  direction: PriceAlertDirectionSchema,
+  priceEur: z44.number(),
+  createdAt: z44.string(),
+  lastNotifiedAt: z44.string().nullable()
+});
+var PriceAlertListSchema = z44.array(PriceAlertSchema);
+
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
 var VIEW_AS_OPTIONS = [
@@ -10437,16 +10459,16 @@ function parseViewAs(raw) {
 }
 
 // src/notebook.schema.ts
-import { z as z44 } from "zod";
+import { z as z45 } from "zod";
 var NOTEBOOK_TEXT_MAX = 2e4;
 var NOTEBOOK_TASKS_MAX = 200;
 var NOTEBOOK_PAGE_MAX = 100;
 var NOTEBOOK_RETENTION_MONTHS = 12;
 var NOTEBOOK_FOLLOW_UP_DAYS = 2;
-var id = z44.number().int().positive().max(2147483647);
-var at = z44.string().max(40).datetime({ offset: true });
-var NotebookNoteTypeEnum = z44.enum(["quote", "buyback", "collect", "task", "call", "note"]);
-var NotebookStatusEnum = z44.enum([
+var id = z45.number().int().positive().max(2147483647);
+var at = z45.string().max(40).datetime({ offset: true });
+var NotebookNoteTypeEnum = z45.enum(["quote", "buyback", "collect", "task", "call", "note"]);
+var NotebookStatusEnum = z45.enum([
   "missing",
   "ready",
   "sent",
@@ -10469,72 +10491,72 @@ var NOTEBOOK_STATUSES = {
   call: TODO_STATUSES,
   note: TODO_STATUSES
 };
-var NotebookCorrectionsSchema = z44.record(z44.string().max(64), z44.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
-var NotebookContactInputSchema = z44.object({
-  name: z44.string().trim().max(200).nullable().optional(),
-  email: z44.string().trim().max(254).nullable().optional(),
-  phone: z44.string().trim().max(40).nullable().optional(),
+var NotebookCorrectionsSchema = z45.record(z45.string().max(64), z45.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
+var NotebookContactInputSchema = z45.object({
+  name: z45.string().trim().max(200).nullable().optional(),
+  email: z45.string().trim().max(254).nullable().optional(),
+  phone: z45.string().trim().max(40).nullable().optional(),
   /** Only set when the person confirmed the link. */
   customerId: id.nullable().optional()
 });
-var NotebookTaskInputSchema = z44.object({
+var NotebookTaskInputSchema = z45.object({
   /** Given for a to-do the note already has; left out for a new one. */
   id: id.optional(),
-  text: z44.string().max(500),
+  text: z45.string().max(500),
   dueAt: at.nullable().optional(),
-  done: z44.boolean().optional()
+  done: z45.boolean().optional()
 });
 var noteFields = {
   type: NotebookNoteTypeEnum,
   status: NotebookStatusEnum,
   /** Exactly as typed. */
-  text: z44.string().max(NOTEBOOK_TEXT_MAX),
+  text: z45.string().max(NOTEBOOK_TEXT_MAX),
   corrections: NotebookCorrectionsSchema.nullable(),
   /** Links one of the person's own contacts (found by phone or email). */
   contactId: id,
   /** null takes the contact off the note. */
   contact: NotebookContactInputSchema.nullable(),
   /** The full list: a to-do of the note that is not in it is deleted. Left out, the to-dos are not touched. */
-  tasks: z44.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
+  tasks: z45.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
 };
-var NotebookNoteCreateSchema = z44.object(noteFields).partial();
-var NotebookNoteUpdateSchema = z44.object(noteFields).partial();
-var NotebookTaskUpdateSchema = z44.object({
-  text: z44.string().max(500).optional(),
+var NotebookNoteCreateSchema = z45.object(noteFields).partial();
+var NotebookNoteUpdateSchema = z45.object(noteFields).partial();
+var NotebookTaskUpdateSchema = z45.object({
+  text: z45.string().max(500).optional(),
   dueAt: at.nullable().optional(),
-  done: z44.boolean().optional()
+  done: z45.boolean().optional()
 });
-var NotebookSearchRequestSchema = z44.object({
-  q: z44.string().trim().max(200).optional(),
+var NotebookSearchRequestSchema = z45.object({
+  q: z45.string().trim().max(200).optional(),
   type: NotebookNoteTypeEnum.optional(),
   status: NotebookStatusEnum.optional(),
   contactId: id.optional(),
   customerId: id.optional(),
-  limit: z44.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
-  offset: z44.number().int().min(0).default(0)
+  limit: z45.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
+  offset: z45.number().int().min(0).default(0)
 });
-var spot = z44.number().positive().max(1e6);
+var spot = z45.number().positive().max(1e6);
 var quoteItem = TradeCartItemRequestSchema.extend({
-  quantity: z44.coerce.number().int().min(1).max(1e4).default(1),
-  percent: z44.coerce.number().min(0).max(1e3)
+  quantity: z45.coerce.number().int().min(1).max(1e4).default(1),
+  percent: z45.coerce.number().min(0).max(1e3)
 });
-var NotebookQuoteCartSchema = z44.object({
+var NotebookQuoteCartSchema = z45.object({
   metalType: MetalTypeEnum,
   customSpot: spot.optional(),
-  items: z44.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
+  items: z45.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
 });
-var NotebookQuoteCreateSchema = z44.object({
+var NotebookQuoteCreateSchema = z45.object({
   side: TradeTransactionTypeEnum,
-  carts: z44.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
+  carts: z45.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
   /** True when the price is being copied or sent now. */
-  sent: z44.boolean().optional()
+  sent: z45.boolean().optional()
 });
 var spotShape = { GOLD: spot, SILVER: spot, PLATINUM: spot, PALLADIUM: spot };
-var NotebookRepriceRequestSchema = z44.object({
-  spots: z44.object(spotShape).partial().optional()
+var NotebookRepriceRequestSchema = z45.object({
+  spots: z45.object(spotShape).partial().optional()
 });
-var NotebookContactLookupSchema = z44.object({ phone: z44.string().trim().max(40).optional(), email: z44.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
-var NotebookCustomerLookupSchema = z44.object({ q: z44.string().trim().min(2).max(80) });
+var NotebookContactLookupSchema = z45.object({ phone: z45.string().trim().max(40).optional(), email: z45.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
+var NotebookCustomerLookupSchema = z45.object({ q: z45.string().trim().min(2).max(80) });
 
 // src/notebook-parse.ts
 var IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,3})?\b/gi;
@@ -10986,10 +11008,10 @@ function parseNote(text4, options) {
 }
 
 // src/notebook-links.schema.ts
-import { z as z45 } from "zod";
-var id2 = z45.number().int().positive().max(2147483647);
-var NotebookStockRequestSchema = z45.object({ productIds: z45.array(id2).min(1).max(100) });
-var NotebookHandOverSchema = z45.object({ toUserId: z45.string().min(1).max(64) });
+import { z as z46 } from "zod";
+var id2 = z46.number().int().positive().max(2147483647);
+var NotebookStockRequestSchema = z46.object({ productIds: z46.array(id2).min(1).max(100) });
+var NotebookHandOverSchema = z46.object({ toUserId: z46.string().min(1).max(64) });
 var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 function readTargetPrice(text4) {
   const match = TARGET_RE.exec(text4);
@@ -11134,6 +11156,7 @@ export {
   CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,
+  CreatePriceAlertSchema,
   CreateProductDtoSchema,
   CreateSalesProductRequestSchema,
   CreateSpotPriceDtoSchema,
@@ -11355,6 +11378,8 @@ export {
   PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
+  PRICE_ALERT_DIRECTIONS,
+  PRICE_ALERT_MAX_PER_PERSON,
   PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES,
   PUBLIC_BRANCH_CODES,
@@ -11376,6 +11401,9 @@ export {
   PortfolioLineItemSchema,
   PortfolioProductTypeFilterEnum,
   PortfolioStrategyResultSchema,
+  PriceAlertDirectionSchema,
+  PriceAlertListSchema,
+  PriceAlertSchema,
   PricingProductOptionListSchema,
   PricingProductOptionSchema,
   PriorityStrengthEnum,

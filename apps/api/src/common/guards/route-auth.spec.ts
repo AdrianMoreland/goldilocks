@@ -107,7 +107,11 @@ import { StocktakeController } from '../../modules/stocktake/stocktake.controlle
 import { StocktakePhysicalController } from '../../modules/stocktake/stocktake-physical.controller';
 import { TradesheetImportController } from '../../modules/tradesheet-import/tradesheet-import.controller';
 
+import { PriceAlertsController } from '../../modules/price-alerts/price-alerts.controller';
+import { PriceAlertsService } from '../../modules/price-alerts/price-alerts.service';
+
 const CONTROLLERS: Type<unknown>[] = [
+    PriceAlertsController,
     NotebookController,
     NotebookLinksController,
     AppController,
@@ -410,6 +414,10 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     },
                 },
                 { provide: PeopleService, useValue: {} },
+                {
+                    provide: PriceAlertsService,
+                    useValue: { list: jest.fn().mockResolvedValue([]) },
+                },
                 { provide: SettingsService, useValue: {} },
                 { provide: NotebookService, useValue: {} },
                 { provide: SessionsService, useValue: {} },
@@ -964,6 +972,35 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 7,
                 'boss@example.com',
             );
+        });
+    });
+
+    describe('price alerts', () => {
+        const list = { method: 'GET', url: '/price-alerts' };
+
+        it('needs the analytics page and the market key', async () => {
+            await send(list, 'staff').expect(403);
+            await send(list, 'market').expect(403);
+            await send(list, 'admin').expect(200);
+        });
+
+        it('answers 401 to a caller with no token', async () => {
+            await request(app.getHttpServer() as Server)
+                .get('/price-alerts')
+                .expect(401);
+        });
+
+        it('rejects a price that is not above zero', async () => {
+            await send({ method: 'POST', url: '/price-alerts' }, 'admin')
+                .send({ metalType: 'GOLD', direction: 'above', priceEur: 0 })
+                .expect(400);
+        });
+
+        it('rejects an id that is not a number', async () => {
+            await send(
+                { method: 'DELETE', url: '/price-alerts/abc' },
+                'admin',
+            ).expect(400);
         });
     });
 

@@ -35,6 +35,7 @@ model User {
   permissionOverrides UserPermissionOverride[]
   preference          UserPreference?
   notifications       Notification[]
+  priceAlerts         PriceAlert[]
   activity            UserActivity[]
   activeHours         UserActiveHour[]
   notebookNotes       NotebookNote[]
@@ -1907,6 +1908,26 @@ model Notification {
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("notifications")
+}
+
+/// One person's threshold on a metal's spot price, in euro per troy ounce. `last*` is the newest stored price the
+/// alert has been compared with, so a crossing is seen once; nothing here is used to price anything.
+model PriceAlert {
+  id             Int       @id @default(autoincrement())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metalType      MetalType
+  /// "above" or "below"
+  direction      String
+  priceEur       Decimal   @db.Decimal(18, 6)
+  lastPriceEur   Decimal?  @db.Decimal(18, 6)
+  lastSeenAt     DateTime? @db.Timestamptz(6)
+  lastNotifiedAt DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([metalType])
+  @@map("price_alerts")
 }
 
 /// One page view or action by a signed-in person (Admin Console, Activity tab). Pages and actions only: never what

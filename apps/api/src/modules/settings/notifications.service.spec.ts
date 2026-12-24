@@ -130,3 +130,37 @@ describe('NotificationsService.markRead', () => {
         });
     });
 });
+
+describe('NotificationsService.notifyUser', () => {
+    const note = {
+        kind: 'price_alert' as const,
+        title: 'Gold',
+        body: 'Gold spot moved.',
+        link: '/analytics',
+    };
+    const build = (data: unknown) => {
+        const prisma = {
+            userPreference: {
+                findUnique: jest.fn().mockResolvedValue({ data }),
+            },
+            notification: { create: jest.fn().mockResolvedValue({}) },
+        };
+        return { prisma, service: new NotificationsService(prisma as never) };
+    };
+
+    it('writes to that person only', async () => {
+        const { service, prisma } = build({});
+        await expect(service.notifyUser('u1', note)).resolves.toBe(true);
+        expect(prisma.notification.create).toHaveBeenCalledWith({
+            data: { userId: 'u1', ...note },
+        });
+    });
+
+    it('writes nothing for a muted kind', async () => {
+        const { service, prisma } = build({
+            notifications: { muted: ['price_alert'] },
+        });
+        await expect(service.notifyUser('u1', note)).resolves.toBe(false);
+        expect(prisma.notification.create).not.toHaveBeenCalled();
+    });
+});
