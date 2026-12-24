@@ -6,6 +6,7 @@ import type {
 } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { WorkbookImportService } from './workbook-import.service';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 type Row = Record<string, unknown>;
 interface Delegate {
@@ -38,8 +39,8 @@ export class BcAwaitingImportService {
         return this.prisma.$transaction(
             (tx) => this.run(dto, tx as unknown as PrismaService, actor, false),
             {
-                timeout: 120_000,
-                maxWait: 10_000,
+                timeout: 2 * MINUTE_MS,
+                maxWait: 10 * SECOND_MS,
             },
         );
     }

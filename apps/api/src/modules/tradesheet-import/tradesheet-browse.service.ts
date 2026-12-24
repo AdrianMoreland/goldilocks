@@ -27,6 +27,7 @@ const SALE_SELECT = {
     cptyRaw: true,
     lotKey: true,
     missingFromImport: true,
+    deferredTo: true,
     lot: {
         select: {
             id: true,
@@ -84,6 +85,7 @@ function toSale(t: SaleRecord): TradesheetSale {
               }
             : null,
         missingFromImport: t.missingFromImport,
+        carriedOver: t.deferredTo.length > 0,
     };
 }
 
@@ -112,13 +114,17 @@ function toLot(l: LotRecord): TradesheetLot {
 
 const PLINE_LIMIT = 10;
 
+/** A Comments cell that a new "N sold" can replace without losing anything. */
+const PLAIN_SOLD = /^(\d+\s*sold)?$/i;
+
 /**
- * Best suggestion first: enough left, sheet comment and sales agreeing, received by the sale's date, same wording,
+ * Best suggestion first: enough left, nothing else written in the comment, comment and sales agreeing, received by the sale's date, same wording,
  * same branch, then the oldest stock.
  */
 function byFit(a: TradesheetPLine, b: TradesheetPLine) {
     const rank = (p: TradesheetPLine) => [
         p.covers !== false,
+        !p.checkComment,
         !p.lot.disagrees,
         !p.receivedAfterSale,
         p.sameName,
@@ -245,8 +251,12 @@ export class TradesheetBrowseService {
                 const lot = toLot(l);
                 const covers =
                     sale.qty === null ? null : (lot.left ?? 0) >= sale.qty;
+                const checkComment = !PLAIN_SOLD.test(
+                    (lot.comment ?? '').trim(),
+                );
                 return {
                     lot,
+                    checkComment,
                     sameName:
                         productKey !== null && l.productKey === productKey,
                     sameBranch:
@@ -257,9 +267,13 @@ export class TradesheetBrowseService {
                         lot.received !== null &&
                         sale.date !== null &&
                         lot.received > sale.date,
-                    // Only when the sheet and the sales already agree; otherwise the next figure is a guess.
+                    // Only when the sheet and the sales already agree (else the next figure is a guess)
+                    // and the cell holds nothing that pasting over it would erase.
                     soldComment:
-                        covers && !lot.disagrees && sale.qty! > 0
+                        covers &&
+                        !checkComment &&
+                        !lot.disagrees &&
+                        sale.qty! > 0
                             ? `${lot.sold + sale.qty!} sold`
                             : null,
                 };

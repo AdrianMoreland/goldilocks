@@ -194,6 +194,7 @@ function CopyValue({ label, value }: { label: string; value: string }) {
 
 function PLine({ suggestion: p, saleQty }: { suggestion: TradesheetPLine; saleQty: number | null }) {
     const notes = [
+        p.checkComment && "Read the comment before using this lot",
         p.covers === false && `Only ${p.lot.left} left, the sale is for ${saleQty}`,
         p.receivedAfterSale && "Received after the sale",
         !p.sameName && "Same product, worded differently",

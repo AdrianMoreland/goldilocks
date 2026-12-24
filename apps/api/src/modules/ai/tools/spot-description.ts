@@ -1,5 +1,6 @@
 import { SPOT_STALE_AFTER_MS } from '@goldilocks/shared-types';
 import type { QuotedSpot } from '../../market-data/market-data.service';
+import { MINUTE_MS } from '../../../common/utils/durations';
 
 export { SPOT_STALE_AFTER_MS };
 
@@ -43,7 +44,7 @@ export function describeSpot(spot: QuotedSpot, now: Date): SpotDescription {
         source: spot.overridden ? 'manual' : 'live',
         asOfIrishTime: spot.timestamp ? irishTime(spot.timestamp) : null,
         ageMinutes:
-            ageMs === null ? null : Math.max(0, Math.round(ageMs / 60_000)),
+            ageMs === null ? null : Math.max(0, Math.round(ageMs / MINUTE_MS)),
         // A manual spot is the staff member's own number, so staleness of the live feed behind it is beside the point.
         mayBeOutOfDate:
             !spot.overridden &&

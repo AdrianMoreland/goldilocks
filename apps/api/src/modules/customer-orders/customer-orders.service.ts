@@ -20,6 +20,7 @@ import {
 import type { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 const toDate = (iso: string | null | undefined) =>
     iso ? new Date(`${iso}T00:00:00.000Z`) : iso === null ? null : undefined;
@@ -288,7 +289,7 @@ export class CustomerOrdersService {
                         tx,
                     );
                 },
-                { timeout: 120_000, maxWait: 10_000 },
+                { timeout: 2 * MINUTE_MS, maxWait: 10 * SECOND_MS },
             );
         }
         return {

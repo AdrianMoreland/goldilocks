@@ -31,6 +31,7 @@ import {
     type FkKind,
     type Row,
 } from './workbook-tables';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 /** The few Prisma delegate methods the import uses; keeps the generic code free of per-model types. */
 interface Delegate {
@@ -88,7 +89,7 @@ export class WorkbookImportService {
     ): Promise<WorkbookChunkResult> {
         return this.prisma.$transaction(
             (tx) => this.loadChunk(dto, tx, actor, false),
-            { timeout: 120_000, maxWait: 10_000 },
+            { timeout: 2 * MINUTE_MS, maxWait: 10 * SECOND_MS },
         );
     }
 

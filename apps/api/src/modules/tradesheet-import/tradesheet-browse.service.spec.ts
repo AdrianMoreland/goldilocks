@@ -117,6 +117,7 @@ describe('TradesheetBrowseService', () => {
                 cptyRaw: 'DU-GP20261001',
                 lotKey: 'DUGP20261001',
                 missingFromImport: false,
+                deferredTo: [],
                 lot: {
                     id: 2,
                     reference: 'DU-GP20261001',
@@ -178,6 +179,7 @@ describe('TradesheetBrowseService', () => {
             cptyRaw: 'HEDGED',
             lotKey: null,
             missingFromImport: false,
+            deferredTo: [],
             lot: null,
             productKey: '1oz bar',
             productId: 4,
@@ -231,6 +233,37 @@ describe('TradesheetBrowseService', () => {
                     },
                 }),
             );
+        });
+
+        it('never offers a comment that would erase what is written in the lot', async () => {
+            prisma.trade.findUnique.mockResolvedValue(sale());
+            const noSales = { allocatedQty: 0, commentSoldQty: null };
+            prisma.purchaseLot.findMany.mockResolvedValue([
+                candidate({ id: 1, ...noSales, commentsRaw: '1 damaged' }),
+                candidate({ id: 2, commentsRaw: '2 sold, 1 damaged' }),
+                candidate({ id: 3, ...noSales, commentsRaw: null }),
+            ]);
+
+            const res = await service.plines(9);
+
+            expect(
+                res.rows.map((p) => [p.lot.id, p.checkComment, p.soldComment]),
+            ).toEqual([
+                [3, false, '2 sold'],
+                [1, true, null],
+                [2, true, null],
+            ]);
+        });
+
+        it('says when a sale was carried to another row', async () => {
+            prisma.trade.findUnique.mockResolvedValue(
+                sale({ state: 'DEFERRED', deferredTo: ['DU-G20261101'] }),
+            );
+            prisma.purchaseLot.findMany.mockResolvedValue([]);
+
+            const res = await service.plines(9);
+
+            expect(res.sale.carriedOver).toBe(true);
         });
 
         it('cannot tell whether a lot covers a sale with no quantity', async () => {

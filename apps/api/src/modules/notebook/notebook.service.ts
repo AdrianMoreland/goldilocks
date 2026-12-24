@@ -37,13 +37,13 @@ import {
     phoneKey,
     resolveContact,
 } from './notebook-contact';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
 export interface NotebookAuthor {
     id: string;
     branchId: number | null;
 }
 
-const DAY_MS = 86_400_000;
 const CUSTOMER_MATCHES = 8;
 const TODAY_ROWS = 200;
 
@@ -467,9 +467,7 @@ export class NotebookService {
         user: NotebookAuthor,
         now = new Date(),
     ): Promise<NotebookTodayResponse> {
-        const cutoff = new Date(
-            now.getTime() - NOTEBOOK_FOLLOW_UP_DAYS * DAY_MS,
-        );
+        const cutoff = dayWindowStart(NOTEBOOK_FOLLOW_UP_DAYS, now);
         const notes = (where: Prisma.NotebookNoteWhereInput) =>
             this.prisma.notebookNote.findMany({
                 where: { ...where, authorId: user.id },

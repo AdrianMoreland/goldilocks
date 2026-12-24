@@ -4,8 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import { AiSettings } from './ai.settings';
 import { AnswerCacheService } from './answer-cache.service';
 import { QuestionLogService } from './question-log.service';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { dayWindowStart } from '../../common/utils/date.utils';
 
 /**
  * Keeps the assistant's tables from growing for ever: question logs older
@@ -24,9 +23,7 @@ export class AiRetentionService {
     @Cron('30 4 * * *')
     async purge(now = new Date()): Promise<void> {
         try {
-            const cutoff = new Date(
-                now.getTime() - this.settings.logRetentionDays * DAY_MS,
-            );
+            const cutoff = dayWindowStart(this.settings.logRetentionDays, now);
             const [logs, cached] = await Promise.all([
                 this.questionLog.purgeOlderThan(cutoff),
                 this.cache.purgeExpired(now),

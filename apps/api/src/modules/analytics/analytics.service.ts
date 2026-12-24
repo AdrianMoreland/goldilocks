@@ -24,9 +24,10 @@ import { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { fillHeat, stepTransitions, waitingByStep } from './analytics.shape';
+import { DAY_MS, MINUTE_SECONDS } from '../../common/utils/durations';
 
 /** Same 5 minutes as the rest of the API's caches (ENGINEERING.md §8). */
-const CACHE_TTL_SECONDS = 300;
+const CACHE_TTL_SECONDS = 5 * MINUTE_SECONDS;
 const TZ = 'Europe/Dublin';
 const METALS: AnalyticsMetal[] = ['GOLD', 'SILVER', 'PLATINUM', 'PALLADIUM'];
 /** A trade dated before this is a typing mistake on the tradesheet (one is dated year 0206). */
@@ -1211,7 +1212,6 @@ export function quoteEpisodes(
     to: string,
     today: string,
 ): MoneyAnalytics['quotes'] {
-    const DAY = 86_400_000;
     const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
     const byClient = new Map<string, { quotes: number[]; paid: number[] }>();
     for (const r of rows) {
@@ -1240,7 +1240,7 @@ export function quoteEpisodes(
         months.set(month, m);
     };
     const now = t(today);
-    const span = QUOTE_LINK_DAYS * DAY;
+    const span = QUOTE_LINK_DAYS * DAY_MS;
     for (const { quotes, paid } of byClient.values()) {
         quotes.sort((a, b) => a - b);
         const paidDays = [...new Set(paid)].sort((a, b) => a - b);

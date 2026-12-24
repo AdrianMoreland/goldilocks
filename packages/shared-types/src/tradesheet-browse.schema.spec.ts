@@ -9,6 +9,11 @@ describe('canFindPLine', () => {
     expect(canFindPLine({ ...sale, state: 'INVOICED', lotKey: 'DUGP20261001' })).toBe(true);
   });
 
+  it('does not apply to a sale carried to another row', () => {
+    expect(canFindPLine({ ...sale, state: 'DEFERRED', carriedOver: true })).toBe(false);
+    expect(canFindPLine({ ...sale, state: 'DEFERRED', carriedOver: false })).toBe(true);
+  });
+
   it('does not apply to a linked sale, a quote or a sale filled by a supplier order', () => {
     expect(canFindPLine({ ...sale, lot: { id: 1, reference: 'DU-GP20261001', qty: 1, left: 0 } })).toBe(false);
     expect(canFindPLine({ ...sale, state: 'QUOTE' })).toBe(false);

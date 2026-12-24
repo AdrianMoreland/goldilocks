@@ -40,6 +40,8 @@ export const TradesheetSaleSchema = z.object({
   /** The imported lot, null when CPTY names none or names one that is not imported. */
   lot: z.object({ id: z.number(), reference: z.string(), qty: z.number().nullable(), left: z.number().nullable() }).nullable(),
   missingFromImport: z.boolean(),
+  /** The sale was deferred to another row, which is where its lot gets named. */
+  carriedOver: z.boolean().optional(),
 });
 export type TradesheetSale = z.infer<typeof TradesheetSaleSchema>;
 
@@ -83,11 +85,11 @@ export const TradesheetLotDetailSchema = z.object({ lot: TradesheetLotSchema, sa
 export type TradesheetLotDetail = z.infer<typeof TradesheetLotDetailSchema>;
 
 /**
- * Whether "Find P-line" applies to a sale: it has no lot, is a real sale, and was not filled by a supplier order
- * (invoiced with no P-line in CPTY means a supplier invoice is the link).
+ * Whether "Find P-line" applies to a sale: it has no lot, is a real sale that was not carried to another row, and
+ * was not filled by a supplier order (invoiced with no P-line in CPTY means a supplier invoice is the link).
  */
-export const canFindPLine = (s: Pick<TradesheetSale, 'lot' | 'state' | 'lotKey'>): boolean =>
-  !s.lot && s.state !== 'QUOTE' && !(s.state === 'INVOICED' && !s.lotKey);
+export const canFindPLine = (s: Pick<TradesheetSale, 'lot' | 'state' | 'lotKey' | 'carriedOver'>): boolean =>
+  !s.lot && !s.carriedOver && s.state !== 'QUOTE' && !(s.state === 'INVOICED' && !s.lotKey);
 
 export const TradesheetPLineSchema = z.object({
   lot: TradesheetLotSchema,
@@ -98,7 +100,9 @@ export const TradesheetPLineSchema = z.object({
   covers: z.boolean().nullable(),
   /** The lot was received after the sale's date. */
   receivedAfterSale: z.boolean(),
-  /** What the lot's Comments cell would read with this sale. Null when a person has to work it out. */
+  /** The lot's Comments cell says more than a plain "N sold", for example that an item is damaged. */
+  checkComment: z.boolean(),
+  /** What the lot's Comments cell would read with this sale, only when that loses nothing written there. Null when a person has to work it out. */
   soldComment: z.string().nullable(),
 });
 export type TradesheetPLine = z.infer<typeof TradesheetPLineSchema>;
