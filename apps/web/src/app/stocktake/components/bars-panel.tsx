@@ -180,7 +180,7 @@ export function BarsPanel({ stocktake, locked }: { stocktake: StocktakeDetail; l
 }
 
 function BarRow({ bar, locked, onStatus, onDetails, onSerial, onDelete }: { bar: StocktakeBar; locked: boolean; onStatus: (s: BarStatus) => void; onDetails: (d: string | null) => void; onSerial: (s: string | null) => void; onDelete: () => void }) {
-    const canDelete = bar.status === "NEW" && bar.carriedFromId === null
+    const canDelete = bar.status === "NEW" && bar.origin === "HAND"
     return (
         <TableRow className={cn(bar.status === "GONE" && "opacity-50", bar.duplicateSerial && "bg-amber-500/10")}>
             <TableCell>{bar.locationCode}</TableCell>
@@ -209,7 +209,7 @@ function BarRow({ bar, locked, onStatus, onDetails, onSerial, onDelete }: { bar:
                 {!locked && (
                     <>
                         {bar.status !== "CONFIRMED" && bar.status !== "NEW" && (
-                            <Button size="sm" variant="outline" className="mr-1 cursor-pointer" onClick={() => onStatus(bar.carriedFromId === null && bar.status === "GONE" ? "NEW" : "CONFIRMED")}>
+                            <Button size="sm" variant="outline" className="mr-1 cursor-pointer" onClick={() => onStatus(bar.origin === "HAND" && bar.status === "GONE" ? "NEW" : "CONFIRMED")}>
                                 Confirm
                             </Button>
                         )}

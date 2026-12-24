@@ -117,6 +117,10 @@ var UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true,
   priceSell: z2.number().optional(),
   priceBuy: z2.number().optional(),
   isActive: z2.boolean().optional(),
+  // Wider than the create limits, so a product saved before these existed can still be edited.
+  sku: z2.string().max(200).optional(),
+  name: z2.string().max(500).optional(),
+  description: z2.string().max(2e4).optional(),
   // The `updatedAt` the edit form was opened with. When given and the product has changed since, the
   // API refuses the save (409) instead of silently overwriting another admin's change. Optional so
   // callers that do not send it behave as before.
@@ -4346,6 +4350,7 @@ var BcItemsResponseSchema = z24.object({
 });
 var StockMetalEnum = z24.enum(STOCK_METALS);
 var BarStatusEnum = z24.enum(BAR_STATUSES);
+var BarOriginEnum = z24.enum(["HAND", "PASTE", "CARRIED", "WORKBOOK"]);
 var StocktakeBarSchema = z24.object({
   id: z24.number(),
   metal: StockMetalEnum,
@@ -4358,6 +4363,7 @@ var StocktakeBarSchema = z24.object({
   status: BarStatusEnum,
   /** The bar row in the earlier stocktake this one was carried from; null for bars found or pasted in. */
   carriedFromId: z24.number().nullable(),
+  origin: BarOriginEnum,
   /** Another live bar in this stocktake has the same serial. */
   duplicateSerial: z24.boolean()
 });
@@ -6493,7 +6499,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z48) => t.has(z48)),
+    match: (t) => t.has("year") && ZODIAC.some((z49) => t.has(z49)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11095,6 +11101,39 @@ function readTargetPrice(text4) {
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
 }
+
+// src/order-request.schema.ts
+import { z as z48 } from "zod";
+var ORDER_REQUEST_MAX_LINES = 50;
+var ORDER_REQUEST_MAX_QUANTITY = 99;
+var ORDER_REQUEST_NOTES_MAX = 1e3;
+var OrderRequestPaymentMethodEnum = z48.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = z48.object({
+  productId: z48.number().int().positive().max(2147483647),
+  quantity: z48.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+});
+var CreateOrderRequestSchema = z48.object({
+  /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
+  reference: z48.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: z48.string().trim().min(2).max(200),
+  email: z48.string().trim().max(254).pipe(z48.email()),
+  phone: z48.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  branch: PublicBranchEnum,
+  notes: z48.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
+  /** Both boxes must be ticked. */
+  paymentAck: z48.literal(true),
+  terms: z48.literal(true),
+  lines: z48.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+});
+var OrderRequestResponseSchema = z48.object({
+  /** False while saving is switched off: nothing was kept. */
+  stored: z48.boolean(),
+  /** Null when nothing was stored. */
+  reference: z48.string().nullable(),
+  /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
+  indicativeTotal: z48.number().nullable()
+});
 export {
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
@@ -11167,6 +11206,7 @@ export {
   BRAND,
   BRAND_MARK,
   BackfillHistoryQuerySchema,
+  BarOriginEnum,
   BarStatusEnum,
   BaselineBarRowSchema,
   BaselineCoinRowSchema,
@@ -11221,6 +11261,7 @@ export {
   CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,
+  CreateOrderRequestSchema,
   CreatePriceAlertSchema,
   CreateProductDtoSchema,
   CreateSalesProductRequestSchema,
@@ -11433,6 +11474,9 @@ export {
   OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_MAX_LINES,
+  ORDER_REQUEST_MAX_QUANTITY,
+  ORDER_REQUEST_NOTES_MAX,
   ORDER_STEPS,
   OrderDetailSchema,
   OrderEventSchema,
@@ -11440,6 +11484,9 @@ export {
   OrderListQuerySchema,
   OrderListResponseSchema,
   OrderQueueEnum,
+  OrderRequestLineSchema,
+  OrderRequestPaymentMethodEnum,
+  OrderRequestResponseSchema,
   OrderRowSchema,
   OrderSourceEnum,
   OrderStepEnum,

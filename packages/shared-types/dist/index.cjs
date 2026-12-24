@@ -91,6 +91,7 @@ __export(index_exports, {
   BRAND: () => BRAND,
   BRAND_MARK: () => BRAND_MARK,
   BackfillHistoryQuerySchema: () => BackfillHistoryQuerySchema,
+  BarOriginEnum: () => BarOriginEnum,
   BarStatusEnum: () => BarStatusEnum,
   BaselineBarRowSchema: () => BaselineBarRowSchema,
   BaselineCoinRowSchema: () => BaselineCoinRowSchema,
@@ -145,6 +146,7 @@ __export(index_exports, {
   CreateCustomerOrderRequestSchema: () => CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema: () => CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema: () => CreateLiveStockLineRequestSchema,
+  CreateOrderRequestSchema: () => CreateOrderRequestSchema,
   CreatePriceAlertSchema: () => CreatePriceAlertSchema,
   CreateProductDtoSchema: () => CreateProductDtoSchema,
   CreateSalesProductRequestSchema: () => CreateSalesProductRequestSchema,
@@ -357,6 +359,9 @@ __export(index_exports, {
   OPTIONAL_COLUMNS: () => OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE: () => ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS: () => ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_MAX_LINES: () => ORDER_REQUEST_MAX_LINES,
+  ORDER_REQUEST_MAX_QUANTITY: () => ORDER_REQUEST_MAX_QUANTITY,
+  ORDER_REQUEST_NOTES_MAX: () => ORDER_REQUEST_NOTES_MAX,
   ORDER_STEPS: () => ORDER_STEPS,
   OrderDetailSchema: () => OrderDetailSchema,
   OrderEventSchema: () => OrderEventSchema,
@@ -364,6 +369,9 @@ __export(index_exports, {
   OrderListQuerySchema: () => OrderListQuerySchema,
   OrderListResponseSchema: () => OrderListResponseSchema,
   OrderQueueEnum: () => OrderQueueEnum,
+  OrderRequestLineSchema: () => OrderRequestLineSchema,
+  OrderRequestPaymentMethodEnum: () => OrderRequestPaymentMethodEnum,
+  OrderRequestResponseSchema: () => OrderRequestResponseSchema,
   OrderRowSchema: () => OrderRowSchema,
   OrderSourceEnum: () => OrderSourceEnum,
   OrderStepEnum: () => OrderStepEnum,
@@ -956,6 +964,10 @@ var UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true,
   priceSell: import_zod2.z.number().optional(),
   priceBuy: import_zod2.z.number().optional(),
   isActive: import_zod2.z.boolean().optional(),
+  // Wider than the create limits, so a product saved before these existed can still be edited.
+  sku: import_zod2.z.string().max(200).optional(),
+  name: import_zod2.z.string().max(500).optional(),
+  description: import_zod2.z.string().max(2e4).optional(),
   // The `updatedAt` the edit form was opened with. When given and the product has changed since, the
   // API refuses the save (409) instead of silently overwriting another admin's change. Optional so
   // callers that do not send it behave as before.
@@ -5185,6 +5197,7 @@ var BcItemsResponseSchema = import_zod24.z.object({
 });
 var StockMetalEnum = import_zod24.z.enum(STOCK_METALS);
 var BarStatusEnum = import_zod24.z.enum(BAR_STATUSES);
+var BarOriginEnum = import_zod24.z.enum(["HAND", "PASTE", "CARRIED", "WORKBOOK"]);
 var StocktakeBarSchema = import_zod24.z.object({
   id: import_zod24.z.number(),
   metal: StockMetalEnum,
@@ -5197,6 +5210,7 @@ var StocktakeBarSchema = import_zod24.z.object({
   status: BarStatusEnum,
   /** The bar row in the earlier stocktake this one was carried from; null for bars found or pasted in. */
   carriedFromId: import_zod24.z.number().nullable(),
+  origin: BarOriginEnum,
   /** Another live bar in this stocktake has the same serial. */
   duplicateSerial: import_zod24.z.boolean()
 });
@@ -7332,7 +7346,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z48) => t.has(z48)),
+    match: (t) => t.has("year") && ZODIAC.some((z49) => t.has(z49)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11934,6 +11948,39 @@ function readTargetPrice(text4) {
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
 }
+
+// src/order-request.schema.ts
+var import_zod48 = require("zod");
+var ORDER_REQUEST_MAX_LINES = 50;
+var ORDER_REQUEST_MAX_QUANTITY = 99;
+var ORDER_REQUEST_NOTES_MAX = 1e3;
+var OrderRequestPaymentMethodEnum = import_zod48.z.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = import_zod48.z.object({
+  productId: import_zod48.z.number().int().positive().max(2147483647),
+  quantity: import_zod48.z.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+});
+var CreateOrderRequestSchema = import_zod48.z.object({
+  /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
+  reference: import_zod48.z.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: import_zod48.z.string().trim().min(2).max(200),
+  email: import_zod48.z.string().trim().max(254).pipe(import_zod48.z.email()),
+  phone: import_zod48.z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  branch: PublicBranchEnum,
+  notes: import_zod48.z.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
+  /** Both boxes must be ticked. */
+  paymentAck: import_zod48.z.literal(true),
+  terms: import_zod48.z.literal(true),
+  lines: import_zod48.z.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+});
+var OrderRequestResponseSchema = import_zod48.z.object({
+  /** False while saving is switched off: nothing was kept. */
+  stored: import_zod48.z.boolean(),
+  /** Null when nothing was stored. */
+  reference: import_zod48.z.string().nullable(),
+  /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
+  indicativeTotal: import_zod48.z.number().nullable()
+});
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -12007,6 +12054,7 @@ function readTargetPrice(text4) {
   BRAND,
   BRAND_MARK,
   BackfillHistoryQuerySchema,
+  BarOriginEnum,
   BarStatusEnum,
   BaselineBarRowSchema,
   BaselineCoinRowSchema,
@@ -12061,6 +12109,7 @@ function readTargetPrice(text4) {
   CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,
+  CreateOrderRequestSchema,
   CreatePriceAlertSchema,
   CreateProductDtoSchema,
   CreateSalesProductRequestSchema,
@@ -12273,6 +12322,9 @@ function readTargetPrice(text4) {
   OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_MAX_LINES,
+  ORDER_REQUEST_MAX_QUANTITY,
+  ORDER_REQUEST_NOTES_MAX,
   ORDER_STEPS,
   OrderDetailSchema,
   OrderEventSchema,
@@ -12280,6 +12332,9 @@ function readTargetPrice(text4) {
   OrderListQuerySchema,
   OrderListResponseSchema,
   OrderQueueEnum,
+  OrderRequestLineSchema,
+  OrderRequestPaymentMethodEnum,
+  OrderRequestResponseSchema,
   OrderRowSchema,
   OrderSourceEnum,
   OrderStepEnum,
