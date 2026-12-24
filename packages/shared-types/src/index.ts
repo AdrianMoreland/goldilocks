@@ -74,6 +74,7 @@ export * from './kb-terms';
 export * from './kb-review';
 export * from './ai.schema';
 export * from './admin.schema';
+export * from './health.schema';
 export * from './roadmap.schema';
 export * from './roadmap';
 export * from './roadmap-merge';
