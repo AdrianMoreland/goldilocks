@@ -2221,6 +2221,7 @@ model RuleSet {
 }
 
 /// One version of a rule set. Only a draft's rules are ever rewritten; publishing and rolling back change the status.
+/// The migration also adds a partial unique index: one draft per set.
 model RuleSetVersion {
   id            Int       @id @default(autoincrement())
   ruleSetId     Int

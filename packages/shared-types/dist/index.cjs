@@ -12348,12 +12348,14 @@ function setProblems(rules) {
   return problems;
 }
 var SaveRuleDraftSchema = import_zod50.z.object({
+  version: import_zod50.z.number().int().min(1),
   revision: import_zod50.z.number().int().min(0),
   rules: RuleSetSchema.superRefine((rules, ctx) => {
     for (const message of setProblems(rules)) ctx.addIssue({ code: "custom", message });
   })
 });
 var PublishRuleDraftSchema = import_zod50.z.object({
+  version: import_zod50.z.number().int().min(1),
   revision: import_zod50.z.number().int().min(1),
   effectiveFrom: import_zod50.z.iso.datetime({ offset: true }).optional()
 });

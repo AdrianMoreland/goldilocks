@@ -29,8 +29,12 @@ function setProblems(rules: RuleSet): string[] {
   return problems;
 }
 
-/** `revision` is the draft's revision the editor loaded, 0 when there was no draft. A newer one is not overwritten. */
+/**
+ * `version` and `revision` say which draft the editor loaded, so a later one is never overwritten. A revision restarts
+ * with each version, so both are needed. With no draft, send revision 0 and the number after the newest version.
+ */
 export const SaveRuleDraftSchema = z.object({
+  version: z.number().int().min(1),
   revision: z.number().int().min(0),
   rules: RuleSetSchema.superRefine((rules, ctx) => {
     for (const message of setProblems(rules)) ctx.addIssue({ code: 'custom', message });
@@ -39,6 +43,7 @@ export const SaveRuleDraftSchema = z.object({
 
 /** Without `effectiveFrom`, or with a moment already gone, the version applies from now. */
 export const PublishRuleDraftSchema = z.object({
+  version: z.number().int().min(1),
   revision: z.number().int().min(1),
   effectiveFrom: z.iso.datetime({ offset: true }).optional(),
 });

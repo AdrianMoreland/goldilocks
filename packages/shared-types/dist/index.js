@@ -11463,12 +11463,14 @@ function setProblems(rules) {
   return problems;
 }
 var SaveRuleDraftSchema = z50.object({
+  version: z50.number().int().min(1),
   revision: z50.number().int().min(0),
   rules: RuleSetSchema.superRefine((rules, ctx) => {
     for (const message of setProblems(rules)) ctx.addIssue({ code: "custom", message });
   })
 });
 var PublishRuleDraftSchema = z50.object({
+  version: z50.number().int().min(1),
   revision: z50.number().int().min(1),
   effectiveFrom: z50.iso.datetime({ offset: true }).optional()
 });

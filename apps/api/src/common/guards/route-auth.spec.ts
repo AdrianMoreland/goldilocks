@@ -888,6 +888,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
 
     describe('sales rules', () => {
         const draft = {
+            version: 1,
             revision: 0,
             rules: { offers: [], offerRules: {}, fallbacks: {}, limits: {} },
         };
@@ -902,7 +903,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 send(
                     { method: 'POST', url: '/rules/draft/publish' },
                     token,
-                ).send({ revision: 1 }),
+                ).send({ version: 1, revision: 1 }),
             rollBack: (token: string) =>
                 send(
                     { method: 'POST', url: '/rules/versions/1/rollback' },
@@ -940,11 +941,13 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         });
 
         it.each([
-            ['no revision', { rules: draft.rules }],
-            ['no rules', { revision: 0 }],
+            ['no version', { revision: 0, rules: draft.rules }],
+            ['no revision', { version: 1, rules: draft.rules }],
+            ['no rules', { version: 1, revision: 0 }],
             [
                 'a rule naming a missing offer',
                 {
+                    version: 1,
                     revision: 0,
                     rules: { ...draft.rules, fallbacks: { all: 'nothing' } },
                 },

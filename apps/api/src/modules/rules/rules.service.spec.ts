@@ -1,4 +1,6 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
     evaluateOffers,
     productRuleFacts,
@@ -210,7 +212,7 @@ describe('RulesService', () => {
 
     it('gives back the rules exactly as saved, Decimals included', async () => {
         const saved = await service.saveDraft(
-            { revision: 0, rules: rules('3.5') },
+            { version: 1, revision: 0, rules: rules('3.5') },
             'a@x.ie',
         );
         expect(saved).toMatchObject({
@@ -222,15 +224,21 @@ describe('RulesService', () => {
     });
 
     it('changes evaluation only on publish, and back again on roll back', async () => {
-        await service.saveDraft({ revision: 0, rules: rules('3.5') }, 'a@x.ie');
+        await service.saveDraft(
+            { version: 1, revision: 0, rules: rules('3.5') },
+            'a@x.ie',
+        );
         expect(await minimum()).toBeNull();
 
-        await service.publish({ revision: 1 }, 'a@x.ie', now);
+        await service.publish({ version: 1, revision: 1 }, 'a@x.ie', now);
         expect(await minimum()).toBe('3.5');
 
-        await service.saveDraft({ revision: 0, rules: rules('5') }, 'b@x.ie');
+        await service.saveDraft(
+            { version: 2, revision: 0, rules: rules('5') },
+            'b@x.ie',
+        );
         expect(await minimum()).toBe('3.5');
-        await service.publish({ revision: 1 }, 'b@x.ie', now);
+        await service.publish({ version: 2, revision: 1 }, 'b@x.ie', now);
         expect(await minimum()).toBe('5');
         const active = await service.activeRules(later);
         expect(
@@ -250,17 +258,23 @@ describe('RulesService', () => {
     });
 
     it('holds a version back until its effective date, and never dates it in the past', async () => {
-        await service.saveDraft({ revision: 0, rules: rules('3.5') }, 'a@x.ie');
+        await service.saveDraft(
+            { version: 1, revision: 0, rules: rules('3.5') },
+            'a@x.ie',
+        );
         const first = await service.publish(
-            { revision: 1, effectiveFrom: '2026-01-01T00:00:00Z' },
+            { version: 1, revision: 1, effectiveFrom: '2026-01-01T00:00:00Z' },
             'a@x.ie',
             now,
         );
         expect(first.effectiveFrom).toBe(now.toISOString());
 
-        await service.saveDraft({ revision: 0, rules: rules('5') }, 'a@x.ie');
+        await service.saveDraft(
+            { version: 2, revision: 0, rules: rules('5') },
+            'a@x.ie',
+        );
         await service.publish(
-            { revision: 1, effectiveFrom: later.toISOString() },
+            { version: 2, revision: 1, effectiveFrom: later.toISOString() },
             'a@x.ie',
             now,
         );
@@ -269,33 +283,109 @@ describe('RulesService', () => {
     });
 
     it('refuses to save or publish over a newer draft', async () => {
-        await service.saveDraft({ revision: 0, rules: rules('3.5') }, 'a@x.ie');
-        await service.saveDraft({ revision: 1, rules: rules('4') }, 'b@x.ie');
+        await service.saveDraft(
+            { version: 1, revision: 0, rules: rules('3.5') },
+            'a@x.ie',
+        );
+        await service.saveDraft(
+            { version: 1, revision: 1, rules: rules('4') },
+            'b@x.ie',
+        );
         await expect(
-            service.saveDraft({ revision: 1, rules: rules('2') }, 'a@x.ie'),
+            service.saveDraft(
+                { version: 1, revision: 1, rules: rules('2') },
+                'a@x.ie',
+            ),
         ).rejects.toThrow(ConflictException);
         await expect(
-            service.publish({ revision: 1 }, 'a@x.ie', now),
+            service.publish({ version: 1, revision: 1 }, 'a@x.ie', now),
         ).rejects.toThrow(ConflictException);
         expect((await service.version(1)).rules).toEqual(rules('4'));
     });
 
+    it('refuses an editor who last saw an earlier version at the same revision', async () => {
+        await service.saveDraft(
+            { version: 1, revision: 0, rules: rules('3.5') },
+            'a@x.ie',
+        );
+        await service.publish({ version: 1, revision: 1 }, 'b@x.ie', now);
+        // No draft now: a new one has to name the next version.
+        await expect(
+            service.saveDraft(
+                { version: 1, revision: 0, rules: rules('2') },
+                'a@x.ie',
+            ),
+        ).rejects.toThrow(ConflictException);
+        await service.saveDraft(
+            { version: 2, revision: 0, rules: rules('5') },
+            'b@x.ie',
+        );
+
+        await expect(
+            service.publish({ version: 1, revision: 1 }, 'a@x.ie', now),
+        ).rejects.toThrow(ConflictException);
+        await expect(
+            service.saveDraft(
+                { version: 1, revision: 1, rules: rules('2') },
+                'a@x.ie',
+            ),
+        ).rejects.toThrow(ConflictException);
+        expect(await service.version(2)).toMatchObject({
+            status: 'draft',
+            revision: 1,
+            rules: rules('5'),
+        });
+    });
+
     it('refuses what is not there or not published', async () => {
         await expect(
-            service.publish({ revision: 1 }, 'a@x.ie'),
-        ).rejects.toThrow(NotFoundException);
+            service.publish({ version: 1, revision: 1 }, 'a@x.ie'),
+        ).rejects.toThrow(ConflictException);
         await expect(service.rollBack(9, 'a@x.ie')).rejects.toThrow(
             NotFoundException,
         );
-        await service.saveDraft({ revision: 0, rules: rules('3.5') }, 'a@x.ie');
+        await service.saveDraft(
+            { version: 1, revision: 0, rules: rules('3.5') },
+            'a@x.ie',
+        );
         await expect(service.rollBack(1, 'a@x.ie')).rejects.toThrow(
             ConflictException,
         );
     });
 
+    it('answers a second draft refused by the database as a conflict', async () => {
+        const prisma = fakePrisma();
+        prisma.ruleSetVersion.create = () =>
+            Promise.reject(
+                new Prisma.PrismaClientKnownRequestError('one draft', {
+                    code: 'P2002',
+                    clientVersion: 'test',
+                }),
+            );
+        await expect(
+            new RulesService(prisma as never, audit as never).saveDraft(
+                { version: 1, revision: 0, rules: rules('3.5') },
+                'a@x.ie',
+            ),
+        ).rejects.toThrow(ConflictException);
+        const sql = readFileSync(
+            join(
+                __dirname,
+                '../../../prisma/migrations/20261224170000_rules/migration.sql',
+            ),
+            'utf8',
+        );
+        expect(sql).toMatch(
+            /CREATE UNIQUE INDEX "\w+" ON "rule_set_versions"\("ruleSetId"\) WHERE "status" = 'draft'/,
+        );
+    });
+
     it('audits each change inside its transaction', async () => {
-        await service.saveDraft({ revision: 0, rules: rules('3.5') }, 'a@x.ie');
-        await service.publish({ revision: 1 }, 'a@x.ie', now);
+        await service.saveDraft(
+            { version: 1, revision: 0, rules: rules('3.5') },
+            'a@x.ie',
+        );
+        await service.publish({ version: 1, revision: 1 }, 'a@x.ie', now);
         await service.rollBack(1, 'a@x.ie');
         const calls = audit.record.mock.calls as unknown[][];
         expect(calls.map((c) => c[2])).toEqual([

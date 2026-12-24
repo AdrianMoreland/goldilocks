@@ -109,7 +109,15 @@ export class RulesService {
                 const draft = await tx.ruleSetVersion.findFirst({
                     where: { ruleSetId: set.id, status: 'draft' },
                 });
-                if ((draft?.revision ?? 0) !== input.revision) {
+                const last = await tx.ruleSetVersion.findFirst({
+                    where: { ruleSetId: set.id },
+                    orderBy: { version: 'desc' },
+                });
+                const next = (last?.version ?? 0) + 1;
+                if (
+                    input.version !== (draft?.version ?? next) ||
+                    input.revision !== (draft?.revision ?? 0)
+                ) {
                     throw new ConflictException(CHANGED);
                 }
                 let id: number;
@@ -133,14 +141,10 @@ export class RulesService {
                     id = draft.id;
                     number = draft.version;
                 } else {
-                    const last = await tx.ruleSetVersion.findFirst({
-                        where: { ruleSetId: set.id },
-                        orderBy: { version: 'desc' },
-                    });
                     const created = await tx.ruleSetVersion.create({
                         data: {
                             ruleSetId: set.id,
-                            version: (last?.version ?? 0) + 1,
+                            version: next,
                             status: 'draft',
                             createdBy: actor,
                             updatedBy: actor,
@@ -161,7 +165,7 @@ export class RulesService {
                 return number;
             });
         } catch (error) {
-            // Two first saves at once both take the next version number; the second is refused.
+            // Two first saves at once: a set holds one draft and one of each version number, so the second is refused.
             if (uniqueClash(error)) throw new ConflictException(CHANGED);
             throw error;
         }
@@ -182,7 +186,9 @@ export class RulesService {
             const draft = await tx.ruleSetVersion.findFirst({
                 where: { ruleSet: { key: RULE_SET }, status: 'draft' },
             });
-            if (!draft) throw new NotFoundException('There is no draft');
+            if (draft?.version !== input.version) {
+                throw new ConflictException(CHANGED);
+            }
             const { count } = await tx.ruleSetVersion.updateMany({
                 where: {
                     id: draft.id,

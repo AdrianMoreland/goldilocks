@@ -12493,8 +12493,12 @@ interface QuoteInput {
  */
 declare function quoteOffer(input: QuoteInput): RuleQuote;
 
-/** `revision` is the draft's revision the editor loaded, 0 when there was no draft. A newer one is not overwritten. */
+/**
+ * `version` and `revision` say which draft the editor loaded, so a later one is never overwritten. A revision restarts
+ * with each version, so both are needed. With no draft, send revision 0 and the number after the newest version.
+ */
 declare const SaveRuleDraftSchema: z.ZodObject<{
+    version: z.ZodNumber;
     revision: z.ZodNumber;
     rules: z.ZodObject<{
         offers: z.ZodArray<z.ZodObject<{
@@ -12591,6 +12595,7 @@ declare const SaveRuleDraftSchema: z.ZodObject<{
 }, z.core.$strip>;
 /** Without `effectiveFrom`, or with a moment already gone, the version applies from now. */
 declare const PublishRuleDraftSchema: z.ZodObject<{
+    version: z.ZodNumber;
     revision: z.ZodNumber;
     effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
 }, z.core.$strip>;

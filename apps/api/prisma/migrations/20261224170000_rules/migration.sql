@@ -68,6 +68,9 @@ CREATE INDEX "rules_versionId_idx" ON "rules"("versionId");
 ALTER TABLE "rule_set_versions" ADD CONSTRAINT "rule_set_versions_ruleSetId_fkey" FOREIGN KEY ("ruleSetId") REFERENCES "rule_sets"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "rules" ADD CONSTRAINT "rules_versionId_fkey" FOREIGN KEY ("versionId") REFERENCES "rule_set_versions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
+-- A set holds at most one draft, also when two first saves arrive together. Prisma's schema cannot say this.
+CREATE UNIQUE INDEX "rule_set_versions_one_draft_key" ON "rule_set_versions"("ruleSetId") WHERE "status" = 'draft';
+
 ALTER TABLE "rule_sets" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "rule_set_versions" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "rules" ENABLE ROW LEVEL SECURITY;
