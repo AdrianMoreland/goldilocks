@@ -23,7 +23,7 @@ function alert(over: Record<string, unknown> = {}) {
     };
 }
 
-function build(rows: unknown[], held = ['analytics.market']) {
+function build(rows: unknown[], held = ['page.analytics', 'analytics.market']) {
     const prisma = {
         priceAlert: {
             findMany: jest.fn().mockResolvedValue(rows),
@@ -34,14 +34,14 @@ function build(rows: unknown[], held = ['analytics.market']) {
         },
         metalSpotPrice: { findFirst: jest.fn() },
     };
-    const notifications = { notifyUser: jest.fn().mockResolvedValue(true) };
+    const notifications = { notifyUser: jest.fn().mockResolvedValue('sent') };
     const permissions = { forUser: jest.fn().mockResolvedValue(held) };
     const service = new PriceAlertsService(
         prisma as never,
         permissions as never,
         notifications as never,
     );
-    return { service, prisma, notifications };
+    return { service, prisma, notifications, permissions };
 }
 
 describe('crossed', () => {
@@ -69,9 +69,14 @@ describe('PriceAlertsService.check', () => {
                 body: 'Gold spot is now €3,010.00 an ounce.',
             }),
         );
-        expect(prisma.priceAlert.updateMany).toHaveBeenLastCalledWith({
-            where: { id: 1 },
-            data: { lastNotifiedAt: price(3010).timestamp },
+        expect(prisma.priceAlert.updateMany).toHaveBeenCalledTimes(1);
+        expect(prisma.priceAlert.updateMany).toHaveBeenCalledWith({
+            where: { id: 1, lastSeenAt: at('2026-12-24T10:00:00Z') },
+            data: {
+                lastPriceEur: 3010,
+                lastSeenAt: price(3010).timestamp,
+                lastNotifiedAt: price(3010).timestamp,
+            },
         });
     });
 
@@ -104,10 +109,58 @@ describe('PriceAlertsService.check', () => {
         expect(notifications.notifyUser).not.toHaveBeenCalled();
     });
 
-    it('stays quiet once the person has lost the Market tab', async () => {
-        const { service, notifications } = build([alert()], []);
+    it.each([['page.analytics'], ['analytics.market'], []])(
+        'stays quiet for someone who now holds only %s',
+        async (...held) => {
+            const { service, notifications } = build(
+                [alert()],
+                held.filter(Boolean),
+            );
+            await service.check([price(3010)]);
+            expect(notifications.notifyUser).not.toHaveBeenCalled();
+        },
+    );
+
+    it('stays quiet for a branch without the pricing workbook', async () => {
+        const user = {
+            id: 'u1',
+            role: 'SALES',
+            admin: false,
+            isActive: true,
+            branch: { region: 'UK' },
+        };
+        const { service, notifications } = build([alert({ user })]);
         await service.check([price(3010)]);
         expect(notifications.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('gives the crossing back when the notification cannot be written', async () => {
+        const { service, prisma, notifications } = build([alert()]);
+        notifications.notifyUser.mockResolvedValue('failed');
+        await service.check([price(3010)]);
+        expect(prisma.priceAlert.updateMany).toHaveBeenLastCalledWith({
+            where: { id: 1, lastSeenAt: price(3010).timestamp },
+            data: {
+                lastPriceEur: 2990,
+                lastSeenAt: at('2026-12-24T10:00:00Z'),
+                lastNotifiedAt: null,
+            },
+        });
+    });
+
+    it('leaves a failed alert unclaimed and still checks the next one', async () => {
+        const { service, prisma, notifications, permissions } = build([
+            alert(),
+            alert({ id: 2, userId: 'u2' }),
+        ]);
+        permissions.forUser.mockRejectedValueOnce(new Error('down'));
+        await service.check([price(3010)]);
+        expect(prisma.priceAlert.updateMany).toHaveBeenCalledTimes(1);
+        expect(prisma.priceAlert.updateMany.mock.calls[0][0].where.id).toBe(2);
+        expect(notifications.notifyUser).toHaveBeenCalledWith(
+            'u2',
+            expect.anything(),
+        );
     });
 
     it('stays quiet when another check claimed the price first', async () => {

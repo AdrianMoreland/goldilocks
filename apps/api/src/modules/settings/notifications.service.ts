@@ -65,8 +65,11 @@ export class NotificationsService {
         }
     }
 
-    /** One person's own notification (a price alert). False when nothing was written. */
-    async notifyUser(userId: string, n: NewNotification): Promise<boolean> {
+    /** One person's own notification (a price alert). Never throws; says whether it was written. */
+    async notifyUser(
+        userId: string,
+        n: NewNotification,
+    ): Promise<'sent' | 'muted' | 'failed'> {
         try {
             const pref = await this.prisma.userPreference.findUnique({
                 where: { userId },
@@ -74,14 +77,14 @@ export class NotificationsService {
             });
             const prefs = UserPreferencesSchema.safeParse(pref?.data ?? {});
             if (prefs.success && isMuted(prefs.data.notifications, n.kind))
-                return false;
+                return 'muted';
             await this.prisma.notification.create({ data: { userId, ...n } });
-            return true;
+            return 'sent';
         } catch (error) {
             this.logger.warn(
                 `Could not raise a ${n.kind} notification: ${error instanceof Error ? error.message : String(error)}`,
             );
-            return false;
+            return 'failed';
         }
     }
 

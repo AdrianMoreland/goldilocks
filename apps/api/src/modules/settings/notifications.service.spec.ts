@@ -150,7 +150,7 @@ describe('NotificationsService.notifyUser', () => {
 
     it('writes to that person only', async () => {
         const { service, prisma } = build({});
-        await expect(service.notifyUser('u1', note)).resolves.toBe(true);
+        await expect(service.notifyUser('u1', note)).resolves.toBe('sent');
         expect(prisma.notification.create).toHaveBeenCalledWith({
             data: { userId: 'u1', ...note },
         });
@@ -160,7 +160,7 @@ describe('NotificationsService.notifyUser', () => {
         const { service, prisma } = build({
             notifications: { muted: ['price_alert'] },
         });
-        await expect(service.notifyUser('u1', note)).resolves.toBe(false);
+        await expect(service.notifyUser('u1', note)).resolves.toBe('muted');
         expect(prisma.notification.create).not.toHaveBeenCalled();
     });
 });

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { dayLabel, titleCase } from "../format"
+import { parsePrice } from "../price-input"
 import { ChartCard } from "./kit"
 
 const METALS: AnalyticsMetal[] = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]
@@ -17,13 +18,12 @@ export function PriceAlerts() {
     const [metal, setMetal] = useState<AnalyticsMetal>("GOLD")
     const [direction, setDirection] = useState<PriceAlertDirection>("above")
     const [price, setPrice] = useState("")
-    const value = Number(price.replace(",", "."))
+    const value = parsePrice(price)
     const full = (list.data?.length ?? 0) >= PRICE_ALERT_MAX_PER_PERSON
-    const valid = Number.isFinite(value) && value > 0 && value <= 1_000_000
 
     const submit = (e: FormEvent) => {
         e.preventDefault()
-        if (!valid || full) return
+        if (value === null || full) return
         add.mutate({ metalType: metal, direction, priceEur: value }, { onSuccess: () => setPrice("") })
     }
 
@@ -50,10 +50,15 @@ export function PriceAlerts() {
                     </SelectContent>
                 </Select>
                 <Input className="h-9 w-32" inputMode="decimal" placeholder="€ per oz" aria-label="Price in euro per ounce" value={price} onChange={(e) => setPrice(e.target.value)} />
-                <Button type="submit" size="sm" className="h-9" disabled={!valid || full || add.isPending}>
+                <Button type="submit" size="sm" className="h-9" disabled={value === null || full || add.isPending}>
                     Add alert
                 </Button>
             </form>
+            {price.trim() !== "" && (
+                <p className="text-muted-foreground mt-2 text-xs" role="status">
+                    {value === null ? "Type a price like 3500 or 3,500.50, with a point for cents." : `Will be saved as ${euro.format(value)}.`}
+                </p>
+            )}
             {full && <p className="text-muted-foreground mt-2 text-xs">You have {PRICE_ALERT_MAX_PER_PERSON} alerts, the most allowed. Remove one to add another.</p>}
             {list.isError ? (
                 <p className="text-muted-foreground mt-3 text-sm">Your alerts couldn&apos;t be loaded.</p>
