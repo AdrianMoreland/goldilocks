@@ -102,7 +102,7 @@ function toLot(l: LotRecord): TradesheetLot {
         overBy: l.qty === null ? 0 : Math.max(0, l.allocatedQty - l.qty),
         comment: l.commentsRaw,
         commentSold: l.commentSoldQty,
-        disagrees: soldMismatch(l, l.allocatedQty),
+        disagrees: !repeat && soldMismatch(l, l.allocatedQty),
         repeat,
         missingFromImport: l.missingFromImport,
     };

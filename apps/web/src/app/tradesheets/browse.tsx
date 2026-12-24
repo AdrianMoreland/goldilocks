@@ -259,10 +259,13 @@ export function LotsView({ review = false, onOpenLot }: { review?: boolean; onOp
 /** One lot, what is left of it and the sales that took from it. */
 export function LotPanel({ id, onClose }: { id: number | null; onClose: () => void }) {
     const api = useTradesheetImportApi()
+    // The last lot opened stays on screen while the panel slides shut.
+    const [shown, setShown] = useState(id)
+    if (id !== null && id !== shown) setShown(id)
     const detail = useQuery({
-        queryKey: queryKeys.tradesheets.lot(id ?? 0),
-        queryFn: () => api.lot(id!),
-        enabled: id !== null,
+        queryKey: queryKeys.tradesheets.lot(shown ?? 0),
+        queryFn: () => api.lot(shown!),
+        enabled: shown !== null,
     })
     const data = detail.data
     return (

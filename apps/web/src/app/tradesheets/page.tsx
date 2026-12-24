@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type DragEvent } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { FileSpreadsheet, Upload } from "lucide-react"
@@ -75,13 +75,16 @@ export default function TradesheetsPage({ embedded = false }: { embedded?: boole
     const [params, setParams] = useSearchParams()
     const view = VIEWS.find((v) => v.id === params.get("view"))?.id ?? "import"
     const lotId = Number(params.get("lot")) || null
-    const openLot = (id: number | null) =>
-        setParams((prev) => {
-            const next = new URLSearchParams(prev)
-            if (id === null) next.delete("lot")
-            else next.set("lot", String(id))
-            return next
-        })
+    const location = useLocation()
+    const navigate = useNavigate()
+    const openLot = (id: number | null) => {
+        // Closing a lot opened here goes back, so Back does not reopen it. A linked lot is replaced instead.
+        if (id === null && (location.state as { lotOpened?: boolean } | null)?.lotOpened) return void navigate(-1)
+        const next = new URLSearchParams(params)
+        if (id === null) next.delete("lot")
+        else next.set("lot", String(id))
+        setParams(next, id === null ? { replace: true } : { state: { lotOpened: true } })
+    }
     const queryClient = useQueryClient()
     const api = useTradesheetImportApi()
     const orders = useOrdersApi()
@@ -180,7 +183,7 @@ export default function TradesheetsPage({ embedded = false }: { embedded?: boole
         <Shell embedded={embedded}>
             <Tabs
                 value={view}
-                onValueChange={(v) => setParams(v === "import" ? {} : { view: v })}
+                onValueChange={(v) => setParams(v === "import" ? {} : { view: v }, { replace: true })}
                 className="mx-auto w-full max-w-6xl p-4 md:p-6"
             >
                 <TabsList className="h-auto max-w-full flex-wrap justify-start">

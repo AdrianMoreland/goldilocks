@@ -37,8 +37,8 @@ const LOTS = [
         id: 5,
         occurrence: 2,
         allocatedQty: 0,
-        commentsRaw: null,
-        commentSoldQty: null,
+        commentsRaw: '2 sold',
+        commentSoldQty: 2,
     }),
     lot({ id: 6, missingFromImport: true }),
 ];
@@ -68,6 +68,15 @@ describe('TradesheetBrowseService', () => {
         expect(res.rows.map((l) => l.id)).toEqual([2, 4, 3]);
         expect(res.total).toBe(3);
         expect(res.reviewTotal).toBe(3);
+    });
+
+    it('does not ask for a review of a repeated reference, even with a comment', async () => {
+        const res = await service.lots({});
+
+        expect(res.rows.find((l) => l.id === 5)).toMatchObject({
+            repeat: true,
+            disagrees: false,
+        });
     });
 
     it('lists as in stock only lots with a known remainder that are still in the file', async () => {
