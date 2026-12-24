@@ -136,6 +136,7 @@ export * from './view-as';
 export * from './notebook.schema';
 export * from './notebook-parse';
 export * from './notebook-links.schema';
+export * from './orders-export';
 export * from './rules';
 export * from './message-template';
 export * from './message-template.schema';

@@ -1,12 +1,13 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { ORDER_LIFECYCLE_LABELS, type OrderLifecycle, type OrderQueue, type OrderRow, type OrderStep, type RecordStepRequest } from "@goldilocks/shared-types"
+import { ORDER_LIFECYCLE_LABELS, ordersCsv, QUOTE_LINK_DAYS, type OrderLifecycle, type OrderQueue, type OrderRow, type OrderStep, type RecordStepRequest } from "@goldilocks/shared-types"
 import { useOrdersApi } from "@/api/orders.api"
 import { queryKeys } from "@/lib/query-keys"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
+import { downloadTextFile } from "@/lib/download"
 import { BaseLayout } from "@/components/layouts/base-layout"
-import { Receipt, Users } from "lucide-react"
+import { Download, Receipt, Users } from "lucide-react"
 import { CrossLinks, INVENTORY_LINK } from "@/app/crm/crm-shell"
 import { CloseDayDialog } from "@/components/orders/close-day-dialog"
 import { OrderPanel } from "@/components/orders/order-panel"
@@ -82,6 +83,11 @@ export default function OrdersPage() {
         onError: fail,
     })
 
+    // Exports what the table shows: the chosen queue and search. The list stops at 500 rows.
+    const exportCsv = () => {
+        downloadTextFile(`orders-${queue}-${new Date().toISOString().slice(0, 10)}.csv`, ordersCsv(rows))
+        if (rows.length >= 500) toast.warning("Only the first 500 orders are in the file. Pick a queue or search to narrow it.")
+    }
     const openRow = (r: OrderRow) => {
         setSel(r.id)
         setSheetOpen(true)
@@ -170,8 +176,14 @@ export default function OrdersPage() {
                                 <div className="flex flex-wrap items-center gap-3">
                                     <Input ref={search} className="max-w-sm min-w-56 flex-1" type="search" placeholder="Search customer, product, reference  ( / )" aria-label="Search orders" value={q} onChange={(e) => setQ(e.target.value)} />
                                     <span className="text-muted-foreground text-xs tabular-nums">{rows.length} shown · {counts.all ?? 0} open</span>
+                                    <Button size="sm" variant="outline" disabled={!rows.length} onClick={exportCsv}>
+                                        <Download aria-hidden /> Export CSV
+                                    </Button>
                                     <span className="text-muted-foreground hidden text-xs md:inline">j / k move · a next action · / search</span>
                                 </div>
+                                {queue === "paidquote" && (
+                                    <p className="text-muted-foreground text-xs">Rows still marked Quote Only where the same customer paid for the same product within {QUOTE_LINK_DAYS} days, or the row is marked collected. Check the tradesheet before acting.</p>
+                                )}
                                 <div className={cn(wide && selected !== null ? "grid grid-cols-[minmax(0,1fr)_28rem] items-start gap-4" : "")}>
                                     <OrdersTable rows={rows} loading={list.isLoading} selected={selected} wide={wide && selected !== null} onOpen={openRow} />
                                     {wide && selected !== null && (

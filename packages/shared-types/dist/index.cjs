@@ -770,6 +770,9 @@ __export(index_exports, {
   onHandSerials: () => onHandSerials,
   orderLifecycle: () => orderLifecycle,
   orderSource: () => orderSource,
+  ordersCsv: () => ordersCsv,
+  paidQuoteAction: () => paidQuoteAction,
+  paidQuotes: () => paidQuotes,
   parseBarWeight: () => parseBarWeight,
   parseBarsPaste: () => parseBarsPaste,
   parseBlocks: () => parseBlocks,
@@ -4943,7 +4946,7 @@ function buildRegisterExportRows(entries) {
 function toCsv(headers, rows) {
   const esc = (v) => {
     let s = String(v);
-    if (typeof v === "string" && /^[=+\-@]/.test(s) && Number.isNaN(Number(s))) s = `'${s}`;
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers.map(esc).join(","), ...rows.map((r) => r.map(esc).join(","))].join("\r\n");
@@ -5881,7 +5884,7 @@ var OrderLifecycleEnum = import_zod26.z.enum(ORDER_LIFECYCLE);
 var OrderStepEnum = import_zod26.z.enum(ORDER_STEPS);
 var SheetNameEnum = import_zod26.z.enum(SHEETS);
 var OrderSourceEnum = import_zod26.z.enum(["STOCK", "SUPPLIER", "UNDECIDED", "NEEDS_ORDER"]);
-var OrderQueueEnum = import_zod26.z.enum(["order", "arrive", "alloc", "pline", "nopost", "tsmark", "bcanom", "over", "defer", "quote"]);
+var OrderQueueEnum = import_zod26.z.enum(["order", "arrive", "alloc", "pline", "nopost", "tsmark", "bcanom", "over", "defer", "paidquote", "quote"]);
 var TaskCheckEnum = import_zod26.z.enum(["TRADE_COLLECTED", "TRADE_CPTY", "MANUAL"]);
 var dateOnly3 = import_zod26.z.iso.date();
 var SheetTaskSchema = import_zod26.z.object({
@@ -12079,6 +12082,51 @@ function readTargetPrice(text4) {
   return { metalType, direction, price };
 }
 
+// src/orders-export.ts
+function paidQuotes(rows) {
+  const DAY = 864e5;
+  const word = (s) => s.trim().toLowerCase();
+  const sameCustomer = (q, p) => q.customerId !== null && q.customerId === p.customerId || (q.customerId === null || p.customerId === null) && !!word(q.client) && word(q.client) === word(p.client);
+  const sameProduct = (q, p) => q.productId !== null && p.productId !== null ? q.productId === p.productId : word(q.productText) === word(p.productText);
+  const found = /* @__PURE__ */ new Map();
+  for (const q of rows) if (q.quoteOnly && q.collected) found.set(q.id, null);
+  const dated = rows.filter((r) => r.date !== null).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const quotes = dated.filter((r) => r.quoteOnly);
+  for (const p of dated) {
+    if (p.quoteOnly || !p.receipt || p.receipt <= 0) continue;
+    const from = new Date(Date.parse(p.date) - QUOTE_LINK_DAYS * DAY).toISOString().slice(0, 10);
+    const q = quotes.filter((x) => !found.has(x.id) && x.date >= from && x.date <= p.date && sameCustomer(x, p) && sameProduct(x, p)).pop();
+    if (q) found.set(q.id, { reference: p.reference, date: p.date });
+  }
+  return found;
+}
+var paidQuoteAction = (paid) => ({
+  code: "CHECK_QUOTE",
+  label: paid ? `Check: paid on ${paid.reference} (${paid.date}), this row still says Quote Only` : "Check: marked collected, but this row still says Quote Only",
+  who: null,
+  step: null
+});
+function ordersCsv(rows) {
+  return toCsv(
+    ["Date", "Reference", "Customer", "Branch", "Metal", "Quantity", "Product", "Amount (EUR)", "CPTY", "Supplier invoice", "Stage", "Next action", "Open sheet tasks"],
+    rows.map((r) => [
+      r.date ?? "",
+      r.reference,
+      r.client,
+      r.branchCode ?? "",
+      r.metal,
+      r.qty ?? "",
+      r.product,
+      r.amount ?? "",
+      r.cpty ?? "",
+      r.supplierInvoice ?? "",
+      ORDER_LIFECYCLE_LABELS[r.lifecycle],
+      r.nextAction.label,
+      r.openTasks
+    ])
+  );
+}
+
 // src/rules/catalogue.ts
 var RULE_BRANCHES = [
   { id: "all", name: "All branches" },
@@ -13171,6 +13219,9 @@ var OrderRequestResponseSchema = import_zod52.z.object({
   onHandSerials,
   orderLifecycle,
   orderSource,
+  ordersCsv,
+  paidQuoteAction,
+  paidQuotes,
   parseBarWeight,
   parseBarsPaste,
   parseBlocks,
