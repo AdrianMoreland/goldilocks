@@ -27,6 +27,9 @@ export class ManagementFiguresService {
         const from = `${month}-01`;
         const to = new Date(Date.UTC(year, m, 0)).toISOString().slice(0, 10);
 
+        // A chain of re-quotes can run long past the month end, so its payment is looked for up to today.
+        const until = today > to ? today : to;
+
         // The same names the Analytics page groups by; a person is the initials on the sheet.
         const who = Prisma.sql`
             coalesce(b.name, sb.name, t."branchCode", 'No branch') AS branch,
@@ -55,7 +58,7 @@ export class ManagementFiguresService {
                        (t.state = 'QUOTE') AS quote, ${who}
                 FROM ${source}
                 WHERE t."missingFromImport" = false AND (t.state = 'QUOTE' OR t.receipt > 0)
-                  AND t.date BETWEEN (${from}::date - ${QUOTE_LINK_DAYS}::int) AND (${to}::date + ${QUOTE_LINK_DAYS}::int)
+                  AND t.date BETWEEN (${from}::date - ${QUOTE_LINK_DAYS}::int) AND ${until}::date
                 ORDER BY t.date, t.id`,
         ]);
 
