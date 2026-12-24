@@ -560,6 +560,14 @@ enum BarStatus {
   GONE
 }
 
+/// How a bar got into the register.
+enum BarOrigin {
+  HAND
+  PASTE
+  CARRIED
+  WORKBOOK
+}
+
 /// One physical bar in a stocktake's register. A serial identifies a bar when there is one, but a bar without a
 /// serial is still a bar: nothing here is invented. UNCONFIRMED means carried from last month and not yet seen.
 model StocktakeBar {
@@ -576,6 +584,9 @@ model StocktakeBar {
   status        BarStatus  @default(UNCONFIRMED)
   /// The bar row in the earlier stocktake this was carried from. Makes carrying forward repeat-safe.
   carriedFromId Int?
+  /// Set once when the bar is created. Null on rows from before this column (and workbook rows): the API then
+  /// works it out from the row and stores it before the first change.
+  origin        BarOrigin?
   sourceKey     String?    @unique
   createdAt     DateTime   @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime   @updatedAt @db.Timestamptz(6)

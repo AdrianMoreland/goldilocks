@@ -91,6 +91,7 @@ __export(index_exports, {
   BRAND: () => BRAND,
   BRAND_MARK: () => BRAND_MARK,
   BackfillHistoryQuerySchema: () => BackfillHistoryQuerySchema,
+  BarOriginEnum: () => BarOriginEnum,
   BarStatusEnum: () => BarStatusEnum,
   BaselineBarRowSchema: () => BaselineBarRowSchema,
   BaselineCoinRowSchema: () => BaselineCoinRowSchema,
@@ -957,6 +958,10 @@ var UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true,
   priceSell: import_zod2.z.number().optional(),
   priceBuy: import_zod2.z.number().optional(),
   isActive: import_zod2.z.boolean().optional(),
+  // Wider than the create limits, so a product saved before these existed can still be edited.
+  sku: import_zod2.z.string().max(200).optional(),
+  name: import_zod2.z.string().max(500).optional(),
+  description: import_zod2.z.string().max(2e4).optional(),
   // The `updatedAt` the edit form was opened with. When given and the product has changed since, the
   // API refuses the save (409) instead of silently overwriting another admin's change. Optional so
   // callers that do not send it behave as before.
@@ -5186,6 +5191,7 @@ var BcItemsResponseSchema = import_zod24.z.object({
 });
 var StockMetalEnum = import_zod24.z.enum(STOCK_METALS);
 var BarStatusEnum = import_zod24.z.enum(BAR_STATUSES);
+var BarOriginEnum = import_zod24.z.enum(["HAND", "PASTE", "CARRIED", "WORKBOOK"]);
 var StocktakeBarSchema = import_zod24.z.object({
   id: import_zod24.z.number(),
   metal: StockMetalEnum,
@@ -5198,6 +5204,7 @@ var StocktakeBarSchema = import_zod24.z.object({
   status: BarStatusEnum,
   /** The bar row in the earlier stocktake this one was carried from; null for bars found or pasted in. */
   carriedFromId: import_zod24.z.number().nullable(),
+  origin: BarOriginEnum,
   /** Another live bar in this stocktake has the same serial. */
   duplicateSerial: import_zod24.z.boolean()
 });
@@ -12019,6 +12026,7 @@ var OrderRequestResponseSchema = import_zod47.z.object({
   BRAND,
   BRAND_MARK,
   BackfillHistoryQuerySchema,
+  BarOriginEnum,
   BarStatusEnum,
   BaselineBarRowSchema,
   BaselineCoinRowSchema,
