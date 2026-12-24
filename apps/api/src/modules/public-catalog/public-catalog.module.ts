@@ -11,5 +11,6 @@ import { PublicCatalogStore } from './public-catalog.store';
     imports: [MarketDataModule, LiveStockModule, RedisModule],
     controllers: [PublicCatalogController],
     providers: [PublicCatalogBuilder, PublicCatalogStore, PublicCatalogService],
+    exports: [PublicCatalogService],
 })
 export class PublicCatalogModule {}

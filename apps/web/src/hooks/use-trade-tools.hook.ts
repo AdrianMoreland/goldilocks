@@ -153,7 +153,7 @@ export function useTradeTools(
     // whatever's checked there is what shows up here, priced with its own
     // premium/discount. Existing quantity/percent edits are preserved for
     // products that stay selected; a metal with nothing ticked is left alone
-    // (unchecking every row shouldn't wipe out a list being built by hand).
+    // (unchecking every row shouldn't wipe out a list being built by hand), though its lines stop belonging to a row.
     // An item keeps the table row it came from (baseId) even when its variant is switched in the Trade tab, so the
     // sync still recognises it and does not reset it.
     useEffect(() => {
@@ -161,6 +161,8 @@ export function useTradeTools(
             const ticked = selectedProductIds.filter((id) => productsByMetal[m].some((p) => p.id === id));
             if (!ticked.length) {
                 delete memory.current.synced[m];
+                // Not before the products have loaded: until then nothing looks ticked.
+                if (productsByMetal[m].length) setItems((current) => syncTicked(current, m, ticked, (productId) => lineFor(m, productId)));
                 continue;
             }
             // Unchanged since it was last copied: this is a remount, and rebuilding would drop lines added by hand.

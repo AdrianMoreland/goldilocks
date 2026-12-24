@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { NotebookNote, NotebookNoteUpdate, NotebookTodayTask } from "@goldilocks/shared-types"
+import type { NotebookNote, NotebookNoteUpdate, NotebookTodayTask, NotebookWaitingQuote } from "@goldilocks/shared-types"
+import { feeQuote } from "@/lib/card-fee"
 import { createNoteSession, type NoteSessionApi } from "./note-session"
-import { groupTasks, quickTask, tickInSession, appointmentWhen } from "./today-model"
+import { groupTasks, quickTask, tickInSession, appointmentWhen, waitingTotal } from "./today-model"
 
 const catalogue = { pricing: [] }
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString()
@@ -124,5 +125,33 @@ describe("appointmentWhen", () => {
         expect(appointmentWhen(3, [ring, collect], now)).toBe("tomorrow 14:00")
         expect(appointmentWhen(3, [{ ...task(3, at(22, 12)), text: "bring ID" }, collect], now)).toBe("tomorrow 14:00")
         expect(appointmentWhen(3, [ring], now)).toBe("")
+    })
+})
+
+describe("waitingTotal", () => {
+    const line = { productId: 1, product: "Test bar", metalType: "GOLD" as const, weight: 10, quantity: 3, percent: 3.5, spot: 3000, unitPrice: 100.1, lineTotal: 300.3 }
+    const waiting = (side: "buying" | "selling", corrections: NotebookWaitingQuote["corrections"]): NotebookWaitingQuote => ({
+        id: 1,
+        type: "quote",
+        status: "sent",
+        text: "",
+        contact: null,
+        openTasks: 0,
+        createdAt: at(20, 9),
+        updatedAt: at(20, 9),
+        corrections,
+        latestQuote: { id: 1, noteId: 1, version: 1, side, total: 300.3, createdAt: at(20, 9), sentAt: at(20, 9), lines: [line] },
+    })
+
+    it("adds the card/cash fee when the note has it on, as the quote does", () => {
+        const note = waiting("buying", { "card-fee": "on" })
+        expect(waitingTotal(note)).toBe(feeQuote(note.latestQuote!).total)
+        expect(waitingTotal(note)).toBeGreaterThan(300.3)
+    })
+
+    it("keeps the saved total with the fee off, and on a buyback", () => {
+        expect(waitingTotal(waiting("buying", null))).toBe(300.3)
+        expect(waitingTotal(waiting("selling", { "card-fee": "on" }))).toBe(300.3)
+        expect(waitingTotal({ ...waiting("buying", null), latestQuote: null })).toBeNull()
     })
 })

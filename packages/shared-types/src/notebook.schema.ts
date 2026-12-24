@@ -247,11 +247,17 @@ export interface NotebookTodayTask extends NotebookTask {
   contactName: string | null;
 }
 
+/** A quote still waiting, with what is needed to show its total as the note shows it. */
+export interface NotebookWaitingQuote extends NotebookNoteSummary {
+  latestQuote: NotebookQuote | null;
+  corrections: NotebookCorrections | null;
+}
+
 export interface NotebookTodayResponse {
   /** Every to-do not done, earliest time first, undated last. */
   tasks: NotebookTodayTask[];
   /** Collections not collected yet. */
   collections: NotebookNoteSummary[];
   /** Sent quotes with no answer after NOTEBOOK_FOLLOW_UP_DAYS. */
-  waitingQuotes: NotebookNoteSummary[];
+  waitingQuotes: NotebookWaitingQuote[];
 }

@@ -13,6 +13,7 @@ import {
     planBarImport,
     type AddBarRequest,
     type AddCoinRequest,
+    type BarOrigin,
     type CarryForwardResult,
     type ImportPhysicalResult,
     type PhysicalRegister,
@@ -31,6 +32,17 @@ type CoinRow = Prisma.StocktakeCoinGetPayload<object>;
 
 const serialOrNull = (s: string | null | undefined) =>
     s ? normalizeSerial(s) || null : null;
+
+/**
+ * Where a bar came from. Rows with nothing stored are worked out from what they still show; anything that
+ * could have been pasted in counts as pasted, so it cannot be deleted.
+ */
+const originOf = (bar: BarRow): BarOrigin => {
+    if (bar.origin) return bar.origin;
+    if (bar.carriedFromId !== null) return 'CARRIED';
+    if (bar.sourceKey !== null) return 'WORKBOOK';
+    return bar.status === 'NEW' ? 'HAND' : 'PASTE';
+};
 
 /**
  * The physical register: individual bars and coin counts, and carrying last month's closing position forward.
@@ -128,6 +140,7 @@ export class StocktakePhysicalService {
                         grams: r.grams,
                         details: r.details,
                         status: 'UNCONFIRMED' as const,
+                        origin: 'PASTE' as const,
                     })),
                 });
                 await this.audit.record(
@@ -162,6 +175,7 @@ export class StocktakePhysicalService {
                 details: dto.details || null,
                 // Found on the shelf, so it is physically present, but not on last month's list.
                 status: 'NEW',
+                origin: 'HAND',
             },
         });
         return this.withDuplicateFlag(row);
@@ -171,30 +185,64 @@ export class StocktakePhysicalService {
         stocktakeId: number,
         barId: number,
         dto: UpdateBarRequest,
+        actor: string,
     ): Promise<StocktakeBar> {
         await this.stocktakes.requireOpen(stocktakeId);
-        await this.requireBar(stocktakeId, barId);
+        const bar = await this.requireBar(stocktakeId, barId);
+        const origin = originOf(bar);
+        if (dto.status === 'NEW' && origin !== 'HAND') {
+            throw new BadRequestException(
+                'Only a bar added by hand can be marked as new.',
+            );
+        }
         const { serial, ...rest } = dto;
-        const row = await this.prisma.stocktakeBar.update({
-            where: { id: barId },
-            data: {
-                ...rest,
-                ...(serial !== undefined && { serial: serialOrNull(serial) }),
-            },
+        const row = await this.prisma.$transaction(async (tx) => {
+            const updated = await tx.stocktakeBar.update({
+                where: { id: barId },
+                data: {
+                    ...rest,
+                    ...(serial !== undefined && {
+                        serial: serialOrNull(serial),
+                    }),
+                    // Stored before the status that would otherwise decide it can change.
+                    origin,
+                },
+            });
+            if (dto.status !== undefined && dto.status !== bar.status) {
+                await this.audit.record(
+                    actor,
+                    'stocktake-bar-status',
+                    `stocktake ${stocktakeId}: ${describeBar(bar)} ${bar.status} to ${dto.status}`,
+                    tx,
+                );
+            }
+            return updated;
         });
         return this.withDuplicateFlag(row);
     }
 
     /** Only a bar added by hand can be deleted. One carried or pasted in is marked GONE so the history stays. */
-    async deleteBar(stocktakeId: number, barId: number): Promise<void> {
+    async deleteBar(
+        stocktakeId: number,
+        barId: number,
+        actor: string,
+    ): Promise<void> {
         await this.stocktakes.requireOpen(stocktakeId);
         const bar = await this.requireBar(stocktakeId, barId);
-        if (bar.status !== 'NEW' || bar.carriedFromId !== null) {
+        if (originOf(bar) !== 'HAND' || bar.status !== 'NEW') {
             throw new BadRequestException(
                 'Mark this bar as gone instead of deleting it.',
             );
         }
-        await this.prisma.stocktakeBar.delete({ where: { id: barId } });
+        await this.prisma.$transaction(async (tx) => {
+            await tx.stocktakeBar.delete({ where: { id: barId } });
+            await this.audit.record(
+                actor,
+                'stocktake-bar-delete',
+                `stocktake ${stocktakeId}: ${describeBar(bar)} deleted`,
+                tx,
+            );
+        });
     }
 
     // --- coins ----------------------------------------------------------------
@@ -339,6 +387,7 @@ export class StocktakePhysicalService {
                         details: b.details,
                         status: 'UNCONFIRMED' as const,
                         carriedFromId: b.id,
+                        origin: 'CARRIED' as const,
                     })),
                 });
             }
@@ -405,6 +454,9 @@ export class StocktakePhysicalService {
     }
 }
 
+const describeBar = (bar: BarRow) =>
+    `bar ${bar.id} (${bar.metal} ${bar.weightLabel}, ${bar.locationCode}, serial ${bar.serial ?? 'none'})`;
+
 function toBar(row: BarRow, duplicateSerial: boolean): StocktakeBar {
     return {
         id: row.id,
@@ -417,6 +469,7 @@ function toBar(row: BarRow, duplicateSerial: boolean): StocktakeBar {
         details: row.details,
         status: row.status,
         carriedFromId: row.carriedFromId,
+        origin: originOf(row),
         duplicateSerial,
     };
 }
