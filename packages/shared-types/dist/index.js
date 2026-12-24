@@ -117,6 +117,10 @@ var UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true,
   priceSell: z2.number().optional(),
   priceBuy: z2.number().optional(),
   isActive: z2.boolean().optional(),
+  // Wider than the create limits, so a product saved before these existed can still be edited.
+  sku: z2.string().max(200).optional(),
+  name: z2.string().max(500).optional(),
+  description: z2.string().max(2e4).optional(),
   // The `updatedAt` the edit form was opened with. When given and the product has changed since, the
   // API refuses the save (409) instead of silently overwriting another admin's change. Optional so
   // callers that do not send it behave as before.
@@ -4281,6 +4285,7 @@ var BcItemsResponseSchema = z23.object({
 });
 var StockMetalEnum = z23.enum(STOCK_METALS);
 var BarStatusEnum = z23.enum(BAR_STATUSES);
+var BarOriginEnum = z23.enum(["HAND", "PASTE", "CARRIED", "WORKBOOK"]);
 var StocktakeBarSchema = z23.object({
   id: z23.number(),
   metal: StockMetalEnum,
@@ -4293,6 +4298,7 @@ var StocktakeBarSchema = z23.object({
   status: BarStatusEnum,
   /** The bar row in the earlier stocktake this one was carried from; null for bars found or pasted in. */
   carriedFromId: z23.number().nullable(),
+  origin: BarOriginEnum,
   /** Another live bar in this stocktake has the same serial. */
   duplicateSerial: z23.boolean()
 });
@@ -11080,6 +11086,7 @@ export {
   BRAND,
   BRAND_MARK,
   BackfillHistoryQuerySchema,
+  BarOriginEnum,
   BarStatusEnum,
   BaselineBarRowSchema,
   BaselineCoinRowSchema,
