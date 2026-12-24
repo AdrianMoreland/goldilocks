@@ -11,8 +11,9 @@ import {
     PrismaClientUnknownRequestError,
     PrismaClientValidationError,
 } from '../../../prisma/generated/internal/prismaNamespace';
-import type { ErrorLogService } from '../../modules/error-log/error-log.service';
 import { AllExceptionsFilter } from './all-exceptions.filter';
+
+type ErrorLog = ConstructorParameters<typeof AllExceptionsFilter>[0];
 
 const request = {
     method: 'POST',
@@ -41,7 +42,7 @@ async function run(exception: unknown, headersSent = false) {
     } as unknown as ArgumentsHost;
     await new AllExceptionsFilter({
         record,
-    } as unknown as ErrorLogService).catch(exception, host);
+    } as unknown as ErrorLog).catch(exception, host);
     return { record, status, json };
 }
 
@@ -58,7 +59,7 @@ describe('AllExceptionsFilter', () => {
         const error = new Error('cron');
         await new AllExceptionsFilter({
             record,
-        } as unknown as ErrorLogService).catch(error, {
+        } as unknown as ErrorLog).catch(error, {
             getType: () => 'rpc',
         } as unknown as ArgumentsHost);
         expect(record).toHaveBeenCalledWith({

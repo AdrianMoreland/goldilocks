@@ -6,14 +6,21 @@ import {
     PrismaClientUnknownRequestError,
     PrismaClientValidationError,
 } from '../../../prisma/generated/internal/prismaNamespace';
-import type { RecordErrorInput } from '../../modules/error-log/error-log.service';
+import type { ErrorLogKind } from '@goldilocks/shared-types';
 
 /** What a failed request is answered with, and what (if anything) goes in the error log first. */
 export interface MappedException {
     status: number;
     body: Record<string, unknown>;
     /** Set for faults: the filter records it and adds the reference to the body. */
-    record?: Omit<RecordErrorInput, 'method' | 'path' | 'user' | 'userAgent'>;
+    record?: {
+        kind: ErrorLogKind;
+        statusCode: number;
+        message: string;
+        detail: string;
+        code?: string | null;
+        error: unknown;
+    };
 }
 
 /** Turns one family of exceptions into an answer; null when it is not its family. */
