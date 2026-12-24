@@ -93,6 +93,7 @@ export * from './orders';
 export * from './orders.schema';
 export * from './tradesheet-import';
 export * from './tradesheet-import.schema';
+export * from './tradesheet-browse.schema';
 export * from './product-order';
 export * from './import-workbook.schema';
 export * from './import-workbook';

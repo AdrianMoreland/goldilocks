@@ -60,6 +60,8 @@ import {
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
     TradesheetImportRequestSchema,
+    TradesheetLotsQuerySchema,
+    TradesheetSalesQuerySchema,
     WorkbookChunkRequestSchema,
     BcAwaitingRequestSchema,
     BcHistoryRequestSchema,
@@ -552,6 +554,16 @@ export class ImportCustomerOrdersRequestDto extends createDto(
 export class TradesheetImportRequestDto extends createDto(
     TradesheetImportRequestSchema,
     'TradesheetImportRequestDto',
+) {}
+
+export class TradesheetSalesQueryDto extends createDto(
+    TradesheetSalesQuerySchema,
+    'TradesheetSalesQueryDto',
+) {}
+
+export class TradesheetLotsQueryDto extends createDto(
+    TradesheetLotsQuerySchema,
+    'TradesheetLotsQueryDto',
 ) {}
 
 export class WorkbookChunkRequestDto extends createDto(
