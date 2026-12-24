@@ -41,7 +41,7 @@ export function PriceAlerts() {
                     </SelectContent>
                 </Select>
                 <Select value={direction} onValueChange={(v) => setDirection(v as PriceAlertDirection)}>
-                    <SelectTrigger size="sm" className="h-9 w-36" aria-label="Direction">
+                    <SelectTrigger size="sm" className="h-9 w-40" aria-label="Direction">
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
