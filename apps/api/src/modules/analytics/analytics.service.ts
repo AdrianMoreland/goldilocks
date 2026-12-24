@@ -13,6 +13,7 @@ import {
     type OrdersAnalytics,
     type PricingAnalytics,
     type SalesAnalytics,
+    type SpotHistoryAnalytics,
     type MoneyAnalytics,
     type MoneyFigures,
     type StockExtraAnalytics,
@@ -35,6 +36,29 @@ const FIRST_REAL_TRADE_DATE = '2000-01-01';
 export function dublinToday(now = new Date()): string {
     // en-CA formats as YYYY-MM-DD.
     return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
+}
+
+type Close = { day: Date; metal: AnalyticsMetal; close: number };
+
+/** One row per day from per-metal closes (ordered by day); a metal with no close that day stays null. */
+function spotByDay(closes: Close[]): PricingAnalytics['spot'] {
+    const rows = new Map<string, PricingAnalytics['spot'][number]>();
+    for (const c of closes) {
+        const day = c.day.toISOString().slice(0, 10);
+        let row = rows.get(day);
+        if (!row) {
+            row = {
+                day,
+                GOLD: null,
+                SILVER: null,
+                PLATINUM: null,
+                PALLADIUM: null,
+            };
+            rows.set(day, row);
+        }
+        row[c.metal] = c.close;
+    }
+    return [...rows.values()];
 }
 
 const num = (v: unknown): number | null =>
@@ -97,9 +121,7 @@ export class AnalyticsService {
             const { current, previous } = period;
             const [closes, products, history, mode, prevCloses] =
                 await Promise.all([
-                    this.prisma.$queryRaw<
-                        { day: Date; metal: AnalyticsMetal; close: number }[]
-                    >`
+                    this.prisma.$queryRaw<Close[]>`
                     SELECT ("recordedAt" AT TIME ZONE ${TZ})::date AS day, "metalType"::text AS metal,
                            ((array_agg("priceEur" ORDER BY "recordedAt" DESC))[1])::float8 AS close
                     FROM historic_spot_prices
@@ -142,22 +164,7 @@ export class AnalyticsService {
                     ORDER BY "metalType", "recordedAt" DESC`,
                 ]);
 
-            const days = [
-                ...new Set(closes.map((c) => c.day.toISOString().slice(0, 10))),
-            ];
-            const spot = days.map((day) => {
-                const row: PricingAnalytics['spot'][number] = {
-                    day,
-                    GOLD: null,
-                    SILVER: null,
-                    PLATINUM: null,
-                    PALLADIUM: null,
-                };
-                for (const c of closes)
-                    if (c.day.toISOString().slice(0, 10) === day)
-                        row[c.metal] = c.close;
-                return row;
-            });
+            const spot = spotByDay(closes);
             const change = METALS.flatMap((metal) => {
                 const series = closes.filter((c) => c.metal === metal);
                 if (series.length < 2) return [];
@@ -217,6 +224,21 @@ export class AnalyticsService {
                 },
             };
         });
+    }
+
+    /** All stored closes, whatever their age. The dashboard payload stops at five years and thins; this does neither. */
+    async spotHistory(): Promise<SpotHistoryAnalytics> {
+        const key = `analytics:spot-history:${dublinToday()}`;
+        const hit = await this.redis.get<SpotHistoryAnalytics>(key);
+        if (hit) return hit;
+        const closes = await this.prisma.$queryRaw<Close[]>`
+            SELECT ("recordedAt" AT TIME ZONE ${TZ})::date AS day, "metalType"::text AS metal,
+                   ((array_agg("priceEur" ORDER BY "recordedAt" DESC))[1])::float8 AS close
+            FROM historic_spot_prices
+            GROUP BY 1, 2 ORDER BY 1`;
+        const result = { spot: spotByDay(closes) };
+        await this.redis.set(key, result, CACHE_TTL_SECONDS);
+        return result;
     }
 
     sales(preset: AnalyticsPreset): Promise<SalesAnalytics> {

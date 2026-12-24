@@ -118,3 +118,51 @@ export function chargedVsList(
         })),
     }
 }
+
+/**
+ * The share (0–100) of the other values in the range that the latest one is higher than. Null with fewer than two
+ * values, since there is nothing to compare against.
+ */
+export function percentileOfLatest(rows: { value: number | null }[]): number | null {
+    const values = rows.map((r) => r.value).filter((v): v is number => v !== null)
+    if (values.length < 2) return null
+    const last = values[values.length - 1]
+    return (values.slice(0, -1).filter((v) => v < last).length / (values.length - 1)) * 100
+}
+
+/**
+ * Each metal's change since its first close in the rows, in percent, so metals at very different prices share one
+ * axis. A metal whose history starts later is measured from its own first close; days without a close stay null.
+ */
+export function percentChange(spot: SpotRow[], metals: AnalyticsMetal[]) {
+    const base: Partial<Record<AnalyticsMetal, number>> = {}
+    const last: Partial<Record<AnalyticsMetal, number>> = {}
+    const since: Partial<Record<AnalyticsMetal, string>> = {}
+    const rows = [...spot]
+        .sort((a, b) => a.day.localeCompare(b.day))
+        .map((r) => {
+            const row: { day: string } & Partial<Record<AnalyticsMetal, number | null>> = { day: r.day }
+            for (const m of metals) {
+                const close = r[m]
+                if (!usable(close)) {
+                    row[m] = null
+                    continue
+                }
+                if (base[m] === undefined) {
+                    base[m] = close
+                    since[m] = r.day
+                }
+                row[m] = (close / base[m]! - 1) * 100
+                last[m] = row[m]!
+            }
+            return row
+        })
+    return { rows, last, since }
+}
+
+/** At most about `max` evenly spaced rows, always keeping the first and last, so a chart of many years stays quick to draw. */
+export function thinForChart<T>(rows: T[], max = 700): T[] {
+    if (rows.length <= max) return rows
+    const step = Math.ceil(rows.length / max)
+    return rows.filter((_, i) => i === 0 || (rows.length - 1 - i) % step === 0)
+}

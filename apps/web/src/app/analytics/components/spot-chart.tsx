@@ -26,6 +26,8 @@ import {Button} from "@/components/ui/button"
 import {useQuery} from "@tanstack/react-query"
 import {useMarketDataApi} from "@/api/market-data.api"
 import {queryKeys} from "@/lib/query-keys"
+import {useSpotHistory} from "@/api/analytics.api"
+import {thinForChart} from "../market-metrics"
 
 
 import type {HistoricSpot, MetalType,} from "@/lib/types"
@@ -89,6 +91,9 @@ export function SpotChart({
     const [chartMode, setChartMode] = useUserPreference<ChartMode>("chart-mode", "selected");
     const [displayMode, setDisplayMode] = useUserPreference<DisplayMode>("chart-display", "absolute");
     const [showAverage, setShowAverage] = useUserPreference<boolean>("chart-average", false);
+    // "Max" is every stored close. Not remembered, so the saved range stays one of the fixed ones.
+    const [max, setMax] = React.useState(false);
+    const history = useSpotHistory(max);
     const marketApi = useMarketDataApi();
     const intraday = useQuery({
         queryKey: queryKeys.marketData.intraday,
@@ -140,9 +145,22 @@ export function SpotChart({
 
     }, [data]);
 
+    const maxRows = React.useMemo<ChartRow[] | null>(() => {
+        if (!history.data) return null;
+        return thinForChart(history.data.spot.map((day) => {
+            const row: ChartRow = {date: day.day};
+            chartMetalKeys.forEach((metal) => {
+                const close = day[metal.toUpperCase() as MetalType];
+                if (close !== null) row[metal] = close;
+            });
+            return row;
+        }), 1000);
+    }, [history.data]);
+    const showingMax = max && maxRows !== null;
+
     const filteredData = React.useMemo(() => {
 
-        let rows = effectiveRange === "1d" ? intradayRows : chartData.filter((item) => {
+        let rows = showingMax ? maxRows : effectiveRange === "1d" ? intradayRows : chartData.filter((item) => {
 
             const date = new Date(item.date);
             const start = new Date();
@@ -168,7 +186,9 @@ export function SpotChart({
 
         if (displayMode === "performance") {
 
-            const first = rows[0];
+            // Each metal is measured from its own first close, as their histories need not start together.
+            const source = rows;
+            const firsts = Object.fromEntries(chartMetalKeys.map((metal) => [metal, source.find((row) => row[metal] !== undefined)?.[metal]]));
 
 
             rows = rows.map(row => {
@@ -180,7 +200,7 @@ export function SpotChart({
 
                 chartMetalKeys.forEach((metal) => {
 
-                    const startValue = first[metal];
+                    const startValue = firsts[metal];
                     const currentValue = row[metal];
 
 
@@ -209,6 +229,8 @@ export function SpotChart({
         chartData,
         intradayRows,
         effectiveRange,
+        showingMax,
+        maxRows,
         displayMode
     ]);
 
@@ -269,6 +291,7 @@ export function SpotChart({
                         </Button>
                     )}
                     Spot price history
+                    {max && history.isError && <span className="text-muted-foreground text-xs font-normal">· full history couldn&apos;t be loaded</span>}
                 </CardTitle>
                 <CardAction className="col-span-full col-start-1 row-span-1 row-start-2 flex flex-wrap items-center gap-2 justify-self-start @2xl/card:col-span-1 @2xl/card:col-start-2 @2xl/card:row-span-2 @2xl/card:row-start-1 @2xl/card:flex-nowrap @2xl/card:justify-self-end">
 
@@ -321,9 +344,12 @@ export function SpotChart({
                     {/* Date range */}
                     <ToggleGroup
                         type="single"
-                        value={effectiveRange}
+                        value={showingMax ? "max" : effectiveRange}
                         onValueChange={(value) => {
-                            if (value) {
+                            if (value === "max") {
+                                setMax(true);
+                            } else if (value) {
+                                setMax(false);
                                 setTimeRange(
                                     value as TimeRange
                                 );
@@ -384,6 +410,14 @@ export function SpotChart({
                             className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary"
                         >
                             5Y
+                        </ToggleGroupItem>
+
+                        <ToggleGroupItem
+                            value="max"
+                            title="All stored price history"
+                            className="data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary"
+                        >
+                            Max
                         </ToggleGroupItem>
                     </ToggleGroup>
                 </CardAction>
@@ -474,9 +508,9 @@ export function SpotChart({
                             minTickGap={32}
                             tickFormatter={(value) => {
                                 const date = new Date(value)
-                                if (effectiveRange === "1d") return date.toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Dublin" })
+                                if (!showingMax && effectiveRange === "1d") return date.toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Dublin" })
                                 // Past a year, "Mar 3" is ambiguous: show month and year instead.
-                                return effectiveRange === "365d" || effectiveRange === "1825d"
+                                return showingMax || effectiveRange === "365d" || effectiveRange === "1825d"
                                     ? date.toLocaleDateString("en-US", { month: "short", year: "2-digit" })
                                     : date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
                             }}
@@ -508,7 +542,7 @@ export function SpotChart({
                             content={
                                 <ChartTooltipContent
                                     labelFormatter={(value) => {
-                                        if (effectiveRange === "1d") return new Date(value as string).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Dublin" })
+                                        if (!showingMax && effectiveRange === "1d") return new Date(value as string).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Dublin" })
                                         return new Date(value as string | number | Date).toLocaleDateString(
                                             "en-US",
                                             {

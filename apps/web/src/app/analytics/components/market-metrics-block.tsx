@@ -4,25 +4,48 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ChartCard, Empty, TabSkeleton } from "./kit"
 import { TimeLine } from "./charts"
 import { ColorBars } from "./redesign-charts"
+import { FlipButton } from "./flip"
 import { METAL_COLOR } from "./colors"
-import { dayLabel, titleCase } from "../format"
-import { average, chargedVsList, closesOf, latest, premiumByCategory, ratioSeries, rollingVolatility, weeklyAverage, type Pair } from "../market-metrics"
+import { useSpotHistory } from "@/api/analytics.api"
+import { dayLabel, PRESET_LABEL, titleCase } from "../format"
+import { average, chargedVsList, closesOf, latest, percentChange, percentileOfLatest, premiumByCategory, ratioSeries, rollingVolatility, thinForChart, weeklyAverage, type Pair } from "../market-metrics"
 
 const METALS: AnalyticsMetal[] = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]
 const PAIRS = {
     "GOLD/SILVER": { num: "GOLD", den: "SILVER", short: "Au/Ag", title: "Gold/silver ratio", what: "ounces of silver it takes to buy one ounce of gold" },
     "GOLD/PLATINUM": { num: "GOLD", den: "PLATINUM", short: "Au/Pt", title: "Gold/platinum ratio", what: "ounces of platinum it takes to buy one ounce of gold" },
+    "GOLD/PALLADIUM": { num: "GOLD", den: "PALLADIUM", short: "Au/Pd", title: "Gold/palladium ratio", what: "ounces of palladium it takes to buy one ounce of gold" },
     "PLATINUM/PALLADIUM": { num: "PLATINUM", den: "PALLADIUM", short: "Pt/Pd", title: "Platinum/palladium ratio", what: "ounces of palladium it takes to buy one ounce of platinum" },
 } as const satisfies Record<string, Pair & { short: string; title: string; what: string }>
 type PairKey = keyof typeof PAIRS
 
 const pct1 = (n: number) => `${n.toFixed(1)}%`
+const signedPct = (n: number) => `${n > 0 ? "+" : ""}${n.toFixed(1)}%`
+const yearFormat = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" })
+/** Over several years a day and month alone are ambiguous. */
+const dayYearLabel = (iso: string) => yearFormat.format(new Date(`${iso}T00:00:00Z`))
 
-/** Four small charts worked out in the browser from the pricing data and the weekly premium charged. */
+/** The closes a card draws: the page's range, or every stored close once it is switched to Max. */
+function useRangeOrMax(d: PricingAnalytics) {
+    const [view, setView] = useState<"range" | "max">("range")
+    const max = view === "max"
+    const history = useSpotHistory(max)
+    return {
+        max,
+        spot: max ? history.data?.spot : d.spot,
+        failed: max && history.isError,
+        label: max ? dayYearLabel : dayLabel,
+        toggle: <FlipButton<"range" | "max"> options={[{ value: "range", label: PRESET_LABEL[d.period.preset] }, { value: "max", label: "Max" }]} value={view} onChange={setView} />,
+    }
+}
+const NO_SPOT: PricingAnalytics["spot"] = []
+
+/** Small charts worked out in the browser from the pricing data and the weekly premium charged. */
 export function MarketMetrics({ d, charged }: { d: PricingAnalytics; charged: { data?: StockExtraAnalytics; isError: boolean } }) {
     return (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <RatioCard spot={d.spot} />
+            <CompareCard d={d} />
+            <RatioCard d={d} />
             <VolatilityCard spot={d.spot} />
             <ListPremiumCard premiums={d.premiums} />
             <ChargedVsListCard d={d} charged={charged} />
@@ -30,33 +53,95 @@ export function MarketMetrics({ d, charged }: { d: PricingAnalytics; charged: { 
     )
 }
 
-function RatioCard({ spot }: { spot: PricingAnalytics["spot"] }) {
+function CompareCard({ d }: { d: PricingAnalytics }) {
+    const view = useRangeOrMax(d)
+    const spot = view.spot
+    const change = useMemo(() => percentChange(spot ?? NO_SPOT, METALS), [spot])
+    const rows = useMemo(() => thinForChart(change.rows), [change])
+    const shown = METALS.filter((m) => change.last[m] !== undefined)
+    return (
+        <ChartCard
+            className="lg:col-span-2"
+            title="Metals compared"
+            description="Each metal's change in percent since its first close in the range."
+            action={view.toggle}
+        >
+            {view.failed ? (
+                <Empty>The full price history couldn&apos;t be loaded.</Empty>
+            ) : !spot ? (
+                <TabSkeleton />
+            ) : shown.length === 0 ? (
+                <Empty>No closes in this range.</Empty>
+            ) : (
+                <>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                        {shown.map((m) => (
+                            <span key={m} className="flex items-center gap-1.5">
+                                <span className="inline-block size-2 rounded-full" style={{ background: METAL_COLOR[m] }} aria-hidden />
+                                {titleCase(m)}
+                                <span className="font-semibold tabular-nums">{signedPct(change.last[m]!)}</span>
+                                <span className="text-muted-foreground">since {dayYearLabel(change.since[m]!)}</span>
+                            </span>
+                        ))}
+                    </div>
+                    <TimeLine curve="linear"
+                        data={rows}
+                        xKey="day"
+                        xFormat={view.label}
+                        series={shown.map((m) => ({ key: m, label: titleCase(m), color: METAL_COLOR[m] }))}
+                        format={(n) => `${n.toFixed(0)}%`}
+                        reference={{ value: 0, label: "" }}
+                    />
+                </>
+            )}
+        </ChartCard>
+    )
+}
+
+function RatioCard({ d }: { d: PricingAnalytics }) {
     const [pairKey, setPairKey] = useState<PairKey>("GOLD/SILVER")
     const pair = PAIRS[pairKey]
-    const rows = useMemo(() => ratioSeries(spot, pair), [spot, pair])
+    const view = useRangeOrMax(d)
+    const spot = view.spot
+    const rows = useMemo(() => ratioSeries(spot ?? NO_SPOT, pair), [spot, pair])
     const avg = average(rows.map((r) => r.value))
     const last = latest(rows)
+    const percentile = percentileOfLatest(rows)
+    const first = rows.find((r) => r.value !== null)
     return (
         <ChartCard
             title={pair.title}
             description={`How many ${pair.what}, by day. The dashed line is the average over the range.`}
             action={
-                <ToggleGroup type="single" variant="outline" size="sm" value={pairKey} onValueChange={(v) => v && setPairKey(v as PairKey)} aria-label="Metal pair">
-                    {(Object.keys(PAIRS) as PairKey[]).map((k) => (
-                        <ToggleGroupItem key={k} value={k} className="flex-none px-2.5 text-xs" aria-label={PAIRS[k].title}>{PAIRS[k].short}</ToggleGroupItem>
-                    ))}
-                </ToggleGroup>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    <ToggleGroup type="single" variant="outline" size="sm" value={pairKey} onValueChange={(v) => v && setPairKey(v as PairKey)} aria-label="Metal pair">
+                        {(Object.keys(PAIRS) as PairKey[]).map((k) => (
+                            <ToggleGroupItem key={k} value={k} className="flex-none px-2.5 text-xs" aria-label={PAIRS[k].title}>{PAIRS[k].short}</ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                    {view.toggle}
+                </div>
             }
         >
-            {last && avg !== null ? (
+            {view.failed ? (
+                <Empty>The full price history couldn&apos;t be loaded.</Empty>
+            ) : !spot ? (
+                <TabSkeleton />
+            ) : last && avg !== null ? (
                 <>
                     <div className="flex flex-wrap items-baseline gap-x-2">
                         <span className="text-2xl font-semibold tabular-nums">{last.value!.toFixed(2)}</span>
-                        <span className="text-muted-foreground text-xs">on {dayLabel(last.day)} · range average {avg.toFixed(2)}</span>
+                        <span className="text-muted-foreground text-xs">on {view.label(last.day)} · range average {avg.toFixed(2)}</span>
                     </div>
+                    {percentile !== null && (
+                        <p className="text-muted-foreground text-xs">
+                            Higher than {Math.round(percentile)}% of the other days {view.max && first ? `since ${dayYearLabel(first.day)}` : "in this range"}.
+                        </p>
+                    )}
                     <TimeLine curve="linear"
-                        data={rows.map((r) => ({ day: r.day, ratio: r.value }))}
+                        data={thinForChart(rows).map((r) => ({ day: r.day, ratio: r.value }))}
                         xKey="day"
+                        xFormat={view.label}
                         series={[{ key: "ratio", label: pair.title, color: "var(--chart-1)" }]}
                         format={(n) => n.toFixed(1)}
                         reference={{ value: avg, label: `Average ${avg.toFixed(1)}` }}
