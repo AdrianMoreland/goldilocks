@@ -2,6 +2,11 @@ import { useApiClient } from '@/api/api-client';
 import {
     TradesheetImportPlanSchema,
     TradesheetImportResultSchema,
+    TradesheetLotDetailSchema,
+    TradesheetLotsListSchema,
+    TradesheetSalesListSchema,
+    type TradesheetLotsQuery,
+    type TradesheetSalesQuery,
     type TradesheetImportRequest,
 } from '@goldilocks/shared-types';
 
@@ -11,5 +16,8 @@ export function useTradesheetImportApi() {
     return {
         preview: (body: TradesheetImportRequest) => client.post('/tradesheet-import/preview', body, TradesheetImportPlanSchema),
         commit: (body: TradesheetImportRequest) => client.post('/tradesheet-import/commit', body, TradesheetImportResultSchema),
+        sales: (body: TradesheetSalesQuery) => client.post('/tradesheet-import/sales', body, TradesheetSalesListSchema),
+        lots: (body: TradesheetLotsQuery) => client.post('/tradesheet-import/lots', body, TradesheetLotsListSchema),
+        lot: (id: number) => client.get(`/tradesheet-import/lots/${id}`, TradesheetLotDetailSchema),
     };
 }

@@ -36,6 +36,12 @@ export const queryKeys = {
     orderRequests: {
         list: ['order-requests', 'list'] as const,
     },
+    tradesheets: {
+        all: ['tradesheets'] as const,
+        sales: (q: string, metal: string, offset: number) => ['tradesheets', 'sales', q, metal, offset] as const,
+        lots: (view: string, q: string, metal: string, offset: number) => ['tradesheets', 'lots', view, q, metal, offset] as const,
+        lot: (id: number) => ['tradesheets', 'lot', id] as const,
+    },
     customerOrders: {
         list: ['customer-orders', 'list'] as const,
         expected: ['customer-orders', 'expected'] as const,
