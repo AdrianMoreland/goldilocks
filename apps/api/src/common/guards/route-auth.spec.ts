@@ -162,6 +162,8 @@ const PUBLIC_ROUTES = new Set([
     'POST /auth/login',
     // Called after the access token has expired; the refresh token in the body is the credential.
     'POST /auth/refresh',
+    // An invited person has no password yet; the token from the invite email is the credential. Rate-limited.
+    'POST /auth/accept-invite',
     // The phone shortcut and the laptop tool cannot sign in. Each handler refuses any call without its own shared token (ROADMAP_INTAKE_TOKEN, ROADMAP_DRAIN_TOKEN; see roadmap-queue-token.controller.ts).
     'POST /roadmap/queue/intake',
     'GET /roadmap/queue/pending',

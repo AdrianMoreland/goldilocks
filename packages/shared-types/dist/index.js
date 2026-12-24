@@ -1159,6 +1159,12 @@ var LoginRequestSchema = z10.object({
   email: z10.string().max(254).email(),
   password: z10.string().max(128).min(1)
 });
+var INVITE_PASSWORD_MIN = 8;
+var INVITE_PASSWORD_MAX = 72;
+var AcceptInviteRequestSchema = z10.object({
+  accessToken: z10.string().min(1).max(4096),
+  password: z10.string().min(INVITE_PASSWORD_MIN, `Use at least ${INVITE_PASSWORD_MIN} characters`).max(INVITE_PASSWORD_MAX, `Use at most ${INVITE_PASSWORD_MAX} characters`)
+});
 var LoginResponseSchema = z10.object({
   accessToken: z10.string(),
   refreshToken: z10.string().nullable().default(null),
@@ -11021,6 +11027,7 @@ export {
   ALIAS_VIEWS,
   ANALYTICS_PRESETS,
   ASSISTANT_DRAFT_MODES,
+  AcceptInviteRequestSchema,
   ActivityBatchSchema,
   ActivityEventSchema,
   AddBarRequestSchema,
@@ -11203,6 +11210,8 @@ export {
   IMPORT_SCHEMA_VERSION,
   IMPORT_TABLE_NAMES,
   IMPORT_TABLE_SPECS,
+  INVITE_PASSWORD_MAX,
+  INVITE_PASSWORD_MIN,
   ISSUE_TYPE_LABELS,
   ITEM_EVENT_KINDS,
   ITEM_STATUSES,

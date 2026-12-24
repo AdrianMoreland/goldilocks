@@ -10,6 +10,10 @@
  * SupabaseAuthProvider) so the rest of the app never has to think about a
  * separate "external identity id" - there's just one id per person.
  */
+/** One message for every refused invite, so the answer says nothing about which check failed. */
+export const INVITE_LINK_INVALID =
+    'This invite link is not valid or has expired. Ask your administrator for help.';
+
 export interface AuthIdentity {
     id: string;
     email: string;
@@ -45,6 +49,15 @@ export interface AuthProviderPort {
      * Throws ConflictException if the email is already registered.
      */
     inviteIdentity(email: string): Promise<AuthIdentity>;
+
+    /**
+     * Identifies the holder of an invite link's token. Throws UnauthorizedException when the token is invalid,
+     * expired, or belongs to a login that was not created by an invite.
+     */
+    verifyInvite(token: string): Promise<AuthIdentity>;
+
+    /** Sets a login's password. Throws BadRequestException when the provider rejects the password. */
+    setPassword(id: string, password: string): Promise<void>;
 
     /** Undoes createIdentity when the app-side User row could not be written. */
     deleteIdentity(id: string): Promise<void>;
