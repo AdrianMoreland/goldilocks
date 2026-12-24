@@ -38,7 +38,35 @@ export function lotLinkKey(l: {
     return l.sourceKey ?? `lot#${l.id}`;
 }
 
+/**
+ * A purchase row stored as lot#id gets a workbook key later. Both forms of each key given here map to the one the row
+ * is linked by now, so a link made under the old form still counts.
+ */
+export async function currentLotKeys(
+    db: Db,
+    keys: readonly string[],
+): Promise<Map<string, string>> {
+    const out = new Map<string, string>();
+    if (keys.length === 0) return out;
+    const ids = keys
+        .map((k) => /^lot#(\d+)$/.exec(k)?.[1])
+        .filter((x): x is string => x !== undefined)
+        .map(Number);
+    for (const l of await db.purchaseLot.findMany({
+        where: {
+            OR: [{ sourceKey: { in: [...keys] } }, { id: { in: ids } }],
+        },
+        select: { id: true, sourceKey: true },
+    })) {
+        out.set(`lot#${l.id}`, lotLinkKey(l));
+        if (l.sourceKey) out.set(l.sourceKey, l.sourceKey);
+    }
+    return out;
+}
+
 export interface Purchase {
+    /** Matched by the seller's name only: a namesake's row looks the same, so it is never linked unasked. */
+    byName?: boolean;
     /** The key a link would store. */
     key: string;
     qty: number | null;
@@ -48,7 +76,8 @@ export interface Purchase {
 
 export type ReceiptDecision =
     | { outcome: 'LINK'; key: string }
-    | { outcome: 'SUGGEST'; keys: string[]; note: string }
+    /** `keys` are offered in the Review tab; `fits` is every purchase the receipt could be. */
+    | { outcome: 'SUGGEST'; keys: string[]; fits: string[]; note: string }
     | { outcome: 'NONE' };
 
 interface Received {
@@ -84,27 +113,32 @@ function decide(
     near: (p: Purchase) => boolean,
 ): ReceiptDecision {
     const sure = pool.filter(exact);
-    if (sure.length === 1) return { outcome: 'LINK', key: sure[0].key };
+    if (sure.length === 1 && !sure[0].byName)
+        return { outcome: 'LINK', key: sure[0].key };
     const some = sure.length > 1 ? sure : pool.filter(near);
     if (some.length === 0) return { outcome: 'NONE' };
     const gap = (p: Purchase) =>
         p.date && line.date
             ? Math.abs(p.date.getTime() - line.date.getTime())
             : Number.MAX_SAFE_INTEGER;
+    const fits = [...some].sort((a, b) => gap(a) - gap(b)).map((p) => p.key);
     return {
         outcome: 'SUGGEST',
-        keys: [...some]
-            .sort((a, b) => gap(a) - gap(b))
-            .slice(0, MAX_SUGGESTIONS)
-            .map((p) => p.key),
-        note: some.length > 1 ? 'SEVERAL_PURCHASES_FIT' : 'NOT_EXACT',
+        keys: fits.slice(0, MAX_SUGGESTIONS),
+        fits,
+        note:
+            some.length > 1
+                ? 'SEVERAL_PURCHASES_FIT'
+                : sure.length === 1
+                  ? 'NAME_ONLY'
+                  : 'NOT_EXACT',
     };
 }
 
 /**
  * A private seller's receipt line against that seller's purchase rows (the pool is already that seller's). Linked
  * only when one row has the same quantity and the amount to the cent, within the date window; a row with the same
- * quantity or a close amount is suggested.
+ * quantity or a close amount, or matched by the seller's name only, is suggested.
  */
 export function decidePrivate(
     line: Received,
@@ -159,7 +193,7 @@ interface Line extends Received {
 }
 
 /** One line per (receipt, item) for a private seller, one per receipt for a company. */
-async function receiptLines(db: Db, handled: Set<string>): Promise<Line[]> {
+async function receiptLines(db: Db, done: Set<string>): Promise<Line[]> {
     const receipts = await db.bcReceipt.findMany({
         where: { missingFromImport: false },
         select: {
@@ -197,7 +231,7 @@ async function receiptLines(db: Db, handled: Set<string>): Promise<Line[]> {
         const person =
             r.sellerId != null || PRIVATE_VENDOR.test(r.vendorNo ?? '');
         const fromKey = person ? `${r.no}|${l.itemNo}` : r.no;
-        if (handled.has(fromKey)) continue;
+        if (done.has(fromKey)) continue;
         const line = lines.get(fromKey) ?? {
             fromKey,
             receiptNo: r.no,
@@ -259,6 +293,7 @@ async function sellerPurchases(db: Db, sellerIds: number[]) {
                     amount: l.pricePaid == null ? null : Number(l.pricePaid),
                     date: l.received ?? l.datePaid ?? null,
                     productId: l.productId,
+                    byName: l.sellerId == null,
                 })),
         );
     }
@@ -326,9 +361,9 @@ async function invoicePurchases(db: Db): Promise<Purchase[]> {
 }
 
 /**
- * Matches the BC receipts that have no purchase yet and nothing waiting in review. BC receipts carry no reference,
- * so this is by seller, quantity and amount. Only adds links; no purchase row, invoice or receipt is changed.
- * Writes nothing when `dry`.
+ * Matches the BC receipts that have no purchase yet. BC receipts carry no reference, so this is by seller, quantity
+ * and amount. A receipt is linked only when no other receipt, waiting in review or not, could be the same purchase.
+ * Only adds links; no purchase row, invoice or receipt is changed. Writes nothing when `dry`.
  */
 export async function matchReceipts(
     db: Db,
@@ -339,22 +374,36 @@ export async function matchReceipts(
         suggested: 0,
         unmatched: 0,
     };
-    const existing = await db.entityLink.findMany({
+    const stored = await db.entityLink.findMany({
         where: {
             linkType: {
                 in: [RECEIPT_LOT_LINK.linkType, RECEIPT_INVOICE_LINK.linkType],
             },
         },
-        select: { fromKey: true, toKey: true, status: true },
+        select: { linkType: true, fromKey: true, toKey: true, status: true },
     });
-    const open = existing.filter((l) => l.status !== 'REJECTED');
-    const lines = await receiptLines(db, new Set(open.map((l) => l.fromKey)));
-    if (lines.length === 0) return counts;
+    const current = await currentLotKeys(
+        db,
+        stored
+            .filter((l) => l.linkType === RECEIPT_LOT_LINK.linkType)
+            .map((l) => l.toKey),
+    );
+    const existing = stored.map((l) => ({
+        ...l,
+        toKey: current.get(l.toKey) ?? l.toKey,
+    }));
+    const confirmed = existing.filter((l) => l.status === 'CONFIRMED');
+    const pending = existing.filter((l) => l.status === 'PENDING');
+    // Receipts waiting in review are still weighed, as they claim purchases, but nothing new is written for them.
+    const waiting = new Set(pending.map((l) => l.fromKey));
+    const lines = await receiptLines(
+        db,
+        new Set(confirmed.map((l) => l.fromKey)),
+    );
+    if (lines.every((l) => waiting.has(l.fromKey))) return counts;
 
     // A purchase already linked is not offered again, and nor is a pair a person rejected.
-    const taken = new Set(
-        existing.filter((l) => l.status === 'CONFIRMED').map((l) => l.toKey),
-    );
+    const taken = new Set(confirmed.map((l) => l.toKey));
     const rejected = new Set(
         existing
             .filter((l) => l.status === 'REJECTED')
@@ -386,14 +435,20 @@ export async function matchReceipts(
         return { line, d };
     });
 
-    // Two receipts that both fit one purchase exactly: neither is sure, so a person picks.
-    const claims = new Map<string, number>();
-    for (const { d } of decided)
-        if (d.outcome === 'LINK')
-            claims.set(d.key, (claims.get(d.key) ?? 0) + 1);
+    // Which receipts could be each purchase: by what fits now, and by what is already offered in review.
+    const claims = new Map<string, Set<string>>();
+    const claim = (key: string, fromKey: string) =>
+        (claims.get(key) ?? claims.set(key, new Set()).get(key)!).add(fromKey);
+    for (const l of pending) claim(l.toKey, l.fromKey);
+    for (const { line, d } of decided) {
+        if (d.outcome === 'NONE') continue;
+        for (const key of d.outcome === 'LINK' ? [d.key] : d.fits)
+            claim(key, line.fromKey);
+    }
 
     const links: Prisma.EntityLinkCreateManyInput[] = [];
     for (const { line, d } of decided) {
+        if (waiting.has(line.fromKey)) continue;
         if (d.outcome === 'NONE') {
             counts.unmatched++;
             continue;
@@ -402,7 +457,7 @@ export async function matchReceipts(
             line.sellerId === null ? RECEIPT_INVOICE_LINK : RECEIPT_LOT_LINK;
         const method =
             line.sellerId === null ? 'QTY_AMOUNT_DATE' : 'SELLER_QTY_AMOUNT';
-        if (d.outcome === 'LINK' && claims.get(d.key) === 1) {
+        if (d.outcome === 'LINK' && claims.get(d.key)!.size === 1) {
             counts.linked++;
             links.push({
                 ...type,

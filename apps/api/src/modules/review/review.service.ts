@@ -35,6 +35,7 @@ import {
 import {
     RECEIPT_INVOICE_LINK,
     RECEIPT_LOT_LINK,
+    currentLotKeys,
 } from '../imports/receipt-matcher';
 
 /** A name nobody has settled yet: no specific product, no pricing product, not marked as a non-product. */
@@ -452,16 +453,20 @@ export class ReviewService {
         actor: string,
     ): Promise<LinkDecisionResult> {
         return this.prisma.$transaction(async (tx) => {
+            const ids =
+                body.decision === 'CONFIRMED'
+                    ? await this.oneReceiptOnePurchase(tx, body.ids)
+                    : body.ids;
             const res = await tx.entityLink.updateMany({
-                where: { id: { in: body.ids }, status: 'PENDING' },
+                where: { id: { in: ids }, status: 'PENDING' },
                 data: {
                     status: body.decision,
                     confirmedBy: actor,
                     confirmedAt: new Date(),
                 },
             });
-            await this.applyShipmentLinks(tx, body.ids, actor);
-            await this.closeReceiptSuggestions(tx, body.ids, actor);
+            await this.applyShipmentLinks(tx, ids, actor);
+            await this.closeReceiptSuggestions(tx, ids, actor);
             await this.audit.record(
                 actor,
                 'review-links',
@@ -509,16 +514,14 @@ export class ReviewService {
         }
     }
 
-    /** A receipt has one purchase: confirming a suggestion rejects the others offered for it. */
-    private async closeReceiptSuggestions(
+    /** Receipt links matching `where`, with each purchase named by the key it has now. */
+    private async receiptLinks(
         tx: Prisma.TransactionClient,
-        ids: number[],
-        actor: string,
-    ): Promise<void> {
-        const confirmed = await tx.entityLink.findMany({
+        where: Prisma.EntityLinkWhereInput,
+    ) {
+        const rows = await tx.entityLink.findMany({
             where: {
-                id: { in: ids },
-                status: 'CONFIRMED',
+                ...where,
                 fromTable: RECEIPT_LOT_LINK.fromTable,
                 linkType: {
                     in: [
@@ -528,14 +531,68 @@ export class ReviewService {
                 },
             },
         });
-        for (const l of confirmed)
+        const current = await currentLotKeys(
+            tx,
+            rows
+                .filter((l) => l.linkType === RECEIPT_LOT_LINK.linkType)
+                .map((l) => l.toKey),
+        );
+        return rows.map((l) => ({
+            id: l.id,
+            receipt: l.fromKey,
+            purchase: `${l.linkType} ${current.get(l.toKey) ?? l.toKey}`,
+        }));
+    }
+
+    /**
+     * One receipt has one confirmed purchase, and one purchase one confirmed receipt. Receipt suggestions that would
+     * break that, against each other or against a link already confirmed, are left waiting for a person to pick.
+     */
+    private async oneReceiptOnePurchase(
+        tx: Prisma.TransactionClient,
+        ids: number[],
+    ): Promise<number[]> {
+        const chosen = await this.receiptLinks(tx, {
+            id: { in: ids },
+            status: 'PENDING',
+        });
+        if (chosen.length === 0) return ids;
+        const done = await this.receiptLinks(tx, { status: 'CONFIRMED' });
+        const same = (a: (typeof chosen)[number], b: (typeof chosen)[number]) =>
+            a.receipt === b.receipt || a.purchase === b.purchase;
+        const held = new Set(
+            chosen
+                .filter(
+                    (l) =>
+                        done.some((d) => same(d, l)) ||
+                        chosen.some((c) => c !== l && same(c, l)),
+                )
+                .map((l) => l.id),
+        );
+        return ids.filter((id) => !held.has(id));
+    }
+
+    /** Confirming rejects what else was offered for that receipt, and that purchase offered to other receipts. */
+    private async closeReceiptSuggestions(
+        tx: Prisma.TransactionClient,
+        ids: number[],
+        actor: string,
+    ): Promise<void> {
+        const confirmed = await this.receiptLinks(tx, {
+            id: { in: ids },
+            status: 'CONFIRMED',
+        });
+        if (confirmed.length === 0) return;
+        const others = (await this.receiptLinks(tx, { status: 'PENDING' }))
+            .filter((p) =>
+                confirmed.some(
+                    (c) => c.receipt === p.receipt || c.purchase === p.purchase,
+                ),
+            )
+            .map((p) => p.id);
+        if (others.length)
             await tx.entityLink.updateMany({
-                where: {
-                    linkType: l.linkType,
-                    fromTable: l.fromTable,
-                    fromKey: l.fromKey,
-                    status: 'PENDING',
-                },
+                where: { id: { in: others }, status: 'PENDING' },
                 data: {
                     status: 'REJECTED',
                     confirmedBy: actor,

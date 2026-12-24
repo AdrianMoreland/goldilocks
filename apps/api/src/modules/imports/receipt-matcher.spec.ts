@@ -228,4 +228,108 @@ describe('matchReceipts', () => {
             ['PENDING', 'SEVERAL_RECEIPTS_FIT'],
         ]);
     });
+
+    const day = new Date('2026-10-20');
+    const companyReceipt = (no: string) => ({
+        no,
+        vendorNo: 'COI001',
+        sellerId: null,
+        documentDate: day,
+    });
+    const companyLine = (documentNo: string, quantity = 10) => ({
+        documentNo,
+        itemNo: '1101',
+        quantity,
+        costAmount: 30000,
+        postingDate: null,
+    });
+    const sellerReceipt = {
+        no: 'GRN-1',
+        vendorNo: 'PRV1',
+        sellerId: 5,
+        documentDate: day,
+    };
+
+    it('does not link a purchase already offered to a receipt waiting in review', async () => {
+        const tables = db({
+            bcReceipt: [companyReceipt('GRN-9'), companyReceipt('GRN-2')],
+            bcLedgerEntry: [companyLine('GRN-2')],
+            purchaseLot: [],
+            entityLink: [
+                {
+                    linkType: 'bc_receipt_supplier_invoice',
+                    fromKey: 'GRN-9',
+                    toKey: 'SI|3',
+                    status: 'PENDING',
+                },
+            ],
+        });
+        expect(await run(tables)).toMatchObject({ linked: 0, suggested: 1 });
+        expect(written(tables)).toMatchObject([
+            { fromKey: 'GRN-2', status: 'PENDING' },
+        ]);
+    });
+
+    it('counts a receipt that only suggests a purchase against another that fits it exactly', async () => {
+        const invoice = (id: number) => ({
+            id,
+            sourceKey: `SI|${id}`,
+            firstDate: day,
+            lastDate: day,
+        });
+        // GRN-A (20 items) could be either invoice by amount; GRN-B (10 items) is SI|3 exactly.
+        const tables = db({
+            bcReceipt: [companyReceipt('GRN-A'), companyReceipt('GRN-B')],
+            bcLedgerEntry: [companyLine('GRN-A', 20), companyLine('GRN-B')],
+            supplierInvoice: [invoice(3), invoice(4)],
+            trade: [
+                { supplierInvoiceId: 3, qty: 10, cost: 30000 },
+                { supplierInvoiceId: 4, qty: 5, cost: 30000 },
+            ],
+            purchaseLot: [],
+        });
+        expect(await run(tables)).toMatchObject({ linked: 0, suggested: 2 });
+        expect(written(tables).map((l) => l['status'])).toEqual([
+            'PENDING',
+            'PENDING',
+            'PENDING',
+        ]);
+    });
+
+    it.each([
+        ['CONFIRMED', 'GRN-0|1101'],
+        ['REJECTED', 'GRN-1|1101'],
+    ])(
+        'knows a %s row stored as lot#id once it has a workbook key',
+        async (status, fromKey) => {
+            const tables = db({
+                bcReceipt: [sellerReceipt],
+                entityLink: [
+                    {
+                        linkType: 'bc_receipt_lot',
+                        fromKey,
+                        toKey: 'lot#1',
+                        status,
+                    },
+                ],
+            });
+            expect(await run(tables)).toEqual({
+                linked: 0,
+                suggested: 0,
+                unmatched: 1,
+            });
+        },
+    );
+
+    it('only suggests a row matched by the seller name', async () => {
+        const [row] = await db().purchaseLot.findMany();
+        const tables = db({
+            bcReceipt: [sellerReceipt],
+            purchaseLot: [{ ...row, sellerId: null }],
+        });
+        expect(await run(tables)).toMatchObject({ linked: 0, suggested: 1 });
+        expect(written(tables)).toMatchObject([
+            { toKey: 'LOT|1', status: 'PENDING', note: 'NAME_ONLY' },
+        ]);
+    });
 });
