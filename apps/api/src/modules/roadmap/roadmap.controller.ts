@@ -30,6 +30,7 @@ import {
 import { RoadmapQueueService } from './roadmap-queue.service';
 import { ROADMAP_WRITER, type RoadmapWriter } from './roadmap-writer';
 import { RoadmapScopeService } from './roadmap-scope.service';
+import { MINUTE_MS } from '../../common/utils/durations';
 
 @ApiTags('roadmap')
 @ApiBearerAuth()
@@ -54,7 +55,7 @@ export class RoadmapController {
     }
 
     @Post('queue')
-    @Throttle({ default: { limit: 20, ttl: 60_000 } })
+    @Throttle({ default: { limit: 20, ttl: MINUTE_MS } })
     @ApiOperation({
         summary:
             'Queue a note. It becomes a dated line in the roadmap inbox at the next laptop session (admin)',
@@ -75,7 +76,7 @@ export class RoadmapController {
     }
 
     @Post('scope/refresh')
-    @Throttle({ default: { limit: 6, ttl: 60_000 } })
+    @Throttle({ default: { limit: 6, ttl: MINUTE_MS } })
     @ApiOperation({
         summary:
             'Pull the scope files from the roadmap repository and store them (admin, read only on GitHub)',

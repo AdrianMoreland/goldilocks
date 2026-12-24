@@ -20,6 +20,7 @@ import { PermissionGuard } from './permission.guard';
 import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
+import { MessageTemplatesController } from '../../modules/message-templates/message-templates.controller';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -44,6 +45,8 @@ import { ReplyStyleService } from '../../modules/ai/reply-style.service';
 import { QuestionLogService } from '../../modules/ai/question-log.service';
 import { AppController } from '../../app.controller';
 import { AdminController } from '../../modules/admin/admin.controller';
+import { HealthCheckController } from '../../modules/admin/health-check.controller';
+import { HealthCheckService } from '../../modules/admin/health-check.service';
 import { AdminOverviewService } from '../../modules/admin/admin-overview.service';
 import { ApiCatalogueService } from '../../modules/admin/api-catalogue.service';
 import { AuditLogService } from '../../modules/audit-log/audit-log.service';
@@ -102,6 +105,8 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
+import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
 import { ReviewController } from '../../modules/review/review.controller';
 import { SheetApplyController } from '../../modules/live-stock/sheet-apply.controller';
 import { SheetTasksController } from '../../modules/orders/orders.controller';
@@ -110,10 +115,12 @@ import { StocktakePhysicalController } from '../../modules/stocktake/stocktake-p
 import { TradesheetImportController } from '../../modules/tradesheet-import/tradesheet-import.controller';
 
 const CONTROLLERS: Type<unknown>[] = [
+    MessageTemplatesController,
     NotebookController,
     NotebookLinksController,
     AppController,
     AdminController,
+    HealthCheckController,
     AnalyticsController,
     PriceHistoryController,
     AuthController,
@@ -150,6 +157,7 @@ const CONTROLLERS: Type<unknown>[] = [
     LiveStockController,
     OrdersController,
     PublicCatalogController,
+    OrderRequestsController,
     ReviewController,
     SheetApplyController,
     SheetTasksController,
@@ -165,6 +173,8 @@ const PUBLIC_ROUTES = new Set([
     'POST /auth/login',
     // Called after the access token has expired; the refresh token in the body is the credential.
     'POST /auth/refresh',
+    // An invited person has no password yet; the token from the invite email is the credential. Rate-limited.
+    'POST /auth/accept-invite',
     // The phone shortcut and the laptop tool cannot sign in. Each handler refuses any call without its own shared token (ROADMAP_INTAKE_TOKEN, ROADMAP_DRAIN_TOKEN; see roadmap-queue-token.controller.ts).
     'POST /roadmap/queue/intake',
     'GET /roadmap/queue/pending',
@@ -172,6 +182,8 @@ const PUBLIC_ROUTES = new Set([
     // The public shop reads prices without an account; both routes are rate-limited and return only indicative prices.
     'GET /public/catalog',
     'POST /public/catalog/refresh',
+    // A website order request: rate-limited, and stores nothing unless ORDER_REQUESTS_ENABLED is "true".
+    'POST /public/order-requests',
 ]);
 
 const METHOD_NAMES: Record<number, string> = {
@@ -368,6 +380,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     useValue: { getStatus: () => ({}), getHealth: () => ({}) },
                 },
                 { provide: AdminOverviewService, useValue: {} },
+                { provide: HealthCheckService, useValue: {} },
                 { provide: ApiCatalogueService, useValue: {} },
                 { provide: AuditLogService, useValue: {} },
                 { provide: AppLogsService, useValue: {} },
@@ -385,6 +398,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
                 { provide: PriceHistoryService, useValue: {} },
+                { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },
                 {
@@ -624,6 +638,16 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     });
 
     describe('vendor-quota and write endpoints', () => {
+        it.each([
+            '/admin/health',
+            '/admin/health/history',
+            '/admin/health/fetch-history',
+            '/admin/health/settings',
+            '/admin/health/diagnostics',
+        ])('GET %s is admin-only', async (url) => {
+            await send({ method: 'GET', url }, 'staff').expect(403);
+        });
+
         it('POST /market-data/seed-history is admin-only', async () => {
             await send(
                 { method: 'POST', url: '/market-data/seed-history' },

@@ -17,6 +17,7 @@ function build() {
         refreshSession: jest.fn(),
         adminCreateUser: jest.fn(),
         adminDeleteUser: jest.fn(),
+        adminSetPassword: jest.fn(),
     };
     return {
         provider: new SupabaseAuthProvider(
@@ -172,4 +173,40 @@ describe('SupabaseAuthProvider.verifyToken', () => {
             expect(supabase.getUserFromToken).not.toHaveBeenCalled();
         },
     );
+});
+
+describe('SupabaseAuthProvider invites', () => {
+    it('accepts the token of an invited login', async () => {
+        const { provider, supabase } = build();
+        supabase.getUserFromToken.mockResolvedValue({
+            id: 'u1',
+            email: 'a@b.c',
+            invited_at: '2026-01-01T00:00:00Z',
+        });
+        await expect(provider.verifyInvite('t')).resolves.toEqual({
+            id: 'u1',
+            email: 'a@b.c',
+        });
+    });
+
+    it.each([
+        ['a dead token', null],
+        ['a login that was never invited', { id: 'u1', email: 'a@b.c' }],
+    ])('refuses %s', async (_why, user) => {
+        const { provider, supabase } = build();
+        supabase.getUserFromToken.mockResolvedValue(user);
+        await expect(provider.verifyInvite('t')).rejects.toBeInstanceOf(
+            UnauthorizedException,
+        );
+    });
+
+    it('asks for a stronger password when the provider rejects it', async () => {
+        const { provider, supabase } = build();
+        supabase.adminSetPassword.mockRejectedValue(
+            sdkError(422, 'weak_password'),
+        );
+        await expect(provider.setPassword('u1', 'x')).rejects.toThrow(
+            'stronger password',
+        );
+    });
 });

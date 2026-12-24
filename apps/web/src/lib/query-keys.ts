@@ -24,6 +24,7 @@ export const queryKeys = {
     settings: {
         me: (userId: string) => ['settings', 'me', userId] as const,
         quoteTemplate: ['settings', 'quote-template'] as const,
+        messageTemplates: ['settings', 'message-templates'] as const,
         sessions: (userId: string) => ['settings', 'sessions', userId] as const,
     },
     notifications: (userId: string) => ['notifications', userId] as const,
@@ -31,6 +32,12 @@ export const queryKeys = {
         list: ['documents', 'list'] as const,
         correction: (invoiceNo: string) => ['documents', 'correction', invoiceNo] as const,
         followUps: ['documents', 'bc-follow-ups'] as const,
+    },
+    tradesheets: {
+        all: ['tradesheets'] as const,
+        sales: (q: string, metal: string, offset: number) => ['tradesheets', 'sales', q, metal, offset] as const,
+        lots: (view: string, q: string, metal: string, offset: number) => ['tradesheets', 'lots', view, q, metal, offset] as const,
+        lot: (id: number) => ['tradesheets', 'lot', id] as const,
     },
     customerOrders: {
         list: ['customer-orders', 'list'] as const,

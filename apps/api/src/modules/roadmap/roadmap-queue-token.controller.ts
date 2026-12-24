@@ -19,6 +19,7 @@ import {
 import { RoadmapQueueService } from './roadmap-queue.service';
 import { isValidToken } from './roadmap-token';
 import { ROADMAP_WRITER, type RoadmapWriter } from './roadmap-writer';
+import { MINUTE_MS } from '../../common/utils/durations';
 
 const HEADER = 'x-roadmap-token';
 
@@ -47,7 +48,7 @@ export class RoadmapQueueTokenController {
     @Public()
     @Post('intake')
     @HttpCode(201)
-    @Throttle({ default: { limit: 10, ttl: 60_000 } })
+    @Throttle({ default: { limit: 10, ttl: MINUTE_MS } })
     @ApiExcludeEndpoint()
     intake(
         @Headers(HEADER) token: string | undefined,
@@ -59,7 +60,7 @@ export class RoadmapQueueTokenController {
 
     @Public()
     @Get('pending')
-    @Throttle({ default: { limit: 20, ttl: 60_000 } })
+    @Throttle({ default: { limit: 20, ttl: MINUTE_MS } })
     @ApiExcludeEndpoint()
     pending(@Headers(HEADER) token: string | undefined) {
         this.require('ROADMAP_DRAIN_TOKEN', token);
@@ -69,7 +70,7 @@ export class RoadmapQueueTokenController {
     @Public()
     @Post('filed')
     @HttpCode(200)
-    @Throttle({ default: { limit: 20, ttl: 60_000 } })
+    @Throttle({ default: { limit: 20, ttl: MINUTE_MS } })
     @ApiExcludeEndpoint()
     filed(
         @Headers(HEADER) token: string | undefined,

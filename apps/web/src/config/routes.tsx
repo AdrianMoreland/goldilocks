@@ -46,6 +46,7 @@ const Pricing = lazy(() => import('@/app/pricing/page'))
 
 // Auth pages
 const SignIn = lazy(() => import('@/app/auth/sign-in/page'))
+const AcceptInvite = lazy(() => import('@/app/auth/accept-invite/page'))
 const SignIn2 = lazy(() => import('@/app/auth/sign-in-2/page'))
 const SignIn3 = lazy(() => import('@/app/auth/sign-in-3/page'))
 const SignUp = lazy(() => import('@/app/auth/sign-up/page'))
@@ -236,6 +237,10 @@ export const routes: RouteConfig[] = [
   {
     path: "/auth/sign-in",
     element: <SignIn />
+  },
+  {
+    path: "/auth/accept-invite",
+    element: <AcceptInvite />
   },
   {
     path: "/auth/sign-in-2",

@@ -16,6 +16,8 @@ const bar = (over: Record<string, unknown> = {}) => ({
     details: null,
     status: 'CONFIRMED',
     carriedFromId: null,
+    sourceKey: null,
+    origin: null,
     ...over,
 });
 
@@ -25,7 +27,11 @@ type BarCreate = {
 
 function setup() {
     const tx = {
-        stocktakeBar: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+        stocktakeBar: {
+            createMany: jest.fn().mockResolvedValue({ count: 0 }),
+            update: jest.fn(),
+            delete: jest.fn(),
+        },
         stocktakeCoin: {
             createMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
@@ -36,7 +42,7 @@ function setup() {
         stocktakeBar: {
             findMany: jest.fn().mockResolvedValue([]),
             findFirst: jest.fn(),
-            delete: jest.fn(),
+            count: jest.fn().mockResolvedValue(0),
         },
         stocktakeCoin: { findMany: jest.fn().mockResolvedValue([]) },
     };
@@ -136,24 +142,69 @@ describe('StocktakePhysicalService.carryForward', () => {
 });
 
 describe('StocktakePhysicalService.deleteBar', () => {
-    it('lets a hand-added bar be deleted', async () => {
-        const { service, prisma } = setup();
+    it('deletes a hand-added bar and audits it', async () => {
+        const { service, prisma, tx, audit } = setup();
         prisma.stocktakeBar.findFirst.mockResolvedValue(
-            bar({ status: 'NEW', carriedFromId: null }),
+            bar({ status: 'NEW', origin: 'HAND' }),
         );
-        await service.deleteBar(10, 1);
-        expect(prisma.stocktakeBar.delete).toHaveBeenCalled();
+        await service.deleteBar(10, 1, 'a@b.ie');
+        expect(tx.stocktakeBar.delete).toHaveBeenCalled();
+        expect(audit.record).toHaveBeenCalledTimes(1);
     });
 
-    it('refuses to delete a carried bar, which must be marked gone so the history stays', async () => {
-        const { service, prisma } = setup();
+    it.each([
+        ['a pasted bar even after it is set to NEW', { origin: 'PASTE' }],
+        ['a workbook bar', { sourceKey: 'k1' }],
+        ['a carried bar', { carriedFromId: 3 }],
+        [
+            'a hand-added bar that is no longer new',
+            { status: 'CONFIRMED', origin: 'HAND' },
+        ],
+        ['an older pasted bar', { status: 'UNCONFIRMED' }],
+    ])('refuses to delete %s', async (_name, over) => {
+        const { service, prisma, tx } = setup();
         prisma.stocktakeBar.findFirst.mockResolvedValue(
-            bar({ status: 'UNCONFIRMED', carriedFromId: 7 }),
+            bar({ status: 'NEW', ...over }),
         );
-        await expect(service.deleteBar(10, 1)).rejects.toBeInstanceOf(
+        await expect(service.deleteBar(10, 1, 'a@b.ie')).rejects.toBeInstanceOf(
             BadRequestException,
         );
-        expect(prisma.stocktakeBar.delete).not.toHaveBeenCalled();
+        expect(tx.stocktakeBar.delete).not.toHaveBeenCalled();
+    });
+});
+
+describe('StocktakePhysicalService.updateBar', () => {
+    it('refuses to set a pasted bar to NEW', async () => {
+        const { service, prisma, tx } = setup();
+        prisma.stocktakeBar.findFirst.mockResolvedValue(
+            bar({ status: 'GONE', origin: 'PASTE' }),
+        );
+        await expect(
+            service.updateBar(10, 1, { status: 'NEW' }, 'a@b.ie'),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(tx.stocktakeBar.update).not.toHaveBeenCalled();
+    });
+
+    it('stores the origin of an older bar before its status changes, and audits the change', async () => {
+        const { service, prisma, tx, audit } = setup();
+        prisma.stocktakeBar.findFirst.mockResolvedValue(bar({ status: 'NEW' }));
+        tx.stocktakeBar.update.mockResolvedValue(
+            bar({ status: 'GONE', origin: 'HAND' }),
+        );
+        await service.updateBar(10, 1, { status: 'GONE' }, 'a@b.ie');
+        expect(tx.stocktakeBar.update).toHaveBeenCalledWith({
+            where: { id: 1 },
+            data: { status: 'GONE', origin: 'HAND' },
+        });
+        expect(audit.record).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not audit an edit that leaves the status alone', async () => {
+        const { service, prisma, tx, audit } = setup();
+        prisma.stocktakeBar.findFirst.mockResolvedValue(bar());
+        tx.stocktakeBar.update.mockResolvedValue(bar({ details: 'x' }));
+        await service.updateBar(10, 1, { details: 'x' }, 'a@b.ie');
+        expect(audit.record).not.toHaveBeenCalled();
     });
 });
 

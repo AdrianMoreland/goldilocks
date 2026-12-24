@@ -20,6 +20,7 @@ import {
 } from '../../common/dto/dtos';
 import { ErrorLogService } from './error-log.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { MINUTE_MS } from '../../common/utils/durations';
 
 @ApiTags('errors')
 @Controller('errors')
@@ -56,7 +57,7 @@ export class ErrorLogController {
     // Any signed-in user - the failures worth knowing about happen on every
     // clerk's screen, not just admins'. The body schema caps size and count.
     // Anyone can post here, so cap it: a broken screen in a render loop must not flood the error log.
-    @Throttle({ default: { limit: 20, ttl: 60_000 } })
+    @Throttle({ default: { limit: 20, ttl: MINUTE_MS } })
     @Post('client')
     @AnySignedInUser()
     @ApiOperation({

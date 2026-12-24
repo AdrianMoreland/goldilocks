@@ -11,6 +11,7 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import {
     AUTH_PROVIDER,
+    INVITE_LINK_INVALID,
     type AuthIdentity,
     type AuthProviderPort,
 } from './auth-provider.port';
@@ -93,6 +94,26 @@ export class AuthService {
             refreshToken: session.refreshToken,
             user: this.toSessionUser(user),
         };
+    }
+
+    /**
+     * Sets the first password for an invited person and signs them in. Only works until they have signed in
+     * once: without that limit any stolen session token could be used here to change someone's password.
+     */
+    async acceptInvite(
+        accessToken: string,
+        password: string,
+    ): Promise<LoginResponse> {
+        const identity = await this.authProvider.verifyInvite(accessToken);
+        const user = await this.prisma.user.findUnique({
+            where: { id: identity.id },
+            select: { isActive: true, lastLoginAt: true },
+        });
+        if (!user?.isActive || user.lastLoginAt) {
+            throw new UnauthorizedException(INVITE_LINK_INVALID);
+        }
+        await this.authProvider.setPassword(identity.id, password);
+        return this.login(identity.email, password);
     }
 
     /**

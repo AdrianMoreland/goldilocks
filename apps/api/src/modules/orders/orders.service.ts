@@ -24,6 +24,7 @@ import {
 import type { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
 /** How far back the order list looks. Older sales are history, not work to do. */
 const WINDOW_DAYS = 120;
@@ -137,7 +138,7 @@ export class OrdersService {
     }
 
     async list(query: OrderListQuery): Promise<OrderListResponse> {
-        const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000);
+        const since = dayWindowStart(WINDOW_DAYS);
         const trades = await this.prisma.trade.findMany({
             where: {
                 missingFromImport: false,
