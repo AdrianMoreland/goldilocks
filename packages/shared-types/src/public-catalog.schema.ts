@@ -20,8 +20,6 @@ export const PublicProductSchema = z.object({
   slug: z.string(),
   sku: z.string(),
   name: z.string(),
-  /** The product's catalogue description, or null when it has none. Optional so a site ahead of the API still reads it. */
-  description: z.string().nullable().optional(),
   metal: MetalTypeEnum,
   category: z.enum(['BAR', 'COIN']),
   weightGrams: z.number(),

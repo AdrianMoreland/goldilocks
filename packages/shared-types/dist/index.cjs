@@ -1493,8 +1493,6 @@ var PublicProductSchema = import_zod8.z.object({
   slug: import_zod8.z.string(),
   sku: import_zod8.z.string(),
   name: import_zod8.z.string(),
-  /** The product's catalogue description, or null when it has none. Optional so a site ahead of the API still reads it. */
-  description: import_zod8.z.string().nullable().optional(),
   metal: MetalTypeEnum,
   category: import_zod8.z.enum(["BAR", "COIN"]),
   weightGrams: import_zod8.z.number(),

@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, useParams } from "react-router";
 
 import { BuyControl } from "../components/buy-control";
@@ -13,7 +14,7 @@ import { toCatalog, useCatalog, type PublicCatalog } from "../lib/catalog";
 import { formatShortDate } from "../lib/dates";
 import { formatEuro, formatEuroCents, formatWeight } from "../lib/format";
 import { earliestReady } from "../lib/insights";
-import { productJsonLd, productMeta } from "../lib/product-page";
+import { productJsonLd, productMeta, productPageState, productTitle } from "../lib/product-page";
 import { useNow } from "../lib/use-now";
 
 // The recorded catalogue supplies the facts for the prerendered head; live prices and stock load in the browser.
@@ -23,7 +24,7 @@ export function meta({ params }: { params: { slug?: string } }) {
   return productMeta(recorded.find((p) => p.slug === params.slug));
 }
 
-/** One product on its own page: picture, facts, price, availability and description. */
+/** One product on its own page: picture, facts, price and availability. */
 export default function ProductPage() {
   const { slug } = useParams();
   const catalog = useCatalog();
@@ -31,6 +32,11 @@ export default function ProductPage() {
   const loading = catalog.loading === true;
   const product = catalog.products.find((p) => p.slug === slug);
   const ready = product && now && !loading ? earliestReady(product, now) : null;
+  const state = productPageState(catalog, product !== undefined);
+  const title = productTitle(state, product?.name);
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
 
   return (
     <StoreLayout>
@@ -42,8 +48,8 @@ export default function ProductPage() {
         {!product ? (
           <div role="status" className="mt-6 rounded-md border border-dashed px-6 py-16 text-center">
             {/* A product added after the last build is only known once the live catalogue arrives. */}
-            <h1 className="font-heading text-2xl">{loading ? en.productPage.loading : en.productPage.notFound}</h1>
-            {!loading && <p className="text-muted-foreground mt-2 text-sm">{en.productPage.notFoundHint}</p>}
+            <h1 className="font-heading text-2xl">{state === "loading" ? en.productPage.loading : state === "unavailable" ? en.productPage.unavailable : en.productPage.notFound}</h1>
+            {state !== "loading" && <p className="text-muted-foreground mt-2 text-sm">{state === "unavailable" ? en.productPage.unavailableHint : en.productPage.notFoundHint}</p>}
           </div>
         ) : (
           <article className="mt-4 grid items-start gap-8 md:grid-cols-2">
@@ -92,21 +98,13 @@ export default function ProductPage() {
                 <Cell label={en.product.metal}>{en.filters.metals[product.metal]}</Cell>
                 <Cell label={en.product.type}>{en.product.typeTag[product.type]}</Cell>
                 <Cell label={en.product.weight}>{formatWeight(product.weightGrams)}</Cell>
-                <Cell label={en.product.fineness}>{product.purity ?? en.none}</Cell>
+                {product.statedPurity && <Cell label={en.product.fineness}>{product.statedPurity}</Cell>}
                 <Cell label={en.product.mint}>{product.mint ?? en.none}</Cell>
                 <Cell label={en.product.sku}>
                   <span className="font-mono text-xs">{product.sku}</span>
                 </Cell>
+                {!product.statedPurity && <div aria-hidden="true" className="bg-card" />}
               </dl>
-
-              {product.description && (
-                <section aria-labelledby="description-title">
-                  <h2 id="description-title" className="text-muted-foreground mb-1 font-sans text-xs font-semibold tracking-widest uppercase">
-                    {en.productPage.description}
-                  </h2>
-                  <p className="text-sm whitespace-pre-line">{product.description}</p>
-                </section>
-              )}
 
               <p className="text-muted-foreground text-xs">{PRICE_NOTICE}</p>
             </div>

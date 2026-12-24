@@ -1189,7 +1189,6 @@ declare const PublicProductSchema: z.ZodObject<{
     slug: z.ZodString;
     sku: z.ZodString;
     name: z.ZodString;
-    description: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     metal: z.ZodEnum<{
         GOLD: "GOLD";
         SILVER: "SILVER";
@@ -1239,7 +1238,6 @@ declare const publicCatalogSchema: z.ZodObject<{
         slug: z.ZodString;
         sku: z.ZodString;
         name: z.ZodString;
-        description: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         metal: z.ZodEnum<{
             GOLD: "GOLD";
             SILVER: "SILVER";
