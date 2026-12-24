@@ -157,6 +157,23 @@ model FetchAttempt {
   @@map("fetch_attempts")
 }
 
+/// One dependency's state at one moment, written every 15 minutes (health-check.service.ts).
+/// Pruned after RETENTION_HEALTH_CHECKS_DAYS. `detail` is a fixed sentence, never a raw error.
+model HealthCheck {
+  id         BigInt   @id @default(autoincrement())
+  checkedAt  DateTime @default(now()) @db.Timestamptz(6)
+  /// postgres | redis | metalsVendor
+  dependency String
+  /// up | degraded | down | unknown
+  status     String
+  latencyMs  Int?
+  detail     String
+
+  @@index([checkedAt])
+  @@index([dependency, checkedAt])
+  @@map("health_checks")
+}
+
 enum FetchTrigger {
   CRON
   REFRESH
@@ -543,6 +560,14 @@ enum BarStatus {
   GONE
 }
 
+/// How a bar got into the register.
+enum BarOrigin {
+  HAND
+  PASTE
+  CARRIED
+  WORKBOOK
+}
+
 /// One physical bar in a stocktake's register. A serial identifies a bar when there is one, but a bar without a
 /// serial is still a bar: nothing here is invented. UNCONFIRMED means carried from last month and not yet seen.
 model StocktakeBar {
@@ -559,6 +584,9 @@ model StocktakeBar {
   status        BarStatus  @default(UNCONFIRMED)
   /// The bar row in the earlier stocktake this was carried from. Makes carrying forward repeat-safe.
   carriedFromId Int?
+  /// Set once when the bar is created. Null on rows from before this column (and workbook rows): the API then
+  /// works it out from the row and stores it before the first change.
+  origin        BarOrigin?
   sourceKey     String?    @unique
   createdAt     DateTime   @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime   @updatedAt @db.Timestamptz(6)
@@ -2142,4 +2170,42 @@ model NotebookQuoteLine {
 
   @@index([quoteId])
   @@map("notebook_quote_lines")
+}
+
+/// Message wording with {{placeholders}}, edited by admins in Settings. No customer data is stored.
+model MessageTemplate {
+  id        Int      @id @default(autoincrement())
+  name      String
+  /// "whatsapp" or "email", as MessageFormatSchema.
+  format    String
+  body      String
+  updatedBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("message_templates")
+}
+
+/// A website order request (POST /public/order-requests). Rows are written only while ORDER_REQUESTS_ENABLED is
+/// "true"; it is off by default. Holds what the shop's request page collects, priced by the server.
+model OrderRequest {
+  id              Int      @id @default(autoincrement())
+  reference       String   @unique
+  name            String
+  email           String
+  phone           String
+  /// Collection branch code: DU, BL or CO.
+  branch          String
+  notes           String   @default("")
+  /// "bank", "card" or "cash".
+  paymentMethod   String
+  /// [{ productId, name, quantity, unitPrice, lineTotal }] as priced when the request arrived.
+  lines           Json
+  /// Goods total, without any payment fee.
+  indicativeTotal Decimal  @db.Decimal(14, 4)
+  spotAsOf        DateTime @db.Timestamptz(6)
+  pricesStale     Boolean
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("order_requests")
 }

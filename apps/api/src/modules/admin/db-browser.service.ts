@@ -50,6 +50,8 @@ const HIDDEN_COLUMNS: Record<string, string[]> = {
     users: ['password'],
     document_files: ['content'],
     // The Notebook is its author's alone, so an admin browsing the tables sees that rows exist, not what they say.
+    // Website order requests: an admin browsing sees that rows exist, not who sent them or what they asked for.
+    order_requests: ['name', 'email', 'phone', 'notes', 'lines'],
     notebook_contacts: ['name', 'email', 'phone', 'phoneKey', 'customerId'],
     notebook_notes: ['text', 'corrections'],
     notebook_tasks: ['text', 'dueAt'],

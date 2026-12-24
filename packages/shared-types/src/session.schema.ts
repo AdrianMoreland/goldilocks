@@ -52,6 +52,18 @@ export const LoginRequestSchema = z.object({
 });
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
+/** Setting a first password from an emailed invite link. 72 is the longest the provider accepts. */
+export const INVITE_PASSWORD_MIN = 8;
+export const INVITE_PASSWORD_MAX = 72;
+export const AcceptInviteRequestSchema = z.object({
+  accessToken: z.string().min(1).max(4096),
+  password: z
+    .string()
+    .min(INVITE_PASSWORD_MIN, `Use at least ${INVITE_PASSWORD_MIN} characters`)
+    .max(INVITE_PASSWORD_MAX, `Use at most ${INVITE_PASSWORD_MAX} characters`),
+});
+export type AcceptInviteRequest = z.infer<typeof AcceptInviteRequestSchema>;
+
 // `refreshToken` is null when the identity provider doesn't issue one. It defaults to null (not
 // required) so a web build that is deployed before the API still parses the old response shape.
 export const LoginResponseSchema = z.object({
