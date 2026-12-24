@@ -1,6 +1,6 @@
 // src/hooks/use-market-data.hook.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { onlineManager, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { ApiError } from '@/hooks/useApi';
 import { useMarketDataApi, type SpotOverrideRequest } from '@/api/market-data.api';
@@ -12,6 +12,17 @@ import { spotFreshness } from '@goldilocks/shared-types';
 
 /** How often the dashboard checks for a newer price snapshot. */
 const SPOT_STATUS_POLL_MS = 2 * 60 * 1000;
+
+/** Failed checks in a row after which the feed reads as offline rather than retrying. */
+const OFFLINE_AFTER_FAILURES = 3;
+
+/** Whether the screen is hearing from the price service; how old the prices are is `freshness`, not this. */
+export type FeedStatus = 'live' | 'retrying' | 'offline';
+
+/** Wait before the next try after a failed check: 5s, 10s, 20s, 40s, 80s, then the normal poll interval. */
+export function statusRetryDelay(failedAttempts: number): number {
+    return Math.min(5_000 * 2 ** failedAttempts, SPOT_STATUS_POLL_MS);
+}
 
 /** "Prices as of 17:55 (12 min ago)" - the market time of the prices, never the time we fetched them. */
 function pricesAsOfMessage(snapshotAt?: string | null): string | null {
@@ -43,10 +54,13 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
     // and never calls the vendor while auto-refresh is paused). A new market
     // snapshot refetches the full data so the table reprices; otherwise only
     // the fetch time and pause state are patched in.
-    const { data: status } = useQuery({
+    // A failed check keeps trying with a longer wait each time, until one gets through.
+    const { data: status, failureCount } = useQuery({
         queryKey: queryKeys.spotStatus,
         queryFn: getSpotStatus,
         enabled: data !== undefined,
+        retry: true,
+        retryDelay: statusRetryDelay,
         refetchInterval: SPOT_STATUS_POLL_MS,
         refetchOnWindowFocus: true,
     });
@@ -63,6 +77,23 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status]);
+
+    const online = useSyncExternalStore(
+        (onChange) => onlineManager.subscribe(onChange),
+        () => onlineManager.isOnline(),
+    );
+    let feedStatus: FeedStatus = 'live';
+    if (!online || (!data && error) || failureCount >= OFFLINE_AFTER_FAILURES) feedStatus = 'offline';
+    else if (failureCount > 0) feedStatus = 'retrying';
+
+    // Screens without the indicator (the price board) still hear that the checks stopped getting through.
+    // One id, so several users of this hook show one toast.
+    const feedLost = failureCount >= OFFLINE_AFTER_FAILURES;
+    useEffect(() => {
+        if (silentErrors) return;
+        if (feedLost) toast.error("Can't reach the price service - prices on screen may be out of date.", { id: 'price-feed-offline' });
+        else toast.dismiss('price-feed-offline');
+    }, [feedLost, silentErrors]);
 
     // Fetch FAILURE (the request itself errored) is a different kind of
     // problem than stale-but-successful data (see isStale below) - surfaced
@@ -151,6 +182,8 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
                 queryKeys.marketData.all,
                 marketData,
             );
+            // The service answered, so check again now rather than after the current wait.
+            void queryClient.invalidateQueries({ queryKey: queryKeys.spotStatus });
 
             // The HTTP call succeeding just means the backend responded -
             // it can still mean "the live fetch failed and this is the
@@ -186,6 +219,7 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
         lastFetchAt: data?.lastFetchAt ?? null,
         autoRefreshPaused: data?.autoRefreshPaused ?? false,
         freshness,
+        feedStatus,
         degradedMetals: data?.degradedMetals ?? [],
 
         loading: isLoading || isFetching,

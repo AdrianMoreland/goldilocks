@@ -106,6 +106,8 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
         freezeSpot,
         loading,
         error,
+        feedStatus,
+        prices,
     } = workbook;
     const { open: toolsOpen, toggleOpen: toggleTools, flipTransactionType, focusTradeQuantity, clearSelection, rowSelection, setRowSelection } = usePricingTools();
     const { isAdmin } = useAuth();
@@ -165,6 +167,9 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
     const productsArr = Array.isArray(products) ? products : [];
 
     const fetchSource = summarizeFetchSource(metalCards);
+    // Nothing from the service yet: placeholders while it is asked, a plain line once it has not delivered.
+    const cardsLoading = loading && prices.length === 0;
+    const noSpotPrices = !loading && prices.length === 0;
 
     return (
         <BaseLayout
@@ -180,6 +185,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                         lastFetchAt={lastFetchAt}
                         fetchSource={fetchSource}
                         autoRefreshPaused={autoRefreshPaused}
+                        feedStatus={feedStatus}
                     />
                     {isStale && <StalePricesNotice freshness={freshness} snapshotAt={snapshotAt} />}
                     <Button
@@ -217,15 +223,15 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
             <div className="bg-background shrink-0 pt-4 pb-4">
                 <div className={cn("px-4 lg:px-6", features.redesign && "@container")}>
                     <div className={cn("grid grid-cols-2 gap-3", features.redesign ? "@xl:grid-cols-4" : "lg:grid-cols-4")}>
-                        {features.redesign && loading && metalCards.length === 0 && (
+                        {cardsLoading && (
                             Array.from({length: 4}, (_, i) => (
-                                <div key={i} aria-hidden className="bg-card-raised border-border flex flex-col gap-2 rounded-xl border-2 px-3 py-3">
+                                <div key={i} aria-hidden data-card-skeleton className="bg-card-raised border-border flex flex-col gap-2 rounded-xl border-2 px-3 py-3">
                                     <Skeleton className="h-2.5 w-2/5"/>
                                     <Skeleton className="h-4 w-3/5"/>
                                 </div>
                             ))
                         )}
-                        {metalCards.map((card) => (
+                        {!cardsLoading && metalCards.map((card) => (
                             <SectionCards
                                 key={card.metal}
                                 data={card}
@@ -239,6 +245,11 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                             />
                         ))}
                     </div>
+                    {noSpotPrices && (
+                        <p role="status" className="text-muted-foreground mt-2 text-sm">
+                            No spot prices to show. Click refresh, or type a spot on a card.
+                        </p>
+                    )}
 
                     {graphVisible ? (
                         <div className="mt-4 h-[clamp(140px,26vh,320px)]">
@@ -248,9 +259,11 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                                     selectedMetal={selectedMetal}
                                     onCollapse={() => setGraphVisible(false)}
                                 />
+                            ) : loading ? (
+                                <Skeleton aria-hidden data-chart-skeleton className="h-full w-full rounded-xl"/>
                             ) : (
                                 <p className="text-muted-foreground text-sm">
-                                    No historic market data available
+                                    {error || feedStatus === 'offline' ? 'Price history could not be loaded' : 'No historic market data available'}
                                 </p>
                             )}
                         </div>
@@ -278,7 +291,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                     activeMetal={selectedMetal}
                     onActiveMetalChange={setSelectedMetal}
                     isLoading={loading}
-                    hasError={Boolean(error)}
+                    hasError={Boolean(error) || feedStatus === 'offline'}
                     onRetry={() => refresh()}
                 />
             </div>
