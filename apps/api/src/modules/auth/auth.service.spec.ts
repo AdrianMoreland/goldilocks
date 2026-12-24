@@ -24,6 +24,10 @@ function build() {
             .fn()
             .mockResolvedValue({ id: 'id-1', email: dto.email }),
         deleteIdentity: jest.fn().mockResolvedValue(undefined),
+        verifyInvite: jest
+            .fn()
+            .mockResolvedValue({ id: 'id-2', email: 'invited@example.com' }),
+        setPassword: jest.fn().mockResolvedValue(undefined),
         inviteIdentity: jest
             .fn()
             .mockResolvedValue({ id: 'id-2', email: 'invited@example.com' }),
@@ -323,6 +327,56 @@ describe('AuthService.inviteUser', () => {
             'invited invited@example.com (SALES)',
             prisma,
         );
+    });
+});
+
+describe('AuthService.acceptInvite', () => {
+    const invited = {
+        id: 'id-2',
+        email: 'invited@example.com',
+        firstName: 'In',
+        lastName: 'Vited',
+        role: 'SALES',
+        admin: false,
+        isActive: true,
+        lastLoginAt: null,
+    };
+
+    it('sets the password, then signs the person in with it', async () => {
+        const { service, provider, prisma } = build();
+        prisma.user.findUnique.mockResolvedValue(invited);
+        provider.signInWithPassword.mockResolvedValue({
+            accessToken: 'a',
+            refreshToken: 'r',
+            identity: { id: 'id-2', email: invited.email },
+        });
+
+        await expect(
+            service.acceptInvite('link-token', 'a-new-password'),
+        ).resolves.toMatchObject({ accessToken: 'a', refreshToken: 'r' });
+
+        expect(provider.verifyInvite).toHaveBeenCalledWith('link-token');
+        expect(provider.setPassword).toHaveBeenCalledWith(
+            'id-2',
+            'a-new-password',
+        );
+        expect(provider.signInWithPassword).toHaveBeenCalledWith(
+            invited.email,
+            'a-new-password',
+        );
+    });
+
+    it.each([
+        ['has signed in before', { ...invited, lastLoginAt: new Date() }],
+        ['is deactivated', { ...invited, isActive: false }],
+        ['has no account in this app', null],
+    ])('changes nothing when the person %s', async (_why, row) => {
+        const { service, provider, prisma } = build();
+        prisma.user.findUnique.mockResolvedValue(row);
+        await expect(
+            service.acceptInvite('link-token', 'a-new-password'),
+        ).rejects.toThrow('not valid or has expired');
+        expect(provider.setPassword).not.toHaveBeenCalled();
     });
 });
 
