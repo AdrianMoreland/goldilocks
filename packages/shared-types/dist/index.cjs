@@ -328,6 +328,7 @@ __export(index_exports, {
   MessageTemplateInputSchema: () => MessageTemplateInputSchema,
   MessageTemplateListSchema: () => MessageTemplateListSchema,
   MessageTemplateSchema: () => MessageTemplateSchema,
+  MetalFeedSchema: () => MetalFeedSchema,
   MetalSymbolSchema: () => MetalSymbolSchema,
   MetalTypeEnum: () => MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS: () => NOTEBOOK_FOLLOW_UP_DAYS,
@@ -3759,6 +3760,16 @@ var PriceQuotaSchema = import_zod18.z.object({
   /** The plan's monthly allowance, or null when it has not been configured. */
   limit: import_zod18.z.number().int().nullable()
 });
+var MetalFeedSchema = import_zod18.z.object({
+  metal: MetalTypeEnum,
+  /** When the vendor struck the price; null when none is stored. */
+  priceAt: import_zod18.z.iso.datetime().nullable(),
+  /** When we stored it. */
+  receivedAt: import_zod18.z.iso.datetime().nullable(),
+  source: import_zod18.z.string().nullable(),
+  /** Vendor calls in the last 24 hours that brought no usable rate for this metal. */
+  failures24h: import_zod18.z.number().int()
+});
 var HealthSnapshotSchema = import_zod18.z.object({
   checkedAt: import_zod18.z.iso.datetime(),
   commitSha: import_zod18.z.string().nullable(),
@@ -3769,7 +3780,9 @@ var HealthSnapshotSchema = import_zod18.z.object({
   vendorLastSuccessAt: import_zod18.z.iso.datetime().nullable(),
   dependencies: import_zod18.z.array(HealthCheckResultSchema),
   /** Null when the database can't be read. */
-  priceQuota: PriceQuotaSchema.nullable()
+  priceQuota: PriceQuotaSchema.nullable(),
+  /** Null when the database can't be read. */
+  metals: import_zod18.z.array(MetalFeedSchema).nullable()
 });
 var dateRange = {
   from: import_zod18.z.iso.datetime().optional(),
@@ -12599,6 +12612,7 @@ var OrderRequestResponseSchema = import_zod50.z.object({
   MessageTemplateInputSchema,
   MessageTemplateListSchema,
   MessageTemplateSchema,
+  MetalFeedSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,

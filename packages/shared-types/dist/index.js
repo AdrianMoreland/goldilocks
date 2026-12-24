@@ -2890,6 +2890,16 @@ var PriceQuotaSchema = z18.object({
   /** The plan's monthly allowance, or null when it has not been configured. */
   limit: z18.number().int().nullable()
 });
+var MetalFeedSchema = z18.object({
+  metal: MetalTypeEnum,
+  /** When the vendor struck the price; null when none is stored. */
+  priceAt: z18.iso.datetime().nullable(),
+  /** When we stored it. */
+  receivedAt: z18.iso.datetime().nullable(),
+  source: z18.string().nullable(),
+  /** Vendor calls in the last 24 hours that brought no usable rate for this metal. */
+  failures24h: z18.number().int()
+});
 var HealthSnapshotSchema = z18.object({
   checkedAt: z18.iso.datetime(),
   commitSha: z18.string().nullable(),
@@ -2900,7 +2910,9 @@ var HealthSnapshotSchema = z18.object({
   vendorLastSuccessAt: z18.iso.datetime().nullable(),
   dependencies: z18.array(HealthCheckResultSchema),
   /** Null when the database can't be read. */
-  priceQuota: PriceQuotaSchema.nullable()
+  priceQuota: PriceQuotaSchema.nullable(),
+  /** Null when the database can't be read. */
+  metals: z18.array(MetalFeedSchema).nullable()
 });
 var dateRange = {
   from: z18.iso.datetime().optional(),
@@ -11729,6 +11741,7 @@ export {
   MessageTemplateInputSchema,
   MessageTemplateListSchema,
   MessageTemplateSchema,
+  MetalFeedSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,
