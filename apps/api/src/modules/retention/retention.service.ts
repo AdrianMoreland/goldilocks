@@ -2,8 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { NOTEBOOK_RETENTION_MONTHS } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH = 1000;
 const MAX_BATCHES = 50;
 
@@ -27,6 +27,7 @@ type Pruner = {
 /**
  * Prunes tables that would otherwise grow for ever, once a day off-peak.
  * - fetch_attempts: RETENTION_FETCH_ATTEMPTS_DAYS (default 60)
+ * - health_checks: RETENTION_HEALTH_CHECKS_DAYS (default 30)
  * - notifications: only READ ones, RETENTION_NOTIFICATIONS_DAYS after being read (default 90); unread are kept
  * - audit_log: a compliance trail, so NEVER trimmed unless RETENTION_AUDIT_LOG_DAYS is set (default off; 0 = off)
  * - notebook notes: NOTEBOOK_RETENTION_MONTHS after their last change, with their to-dos and quotes; contacts left
@@ -43,9 +44,10 @@ export class RetentionService {
     async purge(now = new Date()): Promise<void> {
         const jobs: [string, string, () => Promise<number>][] = [];
         const fetchDays = days('RETENTION_FETCH_ATTEMPTS_DAYS', 60);
+        const healthDays = days('RETENTION_HEALTH_CHECKS_DAYS', 30);
         const notifDays = days('RETENTION_NOTIFICATIONS_DAYS', 90);
         const auditDays = days('RETENTION_AUDIT_LOG_DAYS', 0);
-        const cutoff = (d: number) => new Date(now.getTime() - d * DAY_MS);
+        const cutoff = (d: number) => dayWindowStart(d, now);
 
         if (fetchDays > 0) {
             jobs.push([
@@ -54,6 +56,16 @@ export class RetentionService {
                 () =>
                     this.prune(this.prisma.fetchAttempt as unknown as Pruner, {
                         attemptedAt: { lt: cutoff(fetchDays) },
+                    }),
+            ]);
+        }
+        if (healthDays > 0) {
+            jobs.push([
+                'health_checks',
+                `${healthDays} days`,
+                () =>
+                    this.prune(this.prisma.healthCheck as unknown as Pruner, {
+                        checkedAt: { lt: cutoff(healthDays) },
                     }),
             ]);
         }

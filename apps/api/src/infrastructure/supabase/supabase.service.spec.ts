@@ -13,6 +13,7 @@ function build() {
         getUser: jest.fn(),
         signInWithPassword: jest.fn(),
         refreshSession: jest.fn(),
+        admin: { inviteUserByEmail: jest.fn() },
     };
     createClientMock.mockReturnValue({ auth } as never);
     const config = {
@@ -20,6 +21,9 @@ function build() {
             ({
                 SUPABASE_URL: 'http://supabase.local',
                 SUPABASE_KEY: 'anon-key',
+                SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+                FRONTEND_URL:
+                    'https://app.example.com/,https://old.example.com',
             })[key],
     } as unknown as ConfigService;
     return { service: new SupabaseService(config), auth };
@@ -63,5 +67,17 @@ describe('SupabaseService', () => {
             email: 'a@b.c',
         });
         expect(auth.getUser).toHaveBeenCalledWith('jwt');
+    });
+
+    it('sends the invite to the accept-invite page of the staff app', async () => {
+        const { service, auth } = build();
+        auth.admin.inviteUserByEmail.mockResolvedValue({
+            data: { user: { id: 'u1' } },
+            error: null,
+        });
+        await service.adminInviteUser('a@b.c');
+        expect(auth.admin.inviteUserByEmail).toHaveBeenCalledWith('a@b.c', {
+            redirectTo: 'https://app.example.com/auth/accept-invite',
+        });
     });
 });

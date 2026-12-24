@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import type { HourlyStats, RouteStats } from '@goldilocks/shared-types';
 import { RedisService } from '../../infrastructure/redis/redis.service';
+import { HOUR_MS, DAY_SECONDS } from '../../common/utils/durations';
 
 const HOURS_KEPT = 24;
-const KEY_TTL_SECONDS = 30 * 24 * 60 * 60;
+const KEY_TTL_SECONDS = 30 * DAY_SECONDS;
 const ROUTE_FIELD_PREFIX = 'r|';
 
 // Admin-console polling and uptime pings would otherwise dominate every chart.
@@ -83,7 +84,7 @@ export class RequestMetricsService {
         const hours: Date[] = Array.from(
             { length: HOURS_KEPT },
             (_, i) =>
-                new Date(current.getTime() - (HOURS_KEPT - 1 - i) * 3_600_000),
+                new Date(current.getTime() - (HOURS_KEPT - 1 - i) * HOUR_MS),
         );
         const buckets = await Promise.all(
             hours.map((h) => this.redis.hashGetAllNumbers(hourKey(h))),

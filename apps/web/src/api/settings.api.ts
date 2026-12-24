@@ -3,10 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
     CompanyQuoteTemplateSchema,
+    MessageTemplateListSchema,
+    MessageTemplateSchema,
     NotificationListSchema,
     SignedInSessionListSchema,
     UserPreferencesSchema,
     type CompanyQuoteTemplate,
+    type MessageTemplateInput,
     type UserPreferences,
 } from '@goldilocks/shared-types';
 import { useApiClient } from '@/api/api-client';
@@ -22,6 +25,10 @@ export function useSettingsApi() {
         savePreferences: (body: UserPreferences) => client.put('/settings/me', body, UserPreferencesSchema),
         quoteTemplate: () => client.get('/settings/quote-template', CompanyQuoteTemplateSchema),
         saveQuoteTemplate: (body: CompanyQuoteTemplate) => client.put('/settings/quote-template', body, CompanyQuoteTemplateSchema),
+        messageTemplates: () => client.get('/message-templates', MessageTemplateListSchema),
+        createMessageTemplate: (body: MessageTemplateInput) => client.post('/message-templates', body, MessageTemplateSchema),
+        updateMessageTemplate: (id: number, body: MessageTemplateInput) => client.patch(`/message-templates/${id}`, body, MessageTemplateSchema),
+        deleteMessageTemplate: (id: number) => client.del(`/message-templates/${id}`, none),
         sessions: () => client.get('/settings/sessions', SignedInSessionListSchema),
         signOut: (id: string) => client.del(`/settings/sessions/${id}`, none),
         signOutOthers: () => client.post('/settings/sessions/sign-out-others', {}, none),

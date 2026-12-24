@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TradesheetImportController } from './tradesheet-import.controller';
 import { TradesheetImportService } from './tradesheet-import.service';
+import { TradesheetBrowseService } from './tradesheet-browse.service';
 import { AuthModule } from '../auth/auth.module';
 import { PrismaModule } from '../../infrastructure/prisma/prisma.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
@@ -14,6 +15,6 @@ import { ReviewModule } from '../review/review.module';
         ReviewModule,
     ],
     controllers: [TradesheetImportController],
-    providers: [TradesheetImportService],
+    providers: [TradesheetImportService, TradesheetBrowseService],
 })
 export class TradesheetImportModule {}

@@ -1,5 +1,6 @@
 import type { Prisma } from '../../../prisma/generated/client';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { DAY_MS } from '../../common/utils/durations';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -14,7 +15,6 @@ export const SHIPMENT_LINK = {
 const WINDOW_BEFORE_DAYS = 120;
 /** Sheets are sometimes filled in a day or two after BC posts. */
 const WINDOW_AFTER_DAYS = 3;
-const DAY = 86_400_000;
 /** At most this many sales are suggested for one shipment line. */
 const MAX_SUGGESTIONS = 3;
 
@@ -102,8 +102,8 @@ export function decideLine(
     if (line.productId === null)
         return { outcome: 'NONE', reason: 'BC_ITEM_HAS_NO_PRODUCT' };
     const name = customerName?.trim().toLowerCase() ?? null;
-    const from = line.postedOn.getTime() - WINDOW_BEFORE_DAYS * DAY;
-    const to = line.postedOn.getTime() + WINDOW_AFTER_DAYS * DAY;
+    const from = line.postedOn.getTime() - WINDOW_BEFORE_DAYS * DAY_MS;
+    const to = line.postedOn.getTime() + WINDOW_AFTER_DAYS * DAY_MS;
     const fits = candidates.filter(
         (t) =>
             !taken.has(t.id) &&
@@ -236,7 +236,7 @@ export async function matchShipments(
         where: {
             state: { not: 'QUOTE' },
             missingFromImport: false,
-            date: { gte: new Date(earliest - WINDOW_BEFORE_DAYS * DAY) },
+            date: { gte: new Date(earliest - WINDOW_BEFORE_DAYS * DAY_MS) },
             OR: [
                 { customerId: { in: customerIds } },
                 {
