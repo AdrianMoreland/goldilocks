@@ -27,7 +27,7 @@ import {useQuery} from "@tanstack/react-query"
 import {useMarketDataApi} from "@/api/market-data.api"
 import {queryKeys} from "@/lib/query-keys"
 import {useSpotHistory} from "@/api/analytics.api"
-import {thinForChart} from "../market-metrics"
+import {chartSeries} from "../market-metrics"
 
 
 import type {HistoricSpot, MetalType,} from "@/lib/types"
@@ -147,20 +147,20 @@ export function SpotChart({
 
     const maxRows = React.useMemo<ChartRow[] | null>(() => {
         if (!history.data) return null;
-        return thinForChart(history.data.spot.map((day) => {
+        return history.data.spot.map((day) => {
             const row: ChartRow = {date: day.day};
             chartMetalKeys.forEach((metal) => {
                 const close = day[metal.toUpperCase() as MetalType];
                 if (close !== null) row[metal] = close;
             });
             return row;
-        }), 1000);
+        });
     }, [history.data]);
     const showingMax = max && maxRows !== null;
 
-    const filteredData = React.useMemo(() => {
+    const rangeRows = React.useMemo(() => {
 
-        let rows = showingMax ? maxRows : effectiveRange === "1d" ? intradayRows : chartData.filter((item) => {
+        return showingMax ? maxRows : effectiveRange === "1d" ? intradayRows : chartData.filter((item) => {
 
             const date = new Date(item.date);
             const start = new Date();
@@ -183,66 +183,25 @@ export function SpotChart({
 
         });
 
-
-        if (displayMode === "performance") {
-
-            // Each metal is measured from its own first close, as their histories need not start together.
-            const source = rows;
-            const firsts = Object.fromEntries(chartMetalKeys.map((metal) => [metal, source.find((row) => row[metal] !== undefined)?.[metal]]));
-
-
-            rows = rows.map(row => {
-
-                const result: ChartRow = {
-                    date: row.date,
-                };
-
-
-                chartMetalKeys.forEach((metal) => {
-
-                    const startValue = firsts[metal];
-                    const currentValue = row[metal];
-
-
-                    if (
-                        startValue !== undefined &&
-                        currentValue !== undefined
-                    ) {
-                        result[metal] =
-                            ((currentValue / startValue) - 1) * 100;
-                    }
-
-                });
-
-
-                return result;
-
-            });
-
-        }
-
-
-        return rows;
-
-
     }, [
         chartData,
         intradayRows,
         effectiveRange,
         showingMax,
         maxRows,
-        displayMode
     ]);
 
+    // Figures come from every row in the range; only the drawn line is thinned on Max.
+    const {drawn: filteredData, averages: means, extremes} = React.useMemo(
+        () => chartSeries<ChartMetalKey>(rangeRows, chartMetalKeys, displayMode === "performance", showingMax ? 1000 : Infinity),
+        [rangeRows, displayMode, showingMax],
+    );
+
     // The optional period-average line: the mean of each visible metal over the range on screen.
-    const averages = React.useMemo(() => {
-        if (!showAverage) return [];
-        return visibleMetals.flatMap((metal) => {
-            const values = filteredData.map((row) => row[metal]).filter((v): v is number => typeof v === "number" && isFinite(v));
-            if (values.length === 0) return [];
-            return [{metal, value: values.reduce((a, b) => a + b, 0) / values.length}];
-        });
-    }, [showAverage, visibleMetals, filteredData]);
+    const averages = React.useMemo(
+        () => (showAverage ? visibleMetals.flatMap((metal) => (means[metal] === undefined ? [] : [{metal, value: means[metal]}])) : []),
+        [showAverage, visibleMetals, means],
+    );
 
 
     // Scale the Y axis to the range actually on screen (padded a little)
@@ -257,14 +216,11 @@ export function SpotChart({
         let min = Infinity;
         let max = -Infinity;
 
-        filteredData.forEach((row) => {
-            visibleKeys.forEach((key) => {
-                const value = row[key];
-                if (typeof value === "number" && isFinite(value)) {
-                    if (value < min) min = value;
-                    if (value > max) max = value;
-                }
-            });
+        visibleKeys.forEach((key) => {
+            const found = extremes[key];
+            if (!found) return;
+            if (found.min < min) min = found.min;
+            if (found.max > max) max = found.max;
         });
 
         if (!isFinite(min) || !isFinite(max)) return [0, 1];
@@ -272,7 +228,7 @@ export function SpotChart({
 
         const padding = (max - min) * 0.1;
         return [min - padding, max + padding];
-    }, [filteredData, chartMode, selectedMetal]);
+    }, [extremes, chartMode, selectedMetal]);
 
     return (
         <Card className="@container/card flex h-full min-h-0 flex-col gap-2 py-3">

@@ -20,6 +20,7 @@ import { PermissionGuard } from './permission.guard';
 import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
+import { MessageTemplatesController } from '../../modules/message-templates/message-templates.controller';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -112,6 +113,7 @@ import { StocktakePhysicalController } from '../../modules/stocktake/stocktake-p
 import { TradesheetImportController } from '../../modules/tradesheet-import/tradesheet-import.controller';
 
 const CONTROLLERS: Type<unknown>[] = [
+    MessageTemplatesController,
     NotebookController,
     NotebookLinksController,
     AppController,
@@ -168,6 +170,8 @@ const PUBLIC_ROUTES = new Set([
     'POST /auth/login',
     // Called after the access token has expired; the refresh token in the body is the credential.
     'POST /auth/refresh',
+    // An invited person has no password yet; the token from the invite email is the credential. Rate-limited.
+    'POST /auth/accept-invite',
     // The phone shortcut and the laptop tool cannot sign in. Each handler refuses any call without its own shared token (ROADMAP_INTAKE_TOKEN, ROADMAP_DRAIN_TOKEN; see roadmap-queue-token.controller.ts).
     'POST /roadmap/queue/intake',
     'GET /roadmap/queue/pending',

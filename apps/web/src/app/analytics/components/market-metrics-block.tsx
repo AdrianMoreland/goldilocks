@@ -8,7 +8,7 @@ import { FlipButton } from "./flip"
 import { METAL_COLOR } from "./colors"
 import { useSpotHistory } from "@/api/analytics.api"
 import { dayLabel, PRESET_LABEL, titleCase } from "../format"
-import { average, chargedVsList, closesOf, latest, percentChange, percentileOfLatest, premiumByCategory, ratioSeries, rollingVolatility, thinForChart, weeklyAverage, type Pair } from "../market-metrics"
+import { average, chargedVsList, closesOf, latest, percentChange, percentileOfLatest, percentileText, premiumByCategory, ratioSeries, rollingVolatility, thinForChart, weeklyAverage, type Pair } from "../market-metrics"
 
 const METALS: AnalyticsMetal[] = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]
 const PAIRS = {
@@ -135,7 +135,7 @@ function RatioCard({ d }: { d: PricingAnalytics }) {
                     </div>
                     {percentile !== null && (
                         <p className="text-muted-foreground text-xs">
-                            Higher than {Math.round(percentile)}% of the other days {view.max && first ? `since ${dayYearLabel(first.day)}` : "in this range"}.
+                            Higher than {percentileText(percentile)} of the other days {view.max && first ? `since ${dayYearLabel(first.day)}` : "in this range"}.
                         </p>
                     )}
                     <TimeLine curve="linear"

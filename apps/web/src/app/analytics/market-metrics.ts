@@ -127,7 +127,8 @@ export function percentileOfLatest(rows: { value: number | null }[]): number | n
     const values = rows.map((r) => r.value).filter((v): v is number => v !== null)
     if (values.length < 2) return null
     const last = values[values.length - 1]
-    return (values.slice(0, -1).filter((v) => v < last).length / (values.length - 1)) * 100
+    // Multiply first, so whole percentages come out exact before they are rounded down.
+    return (values.slice(0, -1).filter((v) => v < last).length * 100) / (values.length - 1)
 }
 
 /**
@@ -165,4 +166,53 @@ export function thinForChart<T>(rows: T[], max = 700): T[] {
     if (rows.length <= max) return rows
     const step = Math.ceil(rows.length / max)
     return rows.filter((_, i) => i === 0 || (rows.length - 1 - i) % step === 0)
+}
+
+/**
+ * A percentile as a whole percentage, rounded down, so it reads 100% only when the value really is higher than all the
+ * others, and 0% only when it is higher than none.
+ */
+export function percentileText(percentile: number): string {
+    return percentile > 0 && percentile < 1 ? "less than 1%" : `${Math.floor(percentile)}%`
+}
+
+/**
+ * What the price chart shows for its rows. Every figure (the percent base, the averages, the lowest and highest) comes
+ * from all the rows; only `drawn` is thinned to about `maxPoints`. In percent view each metal is measured from its own
+ * first close, as their histories need not start together.
+ */
+export function chartSeries<K extends string>(rows: ({ date: string } & Partial<Record<K, number>>)[], keys: readonly K[], percent: boolean, maxPoints = Infinity) {
+    type Row = (typeof rows)[number]
+    const first = new Map(keys.map((key) => [key, rows.find((row) => row[key] !== undefined)?.[key]]))
+    const full = !percent
+        ? rows
+        : rows.map((row) => {
+              const out: Partial<Record<K, number>> = {}
+              for (const key of keys) {
+                  const base = first.get(key)
+                  const value = row[key]
+                  if (base !== undefined && value !== undefined) out[key] = (value / base - 1) * 100
+              }
+              return { date: row.date, ...out } as Row
+          })
+    const averages: Partial<Record<K, number>> = {}
+    const extremes: Partial<Record<K, { min: number; max: number }>> = {}
+    for (const key of keys) {
+        let sum = 0
+        let count = 0
+        let min = Infinity
+        let max = -Infinity
+        for (const row of full) {
+            const value = row[key]
+            if (value === undefined || !Number.isFinite(value)) continue
+            sum += value
+            count++
+            if (value < min) min = value
+            if (value > max) max = value
+        }
+        if (count === 0) continue
+        averages[key] = sum / count
+        extremes[key] = { min, max }
+    }
+    return { drawn: thinForChart(full, maxPoints), averages, extremes }
 }

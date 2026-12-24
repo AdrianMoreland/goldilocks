@@ -4,6 +4,7 @@
  * (planned SalesRule / RuleSet tables) and read from there; this file then shrinks to field catalogues.
  */
 import { defineFields, f, type Fields, type Query } from "@qnot/core"
+import { PRODUCT_RULE_FIELDS, REQUEST_RULE_FIELDS, RULE_BRANCHES, RULE_METALS, type RuleBranchId } from "@goldilocks/shared-types"
 import type { RouteDestination, Route } from "./devl/routing-rules"
 import type { EnvironmentTargeting, FlagVariant } from "./devl/flag-targeting"
 import type { PastIncident, AlertAction, AlertTrigger } from "./devl/alert-rules"
@@ -17,26 +18,11 @@ import type { GoNoGoRequest } from "./devl/go-no-go"
 
 /* ---------- shared vocabulary ---------- */
 
-export const BRANCHES = [
-  { id: "all", name: "All branches" },
-  { id: "dublin", name: "Dublin" },
-  { id: "cork", name: "Cork" },
-  { id: "barcelona", name: "Barcelona" },
-] as const
+export const BRANCHES = RULE_BRANCHES
 
-export type BranchId = (typeof BRANCHES)[number]["id"]
+export type BranchId = RuleBranchId
 
-const metals = [
-  { value: "gold", label: "Gold" },
-  { value: "silver", label: "Silver" },
-  { value: "platinum", label: "Platinum" },
-  { value: "palladium", label: "Palladium" },
-] as const
-
-const categories = [
-  { value: "bar", label: "Bar" },
-  { value: "coin", label: "Coin" },
-] as const
+const metals = RULE_METALS
 
 /** Example catalogue. Premiums are illustrative, not the live product table. */
 export const PRODUCTS = [
@@ -75,13 +61,13 @@ function seeded(seed: number) {
 /* ---------- 1. Assistant offers ---------- */
 
 export const requestFields: Fields = defineFields({
-  intent: f.enum([{ value: "buy", label: "Buy" }, { value: "sell", label: "Sell" }], { label: "Customer wants to" }),
-  metal: f.enum(metals, { label: "Metal" }),
-  category: f.enum(categories, { label: "Category" }),
-  product: f.enum(productOptions, { label: "Asks for" }),
-  quantity: f.number({ label: "Quantity", min: 1, integer: true }),
-  budget: f.number({ label: "Budget", prefix: "€", min: 0, step: 500 }),
-  stockConfirmed: f.boolean({ label: "Stock confirmed" }),
+  intent: f.enum(REQUEST_RULE_FIELDS.intent.options, REQUEST_RULE_FIELDS.intent.config),
+  metal: f.enum(REQUEST_RULE_FIELDS.metal.options, REQUEST_RULE_FIELDS.metal.config),
+  category: f.enum(REQUEST_RULE_FIELDS.category.options, REQUEST_RULE_FIELDS.category.config),
+  product: f.enum(productOptions, REQUEST_RULE_FIELDS.product.config),
+  quantity: f.number(REQUEST_RULE_FIELDS.quantity.config),
+  budget: f.number(REQUEST_RULE_FIELDS.budget.config),
+  stockConfirmed: f.boolean(REQUEST_RULE_FIELDS.stockConfirmed.config),
 })
 
 export const initialOffers: RouteDestination[] = [
@@ -139,11 +125,11 @@ export const requestHistory = (() => {
 /* ---------- 2. Premium limits ---------- */
 
 export const productFields: Fields = defineFields({
-  product: f.enum(productOptions, { label: "Product" }),
-  metal: f.enum(metals, { label: "Metal" }),
-  category: f.enum(categories, { label: "Category" }),
-  weight: f.number({ label: "Weight", suffix: "g", min: 0 }),
-  stockConfirmed: f.boolean({ label: "Stock confirmed" }),
+  product: f.enum(productOptions, PRODUCT_RULE_FIELDS.product.config),
+  metal: f.enum(PRODUCT_RULE_FIELDS.metal.options, PRODUCT_RULE_FIELDS.metal.config),
+  category: f.enum(PRODUCT_RULE_FIELDS.category.options, PRODUCT_RULE_FIELDS.category.config),
+  weight: f.number(PRODUCT_RULE_FIELDS.weight.config),
+  stockConfirmed: f.boolean(PRODUCT_RULE_FIELDS.stockConfirmed.config),
 })
 
 export const limitVariants: FlagVariant[] = [
