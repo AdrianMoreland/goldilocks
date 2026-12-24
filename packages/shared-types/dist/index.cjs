@@ -206,6 +206,7 @@ __export(index_exports, {
   FetchTriggerEnum: () => FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE: () => GRAMS_PER_TROY_OUNCE,
   HELD_CUTOFF_SETTING_KEY: () => HELD_CUTOFF_SETTING_KEY,
+  HELD_ORDER_STATUSES: () => HELD_ORDER_STATUSES,
   HandoverSchema: () => HandoverSchema,
   HealthCheckRecordSchema: () => HealthCheckRecordSchema,
   HealthCheckResultSchema: () => HealthCheckResultSchema,
@@ -713,6 +714,8 @@ __export(index_exports, {
   guideLibraryTargets: () => guideLibraryTargets,
   headingAnchor: () => headingAnchor,
   hedgeAsksToOrder: () => hedgeAsksToOrder,
+  heldKey: () => heldKey,
+  heldStock: () => heldStock,
   homePathFor: () => homePathFor,
   indexKbDocument: () => indexKbDocument,
   isBarLine: () => isBarLine,
@@ -9549,7 +9552,12 @@ var LiveStockBranchSchema = import_zod34.z.object({
 var LiveStockBoardSchema = import_zod34.z.object({
   branch: LiveStockBranchSchema,
   metal: LiveMetalSchema,
-  lines: import_zod34.z.array(LiveStockLineSchema)
+  lines: import_zod34.z.array(LiveStockLineSchema),
+  /** Pieces held for customers, shown beside the counts and never taken off them. Optional so an older API still parses. */
+  held: import_zod34.z.object({
+    lines: import_zod34.z.array(import_zod34.z.object({ kind: LiveKindSchema, family: import_zod34.z.string(), variant: import_zod34.z.string(), quantity: import_zod34.z.number().int() })),
+    unmatched: import_zod34.z.number().int()
+  }).optional()
 });
 var LiveStockBranchesResponseSchema = import_zod34.z.object({
   branches: import_zod34.z.array(LiveStockBranchSchema),
@@ -9840,6 +9848,38 @@ function planRow(row, prior, ctx) {
     return { type: "ASK_COUNTED", delta: target, lineId: only.lineId };
   }
   return { type: "APPLY", delta: target, lineId: only.lineId };
+}
+
+// src/held-stock.ts
+var HELD_ORDER_STATUSES = CUSTOMER_ORDER_STATUSES.filter(isPhysicallyHere);
+var heldKey = (l) => l.kind === "BAR" ? `BAR|${l.variant}` : `COIN|${l.family}|${l.variant}`;
+function heldStock(lines, orders) {
+  const candidates = lines.map((l, i) => ({
+    lineId: i,
+    kind: l.kind,
+    family: l.family,
+    variant: l.variant,
+    refinery: "",
+    qty: 0,
+    lastManualOn: null
+  }));
+  const held = /* @__PURE__ */ new Map();
+  let unmatched = 0;
+  for (const order of orders) {
+    const product = order.metal && !/combi/i.test(order.product) ? readProduct(order.product) : null;
+    const found = product ? matchLines2(product, candidates) : [];
+    const keys = new Set(found.map(heldKey));
+    const first = found[0];
+    if (!first || keys.size !== 1) {
+      unmatched += order.quantity;
+      continue;
+    }
+    const key = heldKey(first);
+    const cur = held.get(key);
+    if (cur) cur.quantity += order.quantity;
+    else held.set(key, { kind: first.kind, family: first.kind === "BAR" ? "" : first.family, variant: first.variant, quantity: order.quantity });
+  }
+  return { lines: [...held.values()], unmatched };
 }
 
 // src/product-names.ts
@@ -12567,6 +12607,7 @@ var OrderRequestResponseSchema = import_zod52.z.object({
   FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE,
   HELD_CUTOFF_SETTING_KEY,
+  HELD_ORDER_STATUSES,
   HandoverSchema,
   HealthCheckRecordSchema,
   HealthCheckResultSchema,
@@ -13074,6 +13115,8 @@ var OrderRequestResponseSchema = import_zod52.z.object({
   guideLibraryTargets,
   headingAnchor,
   hedgeAsksToOrder,
+  heldKey,
+  heldStock,
   homePathFor,
   indexKbDocument,
   isBarLine,
