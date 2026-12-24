@@ -5663,6 +5663,27 @@ var TradesheetLotsListSchema = z28.object({
   rows: z28.array(TradesheetLotSchema)
 });
 var TradesheetLotDetailSchema = z28.object({ lot: TradesheetLotSchema, sales: z28.array(TradesheetSaleSchema) });
+var canFindPLine = (s) => !s.lot && s.state !== "QUOTE" && !(s.state === "INVOICED" && !s.lotKey);
+var TradesheetPLineSchema = z28.object({
+  lot: TradesheetLotSchema,
+  /** The product cell reads the same as the sale's. False: a different wording matched to the same product. */
+  sameName: z28.boolean(),
+  sameBranch: z28.boolean(),
+  /** The lot has enough left for the whole sale. Null when the sale gives no quantity. */
+  covers: z28.boolean().nullable(),
+  /** The lot was received after the sale's date. */
+  receivedAfterSale: z28.boolean(),
+  /** What the lot's Comments cell would read with this sale. Null when a person has to work it out. */
+  soldComment: z28.string().nullable()
+});
+var TradesheetPLinesSchema = z28.object({
+  sale: TradesheetSaleSchema,
+  /** False when the sale's product text was never read, so nothing can be matched to it. */
+  productKnown: z28.boolean(),
+  /** Lots that fit, of which `rows` holds the best. */
+  total: z28.number(),
+  rows: z28.array(TradesheetPLineSchema)
+});
 
 // src/product-order.ts
 var METAL_RANK = { GOLD: 0, SILVER: 1, PLATINUM: 2, PALLADIUM: 3 };
@@ -12060,6 +12081,8 @@ export {
   TradesheetLotSchema,
   TradesheetLotsListSchema,
   TradesheetLotsQuerySchema,
+  TradesheetPLineSchema,
+  TradesheetPLinesSchema,
   TradesheetSaleSchema,
   TradesheetSalesListSchema,
   TradesheetSalesQuerySchema,
@@ -12120,6 +12143,7 @@ export {
   buildRegisterExportRows,
   bundleScopeFiles,
   calculateProductPrice,
+  canFindPLine,
   canSeeKbVisibility,
   canUseAssistantMode,
   capabilitiesFor,

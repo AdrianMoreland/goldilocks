@@ -4,6 +4,8 @@ import type {
     TradesheetLotDetail,
     TradesheetLotsList,
     TradesheetLotsQuery,
+    TradesheetPLine,
+    TradesheetPLines,
     TradesheetSale,
     TradesheetSalesList,
     TradesheetSalesQuery,
@@ -108,6 +110,29 @@ function toLot(l: LotRecord): TradesheetLot {
     };
 }
 
+const PLINE_LIMIT = 10;
+
+/**
+ * Best suggestion first: enough left, sheet comment and sales agreeing, received by the sale's date, same wording,
+ * same branch, then the oldest stock.
+ */
+function byFit(a: TradesheetPLine, b: TradesheetPLine) {
+    const rank = (p: TradesheetPLine) => [
+        p.covers !== false,
+        !p.lot.disagrees,
+        !p.receivedAfterSale,
+        p.sameName,
+        p.sameBranch,
+    ];
+    const rb = rank(b);
+    const better = rank(a).findIndex((v, i) => v !== rb[i]);
+    if (better >= 0) return rb[better] ? 1 : -1;
+    return (
+        (a.lot.received ?? '9999').localeCompare(b.lot.received ?? '9999') ||
+        a.lot.id - b.lot.id
+    );
+}
+
 const contains = (q: string) => ({ contains: q, mode: 'insensitive' as const });
 
 /** Read-only views over what the tradesheet import stored. */
@@ -183,6 +208,69 @@ export class TradesheetBrowseService {
             total: shown.length,
             reviewTotal: review.length,
             rows: shown.slice(offset, offset + limit),
+        };
+    }
+
+    /**
+     * Purchase lots a sale with no lot could have come from: same metal and product, with items left. Read only:
+     * staff pick one and write it in the sheet themselves.
+     */
+    async plines(saleId: number): Promise<TradesheetPLines> {
+        const found = await this.prisma.trade.findUnique({
+            where: { id: saleId },
+            select: { ...SALE_SELECT, productKey: true, productId: true },
+        });
+        if (!found) throw new NotFoundException('Sale not found.');
+        const sale = toSale(found);
+        const { productKey, productId } = found;
+        const productKnown = Boolean(productKey || productId);
+        if (sale.lot || !productKnown)
+            return { sale, productKnown, total: 0, rows: [] };
+
+        const lots = await this.prisma.purchaseLot.findMany({
+            where: {
+                metal: found.metal,
+                missingFromImport: false,
+                occurrence: 1,
+                qty: { not: null },
+                OR: [
+                    ...(productKey ? [{ productKey }] : []),
+                    ...(productId ? [{ productId }] : []),
+                ],
+            },
+            select: { ...LOT_SELECT, productKey: true },
+        });
+        const rows = lots
+            .map((l): TradesheetPLine => {
+                const lot = toLot(l);
+                const covers =
+                    sale.qty === null ? null : (lot.left ?? 0) >= sale.qty;
+                return {
+                    lot,
+                    sameName:
+                        productKey !== null && l.productKey === productKey,
+                    sameBranch:
+                        sale.branchCode !== null &&
+                        lot.branchCode === sale.branchCode,
+                    covers,
+                    receivedAfterSale:
+                        lot.received !== null &&
+                        sale.date !== null &&
+                        lot.received > sale.date,
+                    // Only when the sheet and the sales already agree; otherwise the next figure is a guess.
+                    soldComment:
+                        covers && !lot.disagrees && sale.qty! > 0
+                            ? `${lot.sold + sale.qty!} sold`
+                            : null,
+                };
+            })
+            .filter((p) => (p.lot.left ?? 0) > 0)
+            .sort(byFit);
+        return {
+            sale,
+            productKnown,
+            total: rows.length,
+            rows: rows.slice(0, PLINE_LIMIT),
         };
     }
 

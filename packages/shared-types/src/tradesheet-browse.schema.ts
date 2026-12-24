@@ -81,3 +81,34 @@ export type TradesheetLotsList = z.infer<typeof TradesheetLotsListSchema>;
 
 export const TradesheetLotDetailSchema = z.object({ lot: TradesheetLotSchema, sales: z.array(TradesheetSaleSchema) });
 export type TradesheetLotDetail = z.infer<typeof TradesheetLotDetailSchema>;
+
+/**
+ * Whether "Find P-line" applies to a sale: it has no lot, is a real sale, and was not filled by a supplier order
+ * (invoiced with no P-line in CPTY means a supplier invoice is the link).
+ */
+export const canFindPLine = (s: Pick<TradesheetSale, 'lot' | 'state' | 'lotKey'>): boolean =>
+  !s.lot && s.state !== 'QUOTE' && !(s.state === 'INVOICED' && !s.lotKey);
+
+export const TradesheetPLineSchema = z.object({
+  lot: TradesheetLotSchema,
+  /** The product cell reads the same as the sale's. False: a different wording matched to the same product. */
+  sameName: z.boolean(),
+  sameBranch: z.boolean(),
+  /** The lot has enough left for the whole sale. Null when the sale gives no quantity. */
+  covers: z.boolean().nullable(),
+  /** The lot was received after the sale's date. */
+  receivedAfterSale: z.boolean(),
+  /** What the lot's Comments cell would read with this sale. Null when a person has to work it out. */
+  soldComment: z.string().nullable(),
+});
+export type TradesheetPLine = z.infer<typeof TradesheetPLineSchema>;
+
+export const TradesheetPLinesSchema = z.object({
+  sale: TradesheetSaleSchema,
+  /** False when the sale's product text was never read, so nothing can be matched to it. */
+  productKnown: z.boolean(),
+  /** Lots that fit, of which `rows` holds the best. */
+  total: z.number(),
+  rows: z.array(TradesheetPLineSchema),
+});
+export type TradesheetPLines = z.infer<typeof TradesheetPLinesSchema>;
