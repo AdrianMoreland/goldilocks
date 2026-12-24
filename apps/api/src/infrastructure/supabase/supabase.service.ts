@@ -2,6 +2,7 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import { ConfigService } from '@nestjs/config';
+import { originList } from '../../common/http/cors';
 
 /**
  * The server never keeps a session in a client: one client serves every request, so a stored session would let
@@ -81,12 +82,27 @@ export class SupabaseService {
         return data.user;
     }
 
-    /** Admin-only: creates an identity and emails an invite link (uses the project's invite template and site URL). */
+    /** Admin-only: creates an identity and emails an invite link that opens the staff app's accept-invite page. */
     async adminInviteUser(email: string): Promise<User> {
-        const { data, error } =
-            await this.admin.auth.admin.inviteUserByEmail(email);
+        // The first FRONTEND_URL origin is the staff app. Supabase falls back to its Site URL if this one is
+        // not in its allowed redirect URLs; the web app forwards an invite that lands there.
+        const app =
+            originList(this.configService.get<string>('FRONTEND_URL'))[0] ??
+            'http://localhost:5173';
+        const { data, error } = await this.admin.auth.admin.inviteUserByEmail(
+            email,
+            { redirectTo: `${app.replace(/\/+$/, '')}/auth/accept-invite` },
+        );
         if (error) throw error;
         return data.user;
+    }
+
+    /** Sets a user's password. Only for the accept-invite flow, after the invite token has been checked. */
+    async adminSetPassword(id: string, password: string): Promise<void> {
+        const { error } = await this.admin.auth.admin.updateUserById(id, {
+            password,
+        });
+        if (error) throw error;
     }
 
     /** Admin-only: removes an identity, used to roll back a half-finished createUser. */

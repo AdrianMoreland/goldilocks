@@ -2,6 +2,7 @@ import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
     CompanyQuoteTemplateSchema,
+    MessageTemplateInputSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
@@ -14,6 +15,7 @@ import {
     AiUnansweredQuerySchema,
     MessageResponseSchema,
     RawSpotPriceSchema,
+    AcceptInviteRequestSchema,
     LoginRequestSchema,
     LoginResponseSchema,
     RefreshRequestSchema,
@@ -62,6 +64,8 @@ import {
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
     TradesheetImportRequestSchema,
+    TradesheetLotsQuerySchema,
+    TradesheetSalesQuerySchema,
     WorkbookChunkRequestSchema,
     BcAwaitingRequestSchema,
     BcHistoryRequestSchema,
@@ -148,6 +152,11 @@ import { createDto } from './dto-generator';
 export class LoginRequestDto extends createDto(
     LoginRequestSchema,
     'LoginRequestDto',
+) {}
+
+export class AcceptInviteRequestDto extends createDto(
+    AcceptInviteRequestSchema,
+    'AcceptInviteRequestDto',
 ) {}
 
 export class LoginResponseDto extends createDto(
@@ -566,6 +575,16 @@ export class TradesheetImportRequestDto extends createDto(
     'TradesheetImportRequestDto',
 ) {}
 
+export class TradesheetSalesQueryDto extends createDto(
+    TradesheetSalesQuerySchema,
+    'TradesheetSalesQueryDto',
+) {}
+
+export class TradesheetLotsQueryDto extends createDto(
+    TradesheetLotsQuerySchema,
+    'TradesheetLotsQueryDto',
+) {}
+
 export class WorkbookChunkRequestDto extends createDto(
     WorkbookChunkRequestSchema,
     'WorkbookChunkRequestDto',
@@ -778,6 +797,11 @@ export class UserPreferencesDto extends createDto(
 export class CompanyQuoteTemplateDto extends createDto(
     CompanyQuoteTemplateSchema,
     'CompanyQuoteTemplateDto',
+) {}
+
+export class MessageTemplateInputDto extends createDto(
+    MessageTemplateInputSchema,
+    'MessageTemplateInputDto',
 ) {}
 
 export class MarkNotificationsReadDto extends createDto(

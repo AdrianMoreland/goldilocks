@@ -1,4 +1,3 @@
-import { safeErrorText } from '../../common/utils/safe-log';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
@@ -11,22 +10,20 @@ import {
     type LlmToolCall,
     type LlmUsage,
 } from './llm.port';
+import {
+    LlmErrorTranslator,
+    type LlmFailure,
+    type LlmVendor,
+} from './llm-error-translator';
+import { MINUTE_MS } from '../../common/utils/durations';
 
 export const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-5-5';
 /** Thinking makes a call slower than a plain completion, so the timeout is generous. */
-const REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = MINUTE_MS;
 
 type Effort = NonNullable<Anthropic.OutputConfig['effort']>;
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 const DEFAULT_EFFORT: Effort = 'low';
-
-/** Certificate errors that mean something between this machine and the vendor is presenting its own certificate. */
-const TLS_INTERCEPTION_CODES = new Set([
-    'SELF_SIGNED_CERT_IN_CHAIN',
-    'DEPTH_ZERO_SELF_SIGNED_CERT',
-    'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-    'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
-]);
 
 /**
  * The vendor reports uncached input, cache reads and cache writes separately;
@@ -43,6 +40,69 @@ const toUsage = (usage: Anthropic.Usage | undefined): LlmUsage => {
         outputTokens: usage?.output_tokens ?? 0,
     };
 };
+
+const ANTHROPIC_VENDOR = (model: () => string): LlmVendor => ({
+    name: 'Anthropic',
+    host: 'api.anthropic.com',
+    status: (error) => {
+        const status: unknown =
+            error instanceof Anthropic.APIError ? error.status : undefined;
+        return typeof status === 'number' ? status : undefined;
+    },
+    classify: (error, status): LlmFailure => {
+        const unreachable: LlmFailure = {
+            kind: 'unavailable',
+            message: 'Anthropic could not be reached.',
+        };
+        if (
+            error instanceof Anthropic.APIError &&
+            (status === 402 ||
+                error.type === 'billing_error' ||
+                /credit balance/i.test(error.apiMessage ?? error.message))
+        ) {
+            return {
+                kind: 'out_of_credit',
+                message:
+                    'The Anthropic account has no credit left or has reached its spending limit.',
+            };
+        }
+        if (
+            error instanceof Anthropic.AuthenticationError ||
+            error instanceof Anthropic.PermissionDeniedError
+        ) {
+            return {
+                kind: 'misconfigured',
+                message: 'The Anthropic key was not accepted.',
+            };
+        }
+        if (error instanceof Anthropic.NotFoundError) {
+            return {
+                kind: 'misconfigured',
+                message: `The model "${model()}" is not available to this key.`,
+            };
+        }
+        if (error instanceof Anthropic.RateLimitError) {
+            return {
+                kind: 'rate_limited',
+                message: 'Anthropic is rate limiting requests.',
+            };
+        }
+        if (
+            error instanceof Anthropic.APIConnectionError ||
+            error instanceof Anthropic.APIUserAbortError ||
+            (status !== undefined && (status >= 500 || status === 408))
+        ) {
+            return unreachable;
+        }
+        if (status !== undefined && status >= 400 && status < 500) {
+            return {
+                kind: 'rejected',
+                message: 'Anthropic rejected the request.',
+            };
+        }
+        return unreachable;
+    },
+});
 
 /**
  * Anthropic (Claude) implementation of LlmPort - the only file in the app
@@ -65,6 +125,10 @@ const toUsage = (usage: Anthropic.Usage | undefined): LlmUsage => {
 @Injectable()
 export class AnthropicLlmClient implements LlmPort {
     private readonly logger = new Logger(AnthropicLlmClient.name);
+    private readonly errors = new LlmErrorTranslator(
+        ANTHROPIC_VENDOR(() => this.model),
+        this.logger,
+    );
     private client: Anthropic | null = null;
 
     constructor(private readonly config: ConfigService) {}
@@ -86,7 +150,7 @@ export class AnthropicLlmClient implements LlmPort {
                 signal: request.signal,
             });
         } catch (error) {
-            throw this.translate(error);
+            throw this.errors.translate(error);
         }
         return this.toResult(message);
     }
@@ -110,7 +174,7 @@ export class AnthropicLlmClient implements LlmPort {
             }
             message = await stream.finalMessage();
         } catch (error) {
-            throw this.translate(error);
+            throw this.errors.translate(error);
         }
         yield { type: 'done', result: this.toResult(message) };
     }
@@ -286,79 +350,5 @@ export class AnthropicLlmClient implements LlmPort {
         }
         this.client = this.createClient(apiKey);
         return this.client;
-    }
-
-    /** The deepest error code in a chain of causes - the real reason behind "Connection error". */
-    private rootCause(error: unknown): string | undefined {
-        let current: unknown = error;
-        let found: string | undefined;
-        for (let depth = 0; depth < 6 && current instanceof Error; depth++) {
-            const code = (current as { code?: unknown }).code;
-            if (typeof code === 'string') found = code;
-            current = current.cause;
-        }
-        return found;
-    }
-
-    /** Vendor errors → LlmError. The raw SDK error is kept as `cause` for the log, never shown to a user. */
-    private translate(error: unknown): LlmError {
-        if (error instanceof LlmError) return error;
-
-        const status: number | undefined =
-            error instanceof Anthropic.APIError
-                ? (error.status as number | undefined)
-                : undefined;
-        const rootCause = this.rootCause(error);
-        const detail =
-            // The vendor's message can quote part of the request (the customer's text), so only a redacted first line is kept.
-            safeErrorText(error) +
-            (rootCause ? ` [${rootCause}]` : '') +
-            (rootCause && TLS_INTERCEPTION_CODES.has(rootCause)
-                ? ' - something on this machine or network is re-signing HTTPS traffic (antivirus HTTPS scanning or a proxy). Trust its root certificate with NODE_EXTRA_CA_CERTS, or exclude api.anthropic.com from scanning. Never disable certificate checks: that exposes the API key.'
-                : '');
-        this.logger.warn(
-            `Anthropic call failed (status ${typeof status === 'number' ? status : 'none'}): ${detail}`,
-        );
-
-        const fail = (kind: LlmError['kind'], message: string) =>
-            new LlmError(kind, message, { cause: error });
-
-        if (
-            error instanceof Anthropic.APIError &&
-            (status === 402 ||
-                error.type === 'billing_error' ||
-                /credit balance/i.test(error.apiMessage ?? error.message))
-        ) {
-            return fail(
-                'out_of_credit',
-                'The Anthropic account has no credit left or has reached its spending limit.',
-            );
-        }
-        if (
-            error instanceof Anthropic.AuthenticationError ||
-            error instanceof Anthropic.PermissionDeniedError
-        ) {
-            return fail('misconfigured', 'The Anthropic key was not accepted.');
-        }
-        if (error instanceof Anthropic.NotFoundError) {
-            return fail(
-                'misconfigured',
-                `The model "${this.model}" is not available to this key.`,
-            );
-        }
-        if (error instanceof Anthropic.RateLimitError) {
-            return fail('rate_limited', 'Anthropic is rate limiting requests.');
-        }
-        if (
-            error instanceof Anthropic.APIConnectionError ||
-            error instanceof Anthropic.APIUserAbortError ||
-            (typeof status === 'number' && (status >= 500 || status === 408))
-        ) {
-            return fail('unavailable', 'Anthropic could not be reached.');
-        }
-        if (typeof status === 'number' && status >= 400 && status < 500) {
-            return fail('rejected', 'Anthropic rejected the request.');
-        }
-        return fail('unavailable', 'Anthropic could not be reached.');
     }
 }

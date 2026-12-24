@@ -1,0 +1,83 @@
+import { z } from 'zod';
+import { TRADE_STATES } from './tradesheet-import';
+
+/** Browsing what the monthly trade sheets imported: sales, purchase lots and the link between them. Read only. */
+
+const BrowseQueryShape = {
+  /** Reference, client or product. Sent in a POST body so a client's name never reaches the address bar. */
+  q: z.string().trim().max(100).optional(),
+  metal: z.enum(['GOLD', 'SILVER', 'PGM']).optional(),
+  offset: z.number().int().min(0).default(0),
+  limit: z.number().int().min(1).max(200).default(50),
+};
+
+export const TradesheetSalesQuerySchema = z.object(BrowseQueryShape);
+export type TradesheetSalesQuery = z.input<typeof TradesheetSalesQuerySchema>;
+
+export const TRADESHEET_LOT_VIEWS = ['ALL', 'IN_STOCK', 'REVIEW'] as const;
+export type TradesheetLotView = (typeof TRADESHEET_LOT_VIEWS)[number];
+
+export const TradesheetLotsQuerySchema = z.object({
+  ...BrowseQueryShape,
+  view: z.enum(TRADESHEET_LOT_VIEWS).default('ALL'),
+});
+export type TradesheetLotsQuery = z.input<typeof TradesheetLotsQuerySchema>;
+
+export const TradesheetSaleSchema = z.object({
+  id: z.number(),
+  reference: z.string(),
+  metal: z.enum(['GOLD', 'SILVER', 'PGM']),
+  branchCode: z.string().nullable(),
+  client: z.string(),
+  date: z.string().nullable(),
+  qty: z.number().nullable(),
+  product: z.string(),
+  state: z.enum(TRADE_STATES),
+  /** The CPTY cell as written. */
+  cpty: z.string().nullable(),
+  /** The purchase line CPTY names, in compared form. Null when CPTY names none. */
+  lotKey: z.string().nullable(),
+  /** The imported lot, null when CPTY names none or names one that is not imported. */
+  lot: z.object({ id: z.number(), reference: z.string(), qty: z.number().nullable(), left: z.number().nullable() }).nullable(),
+  missingFromImport: z.boolean(),
+});
+export type TradesheetSale = z.infer<typeof TradesheetSaleSchema>;
+
+export const TradesheetLotSchema = z.object({
+  id: z.number(),
+  reference: z.string(),
+  metal: z.enum(['GOLD', 'SILVER', 'PGM']),
+  branchCode: z.string().nullable(),
+  /** Who the goods were bought from. */
+  client: z.string(),
+  received: z.string().nullable(),
+  qty: z.number().nullable(),
+  product: z.string(),
+  /** Items the imported sales took. */
+  sold: z.number(),
+  /** Null when the quantity is unknown, or the row repeats a reference and its sales are counted on the first row. */
+  left: z.number().nullable(),
+  overBy: z.number(),
+  comment: z.string().nullable(),
+  /** The "N sold" figure read from the comment, null when it says none. */
+  commentSold: z.number().nullable(),
+  /** The comment and the sales disagree about how much was sold. */
+  disagrees: z.boolean(),
+  repeat: z.boolean(),
+  missingFromImport: z.boolean(),
+});
+export type TradesheetLot = z.infer<typeof TradesheetLotSchema>;
+
+export const TradesheetSalesListSchema = z.object({ total: z.number(), rows: z.array(TradesheetSaleSchema) });
+export type TradesheetSalesList = z.infer<typeof TradesheetSalesListSchema>;
+
+export const TradesheetLotsListSchema = z.object({
+  total: z.number(),
+  /** Lots needing review under the same search and metal, whichever view is open. */
+  reviewTotal: z.number(),
+  rows: z.array(TradesheetLotSchema),
+});
+export type TradesheetLotsList = z.infer<typeof TradesheetLotsListSchema>;
+
+export const TradesheetLotDetailSchema = z.object({ lot: TradesheetLotSchema, sales: z.array(TradesheetSaleSchema) });
+export type TradesheetLotDetail = z.infer<typeof TradesheetLotDetailSchema>;
