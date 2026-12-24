@@ -33,7 +33,7 @@ const raw: RawProduct = {
     name: 'PAMP Fortuna 1oz Gold Bar',
     metalType: 'GOLD',
     weight: 31.1,
-    description: 'secret note',
+    description: ' Minted 1 oz bar ',
     spreadSell: 0.03,
     spreadBuy: -0.02,
     vatRate: 0.23,
@@ -137,6 +137,7 @@ describe('GET /public/catalog', () => {
                 'availability',
                 'branches',
                 'category',
+                'description',
                 'lowStock',
                 'id',
                 'metal',
@@ -153,6 +154,7 @@ describe('GET /public/catalog', () => {
             slug: 'au-pamp-1oz-bar',
             category: 'BAR',
             mint: 'PAMP',
+            description: 'Minted 1 oz bar',
             availability: 'in-stock',
         });
         expect(body.spot[0]).toEqual({
@@ -165,8 +167,23 @@ describe('GET /public/catalog', () => {
             'public, max-age=15, s-maxage=45, stale-while-revalidate=60',
         );
         expect(JSON.stringify(res.body)).not.toMatch(
-            /spread|priceBuy|"stock"|secret/,
+            /spread|priceBuy|"stock"|vatRate/,
         );
+    });
+
+    it('sends a null description when the product has none', async () => {
+        marketData.getPublicQuote.mockResolvedValue(
+            quote({
+                products: [
+                    calculateProductPrice(
+                        { ...raw, description: null },
+                        spotMap,
+                    ),
+                ],
+            }),
+        );
+        const body = publicCatalogSchema.parse((await get().expect(200)).body);
+        expect(body.products[0].description).toBeNull();
     });
 
     it('sends a weak ETag and answers 304 to a matching If-None-Match', async () => {

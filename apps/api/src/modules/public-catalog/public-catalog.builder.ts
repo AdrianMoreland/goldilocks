@@ -88,6 +88,7 @@ export class PublicCatalogBuilder {
                     slug: publicSlug(p.sku),
                     sku: p.sku,
                     name: p.name,
+                    description: p.description.trim() || null,
                     metal: p.metalType,
                     category: publicCategory(p.category, p.sku),
                     weightGrams: p.weight,

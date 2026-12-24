@@ -156,6 +156,16 @@ export const en = {
     notifyBody: (name: string) => `Hello, please let me know when ${name} is back in stock. Thank you.`,
     orWhatsApp: "or ask us on WhatsApp",
   },
+  productPage: {
+    open: "Open product page",
+    back: "All products",
+    description: "Description",
+    loading: "Loading the product",
+    notFound: "Product not found",
+    notFoundHint: "It may no longer be sold. See the store for what is available.",
+    metaTitle: (name: string) => `${name} | Merrion Gold`,
+    metaDescription: (name: string, weight: string, metal: string) => `${name}: ${weight} of ${metal}. See the price, price per gram and availability at Merrion Gold.`,
+  },
   budget: {
     title: "Not sure what to buy? Tell us a budget",
     hint: "We suggest a basket at today's prices.",

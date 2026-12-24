@@ -16,6 +16,8 @@ export interface StoreProduct {
   slug: string;
   sku: string;
   name: string;
+  /** The catalogue description; null or absent when the product has none. */
+  description?: string | null;
   metal: Metal;
   type: ProductType;
   weightGrams: number;

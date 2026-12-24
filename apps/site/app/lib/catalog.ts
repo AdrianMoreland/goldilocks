@@ -19,6 +19,7 @@ export interface PublicCatalog {
     slug: string;
     sku: string;
     name: string;
+    description?: string | null;
     metal: "GOLD" | "SILVER" | "PLATINUM" | "PALLADIUM";
     category: "BAR" | "COIN";
     weightGrams: number;
@@ -84,6 +85,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
       slug: p.slug,
       sku: p.sku,
       name: p.name,
+      description: p.description ?? null,
       metal: p.metal.toLowerCase() as Metal,
       type: p.category.toLowerCase() as ProductType,
       weightGrams: p.weightGrams,
