@@ -11055,16 +11055,20 @@ var OPERATORS = {
   boolean: ["eq", "neq", "isNull", "isNotNull"]
 };
 function matchesCondition(condition, facts) {
+  return test(condition, facts) === true;
+}
+function test(condition, facts) {
   if (condition.kind === "group") {
     if (condition.children.length === 0) return true;
-    const test = (child) => matchesCondition(child, facts);
-    const result = condition.combinator === "and" ? condition.children.every(test) : condition.children.some(test);
-    return condition.not ? !result : result;
+    const results = condition.children.map((child) => test(child, facts));
+    const settling = condition.combinator === "or";
+    const result = results.includes(settling) ? settling : results.includes(null) ? null : !settling;
+    return condition.not && result !== null ? !result : result;
   }
   const actual = facts[condition.field];
   const missing = actual === void 0 || actual === null;
   if (condition.operator === "isNull") return missing;
-  if (missing) return false;
+  if (missing) return condition.operator === "isNotNull" ? false : null;
   const value = condition.value;
   const list2 = Array.isArray(value) ? value : [];
   const above = (limit) => typeof limit === "number" && Number(actual) >= limit;
@@ -11243,7 +11247,7 @@ function productRuleFacts(product, stockConfirmed) {
   return {
     product: product.sku,
     metal: product.metalType.toLowerCase(),
-    category: product.category?.toLowerCase() ?? null,
+    category: (product.category ?? (/bar/i.test(product.name) ? "BAR" : "COIN")).toLowerCase(),
     weight: product.weight,
     stockConfirmed
   };

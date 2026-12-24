@@ -11704,7 +11704,7 @@ type RuleOperator = (typeof OPERATORS)[keyof typeof OPERATORS][number];
 type RuleFacts = Partial<Record<string, string | number | boolean | null>>;
 /**
  * Whether the facts satisfy the condition. A fact that is missing matches only `isNull`: an unknown budget is neither
- * above nor below any figure.
+ * above nor below any figure, and `not` does not turn that into a match.
  */
 declare function matchesCondition(condition: RuleCondition, facts: RuleFacts): boolean;
 /**
@@ -11993,7 +11993,10 @@ interface MatchedOffer {
  * matches, the fallback alone. Empty when there is no usable fallback either.
  */
 declare function evaluateOffers(rules: RuleSet, facts: RequestFacts, context: RuleContext): MatchedOffer[];
-/** The facts a premium limit tests, for one product. The catalogue's `product` value is the SKU. */
+/**
+ * The facts a premium limit tests, for one product. The catalogue's `product` value is the SKU. Older products have no
+ * stored category, so it is read from the name as the product table does: a category limit must not miss them.
+ */
 declare function productRuleFacts(product: RawProduct, stockConfirmed: boolean): RuleFacts;
 /** The highest minimum premium among all the limits that match, or null when none does. */
 declare function strictestLimit(rules: RuleSet, facts: RuleFacts, context: RuleContext): LimitRule | null;

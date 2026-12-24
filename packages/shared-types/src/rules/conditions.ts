@@ -18,20 +18,27 @@ export type RuleFacts = Partial<Record<string, string | number | boolean | null>
 
 /**
  * Whether the facts satisfy the condition. A fact that is missing matches only `isNull`: an unknown budget is neither
- * above nor below any figure.
+ * above nor below any figure, and `not` does not turn that into a match.
  */
 export function matchesCondition(condition: RuleCondition, facts: RuleFacts): boolean {
+  return test(condition, facts) === true;
+}
+
+/** Null when the answer depends on a missing fact. */
+function test(condition: RuleCondition, facts: RuleFacts): boolean | null {
   if (condition.kind === 'group') {
     if (condition.children.length === 0) return true;
-    const test = (child: RuleCondition) => matchesCondition(child, facts);
-    const result = condition.combinator === 'and' ? condition.children.every(test) : condition.children.some(test);
-    return condition.not ? !result : result;
+    const results = condition.children.map((child) => test(child, facts));
+    // One false settles an `and`, one true settles an `or`; otherwise an unknown child leaves the group unknown.
+    const settling = condition.combinator === 'or';
+    const result = results.includes(settling) ? settling : results.includes(null) ? null : !settling;
+    return condition.not && result !== null ? !result : result;
   }
 
   const actual = facts[condition.field];
   const missing = actual === undefined || actual === null;
   if (condition.operator === 'isNull') return missing;
-  if (missing) return false;
+  if (missing) return condition.operator === 'isNotNull' ? false : null;
 
   const value = condition.value;
   const list = Array.isArray(value) ? value : [];

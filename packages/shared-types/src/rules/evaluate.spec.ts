@@ -7,6 +7,7 @@ import type { RuleCondition, RuleOperator } from './conditions';
 import {
   activeRuleVersion,
   evaluateOffers,
+  productRuleFacts,
   quoteOffer,
   strictestLimit,
   type RequestFacts,
@@ -20,6 +21,9 @@ const is = (field: string, value: unknown, operator: RuleOperator = 'eq'): RuleC
   value,
 });
 const when = (...children: RuleCondition[]): RuleCondition => ({ kind: 'group', combinator: 'and', children });
+
+const either = (...children: RuleCondition[]) => ({ kind: 'group' as const, combinator: 'or' as const, children });
+const not = (...children: RuleCondition[]): RuleCondition => ({ kind: 'group', combinator: 'and', not: true, children });
 
 const NOW = new Date('2027-01-15T12:00:00Z');
 
@@ -147,6 +151,23 @@ describe('strictestLimit', () => {
   });
 });
 
+describe('a product with no stored category', () => {
+  const cases: [string, string, string, string | null][] = [
+    ['a bar by its name', '1oz Gold Bar', 'bar', 'c'],
+    ['a coin otherwise', '1oz Britannia', 'coin', null],
+  ];
+
+  it.each(cases)('is read as %s', (_name, name, category, expected) => {
+    const facts = productRuleFacts(product({ sku: 'OLD', name, category: null }), false);
+    expect(facts.category).toBe(category);
+    const barLimit: RuleSet = {
+      ...rules,
+      limits: { all: [{ id: 'c', when: when(is('category', 'bar')), minPremiumPercent: '4' }] },
+    };
+    expect(strictestLimit(barLimit, facts, { branch: 'all', at: NOW })?.id ?? null).toBe(expected);
+  });
+});
+
 describe('quoteOffer', () => {
   const offer = (premium: unknown) => RuleOfferSchema.parse({ id: 'x', kind: 'offer', premium });
   const fixed = (percent: string) => offer({ mode: 'fixed', percent });
@@ -259,6 +280,14 @@ describe('condition matching', () => {
     ['not', { kind: 'group', combinator: 'and', not: true, children: [is('metal', 'gold')] }, { metal: 'gold' }, false],
     ['neq with no value known', when(is('metal', 'gold', 'neq')), {}, false],
     ['isNull', when(is('budget', undefined, 'isNull')), {}, true],
+    ['isNotNull with no value known', when(is('budget', undefined, 'isNotNull')), {}, false],
+    ['not with no value known', not(is('budget', 100, 'gt')), {}, false],
+    ['not around a group holding an unknown', not(when(is('budget', 100, 'gt'))), {}, false],
+    ['not of an and already false', not(is('metal', 'gold'), is('budget', 100, 'gt')), { metal: 'silver' }, true],
+    ['not of an and left open', not(is('metal', 'gold'), is('budget', 100, 'gt')), { metal: 'gold' }, false],
+    ['or settled by the known side', either(is('budget', 100, 'gt'), is('metal', 'gold')), { metal: 'gold' }, true],
+    ['not of an or left open', { ...either(is('budget', 100, 'gt'), is('metal', 'gold')), not: true }, { metal: 'silver' }, false],
+    ['not of a missing value that isNull asks for', not(is('budget', undefined, 'isNull')), {}, false],
     ['in', when(is('metal', ['gold', 'silver'], 'in')), { metal: 'silver' }, true],
     ['notIn', when(is('metal', ['gold'], 'notIn')), { metal: 'gold' }, false],
     ['gt at the figure', when(is('quantity', 2, 'gt')), { quantity: 2 }, false],

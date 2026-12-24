@@ -88,12 +88,15 @@ export function evaluateOffers(rules: RuleSet, facts: RequestFacts, context: Rul
   return fallback && withinBudget(fallback, facts) ? [{ offer: fallback, ruleId: null }] : [];
 }
 
-/** The facts a premium limit tests, for one product. The catalogue's `product` value is the SKU. */
+/**
+ * The facts a premium limit tests, for one product. The catalogue's `product` value is the SKU. Older products have no
+ * stored category, so it is read from the name as the product table does: a category limit must not miss them.
+ */
 export function productRuleFacts(product: RawProduct, stockConfirmed: boolean): RuleFacts {
   return {
     product: product.sku,
     metal: product.metalType.toLowerCase(),
-    category: product.category?.toLowerCase() ?? null,
+    category: (product.category ?? (/bar/i.test(product.name) ? 'BAR' : 'COIN')).toLowerCase(),
     weight: product.weight,
     stockConfirmed,
   };
