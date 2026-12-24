@@ -42,6 +42,7 @@ import {
     type UsageGroup,
     type UsageIndex,
 } from './product-name-usage';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 type Db = Prisma.TransactionClient | PrismaService;
 type AliasRecord = Prisma.ProductAliasGetPayload<object>;
@@ -435,7 +436,7 @@ export class ProductNamesService {
         if (dryRun) return this.settle('all', { dryRun: true });
         return this.prisma.$transaction(
             (tx) => this.settleAndRecord('all', actor, tx, 'rescan'),
-            { timeout: 300_000, maxWait: 10_000 },
+            { timeout: 5 * MINUTE_MS, maxWait: 10 * SECOND_MS },
         );
     }
 
@@ -737,7 +738,7 @@ export class ProductNamesService {
                     skipped: byId.size - done.length,
                 };
             },
-            { timeout: 120_000, maxWait: 10_000 },
+            { timeout: 2 * MINUTE_MS, maxWait: 10 * SECOND_MS },
         );
     }
 
@@ -1093,7 +1094,7 @@ export class ProductNamesService {
                 );
                 return { trades, lots };
             },
-            { timeout: 60_000, maxWait: 10_000 },
+            { timeout: MINUTE_MS, maxWait: 10 * SECOND_MS },
         );
     }
 }

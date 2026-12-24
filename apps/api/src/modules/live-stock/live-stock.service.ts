@@ -33,6 +33,7 @@ import type { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import type { AuthenticatedUser } from '../auth/auth.service';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 type Tx = Prisma.TransactionClient;
 type Source =
@@ -861,7 +862,7 @@ export class LiveStockService {
                     tx,
                 );
             },
-            { timeout: 120_000, maxWait: 10_000 },
+            { timeout: 2 * MINUTE_MS, maxWait: 10 * SECOND_MS },
         );
         return { ...preview, applied: true };
     }

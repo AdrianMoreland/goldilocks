@@ -14,6 +14,7 @@ export const queryKeys = {
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
     analyticsAll: ['analytics'] as const,
     analyticsHeldCutoff: ['analytics', 'held-cutoff'] as const,
+    analyticsSpotHistory: ['analytics', 'spot-history'] as const,
     analytics: (userId: string, tab: string, preset: string) => ['analytics', userId, tab, preset] as const,
     people: { list: ['people', 'list'] as const, matrix: ['people', 'matrix'] as const },
     // Keyed by viewer: a private account is visible only to its owner.
@@ -24,6 +25,7 @@ export const queryKeys = {
     settings: {
         me: (userId: string) => ['settings', 'me', userId] as const,
         quoteTemplate: ['settings', 'quote-template'] as const,
+        messageTemplates: ['settings', 'message-templates'] as const,
         sessions: (userId: string) => ['settings', 'sessions', userId] as const,
     },
     notifications: (userId: string) => ['notifications', userId] as const,
@@ -31,6 +33,12 @@ export const queryKeys = {
         list: ['documents', 'list'] as const,
         correction: (invoiceNo: string) => ['documents', 'correction', invoiceNo] as const,
         followUps: ['documents', 'bc-follow-ups'] as const,
+    },
+    tradesheets: {
+        all: ['tradesheets'] as const,
+        sales: (q: string, metal: string, offset: number) => ['tradesheets', 'sales', q, metal, offset] as const,
+        lots: (view: string, q: string, metal: string, offset: number) => ['tradesheets', 'lots', view, q, metal, offset] as const,
+        lot: (id: number) => ['tradesheets', 'lot', id] as const,
     },
     customerOrders: {
         list: ['customer-orders', 'list'] as const,

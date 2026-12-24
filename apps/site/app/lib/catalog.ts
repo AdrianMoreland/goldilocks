@@ -41,6 +41,8 @@ export interface Catalog {
   state: PriceState;
   /** True until the first live response arrives; prices are hidden meanwhile. */
   loading?: boolean;
+  /** No answer from the API yet: these are the browser's saved or the recorded products, so a newer one may be missing. */
+  unconfirmed?: boolean;
   spot: TickerPrice[];
   products: StoreProduct[];
 }
@@ -92,6 +94,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
       branches: branchesOf(p),
       lowStock: p.availability === "in-stock" && (p.lowStock ?? LOW_STOCK.has(p.slug)),
       purity: p.purity ?? sampleFineness(p.slug, p.metal.toLowerCase() as Metal),
+      statedPurity: p.purity,
       // While stale these are the last known prices (the API keeps sending them); the pages say they are delayed.
       sellPrice: p.sellPrice,
       pricePerGram: p.pricePerGram,
@@ -150,7 +153,7 @@ export function savedCatalog(): Catalog | null {
     const raw = localStorage.getItem(SAVED_KEY);
     if (!raw) return null;
     const catalog = JSON.parse(raw) as Catalog;
-    return Array.isArray(catalog.products) && Array.isArray(catalog.spot) ? asStale(catalog) : null;
+    return Array.isArray(catalog.products) && Array.isArray(catalog.spot) ? { ...asStale(catalog), unconfirmed: true } : null;
   } catch {
     return null;
   }
@@ -177,7 +180,7 @@ function fallBack() {
   if (shared && !shared.loading) {
     if (Date.now() - lastGood > MAX_AGE_MS) shared = asStale(shared);
   } else {
-    shared = savedCatalog() ?? { ...loadingCatalog(), loading: false };
+    shared = savedCatalog() ?? { ...loadingCatalog(), loading: false, unconfirmed: true };
   }
   listeners.forEach((l) => l(shared!));
 }

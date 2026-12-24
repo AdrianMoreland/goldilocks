@@ -9,6 +9,7 @@ import type { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { planBcSalesProducts } from './bc-sales-products';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 type Db = PrismaService | Prisma.TransactionClient;
 
@@ -55,7 +56,7 @@ export class BcSalesProductsService {
             // One create and one link per BC item: well past the default 5 s on the hosted database.
             return await this.prisma.$transaction(
                 (tx) => this.applyIn(tx, body, actor),
-                { timeout: 120_000, maxWait: 10_000 },
+                { timeout: 2 * MINUTE_MS, maxWait: 10 * SECOND_MS },
             );
         } catch (e) {
             if ((e as { code?: string }).code === 'P2002')

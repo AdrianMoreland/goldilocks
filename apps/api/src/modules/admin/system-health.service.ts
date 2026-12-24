@@ -10,6 +10,7 @@ import type { HealthItem, HealthStatus } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { FetchAttemptService } from '../metals/fetch-attempt.service';
+import { MINUTE_MS } from '../../common/utils/durations';
 
 const HEAP_LIMIT_BYTES = 1024 * 1024 * 1024;
 // The price cron runs every 5 minutes while resumed: half an hour without a fetch is worth a nudge, a few hours is an outage.
@@ -149,7 +150,9 @@ export class SystemHealthService {
             return session.down({ message: 'No successful fetch recorded' });
         }
 
-        const minutes = Math.round((Date.now() - Date.parse(lastAt)) / 60_000);
+        const minutes = Math.round(
+            (Date.now() - Date.parse(lastAt)) / MINUTE_MS,
+        );
         const message = `Last good fetch ${minutes} min ago`;
         if (minutes >= PRICE_FEED_DOWN_AFTER_MIN) {
             return session.down({ message });
