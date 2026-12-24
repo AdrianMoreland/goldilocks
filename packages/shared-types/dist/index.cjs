@@ -275,6 +275,7 @@ __export(index_exports, {
   LIVE_BRANCH_CODES: () => LIVE_BRANCH_CODES,
   LIVE_BRANCH_NAMES: () => LIVE_BRANCH_NAMES,
   LatestHandoverSchema: () => LatestHandoverSchema,
+  LimitRuleSchema: () => LimitRuleSchema,
   LinkBcItemRequestSchema: () => LinkBcItemRequestSchema,
   LinkDecisionRequestSchema: () => LinkDecisionRequestSchema,
   LinkDecisionResultSchema: () => LinkDecisionResultSchema,
@@ -300,6 +301,7 @@ __export(index_exports, {
   LoginSchema: () => LoginSchema,
   LowThresholdRequestSchema: () => LowThresholdRequestSchema,
   MAX_LISTED_ISSUES: () => MAX_LISTED_ISSUES,
+  MAX_OFFERS: () => MAX_OFFERS,
   MAX_RECAP_ROWS: () => MAX_RECAP_ROWS,
   MELT_CATEGORIES: () => MELT_CATEGORIES,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
@@ -349,6 +351,8 @@ __export(index_exports, {
   ORDER_LIFECYCLE: () => ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS: () => ORDER_LIFECYCLE_LABELS,
   ORDER_STEPS: () => ORDER_STEPS,
+  OfferPremiumSchema: () => OfferPremiumSchema,
+  OfferRuleSchema: () => OfferRuleSchema,
   OrderDetailSchema: () => OrderDetailSchema,
   OrderEventSchema: () => OrderEventSchema,
   OrderLifecycleEnum: () => OrderLifecycleEnum,
@@ -368,6 +372,7 @@ __export(index_exports, {
   PORTFOLIO_SMALL_INVESTOR_LIMIT: () => PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_FAMILIES: () => PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES: () => PRODUCT_NORM_EXAMPLES,
+  PRODUCT_RULE_FIELDS: () => PRODUCT_RULE_FIELDS,
   PUBLIC_BRANCH_CODES: () => PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS: () => PURCHASE_FIELDS,
   PaginationSchema: () => PaginationSchema,
@@ -387,6 +392,7 @@ __export(index_exports, {
   PortfolioLineItemSchema: () => PortfolioLineItemSchema,
   PortfolioProductTypeFilterEnum: () => PortfolioProductTypeFilterEnum,
   PortfolioStrategyResultSchema: () => PortfolioStrategyResultSchema,
+  PremiumPercentSchema: () => PremiumPercentSchema,
   PricingProductOptionListSchema: () => PricingProductOptionListSchema,
   PricingProductOptionSchema: () => PricingProductOptionSchema,
   PriorityStrengthEnum: () => PriorityStrengthEnum,
@@ -416,8 +422,13 @@ __export(index_exports, {
   RELINK_TABLES: () => RELINK_TABLES,
   REPLY_STYLE_MAX_LENGTH: () => REPLY_STYLE_MAX_LENGTH,
   REPLY_STYLE_SETTING_KEY: () => REPLY_STYLE_SETTING_KEY,
+  REQUEST_RULE_FIELDS: () => REQUEST_RULE_FIELDS,
   ROADMAP_QUEUE_MAX_TEXT: () => ROADMAP_QUEUE_MAX_TEXT,
   ROADMAP_SCOPE_FILES: () => ROADMAP_SCOPE_FILES,
+  RULE_BRANCHES: () => RULE_BRANCHES,
+  RULE_CATEGORIES: () => RULE_CATEGORIES,
+  RULE_INTENTS: () => RULE_INTENTS,
+  RULE_METALS: () => RULE_METALS,
   RawProductSchema: () => RawProductSchema,
   RawSpotPriceSchema: () => RawSpotPriceSchema,
   RecalculateOverridesSchema: () => RecalculateOverridesSchema,
@@ -473,6 +484,9 @@ __export(index_exports, {
   RoadmapScopeViewSchema: () => RoadmapScopeViewSchema,
   RoadmapSyncStatusSchema: () => RoadmapSyncStatusSchema,
   RouteStatsSchema: () => RouteStatsSchema,
+  RuleOfferSchema: () => RuleOfferSchema,
+  RuleSetSchema: () => RuleSetSchema,
+  RuleVersionSchema: () => RuleVersionSchema,
   SAFE_STATUSES: () => SAFE_STATUSES,
   SALE_FIELDS: () => SALE_FIELDS,
   SHEETS: () => SHEETS,
@@ -575,6 +589,7 @@ __export(index_exports, {
   WorkbookChunkRequestSchema: () => WorkbookChunkRequestSchema,
   WorkbookChunkResultSchema: () => WorkbookChunkResultSchema,
   absorbFile: () => absorbFile,
+  activeRuleVersion: () => activeRuleVersion,
   activityActionLabel: () => activityActionLabel,
   activityAreaOf: () => activityAreaOf,
   aiInputLimit: () => aiInputLimit,
@@ -621,6 +636,7 @@ __export(index_exports, {
   computeRequiredSpotForTarget: () => computeRequiredSpotForTarget,
   computeTransactionPrice: () => computeTransactionPrice,
   computeVariance: () => computeVariance,
+  conditionSchema: () => conditionSchema,
   coreRef: () => coreRef,
   countTasks: () => countTasks,
   createErrorReference: () => createErrorReference,
@@ -641,6 +657,7 @@ __export(index_exports, {
   draftRecapLots: () => draftRecapLots,
   effectivePermissions: () => effectivePermissions,
   effectiveVatRate: () => effectiveVatRate,
+  evaluateOffers: () => evaluateOffers,
   expectedCustomerStock: () => expectedCustomerStock,
   extractQtyAndProduct: () => extractQtyAndProduct,
   extractSources: () => extractSources,
@@ -695,6 +712,7 @@ __export(index_exports, {
   matchLines: () => matchLines2,
   matchProductName: () => matchProductName,
   matchTradeLine: () => matchTradeLine,
+  matchesCondition: () => matchesCondition,
   meltLabel: () => meltLabel,
   mergeMetalPrices: () => mergeMetalPrices,
   mergeRoadmap: () => mergeRoadmap,
@@ -757,6 +775,7 @@ __export(index_exports, {
   priceMetalEvidence: () => priceMetalEvidence,
   pricingSkuFor: () => pricingSkuFor,
   procedureFlow: () => procedureFlow,
+  productRuleFacts: () => productRuleFacts,
   productStockKey: () => productStockKey,
   productStockLevels: () => productStockLevels,
   publicAvailability: () => publicAvailability,
@@ -765,6 +784,7 @@ __export(index_exports, {
   publicCategory: () => publicCategory,
   publicMint: () => publicMint,
   publicSlug: () => publicSlug,
+  quoteOffer: () => quoteOffer,
   readBars: () => readBars,
   readCollected: () => readCollected,
   readForeignCoin: () => readForeignCoin,
@@ -803,6 +823,7 @@ __export(index_exports, {
   splitSerials: () => splitSerials,
   spotFreshness: () => spotFreshness,
   spotLookup: () => spotLookup,
+  strictestLimit: () => strictestLimit,
   stripHeader: () => stripHeader2,
   suggestProductForBcItem: () => suggestProductForBcItem,
   summarizeBars: () => summarizeBars,
@@ -1889,8 +1910,8 @@ function buildPortfolioStrategies(allProducts, budget, productType, priorityProd
       result: flexible
     }
   ];
-  return strategies.map(({ id: id3, name, badge, description, result }) => ({
-    strategy: { id: id3, name, badge, description },
+  return strategies.map(({ id: id4, name, badge, description, result }) => ({
+    strategy: { id: id4, name, badge, description },
     result: result ?? fallback() ?? {
       totalInvested: 0,
       unspent: budget,
@@ -3742,13 +3763,13 @@ function parseHeading(raw, group2, headingLine, taken) {
   });
   text4 = text4.replace(/`/g, "").replace(/\s*→\s*$/, "").replace(/\s+/g, " ").trim();
   const idMatch = /^(\d+\.\d+)\s+(.*)$/.exec(text4);
-  const id3 = idMatch ? idMatch[1] ?? null : null;
+  const id4 = idMatch ? idMatch[1] ?? null : null;
   const title = idMatch ? idMatch[2] ?? text4 : text4;
   const phase = /^PHASE (\d+)/.exec(title);
-  let key = id3 ?? (phase ? `phase-${phase[1]}` : slug(title).slice(0, 30).replace(/-$/, ""));
+  let key = id4 ?? (phase ? `phase-${phase[1]}` : slug(title).slice(0, 30).replace(/-$/, ""));
   while (taken.has(key)) key += "-2";
   taken.add(key);
-  return { key, id: id3, title, note, depends, priority, group: group2, headingLine, body: "", tasks: [] };
+  return { key, id: id4, title, note, depends, priority, group: group2, headingLine, body: "", tasks: [] };
 }
 function parseRoadmap(markdown) {
   const lines = linesOf(markdown);
@@ -6893,10 +6914,10 @@ function unredactTables(tables, mapRows) {
         if (typeof v === "string") checkCode(v);
       }
       if (isPeople) {
-        const id3 = String(row["id"] ?? "");
-        checkCode(id3);
-        next = { ...row, name: names.get(id3) ?? id3 };
-        if (names.has(id3)) replaced++;
+        const id4 = String(row["id"] ?? "");
+        checkCode(id4);
+        next = { ...row, name: names.get(id4) ?? id4 };
+        if (names.has(id4)) replaced++;
       }
       for (const col of textCols) {
         const v = row[col];
@@ -7251,7 +7272,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z46) => t.has(z46)),
+    match: (t) => t.has("year") && ZODIAC.some((z48) => t.has(z48)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -8165,8 +8186,8 @@ function matchGeneric(norm2, refinery, key, salesProducts, done) {
 }
 function resolveProduct(input, data) {
   const byId = new Map(data.salesProducts.map((p) => [p.id, p]));
-  const done = (method, id3) => {
-    const p = byId.get(id3);
+  const done = (method, id4) => {
+    const p = byId.get(id4);
     return p ? { status: "RESOLVED", method, salesProductId: p.id, pricingProductId: p.pricingProductId } : null;
   };
   const norm2 = (input.productNorm?.trim() || normaliseProductText(input.productText)).trim();
@@ -8233,8 +8254,8 @@ function resolveRowProduct(input, data) {
     metalFromText: metalInText(text4),
     melt: MELT_RE2.test(key)
   };
-  const viaSales = (method, id3) => {
-    const p = byId.get(id3);
+  const viaSales = (method, id4) => {
+    const p = byId.get(id4);
     return p ? { ...base, refinery: p.refinery ?? refinery, pricingProductId: p.pricingProductId, salesProductId: p.id, method } : null;
   };
   const bcItemNo = input.bcItemNo?.trim();
@@ -8276,8 +8297,8 @@ function resolveRowProduct(input, data) {
   };
   const salesProducts = (data.salesProducts ?? []).filter(sameMetal);
   if (key && salesProducts.length > 0) {
-    const g = matchGeneric(key, refinery, aliasKey(key, refinery), salesProducts, (method, id3) => {
-      const p = byId.get(id3);
+    const g = matchGeneric(key, refinery, aliasKey(key, refinery), salesProducts, (method, id4) => {
+      const p = byId.get(id4);
       return p ? { status: "RESOLVED", method, salesProductId: p.id, pricingProductId: p.pricingProductId } : null;
     });
     if (g.status === "RESOLVED") {
@@ -9551,25 +9572,25 @@ function productStockLevels(products, lines) {
     const key = productStockKey(product);
     if (!key) continue;
     const matched = lines.filter((l) => lineMatchesKey(l, key));
-    const perBranch = /* @__PURE__ */ new Map();
+    const perBranch2 = /* @__PURE__ */ new Map();
     let threshold = 0;
     let hasThreshold = false;
     for (const l of matched) {
-      const b = perBranch.get(l.branchCode) ?? { code: l.branchCode, name: l.branchName, qty: 0 };
+      const b = perBranch2.get(l.branchCode) ?? { code: l.branchCode, name: l.branchName, qty: 0 };
       b.qty += l.qty;
-      perBranch.set(l.branchCode, b);
+      perBranch2.set(l.branchCode, b);
       if (l.lowThreshold !== null) {
         threshold += l.lowThreshold;
         hasThreshold = true;
       }
     }
-    const total = [...perBranch.values()].reduce((s, b) => s + b.qty, 0);
+    const total = [...perBranch2.values()].reduce((s, b) => s + b.qty, 0);
     const state = total <= 0 ? "OUT" : hasThreshold && total <= threshold ? "LOW" : "IN";
     out.push({
       productId: product.id,
       total,
       state,
-      branches: [...perBranch.values()].filter((b) => b.qty !== 0).sort((a, b) => b.qty - a.qty || a.code.localeCompare(b.code))
+      branches: [...perBranch2.values()].filter((b) => b.qty !== 0).sort((a, b) => b.qty - a.qty || a.code.localeCompare(b.code))
     });
   }
   return out;
@@ -11092,9 +11113,9 @@ var overrideIdentity = (o) => `${o.granted}|${o.expiresAt ? new Date(o.expiresAt
 function diffOverrides(before, after) {
   const a = new Map(before.map((o) => [o.key, o]));
   const b = new Map(after.map((o) => [o.key, o]));
-  const id3 = (o) => o ? overrideIdentity(o) : null;
+  const id4 = (o) => o ? overrideIdentity(o) : null;
   const text4 = (o) => o ? describeOverride(o) : null;
-  return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id3(a.get(k)) !== id3(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
+  return [.../* @__PURE__ */ new Set([...a.keys(), ...b.keys()])].sort().filter((k) => id4(a.get(k)) !== id4(b.get(k))).map((key) => ({ key, from: text4(a.get(key)), to: text4(b.get(key)) }));
 }
 
 // src/activity.schema.ts
@@ -11482,7 +11503,7 @@ function takeDate(text4, now) {
 function takeWhen(segment, now, bareAt) {
   const { rest: afterDate, date } = takeDate(segment, now);
   let rest = afterDate;
-  let time = null;
+  let time2 = null;
   const tries = [
     [CLOCK_RE, (m) => clock(Number(m[1]), Number(m[2]), m[3])],
     [AMPM_RE, (m) => clock(Number(m[1]), Number(m[2] ?? 0), m[3])],
@@ -11492,11 +11513,11 @@ function takeWhen(segment, now, bareAt) {
   for (const [re, read] of tries) {
     const m = re.exec(rest);
     if (!m) continue;
-    time = read(m);
+    time2 = read(m);
     rest = rest.slice(0, m.index) + " " + rest.slice(m.index + m[0].length);
     break;
   }
-  const due = date || time ? { date: isoDay2(date ?? now), time } : null;
+  const due = date || time2 ? { date: isoDay2(date ?? now), time: time2 } : null;
   return { rest: rest.replace(/\s+/g, " ").trim(), due };
 }
 var VARIANT_SKU_RE = /-(PAMP-DIWALI|PAMP|COMBIBAR)-BAR$/;
@@ -11520,10 +11541,10 @@ function withoutVariants(cat) {
   }
   return hit;
 }
-function variantOf(productId, words2, cat) {
+function variantOf(productId2, words2, cat) {
   const variant = /\bcombi ?bars?\b/i.test(words2) ? "COMBIBAR" : /\bpamp\b/i.test(words2) ? /\bdiwali\b/i.test(words2) ? "PAMP-DIWALI" : "PAMP" : null;
   if (!variant) return null;
-  const base = cat.pricing.find((p) => p.id === productId)?.sku.toUpperCase();
+  const base = cat.pricing.find((p) => p.id === productId2)?.sku.toUpperCase();
   if (!base?.endsWith("-BAR")) return null;
   const sku = base.replace(/-BAR$/, `-${variant}-BAR`);
   return cat.pricing.find((p) => p.sku.toUpperCase() === sku) ?? null;
@@ -11573,16 +11594,16 @@ function readProduct2(segment, catalogue) {
   if (quantity === null && extraWords > (hasWeight ? 3 : 1)) return null;
   if (!matched && quantity === null && !hasWeight) return null;
   const variant = matched ? variantOf(match.productId, words2, catalogue) : null;
-  const productId = variant?.id ?? (matched ? match.productId : null);
+  const productId2 = variant?.id ?? (matched ? match.productId : null);
   const specific = !variant && matched && match.salesProductId !== void 0 ? catalogue.specific?.find((s) => s.id === match.salesProductId) : void 0;
   return {
     words: words2,
     extra: condition ? condition[0].trim() : "",
     quantity: quantity ?? 1,
     quantityGiven: quantity !== null,
-    productId,
+    productId: productId2,
     ...specific ? { salesProductId: specific.id } : {},
-    label: specific?.name ?? catalogue.pricing.find((p) => p.id === productId)?.name ?? words2,
+    label: specific?.name ?? catalogue.pricing.find((p) => p.id === productId2)?.name ?? words2,
     metal: match.metal ?? textMetal ?? "GOLD",
     metalGiven: textMetal !== null,
     percent,
@@ -11830,6 +11851,284 @@ function readTargetPrice(text4) {
   const metalType = named?.toUpperCase() ?? "GOLD";
   if (!direction || !(price > 0) || metalType === "GOLD" && price < 100) return null;
   return { metalType, direction, price };
+}
+
+// src/rules/catalogue.ts
+var RULE_BRANCHES = [
+  { id: "all", name: "All branches" },
+  { id: "dublin", name: "Dublin" },
+  { id: "cork", name: "Cork" },
+  { id: "barcelona", name: "Barcelona" }
+];
+var RULE_METALS = [
+  { value: "gold", label: "Gold" },
+  { value: "silver", label: "Silver" },
+  { value: "platinum", label: "Platinum" },
+  { value: "palladium", label: "Palladium" }
+];
+var RULE_CATEGORIES = [
+  { value: "bar", label: "Bar" },
+  { value: "coin", label: "Coin" }
+];
+var RULE_INTENTS = [
+  { value: "buy", label: "Buy" },
+  { value: "sell", label: "Sell" }
+];
+var REQUEST_RULE_FIELDS = {
+  intent: { kind: "enum", options: RULE_INTENTS, config: { label: "Customer wants to" } },
+  metal: { kind: "enum", options: RULE_METALS, config: { label: "Metal" } },
+  category: { kind: "enum", options: RULE_CATEGORIES, config: { label: "Category" } },
+  product: { kind: "enum", options: null, config: { label: "Asks for" } },
+  quantity: { kind: "number", config: { label: "Quantity", min: 1, integer: true } },
+  budget: { kind: "number", config: { label: "Budget", prefix: "\u20AC", min: 0, step: 500 } },
+  stockConfirmed: { kind: "boolean", config: { label: "Stock confirmed" } }
+};
+var PRODUCT_RULE_FIELDS = {
+  product: { kind: "enum", options: null, config: { label: "Product" } },
+  metal: { kind: "enum", options: RULE_METALS, config: { label: "Metal" } },
+  category: { kind: "enum", options: RULE_CATEGORIES, config: { label: "Category" } },
+  weight: { kind: "number", config: { label: "Weight", suffix: "g", min: 0 } },
+  stockConfirmed: { kind: "boolean", config: { label: "Stock confirmed" } }
+};
+
+// src/rules/conditions.ts
+var import_zod46 = require("zod");
+var OPERATORS = {
+  enum: ["eq", "neq", "in", "notIn", "isNull", "isNotNull"],
+  number: ["eq", "neq", "lt", "lte", "gt", "gte", "between", "notBetween", "in", "notIn", "isNull", "isNotNull"],
+  boolean: ["eq", "neq", "isNull", "isNotNull"]
+};
+function matchesCondition(condition, facts) {
+  if (condition.kind === "group") {
+    if (condition.children.length === 0) return true;
+    const test = (child) => matchesCondition(child, facts);
+    const result = condition.combinator === "and" ? condition.children.every(test) : condition.children.some(test);
+    return condition.not ? !result : result;
+  }
+  const actual = facts[condition.field];
+  const missing = actual === void 0 || actual === null;
+  if (condition.operator === "isNull") return missing;
+  if (missing) return false;
+  const value = condition.value;
+  const list2 = Array.isArray(value) ? value : [];
+  const above = (limit) => typeof limit === "number" && Number(actual) >= limit;
+  const below = (limit) => typeof limit === "number" && Number(actual) <= limit;
+  switch (condition.operator) {
+    case "isNotNull":
+      return true;
+    case "eq":
+      return actual === value;
+    case "neq":
+      return actual !== value;
+    case "in":
+      return list2.includes(actual);
+    case "notIn":
+      return !list2.includes(actual);
+    case "gte":
+      return above(value);
+    case "gt":
+      return above(value) && actual !== value;
+    case "lte":
+      return below(value);
+    case "lt":
+      return below(value) && actual !== value;
+    case "between":
+      return above(list2[0]) && below(list2[1]);
+    case "notBetween":
+      return !(above(list2[0]) && below(list2[1]));
+  }
+}
+function ruleProblem(catalogue, field2, operator, value) {
+  const def = Object.prototype.hasOwnProperty.call(catalogue, field2) ? catalogue[field2] : void 0;
+  if (!def) return `Unknown field "${field2}"`;
+  if (!OPERATORS[def.kind].includes(operator)) {
+    return `"${operator}" cannot be used on "${field2}"`;
+  }
+  if (operator === "isNull" || operator === "isNotNull") return null;
+  const fits = (item) => {
+    if (def.kind === "number") return typeof item === "number" && Number.isFinite(item);
+    if (def.kind === "boolean") return typeof item === "boolean";
+    if (typeof item !== "string" || item.length === 0 || item.length > 128) return false;
+    return !def.options || def.options.some((option) => option.value === item);
+  };
+  if (operator === "between" || operator === "notBetween") {
+    const ok2 = Array.isArray(value) && value.length === 2 && value.every(fits) && value[0] <= value[1];
+    return ok2 ? null : `"${field2}" needs a low and a high value`;
+  }
+  if (operator === "in" || operator === "notIn") {
+    const ok2 = Array.isArray(value) && value.length > 0 && value.length <= 200 && value.every(fits);
+    return ok2 ? null : `"${field2}" needs a list of values`;
+  }
+  return fits(value) ? null : `"${field2}" has no valid value`;
+}
+function conditionSchema(catalogue) {
+  const schema = import_zod46.z.lazy(
+    () => import_zod46.z.discriminatedUnion("kind", [
+      import_zod46.z.object({
+        kind: import_zod46.z.literal("rule"),
+        field: import_zod46.z.string().max(64),
+        operator: import_zod46.z.enum([...OPERATORS.number]),
+        value: import_zod46.z.unknown().optional()
+      }).superRefine((rule, ctx) => {
+        const problem = ruleProblem(catalogue, rule.field, rule.operator, rule.value);
+        if (problem) ctx.addIssue({ code: "custom", message: problem });
+      }),
+      import_zod46.z.object({
+        kind: import_zod46.z.literal("group"),
+        combinator: import_zod46.z.enum(["and", "or"]),
+        not: import_zod46.z.boolean().optional(),
+        children: import_zod46.z.array(schema).max(50)
+      })
+    ])
+  );
+  return schema;
+}
+
+// src/rules/rule-set.schema.ts
+var import_zod47 = require("zod");
+var id3 = import_zod47.z.string().min(1).max(64);
+var productId = import_zod47.z.string().min(1).max(64);
+var PremiumPercentSchema = import_zod47.z.string().max(8).regex(/^\d{1,3}(\.\d{1,4})?$/).refine((value) => Number(value) <= 100, "A premium cannot be above 100%");
+var period = {
+  effectiveFrom: import_zod47.z.iso.datetime({ offset: true }).optional(),
+  effectiveUntil: import_zod47.z.iso.datetime({ offset: true }).optional()
+};
+var OfferPremiumSchema = import_zod47.z.discriminatedUnion("mode", [
+  import_zod47.z.object({ mode: import_zod47.z.literal("normal") }),
+  import_zod47.z.object({ mode: import_zod47.z.literal("match"), productId }),
+  import_zod47.z.object({ mode: import_zod47.z.literal("fixed"), percent: PremiumPercentSchema })
+]);
+var RuleOfferSchema = import_zod47.z.object({
+  id: id3,
+  kind: import_zod47.z.enum(["offer", "swap", "mix", "push", "manager", "best-fit"]),
+  productId: productId.optional(),
+  otherProductId: productId.optional(),
+  quantity: import_zod47.z.number().int().min(1).max(1e4).default(1),
+  premium: OfferPremiumSchema.default({ mode: "normal" }),
+  /** The offer is only for stated budgets up to this many euros. */
+  maxBudget: import_zod47.z.number().min(0).optional()
+});
+var OfferRuleSchema = import_zod47.z.object({
+  id: id3,
+  when: conditionSchema(REQUEST_RULE_FIELDS),
+  offerId: id3,
+  ...period
+});
+var LimitRuleSchema = import_zod47.z.object({
+  id: id3,
+  when: conditionSchema(PRODUCT_RULE_FIELDS),
+  minPremiumPercent: PremiumPercentSchema,
+  ...period
+});
+var perBranch = (item) => import_zod47.z.object({
+  all: item.optional(),
+  dublin: item.optional(),
+  cork: item.optional(),
+  barcelona: item.optional()
+});
+var RuleSetSchema = import_zod47.z.object({
+  offers: import_zod47.z.array(RuleOfferSchema).max(200),
+  offerRules: perBranch(import_zod47.z.array(OfferRuleSchema).max(100)),
+  /** The offer id used when no rule matches. A branch without one uses the All branches fallback. */
+  fallbacks: perBranch(id3),
+  limits: perBranch(import_zod47.z.array(LimitRuleSchema).max(100))
+});
+var RuleVersionSchema = import_zod47.z.object({
+  version: import_zod47.z.number().int().min(1),
+  status: import_zod47.z.enum(["draft", "published", "rolled-back"]),
+  effectiveFrom: period.effectiveFrom,
+  rules: RuleSetSchema
+});
+
+// src/rules/evaluate.ts
+var import_decimal = require("decimal.js");
+var MAX_OFFERS = 2;
+function time(value) {
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) throw new Error(`Invalid rule date "${value}"`);
+  return ms;
+}
+function inForce(period2, at2) {
+  if (period2.effectiveFrom && at2.getTime() < time(period2.effectiveFrom)) return false;
+  return !period2.effectiveUntil || at2.getTime() < time(period2.effectiveUntil);
+}
+function activeRuleVersion(versions, at2) {
+  let active = null;
+  for (const version of versions) {
+    if (version.status !== "published" || !inForce({ effectiveFrom: version.effectiveFrom }, at2)) continue;
+    if (!active || version.version > active.version) active = version;
+  }
+  return active;
+}
+function forBranch(lists, branch) {
+  const own = branch === "all" ? [] : lists[branch] ?? [];
+  return [...own, ...lists.all ?? []];
+}
+function withinBudget(offer, facts) {
+  if (offer.maxBudget === void 0) return true;
+  return facts.budget !== void 0 && facts.budget <= offer.maxBudget;
+}
+function evaluateOffers(rules, facts, context) {
+  const offers = new Map(rules.offers.map((offer) => [offer.id, offer]));
+  const found = [];
+  for (const rule of forBranch(rules.offerRules, context.branch)) {
+    if (found.length === MAX_OFFERS) break;
+    const offer = offers.get(rule.offerId);
+    if (!offer || found.some((match) => match.offer.id === offer.id)) continue;
+    if (!inForce(rule, context.at) || !matchesCondition(rule.when, facts)) continue;
+    if (withinBudget(offer, facts)) found.push({ offer, ruleId: rule.id });
+  }
+  if (found.length > 0) return found;
+  const fallbackId = rules.fallbacks[context.branch] ?? rules.fallbacks.all;
+  const fallback = fallbackId === void 0 ? void 0 : offers.get(fallbackId);
+  return fallback && withinBudget(fallback, facts) ? [{ offer: fallback, ruleId: null }] : [];
+}
+function productRuleFacts(product, stockConfirmed) {
+  return {
+    product: product.sku,
+    metal: product.metalType.toLowerCase(),
+    category: product.category?.toLowerCase() ?? null,
+    weight: product.weight,
+    stockConfirmed
+  };
+}
+function strictestLimit(rules, facts, context) {
+  let strictest = null;
+  for (const rule of forBranch(rules.limits, context.branch)) {
+    if (!inForce(rule, context.at) || !matchesCondition(rule.when, facts)) continue;
+    if (!strictest || new import_decimal.Decimal(rule.minPremiumPercent).gt(strictest.minPremiumPercent)) strictest = rule;
+  }
+  return strictest;
+}
+function quoteOffer(input) {
+  const { rules, offer, product, matchProduct, context } = input;
+  const normal = new import_decimal.Decimal(product.spreadSell);
+  let asked = normal;
+  if (offer.premium.mode === "fixed") asked = new import_decimal.Decimal(offer.premium.percent).div(100);
+  else if (offer.premium.mode === "match" && matchProduct?.sku === offer.premium.productId) {
+    asked = new import_decimal.Decimal(matchProduct.spreadSell);
+  }
+  let premium = import_decimal.Decimal.min(asked, normal);
+  let heldBy = null;
+  if (premium.lt(normal)) {
+    const limit = strictestLimit(rules, productRuleFacts(product, input.stockConfirmed), context);
+    const floor = limit && new import_decimal.Decimal(limit.minPremiumPercent).div(100);
+    if (limit && floor && premium.lt(floor)) {
+      premium = import_decimal.Decimal.min(floor, normal);
+      heldBy = limit.id;
+    }
+  }
+  const priced = calculateProductPrice({ ...product, spreadSell: premium.toNumber() }, input.spotPrices);
+  const times = (unit) => new import_decimal.Decimal(unit).times(input.quantity).toNumber();
+  return {
+    premium: premium.toNumber(),
+    reduced: premium.lt(normal),
+    heldBy,
+    unitPrice: priced.priceSell,
+    unitPriceExVat: priced.priceSellVatExcl,
+    total: times(priced.priceSell),
+    totalExVat: times(priced.priceSellVatExcl)
+  };
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
@@ -12088,6 +12387,7 @@ function readTargetPrice(text4) {
   LIVE_BRANCH_CODES,
   LIVE_BRANCH_NAMES,
   LatestHandoverSchema,
+  LimitRuleSchema,
   LinkBcItemRequestSchema,
   LinkDecisionRequestSchema,
   LinkDecisionResultSchema,
@@ -12113,6 +12413,7 @@ function readTargetPrice(text4) {
   LoginSchema,
   LowThresholdRequestSchema,
   MAX_LISTED_ISSUES,
+  MAX_OFFERS,
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
   MapAliasRequestSchema,
@@ -12162,6 +12463,8 @@ function readTargetPrice(text4) {
   ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS,
   ORDER_STEPS,
+  OfferPremiumSchema,
+  OfferRuleSchema,
   OrderDetailSchema,
   OrderEventSchema,
   OrderLifecycleEnum,
@@ -12181,6 +12484,7 @@ function readTargetPrice(text4) {
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
   PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES,
+  PRODUCT_RULE_FIELDS,
   PUBLIC_BRANCH_CODES,
   PURCHASE_FIELDS,
   PaginationSchema,
@@ -12200,6 +12504,7 @@ function readTargetPrice(text4) {
   PortfolioLineItemSchema,
   PortfolioProductTypeFilterEnum,
   PortfolioStrategyResultSchema,
+  PremiumPercentSchema,
   PricingProductOptionListSchema,
   PricingProductOptionSchema,
   PriorityStrengthEnum,
@@ -12229,8 +12534,13 @@ function readTargetPrice(text4) {
   RELINK_TABLES,
   REPLY_STYLE_MAX_LENGTH,
   REPLY_STYLE_SETTING_KEY,
+  REQUEST_RULE_FIELDS,
   ROADMAP_QUEUE_MAX_TEXT,
   ROADMAP_SCOPE_FILES,
+  RULE_BRANCHES,
+  RULE_CATEGORIES,
+  RULE_INTENTS,
+  RULE_METALS,
   RawProductSchema,
   RawSpotPriceSchema,
   RecalculateOverridesSchema,
@@ -12286,6 +12596,9 @@ function readTargetPrice(text4) {
   RoadmapScopeViewSchema,
   RoadmapSyncStatusSchema,
   RouteStatsSchema,
+  RuleOfferSchema,
+  RuleSetSchema,
+  RuleVersionSchema,
   SAFE_STATUSES,
   SALE_FIELDS,
   SHEETS,
@@ -12388,6 +12701,7 @@ function readTargetPrice(text4) {
   WorkbookChunkRequestSchema,
   WorkbookChunkResultSchema,
   absorbFile,
+  activeRuleVersion,
   activityActionLabel,
   activityAreaOf,
   aiInputLimit,
@@ -12434,6 +12748,7 @@ function readTargetPrice(text4) {
   computeRequiredSpotForTarget,
   computeTransactionPrice,
   computeVariance,
+  conditionSchema,
   coreRef,
   countTasks,
   createErrorReference,
@@ -12454,6 +12769,7 @@ function readTargetPrice(text4) {
   draftRecapLots,
   effectivePermissions,
   effectiveVatRate,
+  evaluateOffers,
   expectedCustomerStock,
   extractQtyAndProduct,
   extractSources,
@@ -12508,6 +12824,7 @@ function readTargetPrice(text4) {
   matchLines,
   matchProductName,
   matchTradeLine,
+  matchesCondition,
   meltLabel,
   mergeMetalPrices,
   mergeRoadmap,
@@ -12570,6 +12887,7 @@ function readTargetPrice(text4) {
   priceMetalEvidence,
   pricingSkuFor,
   procedureFlow,
+  productRuleFacts,
   productStockKey,
   productStockLevels,
   publicAvailability,
@@ -12578,6 +12896,7 @@ function readTargetPrice(text4) {
   publicCategory,
   publicMint,
   publicSlug,
+  quoteOffer,
   readBars,
   readCollected,
   readForeignCoin,
@@ -12616,6 +12935,7 @@ function readTargetPrice(text4) {
   splitSerials,
   spotFreshness,
   spotLookup,
+  strictestLimit,
   stripHeader,
   suggestProductForBcItem,
   summarizeBars,
