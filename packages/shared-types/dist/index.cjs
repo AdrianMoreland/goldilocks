@@ -638,6 +638,7 @@ __export(index_exports, {
   diffUserChanges: () => diffUserChanges,
   documentKindOf: () => documentKindOf,
   downsampleSeries: () => downsampleSeries,
+  draftRecapLots: () => draftRecapLots,
   effectivePermissions: () => effectivePermissions,
   effectiveVatRate: () => effectiveVatRate,
   expectedCustomerStock: () => expectedCustomerStock,
@@ -681,6 +682,7 @@ __export(index_exports, {
   kbReviewStatus: () => kbReviewStatus,
   limitQuery: () => limitQuery,
   lineMatchesKey: () => lineMatchesKey,
+  lineType: () => lineType,
   linkOrdersToTradesheet: () => linkOrdersToTradesheet,
   listedRefinery: () => listedRefinery,
   liveRefinery: () => liveRefinery,
@@ -763,16 +765,20 @@ __export(index_exports, {
   publicCategory: () => publicCategory,
   publicMint: () => publicMint,
   publicSlug: () => publicSlug,
+  readBars: () => readBars,
   readCollected: () => readCollected,
   readForeignCoin: () => readForeignCoin,
   readImportWorkbook: () => readImportWorkbook,
   readProduct: () => readProduct,
   readTargetPrice: () => readTargetPrice,
+  recapProduct: () => recapProduct,
   recapRowCount: () => recapRowCount,
   recapRows: () => recapRows,
   referenceMatchKey: () => referenceMatchKey,
   refineryInText: () => refineryInText,
+  refineryLabel: () => refineryLabel,
   refineryMatch: () => refineryMatch,
+  refineryOfRest: () => refineryOfRest,
   refineryWords: () => refineryWords,
   renderQuoteText: () => renderQuoteText,
   resolveAnalyticsPeriod: () => resolveAnalyticsPeriod,
@@ -792,7 +798,6 @@ __export(index_exports, {
   sortBranchCodes: () => sortBranchCodes,
   splitDocSections: () => splitDocSections,
   splitFrontmatter: () => splitFrontmatter,
-  splitRefiner: () => splitRefiner,
   splitScopeBundle: () => splitScopeBundle,
   splitSections: () => splitSections,
   splitSerials: () => splitSerials,
@@ -7398,18 +7403,18 @@ var OZ_SNAPS = [
 function readWeights(norm2) {
   const weights = [];
   let rest = norm2;
-  rest = rest.replace(/(?<![\d./])(\d*\.?\d+)\s*tolas?\b/g, (_m, num3) => {
-    const v = Number(num3);
+  rest = rest.replace(/(?<![\d./])(\d*\.?\d+)\s*tolas?\b/g, (_m, num4) => {
+    const v = Number(num4);
     if (!Number.isFinite(v) || v <= 0) return " ";
     weights.push({ label: `${+v.toFixed(3)}tola`, grams: v * GRAMS_PER_TOLA, unit: "g" });
     return " ";
   });
-  rest = rest.replace(/(?<![\d./])(\d+\/\d+|\d*\.?\d+)(oz|g|kg)\b/g, (_m, num3, unit) => {
+  rest = rest.replace(/(?<![\d./])(\d+\/\d+|\d*\.?\d+)(oz|g|kg)\b/g, (_m, num4, unit) => {
     let v;
-    if (num3.includes("/")) {
-      const [a, b] = num3.split("/").map(Number);
+    if (num4.includes("/")) {
+      const [a, b] = num4.split("/").map(Number);
       v = b ? a / b : NaN;
-    } else v = Number(num3);
+    } else v = Number(num4);
     if (!Number.isFinite(v) || v <= 0) return " ";
     if (unit === "oz") weights.push({ label: ozLabel(v), grams: v * GRAMS_PER_OZ, unit: "oz" });
     else {
@@ -10256,6 +10261,7 @@ var COINS = [
   { name: /britannia/i, mint: "Royal Mint", gold: 999.9, silver: 999, weight: ONE_OZ },
   { name: /maple/i, mint: "Royal Canadian Mint", gold: 999.9, silver: 999.9, weight: ONE_OZ },
   { name: /philharmoni/i, mint: "Austrian Mint", gold: 999.9, silver: 999, weight: ONE_OZ },
+  { name: /buffalo/i, mint: "United States Mint", gold: 999.9, silver: 999, weight: ONE_OZ },
   { name: /kangaroo|nugget/i, mint: "Perth Mint", gold: 999.9, weight: ONE_OZ }
 ];
 var BAR_PURITY = { GOLD: 999.9, SILVER: 999 };
@@ -10264,6 +10270,10 @@ function unitSpec(line) {
   const coin = COINS.find((c) => c.name.test(line.itemName));
   const usual = coin ? coin[line.metal === "GOLD" ? "gold" : "silver"] : /\bbars?\b/i.test(line.itemName) ? BAR_PURITY[line.metal] : void 0;
   let weight = parseUnitWeight(line.itemName) ?? (line.weightLabel ? parseUnitWeight(line.weightLabel) : null);
+  if (weight && line.purityPermille && !parseUnitWeight(line.itemName) && /\bmelt\b/i.test(line.weightLabel ?? "")) {
+    const grams = weight.unit === "oz" ? weight.value * GRAMS_PER_TROY_OUNCE : weight.value;
+    weight = { unit: "g", value: Math.round(grams / (line.purityPermille / 1e3) * 1e4) / 1e4 };
+  }
   if (!weight && coin?.weight && usual) {
     weight = coin.weight;
     assumed.push("weight");
@@ -10359,6 +10369,223 @@ var DocumentSummarySchema = import_zod37.z.object({
 });
 var DocumentListResponseSchema = import_zod37.z.object({ documents: import_zod37.z.array(DocumentSummarySchema) });
 
+// src/recap-line.ts
+var DISPLAY = {
+  "PAMP SUISSE": "PAMP Suisse",
+  "BAIRD & CO": "Baird & Co",
+  "C HAFNER": "C. Hafner",
+  "MUNZE OSTERREICH": "Austrian Mint",
+  "OPM METALS": "OPM Metals",
+  SEMPSA: "SEMPSA"
+};
+var EXTRA_REFINERIES = [
+  ["Canadian Mint", "Royal Canadian Mint"],
+  ["RCM", "Royal Canadian Mint"],
+  ["JBR", "JBR"],
+  ["UBS", "UBS"],
+  ["Agosi", "Agosi"],
+  ["Commerzbank", "Commerzbank"],
+  ["Heimerle", "Heimerle + Meule"],
+  ["Republic Metals", "Republic Metals"],
+  ["South African Mint", "South African Mint"],
+  ["StoneX", "StoneX"],
+  ["Geiger", "Geiger Edelmetalle"],
+  ["Bulmint", "Bulgarian Mint"],
+  ["Bulgarian Mint", "Bulgarian Mint"],
+  ["Scottish Bullion", "Scottish Bullion"],
+  ["JM", "Johnson Matthey"],
+  ["PMAP", "PAMP Suisse"]
+];
+var titleCase = (s) => s.toLowerCase().replace(/(^|[\s-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
+function refineryLabel(text4) {
+  const raw = (text4 ?? "").trim();
+  if (!raw) return "";
+  const extra = EXTRA_REFINERIES.find(([spelling]) => spelling.toLowerCase() === raw.toLowerCase());
+  if (extra) return extra[1];
+  const listed = listedRefinery(raw);
+  if (listed === null) return "";
+  return listed ? DISPLAY[listed] ?? titleCase(listed) : raw;
+}
+var fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+var spellingRe = (s) => fold(s).split(/[^A-Za-z0-9]+/).filter(Boolean).join("[^A-Za-z0-9]{0,3}");
+var REFINERY_NAMES = [
+  ...REFINERIES.flatMap((r) => [r.refinery, ...r.spellings].map((s) => [s, DISPLAY[r.refinery] ?? titleCase(r.refinery)])),
+  ...EXTRA_REFINERIES
+].sort((a, b) => b[0].length - a[0].length);
+var LABEL_OF = new Map(REFINERY_NAMES.map(([s, label]) => [fold(s).toLowerCase().replace(/[^a-z0-9]/g, ""), label]));
+var REFINERY_RE = new RegExp(`(?<![A-Za-z0-9])(?:${REFINERY_NAMES.map(([s]) => spellingRe(s)).join("|")})(?![A-Za-z0-9])`, "gi");
+var OFTEN_MISTYPED = ["Valcambi", "Metalor", "Umicore", "Heraeus", "Argor"];
+function oneSlip(a, b) {
+  if ([...a].sort().join("") === [...b].sort().join("")) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1);
+}
+function tidyNames(text4) {
+  return text4.replace(/([a-z]{2})(?=[A-Z]{0,3}\d{4,})/g, "$1 ").replace(/[A-Za-z]{4,9}/g, (w) => OFTEN_MISTYPED.find((n) => oneSlip(w.toLowerCase(), n.toLowerCase())) ?? w);
+}
+function refineriesIn(text4) {
+  return [...text4.matchAll(REFINERY_RE)].map((m) => ({
+    label: LABEL_OF.get(m[0].toLowerCase().replace(/[^a-z0-9]/g, "")) ?? "",
+    at: m.index,
+    end: m.index + m[0].length
+  }));
+}
+var COIN_NAMES = [
+  [/krugg?er+ands?\b|\bkrugers?\b/i, "Krugerrand"],
+  [/kangaroo/i, "Kangaroo"],
+  [/\bnuggets?\b/i, "Nugget"],
+  [/britt?ann?ia/i, "Britannia"],
+  [/\bmaple/i, "Maple Leaf"],
+  [/phil+h?armoni/i, "Philharmonic"],
+  [/buffalo/i, "Buffalo"],
+  [/\bpandas?\b/i, "Panda"],
+  [/trees? of life/i, "Tree of Life"],
+  [/queen'?s'? beast/i, "Queen's Beasts"],
+  [/tudor beast/i, "Tudor Beasts"],
+  [/koala/i, "Koala"],
+  [/kookaburra/i, "Kookaburra"],
+  [/athenian owl/i, "Athenian Owl"],
+  [/\blibertad/i, "Libertad"],
+  [/\bangels?\b/i, "Angel"],
+  [/\blunar\b|year of the/i, "Lunar"],
+  [/half[\s-]*sovereign/i, "Half Sovereign"],
+  [/quarter[\s-]*sovereign/i, "Quarter Sovereign"],
+  [/double[\s-]*sovereign/i, "Double Sovereign"],
+  [/(?:quintuple|five|5)[\s-]*sovereign/i, "Quintuple Sovereign"],
+  [/sovereign/i, "Full Sovereign"]
+];
+var EAGLE = /(?:american|gold|silver|platinum)\s+(?:gold\s+|silver\s+)?eagle|\beagles?\b/i;
+function coinName(text4) {
+  const known = COIN_NAMES.find(([re]) => re.test(text4));
+  if (known) return known[1];
+  const foreign = readForeignCoin(text4);
+  if (foreign?.sure) return foreign.coin.name;
+  return EAGLE.test(text4) ? "American Eagle" : "";
+}
+var BAR = /\bbars?\b|combi\s?bar|kinebar|\bingots?\b/i;
+var LOOSE = /\bmelt\b|\bscrap\b/i;
+var COIN = /\bcoins?\b|maplegram|\bproofs?\b/i;
+function lineType(...names) {
+  for (const name of names) {
+    if (!name) continue;
+    if (LOOSE.test(name)) return null;
+    if (BAR.test(name)) return "bar";
+    if (COIN.test(name) || coinName(name)) return "coin";
+  }
+  return names.some((n) => n && refineriesIn(fold(n)).some((r) => !/mint/i.test(r.label))) ? "bar" : null;
+}
+var FRACTION = { half: "1/2", quarter: "1/4", tenth: "1/10", twentieth: "1/20" };
+var num3 = (n) => String(Math.round(n * 100) / 100);
+function weightLabel(text4) {
+  const word = /\b(half|quarter|tenth|twentieth)[\s-]*(?:an?\s+)?(?:troy\s*)?(?:oz|ounce)/i.exec(text4)?.[1];
+  if (word) return `${FRACTION[word.toLowerCase()]}oz`;
+  const fraction = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
+  if (fraction) return `${fraction[1]}/${fraction[2]}oz`;
+  const tola = /(\d+)\s*tolas?\b/i.exec(text4);
+  if (tola) return `${tola[1]} tola`;
+  const w = parseUnitWeight(text4);
+  if (!w) return null;
+  if (w.unit === "oz") return `${num3(w.value)}oz`;
+  return w.value >= 1e3 ? `${num3(w.value / 1e3)}kg` : `${num3(w.value)}g`;
+}
+function recapProduct(line) {
+  const names = [line.printedName, line.itemName].filter((n) => !!n);
+  const type = lineType(...names, names.some((n) => LOOSE.test(n)) ? null : line.description);
+  const all = [...names, line.description ?? ""];
+  let weight = names.map(weightLabel).find(Boolean) ?? null;
+  if (!weight && type === "coin") {
+    const usual = unitSpec(line).weight;
+    if (usual) weight = usual.unit === "oz" ? "1oz" : `${num3(usual.value)}g`;
+  }
+  weight ??= weightLabel(line.description ?? "");
+  const product = weight && type ? `${weight} ${type}` : line.itemName.replace(/\s*\((?:(?:19|20)\d{2}|mixed years?)\)/gi, "").replace(/\s*-?\s*mixed years?\b/gi, "").replace(/\s{2,}/g, " ").trim();
+  const coin = type === "bar" ? "" : all.map(coinName).find(Boolean);
+  const printed = all.flatMap((t) => refineriesIn(tidyNames(fold(t))).map((r) => r.label));
+  const refinery = printed.find((l) => l !== "Merrion Gold");
+  return { product, type, mint: coin || refinery || refineryLabel(line.refinery) || printed[0] || "" };
+}
+var NOT_SERIALS = [
+  /(?<!\d)\d{1,2}([./-])\d{1,2}\1\d{2,5}(?!\d)/g,
+  // 24.09.25, 14/08/2026, and a slip like 02/05/20204
+  /\b\d{3}\/1000\b/g,
+  // fineness
+  /\((?:grams?|oz|ounces?)\)\s*:?\s*[\d.,]+/gi,
+  /(?<!\d)71(?:06|08|18)\d{4,6}(?!\d)/g,
+  // customs codes
+  /\bEORI\b\W*\w+/gi,
+  /(?<!\d)20\d{2}([./-])\d{1,2}\1\d{1,2}(?!\d)/g,
+  /\b(?:collect\w*|deliver\w*|sold|bought|posted)\b[\s:-]*\d{1,2}[./-]\d{1,2}(?!\d)/gi,
+  /\b(?:commodity|tariff|hs|hts)\s*(?:code)?\s*(?:no\.?)?\s*[-:]?\s*\d{4,10}/gi,
+  /\b(?:ticket|order|invoice|from|a-?mark|po|ref(?:erence)?)\s*(?:no\.?|number)?\s*[:#]+\s*[A-Z-]*\d+/gi,
+  /\b(?:INV|PSIN|PPIN|PPI|SOR|POR|SQT|SO|PO)-?\d{4,}/g,
+  /\b(?:DU-)?G?P-?20\d{6}\b/g,
+  /(?:tel|phone|mobile)\b[^A-Za-z]{6,20}|\+\d[\d\s()-]{7,}\d/gi,
+  /[€$£]\s*\d[\d.,]*/g,
+  /\d[\d.,]*\s*(?:€|eur|euro|gbp|usd)\b/gi,
+  /(?<![A-Za-z\d])\d[\d.,]*\s*(?:troy\s*)?(?:oz|ounces?|g|gr|grams?|gram|kg|kilos?|%|ct|carats?|k|mm|x|years?|weeks?|days?|pcs|pieces?|bars?|coins?)\b/gi,
+  /\d[\d.,]*\s*%/g,
+  /(?<![A-Za-z\d.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)/g,
+  // 70,000.62
+  /(?<![A-Za-z\d])\d{0,4}\.\d{1,4}(?!\d)/g
+  // 999.9, .9167
+];
+var SERIAL = /(?<![A-Za-z0-9])(?:[A-Z]{1,5}-\d{3,10}|(?!(?:MG|NO|OZ|KG|EU|UK|US|CH|TO|OF|IN|ON|AT)\s)[A-Z]{1,2}\s\d{4,8}|\d{4}-\d{5,8}|\d{4}\/\d{4}|(?=(?:[A-Z]*\d){4})[A-Z0-9]{4,14}|[A-Z]{1,3}\d{3})(?![A-Za-z0-9])/g;
+var YEAR = /^(?:19|20)\d{2}$/;
+var LABELS = /^(?:serials?|numbers?|nos?|sn|collect\w*|deliver\w*|bars?|purity|origin|weight|code|manufacturer|contact|date|delivery|gold|silver|bullion|investment|grade|storage|fine|cast|from|x)$/i;
+function unlistedRefinery(before) {
+  const named = /(?:^|[\n¦]|\s-\s)\s*([A-Z][A-Za-z&.+' -]{2,30}?)\s*:\s*$/.exec(before)?.[1];
+  if (named && !named.split(/\s+/).some((w) => LABELS.test(w))) return named.trim();
+  const words2 = /(?:^|[\n¦]|-)\s*((?:[A-Z][A-Za-z&.']*\s+){2,4})$/.exec(before)?.[1]?.trim();
+  if (words2 && !words2.split(/\s+/).some((w) => LABELS.test(w))) return words2;
+  const short = /(?<![A-Za-z])([A-Z]{2,5})\s*[-:]?\s*$/.exec(before)?.[1];
+  return short && !LABELS.test(short) ? short : "";
+}
+function rangeOf(text4, bars, quantity) {
+  const [a, b] = bars;
+  if (bars.length !== 2 || !a || !b || quantity < 3) return null;
+  const from = /^(\D*)(\d+)$/.exec(a.serial);
+  const to = /^(\D*)(\d+)$/.exec(b.serial);
+  if (!from || !to || from[1] !== to[1] || from[2].length !== to[2].length) return null;
+  if (Number(to[2]) - Number(from[2]) + 1 !== quantity || !/\d\s*(?:-|–|to)\s*[A-Z]*\s?\d/i.test(text4)) return null;
+  return Array.from({ length: quantity }, (_, i) => ({
+    refinery: a.refinery,
+    serial: `${from[1]}${String(Number(from[2]) + i).padStart(from[2].length, "0")}`
+  }));
+}
+function readBars(description, quantity) {
+  let text4 = tidyNames(fold(description.replace(/\u00a0/g, " "))).replace(/\b[A-Za-z]{1,2}(?=\d{5,8}\b)/g, (letters) => letters.toUpperCase());
+  for (const re of NOT_SERIALS) text4 = text4.replace(re, " \xA6 ");
+  const named = refineriesIn(text4);
+  for (const r of named) text4 = text4.slice(0, r.at) + " ".repeat(r.end - r.at) + text4.slice(r.end);
+  const found = [];
+  let unlisted = null;
+  let last = -1;
+  for (const m of text4.matchAll(SERIAL)) {
+    const serial = m[0].replace(/\s+/g, "");
+    if (YEAR.test(serial)) continue;
+    const before = named.filter((r) => r.end <= m.index).at(-1);
+    const start = Math.max(last, before?.end ?? -1);
+    if (/^\d{4}$/.test(serial) && (start < 0 || /[^\s,;:|/-]/.test(text4.slice(start, m.index)))) continue;
+    last = m.index + m[0].length;
+    unlisted ??= before ? "" : unlistedRefinery(text4.slice(0, m.index)) || (serial.startsWith("MGA") ? "Merrion Gold" : "");
+    found.push({ serial, refinery: before?.label ?? (unlisted || named[0]?.label || ""), sure: serial.length > 4 });
+  }
+  const unique = found.filter((f, i) => found.findIndex((o) => o.serial === f.serial) === i);
+  let kept = found.length === quantity ? found : unique;
+  if (kept.length > quantity && kept.some((f) => f.sure)) kept = kept.filter((f) => f.sure);
+  const bars = kept.map(({ serial, refinery }) => ({ serial, refinery }));
+  return rangeOf(text4, bars, quantity) ?? bars;
+}
+function refineryOfRest(description, bars) {
+  const named = [...new Set(refineriesIn(tidyNames(fold(description))).map((r) => r.label))];
+  const unused = named.filter((n) => !bars.some((b) => b.refinery === n));
+  if (unused.length === 1) return unused[0];
+  return unused.length === 0 && named.length === 1 ? named[0] : "";
+}
+
 // src/holdings.ts
 var import_zod38 = require("zod");
 var DP = 6;
@@ -10448,44 +10675,86 @@ var RecapLotCandidateSchema = import_zod38.z.object({
 function plain(n) {
   return n.toFixed(DP).replace(/\.?0+$/, "");
 }
-var SERIAL_REFINER = /^([A-Z]{2,5})\s*:\s*(\S.*)$/;
-function splitRefiner(serials) {
-  const found = serials.map((s) => SERIAL_REFINER.exec(s.trim()));
-  const names = new Set(found.map((m) => m?.[1]));
-  const [refiner] = names;
-  if (names.size !== 1 || !refiner) return { refiner: "", serials };
-  return { refiner, serials: found.map((m) => m[2]) };
+var inOunces = (line) => line.qty >= 100 && /total ounces/i.test(`${line.itemName} ${line.printedName ?? ""} ${line.description ?? ""}`);
+function barsOf(line, isBar, count2) {
+  const listed = (line.serials ?? []).map((s) => s.trim()).filter((s) => /\d/.test(s) && !/collect|deliver/i.test(s));
+  if (listed.length > 0) {
+    const read = readBars((line.serials ?? []).join("\n"), count2);
+    return read.length >= listed.length ? read : listed.map((serial) => ({ serial, refinery: "" }));
+  }
+  return isBar ? readBars(line.description ?? "", count2) : [];
 }
-function buildRecapLots(lines) {
+function splitOver(total, sizes, scale) {
+  if (total === null) return sizes.map(() => null);
+  const each = shares(total, sizes.reduce((a, n) => a + n, 0), scale);
+  let at2 = 0;
+  return sizes.map((n) => plain(each.slice(at2, at2 += n).reduce((a, v) => a + Math.round(Number(v) * scale), 0) / scale));
+}
+function draftRecapLots(lines) {
   const lots = [];
+  const notes = [];
   for (const line of lines) {
     const metal = line.metal?.toUpperCase();
     if (metal !== "GOLD" && metal !== "SILVER") continue;
-    const { weight, purityPermille } = unitSpec({ ...line, metal });
+    const { product, type, mint } = recapProduct({ ...line, metal });
+    const quote = `${line.invoiceRef}, "${line.printedName || line.itemName || product}"`;
+    const itemName = [line.itemName, parseUnitWeight(line.itemName) ? "" : line.printedName, type === "coin" ? mint : ""].filter(Boolean).join(" ");
+    const { weight, purityPermille } = unitSpec({ ...line, itemName, metal });
+    const loose = inOunces(line);
     let fineOz = null;
-    const coinOz = namedFineOz({ ...line, metal });
-    if (coinOz !== null) fineOz = plain(line.qty * coinOz);
+    const coinOz = type === "bar" ? null : namedFineOz({ ...line, itemName, metal });
+    if (loose && purityPermille) fineOz = plain(line.qty * (purityPermille / 1e3));
+    else if (coinOz !== null) fineOz = plain(line.qty * coinOz);
     else if (weight && purityPermille) {
       const oz = weight.unit === "oz" ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
       fineOz = plain(line.qty * oz * (purityPermille / 1e3));
     }
     const cost = line.cost === null ? null : plain(line.cost);
-    const printed = splitRefiner(line.serials ?? []);
-    lots.push({
-      key: line.key,
-      invoiceRef: line.invoiceRef,
-      name: line.itemName,
-      metal,
-      qty: line.qty,
-      fineOz,
-      cost,
-      included: fineOz !== null && cost !== null,
-      serials: printed.serials,
-      refinery: printed.refiner || (line.refinery ?? "")
-    });
+    let bars = barsOf(line, type !== "coin", line.qty);
+    const count2 = loose ? Math.max(1, bars.length) : line.qty;
+    if (Number.isInteger(count2) && bars.length > count2 && type !== "coin") {
+      notes.push(`${quote}: ${bars.length} possible serials for ${count2} ${count2 === 1 ? "bar" : "bars"}, so none is filled in (${bars.map((b) => b.serial).join(", ")}).`);
+      bars = [];
+    } else if (Number.isInteger(count2) && bars.length > 0 && bars.length < count2 && type !== "coin") {
+      notes.push(`${quote}: ${bars.length} of ${count2} serials found. Add the others.`);
+    }
+    if (type === "coin" && !mint) notes.push(`${quote}: the coin is not named. Enter its mint.`);
+    const groups = [];
+    const add = (refinery, serials, qty) => {
+      const same2 = groups.find((g) => g.refinery === refinery);
+      if (same2) {
+        same2.serials.push(...serials);
+        same2.qty += qty;
+      } else groups.push({ refinery, serials: [...serials], qty });
+    };
+    const whole = Number.isInteger(count2) && type !== "coin";
+    if (whole) {
+      for (const b of bars) add(refineryLabel(b.refinery) || mint, [b.serial], 1);
+      const rest = count2 - bars.length;
+      if (rest > 0) add(bars.length === 0 ? mint : refineryOfRest(line.description ?? "", bars), [], rest);
+    }
+    if (groups.length === 0) groups.push({ refinery: mint, serials: bars.map((b) => b.serial), qty: count2 });
+    const sizes = groups.map((g) => g.qty);
+    const ozOf = groups.length === 1 ? [fineOz] : splitOver(fineOz, sizes, 10 ** DP);
+    const costOf = groups.length === 1 ? [cost] : splitOver(cost, sizes, 100);
+    groups.forEach(
+      (g, i) => lots.push({
+        key: groups.length === 1 ? line.key : `${line.key}/${i + 1}`,
+        invoiceRef: line.invoiceRef,
+        name: product,
+        metal,
+        qty: g.qty,
+        fineOz: ozOf[i] ?? null,
+        cost: costOf[i] ?? null,
+        included: fineOz !== null && cost !== null,
+        serials: g.serials,
+        refinery: g.refinery
+      })
+    );
   }
-  return lots;
+  return { lots, notes };
 }
+var buildRecapLots = (lines) => draftRecapLots(lines).lots;
 var MAX_RECAP_ROWS = 200;
 function isBarLine(line) {
   return /\bbars?\b/i.test(line.name ?? "");
@@ -12182,6 +12451,7 @@ function readTargetPrice(text4) {
   diffUserChanges,
   documentKindOf,
   downsampleSeries,
+  draftRecapLots,
   effectivePermissions,
   effectiveVatRate,
   expectedCustomerStock,
@@ -12225,6 +12495,7 @@ function readTargetPrice(text4) {
   kbReviewStatus,
   limitQuery,
   lineMatchesKey,
+  lineType,
   linkOrdersToTradesheet,
   listedRefinery,
   liveRefinery,
@@ -12307,16 +12578,20 @@ function readTargetPrice(text4) {
   publicCategory,
   publicMint,
   publicSlug,
+  readBars,
   readCollected,
   readForeignCoin,
   readImportWorkbook,
   readProduct,
   readTargetPrice,
+  recapProduct,
   recapRowCount,
   recapRows,
   referenceMatchKey,
   refineryInText,
+  refineryLabel,
   refineryMatch,
+  refineryOfRest,
   refineryWords,
   renderQuoteText,
   resolveAnalyticsPeriod,
@@ -12336,7 +12611,6 @@ function readTargetPrice(text4) {
   sortBranchCodes,
   splitDocSections,
   splitFrontmatter,
-  splitRefiner,
   splitScopeBundle,
   splitSections,
   splitSerials,

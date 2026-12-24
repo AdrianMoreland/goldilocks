@@ -1,12 +1,12 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import {
-    buildRecapLots,
+    draftRecapLots,
     type RecapImportResponse,
     type RecapSourceLine,
 } from '@goldilocks/shared-types';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../../audit-log/audit-log.service';
-import { detectMetal, detectMint, printedPurityPermille } from './detect';
+import { assumedGoldNote, printedMetal, printedPurityPermille } from './detect';
 import {
     splitVat,
     toCents,
@@ -29,7 +29,7 @@ function vatOfLines(
     const lines = doc.lines.map((l) => {
         const metal =
             findProduct(known, l.name)?.metal ??
-            detectMetal([l.name, ...l.description].join(' '));
+            printedMetal(l.name, l.description.join(' ')).metal;
         return {
             net: toCents(l.amount),
             kind:
@@ -54,18 +54,6 @@ function vatOfLines(
         cents: own,
         note: `VAT of ${doc.vat.amount} could not be shared between the lines, so the costs are before VAT. Add it to the right lines.`,
     };
-}
-
-const YEAR = /\s*\(((?:19|20)\d{2})\)\s*$/;
-
-/**
- * The product table's name, without a coin year the document does not print: the table lists this year's coin, and
- * the customer may have bought an earlier one. A year printed on the line is kept.
- */
-export function recapName(product: string, printed: string): string {
-    if (!YEAR.test(product)) return product;
-    const year = /(?<!\d)(?:19|20)\d{2}(?!\d)/.exec(printed)?.[0];
-    return product.replace(YEAR, year ? ` (${year})` : '');
 }
 
 /**
@@ -104,7 +92,14 @@ export class RecapImportService {
         doc.lines.forEach((line, i) => {
             const text = [line.name, ...line.description].join(' ');
             const product = findProduct(known, line.name);
-            const metal = product?.metal ?? detectMetal(text);
+            const printedAs = printedMetal(
+                line.name,
+                line.description.join(' '),
+            );
+            const metal = product?.metal ?? printedAs.metal;
+            if (!product && printedAs.assumed) {
+                notes.push(assumedGoldNote(line.name));
+            }
             if (metal !== 'GOLD' && metal !== 'SILVER') {
                 notes.push(
                     `"${line.name}" is not gold or silver, so it is left out.`,
@@ -141,23 +136,24 @@ export class RecapImportService {
             sources.push({
                 key: `${ref}#${i + 1}`,
                 invoiceRef: ref,
-                itemName: product
-                    ? recapName(product.name, line.name)
-                    : line.name,
+                itemName: product?.name ?? line.name,
+                printedName: line.name,
+                description: line.description.join('\n'),
                 qty: line.quantity,
                 metal,
                 weightLabel: product?.weightLabel ?? null,
                 purityPermille: purity,
                 cost,
                 serials: line.serials,
-                refinery: product?.refinery ?? detectMint(text),
+                refinery: product?.refinery ?? null,
             });
         });
-        const lots = buildRecapLots(sources);
+        const { lots, notes: lotNotes } = draftRecapLots(sources);
+        notes.push(...lotNotes);
         for (const lot of lots) {
             if (lot.fineOz === null) {
                 notes.push(
-                    `"${lot.name}": the fine ounces could not be worked out (weight or purity is missing). Enter them to include it.`,
+                    `${[lot.refinery, lot.name].filter(Boolean).join(' ')}: the fine ounces could not be worked out (weight or purity is missing). Enter them to include it.`,
                 );
             }
         }

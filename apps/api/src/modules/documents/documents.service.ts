@@ -8,7 +8,7 @@ import {
     RecapReadySchema,
     type RecapReady,
     buildCertificateDraft,
-    buildRecapLots,
+    draftRecapLots,
     type RecapLookupRequest,
     type RecapLookupResponse,
     type RecapSourceLine,
@@ -20,6 +20,7 @@ import {
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { renderCertificate } from './certificate.renderer';
+import { assumedGoldNote, printedMetal } from './import/detect';
 import { splitVat, VAT_INCLUDED_NOTE } from './line-vat';
 import { renderRecap } from './recap.renderer';
 
@@ -33,6 +34,14 @@ const toNumber = (
     d: { toString(): string } | null | undefined,
 ): number | null =>
     d === null || d === undefined ? null : Number(d.toString());
+
+/** The metal of a Zoho line: its product's, else the one its text names. */
+const metalOf = (l: {
+    itemName: string;
+    itemDesc: string | null;
+    salesProduct: { metal: string } | null;
+}): string | null =>
+    l.salesProduct?.metal ?? printedMetal(l.itemName, l.itemDesc ?? '').metal;
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -164,12 +173,13 @@ export class DocumentsService {
         }
         if (!customer)
             throw new NotFoundException('No invoice found with that number');
+        const drafted = draftRecapLots(lines);
         return {
             customerId: customer.id,
             customerName: customer.name,
             currency: 'EUR',
-            lots: buildRecapLots(lines),
-            notes: [...notes],
+            lots: drafted.lots,
+            notes: [...notes, ...drafted.notes],
         };
     }
 
@@ -197,9 +207,9 @@ export class DocumentsService {
             const nets = zoho.lines.map((l) => ({
                 net: Math.round((toNumber(l.lineTotal) ?? 0) * 100),
                 kind:
-                    l.salesProduct?.metal === 'GOLD'
+                    metalOf(l) === 'GOLD'
                         ? ('gold' as const)
-                        : l.salesProduct?.metal === 'SILVER'
+                        : metalOf(l) === 'SILVER'
                           ? ('silver' as const)
                           : ('other' as const),
             }));
@@ -221,13 +231,26 @@ export class DocumentsService {
                       : [];
             return {
                 customer: { id: zoho.customerId, ...zoho.customer },
-                notes,
+                notes: [
+                    ...notes,
+                    ...zoho.lines
+                        .filter(
+                            (l) =>
+                                !l.salesProduct &&
+                                printedMetal(l.itemName, l.itemDesc ?? '')
+                                    .assumed,
+                        )
+                        .map((l) => assumedGoldNote(l.itemName)),
+                ],
                 lines: zoho.lines.map((l, i) => ({
                     key: `${ref}#${l.id}`,
                     invoiceRef: ref,
-                    itemName: l.itemName,
+                    itemName: l.salesProduct?.name ?? l.itemName,
+                    printedName: l.itemName,
+                    description: l.itemDesc,
+                    refinery: l.salesProduct?.refinery ?? l.refinery,
                     qty: Number(l.qty ?? 0),
-                    metal: l.salesProduct?.metal ?? null,
+                    metal: metalOf(l),
                     weightLabel: l.salesProduct?.weightLabel ?? null,
                     purityPermille: toNumber(l.salesProduct?.purityPermille),
                     cost:
@@ -244,13 +267,23 @@ export class DocumentsService {
                 quantity: true,
                 salesAmount: true,
                 sourceNo: true,
+                serialNo: true,
             },
         });
         if (rows.length === 0)
             throw new NotFoundException('No invoice found with that number');
         const qty = new Map<string, number>();
         const amount = new Map<string, number>();
+        const serials = new Map<string, Set<string>>();
         for (const r of rows) {
+            const serial = r.serialNo?.trim();
+            if (serial) {
+                const own = serials.get(r.itemNo) ?? new Set<string>();
+                // a sale takes stock out (negative); the same serial coming back is a reversal
+                if (Number(r.quantity) < 0) own.add(serial);
+                else own.delete(serial);
+                serials.set(r.itemNo, own);
+            }
             qty.set(r.itemNo, (qty.get(r.itemNo) ?? 0) - Number(r.quantity));
             amount.set(
                 r.itemNo,
@@ -282,6 +315,16 @@ export class DocumentsService {
                 (i) =>
                     `"${i.description}": the cost is before VAT. If VAT was charged, upload the invoice PDF instead, or add it to the cost.`,
             );
+        notes.push(
+            ...items
+                .filter(
+                    (i) =>
+                        (qty.get(i.itemNo) ?? 0) > 0 &&
+                        !i.salesProduct &&
+                        printedMetal(i.description, '').assumed,
+                )
+                .map((i) => assumedGoldNote(i.description)),
+        );
         const lines = items
             .filter((i) => (qty.get(i.itemNo) ?? 0) > 0)
             .map((i) => ({
@@ -289,10 +332,13 @@ export class DocumentsService {
                 invoiceRef: ref,
                 itemName: i.description,
                 qty: qty.get(i.itemNo) ?? 0,
-                metal: i.salesProduct?.metal ?? null,
+                metal:
+                    i.salesProduct?.metal ??
+                    printedMetal(i.description, '').metal,
+                refinery: i.salesProduct?.refinery ?? null,
+                serials: [...(serials.get(i.itemNo) ?? [])],
                 weightLabel: i.salesProduct?.weightLabel ?? null,
                 purityPermille: toNumber(i.salesProduct?.purityPermille),
-                // sale rows carry the amount as a positive number; the absolute value guards a sign convention change
                 // sale rows carry the amount as a positive number; the absolute value guards a sign convention change
                 cost: Math.abs(amount.get(i.itemNo) ?? 0),
             }));

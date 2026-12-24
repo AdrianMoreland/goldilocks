@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRecapLots, recapRows, computeHoldings, parseSpotInput, RecapReadySchema, splitRefiner } from './holdings';
+import { buildRecapLots, recapRows, computeHoldings, parseSpotInput, RecapReadySchema } from './holdings';
 
 // Worked example (by hand): 100 oz cost 3,900.00 + 200 oz cost 8,550.50 = 300 oz, cost 12,450.50.
 const LOTS = [
@@ -196,13 +196,6 @@ describe('recapRows: one row per bar', () => {
   });
 });
 
-describe('splitRefiner', () => {
-  it('takes a refiner all the serials share out of them', () => {
-    expect(splitRefiner(['RCM: 2020-1', 'RCM: 2020-2'])).toEqual({ refiner: 'RCM', serials: ['2020-1', '2020-2'] });
-    expect(splitRefiner(['RCM: 1', 'JBR: 2'])).toEqual({ refiner: '', serials: ['RCM: 1', 'JBR: 2'] });
-    expect(splitRefiner(['E1001'])).toEqual({ refiner: '', serials: ['E1001'] });
-  });
-});
 
 describe('recapRows: coins share one row', () => {
   it('keeps a line of coins as one row with all its ounces and cost', () => {

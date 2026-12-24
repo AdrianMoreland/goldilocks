@@ -331,6 +331,38 @@ describe('DocumentsService.lookupRecap', () => {
         });
     });
 
+    it('sets out product, refinery and serials typed in the description of a stored invoice', async () => {
+        const { service, prisma } = setup();
+        prisma.zohoInvoice.findUnique.mockResolvedValue(
+            zohoInvoice('INV-TEST-1', 5, {
+                lines: [
+                    {
+                        id: 1,
+                        itemName: '50g CombiBar',
+                        itemDesc:
+                            'Vakcambi Suisse:\nVC 100001,\nVC100002\nCollected: 14/08/2026',
+                        refinery: null,
+                        qty: 2,
+                        lineTotal: 9000,
+                        salesProduct: null,
+                    },
+                ],
+            }),
+        );
+        const r = await service.lookupRecap({ invoiceRefs: ['INV-TEST-1'] });
+        expect(r.lots).toMatchObject([
+            {
+                name: '50g bar',
+                refinery: 'Valcambi Suisse',
+                serials: ['VC100001', 'VC100002'],
+                qty: 2,
+            },
+        ]);
+        expect(r.notes).toEqual([
+            expect.stringContaining('taken as gold. Check it.'),
+        ]);
+    });
+
     it('is in EUR when the customer has no currency', async () => {
         const { service, prisma } = setup();
         prisma.zohoInvoice.findUnique.mockResolvedValue(

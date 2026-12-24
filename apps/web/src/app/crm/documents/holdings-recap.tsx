@@ -130,19 +130,20 @@ export function RecapReview({ found, onChange, onDone }: { found: Found; onChang
                     <div key={l.key} className="border-border space-y-2 rounded-md border p-3">
                         <label className="flex items-center gap-2 text-sm font-medium">
                             <input type="checkbox" checked={l.included} onChange={() => setLots(toggleLot(lots, l.key))} aria-label={`Include ${l.name}`} />
-                            {l.name}{" "}
+                            {[l.name, l.refinery].filter(Boolean).join(" · ")}{" "}
                             <span className="text-muted-foreground font-normal">
+                                {metals.length > 1 && `· ${l.metal === "GOLD" ? "Gold" : "Silver"} `}
                                 · {isBarLine(l) || l.qty <= 1 ? "" : `${l.qty} items in `}
                                 {recapRowCount(l)} {recapRowCount(l) === 1 ? "row" : "rows"}
                             </span>
                         </label>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <div className="space-y-1">
-                                <Label className="text-xs">Product name</Label>
+                                <Label className="text-xs">Product</Label>
                                 <Input aria-label={`Product name, ${l.key}`} maxLength={200} value={l.name} onChange={(e) => setLots(setProductName(lots, l.key, e.target.value))} />
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-xs">Refiner or mint</Label>
+                                <Label className="text-xs">Refinery or mint</Label>
                                 <Input aria-label={`Refiner, ${l.key}`} maxLength={60} value={l.refinery} onChange={(e) => setLots(setRefinery(lots, l.key, e.target.value))} />
                             </div>
                         </div>

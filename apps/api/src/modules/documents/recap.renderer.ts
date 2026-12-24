@@ -429,10 +429,42 @@ export async function renderRecap(
 
     // purchases, one row per bar
     y -= 34;
+    // the three text columns share the space between the invoice number and the ounces by what they hold
+    const TEXT_LEFT = margin + 58;
+    const held = (l: Row) =>
+        `${!isBarLine(l) && (l.qty ?? 1) > 1 ? `${l.qty} x ` : ''}${l.name}`;
+    const wanted = [
+        ['PRODUCT', ...rows.map(held)],
+        ['REFINERY / MINT', ...rows.map((l) => l.refinery ?? '')],
+        ['SERIAL', ...rows.map((l) => l.serial)],
+    ].map(([title = '', ...texts]) => {
+        const least =
+            10 +
+            fonts
+                .pick(title, 'semibold')
+                .widthOfTextAtSize(title, BRAND.sizes.section);
+        const widest = Math.max(
+            ...texts.map((t) =>
+                fonts
+                    .pick(t, 'regular')
+                    .widthOfTextAtSize(t, BRAND.sizes.table),
+            ),
+        );
+        // over its heading's width, a column can shrink: its text is then set smaller
+        return { least, more: Math.max(0, Math.min(160, 10 + widest) - least) };
+    });
+    const spare =
+        RIGHT - 228 - TEXT_LEFT - wanted.reduce((a, w) => a + w.least, 0);
+    const more = wanted.reduce((a, w) => a + w.more, 0);
+    const [productW = 0, refineryW = 0, serialW = 0] = wanted.map((w) =>
+        more > spare
+            ? w.least + (w.more * spare) / more
+            : w.least + w.more + (spare - more) / 3,
+    );
     const cols = {
-        refiner: margin + 58,
-        serial: margin + 120,
-        product: margin + 182,
+        product: TEXT_LEFT,
+        refinery: TEXT_LEFT + productW,
+        serial: TEXT_LEFT + productW + refineryW,
         oz: RIGHT - 190,
         cost: RIGHT - 130,
         valL: RIGHT - 126,
@@ -455,9 +487,9 @@ export async function renderRecap(
             color: hex(BRAND.colors.gold),
         });
         heading('INVOICE', margin);
-        heading('REFINER', cols.refiner);
-        heading('SERIAL', cols.serial);
         heading('PRODUCT', cols.product);
+        heading('REFINERY / MINT', cols.refinery);
+        heading('SERIAL', cols.serial);
         heading('FINE OZ', cols.oz, 'right');
         heading('COST', cols.cost, 'right');
         heading('VALUE', cols.valR, 'right');
@@ -495,10 +527,11 @@ export async function renderRecap(
             thickness: 0.4,
             color: hex(BRAND.colors.line),
         });
-        cell(l.invoiceRef, margin, cols.refiner - margin - 6);
-        cell(l.refinery ?? '', cols.refiner, cols.serial - cols.refiner - 6);
+        cell(l.invoiceRef, margin, cols.product - margin - 6);
+        cell(held(l), cols.product, productW - 6);
+        cell(l.refinery ?? '', cols.refinery, refineryW - 6);
         // a serial is never cut short while a smaller size can show all of it
-        const serialWidth = cols.product - cols.serial - 6;
+        const serialWidth = serialW - 6;
         const serialFont = fonts.pick(l.serial, 'regular');
         const serialSize = Math.max(
             5.5,
@@ -516,8 +549,6 @@ export async function renderRecap(
             y,
             { size: serialSize },
         );
-        const held = !isBarLine(l) && (l.qty ?? 1) > 1 ? `${l.qty} x ` : '';
-        cell(`${held}${l.name}`, cols.product, cols.oz - cols.product - 38);
         T(ounces(Number(l.fineOz)), cols.oz, y, { size, align: 'right' });
         T(num(Number(l.cost)), cols.cost, y, { size, align: 'right' });
         specs.push(

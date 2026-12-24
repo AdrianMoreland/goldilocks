@@ -1,5 +1,5 @@
 import { UnprocessableEntityException } from '@nestjs/common';
-import { recapName, RecapImportService } from './recap-import.service';
+import { RecapImportService } from './recap-import.service';
 import { ImportRefused, type PageText } from './pdf-text';
 import { buildImportFixture } from '../testing/import-fixture';
 import { readPdf } from '../testing/pdf-read';
@@ -55,26 +55,6 @@ function setup(page: PageText | Error, customers: unknown[] | null = null) {
     return { service, audit };
 }
 
-describe('recapName', () => {
-    it.each([
-        ['1oz Gold Coin (2026)', '1oz Gold Coin', '1oz Gold Coin'],
-        ['1oz Gold Coin (2026)', '1oz Gold Coin 2024', '1oz Gold Coin (2024)'],
-        [
-            '1oz Gold Coin (2026)',
-            '1oz Gold Coin (2026)',
-            '1oz Gold Coin (2026)',
-        ],
-        [
-            '1oz Gold Coin (Mixed Years)',
-            '1oz Gold Coin',
-            '1oz Gold Coin (Mixed Years)',
-        ],
-        ['100oz Silver Bar', '100 oz bar', '100oz Silver Bar'],
-    ])('%s printed as %s is %s', (product, printed, expected) => {
-        expect(recapName(product, printed)).toBe(expected);
-    });
-});
-
 describe('RecapImportService', () => {
     it('drafts a recap from a sales order: fine ounces from the product, cost from the printed amount', async () => {
         const { service } = setup(await pageOf());
@@ -93,7 +73,7 @@ describe('RecapImportService', () => {
             {
                 key: 'SOR-000456#1',
                 invoiceRef: 'SOR-000456',
-                name: 'Imaginary Refinery 1oz bar',
+                name: '1oz bar',
                 metal: 'GOLD',
                 qty: 30,
                 fineOz: '29.997',
@@ -137,7 +117,7 @@ describe('RecapImportService', () => {
         const [bars, coins] = out.lots;
         expect(out.lots).toHaveLength(2);
         expect(bars).toMatchObject({
-            name: '100oz Silver Bars',
+            name: '100oz bar',
             // 3 x 100 oz x 0.999
             fineOz: '299.7',
             cost: '11949.3',
@@ -159,6 +139,38 @@ describe('RecapImportService', () => {
                 ),
             ]),
         );
+    });
+
+    it('sets out product, refinery and serials however staff typed them, without years', async () => {
+        const { service } = setup(
+            await pageOf({
+                kind: 'INVOICE',
+                lines: [
+                    {
+                        name: '1oz Gold Krugerrand (Mixed Years)',
+                        quantity: '2.00',
+                        unit: '4,526.00',
+                        amount: '9,052.00',
+                    },
+                    {
+                        name: '100g Gold Bullion Bar',
+                        description:
+                            'Metalor 900169, Argor Heraeus AU 9001, AM9002',
+                        quantity: '3.00',
+                        unit: '10,000.00',
+                        amount: '30,000.01',
+                    },
+                ],
+            }),
+        );
+        const out = await service.importRecap('staff@x', new Uint8Array());
+        expect(
+            out.lots.map((l) => [l.qty, l.name, l.refinery, l.serials, l.cost]),
+        ).toEqual([
+            [2, '1oz coin', 'Krugerrand', [], '9052'],
+            [1, '100g bar', 'Metalor', ['900169'], '10000.01'],
+            [2, '100g bar', 'Argor-Heraeus', ['AU9001', 'AM9002'], '20000'],
+        ]);
     });
 
     it('includes the printed VAT in the cost of the lines it belongs to, and says so', async () => {

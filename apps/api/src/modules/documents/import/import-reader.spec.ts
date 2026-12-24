@@ -1,5 +1,5 @@
 import { ImportRefused, type PageText } from './pdf-text';
-import { readImportedDocument, serialsOfLine } from './import-reader';
+import { readImportedDocument } from './import-reader';
 import {
     buildImportFixture,
     buildOlderInvoiceFixture,
@@ -45,36 +45,10 @@ describe('readImportedDocument', () => {
                     quantity: 3,
                     unitPrice: '1,000.1234',
                     amount: '3,000.37',
-                    serials: ['XY: A1001', 'XY: A1002', 'XY: A1003'],
+                    serials: [],
                 },
             ],
         });
-    });
-
-    it('takes no serials from a list that does not match the quantity', async () => {
-        const doc = readImportedDocument(await olderPage('XY A1001, A1002'));
-        expect(doc.lines[0]?.serials).toEqual([]);
-    });
-
-    it('reads serials listed after a refiner on one description line', async () => {
-        const page = await pageOf({
-            kind: 'INVOICE',
-            lines: [
-                {
-                    name: 'Silver - 100 oz bar',
-                    description: 'RCM - B0000101,B0000102',
-                    quantity: '2.00',
-                    unit: '5,000.00',
-                    amount: '10,000.00',
-                },
-            ],
-        });
-        const doc = readImportedDocument(page);
-        expect(doc.lines[0].serials).toEqual([
-            'RCM: B0000101',
-            'RCM: B0000102',
-        ]);
-        expect(doc.lines[0].description).toEqual([]);
     });
 
     it('reads serials listed after a corrected heading', async () => {
@@ -158,47 +132,6 @@ describe('readImportedDocument', () => {
         ]);
     });
 
-    it('reads serials printed as one grey line, and keeps them out of the description', async () => {
-        const doc = readImportedDocument(
-            await pageOf({
-                kind: 'INVOICE',
-                lines: [
-                    {
-                        name: '100oz Silver Bars',
-                        description: 'A200696 | A335755 | A251667',
-                        quantity: '3.00 PCS',
-                        unit: '3,983.10',
-                        amount: '11,949.30',
-                    },
-                    {
-                        name: '949oz Silver bar',
-                        description: '164618',
-                        quantity: '1.00 PCS',
-                        unit: '37,799.62',
-                        amount: '37,799.62',
-                    },
-                    {
-                        name: '1oz Gold Eagle',
-                        description: '0.916 Purity - 22 Carat - Gold',
-                        quantity: '1.00 PCS',
-                        unit: '3,472.12',
-                        amount: '3,472.12',
-                    },
-                ],
-            }),
-        );
-        expect(doc.lines.map((l) => l.serials)).toEqual([
-            ['A200696', 'A335755', 'A251667'],
-            ['164618'],
-            [],
-        ]);
-        expect(doc.lines.map((l) => l.description)).toEqual([
-            [],
-            [],
-            ['0.916 Purity - 22 Carat - Gold'],
-        ]);
-    });
-
     it('reads the printed amount, which can differ by a cent from quantity x price', async () => {
         const doc = readImportedDocument(
             await pageOf({
@@ -224,14 +157,5 @@ describe('readImportedDocument', () => {
                 ),
             ),
         ).rejects.toBeInstanceOf(ImportRefused);
-    });
-
-    it('does not mistake purity or plain words for serials', () => {
-        expect(serialsOfLine('Silver')).toBeNull();
-        expect(serialsOfLine('0.999')).toBeNull();
-        expect(
-            serialsOfLine('0.999/.9999 Purity - 24 Carat - Gold'),
-        ).toBeNull();
-        expect(serialsOfLine('A1B2C3')).toEqual(['A1B2C3']);
     });
 });

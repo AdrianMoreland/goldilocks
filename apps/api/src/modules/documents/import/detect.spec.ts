@@ -1,4 +1,9 @@
-import { detectMetal, detectMint, printedPurityPermille } from './detect';
+import {
+    detectMetal,
+    detectMint,
+    printedMetal,
+    printedPurityPermille,
+} from './detect';
 
 describe('detectMetal', () => {
     it.each([
@@ -33,5 +38,18 @@ describe('detectMint', () => {
         expect(detectMint('Valcambi Suisse 1oz bar')).toBe('Valcambi');
         expect(detectMint('Argor-Heraeus 100g bar')).toBe('Argor-Heraeus');
         expect(detectMint('Silver - 100 oz bar')).toBeNull();
+    });
+});
+
+describe('printedMetal', () => {
+    it.each([
+        ['Half Sovereign', '', 'GOLD', true],
+        ['50g CombiBar - Valcambi Suisse', 'VC100001', 'GOLD', true],
+        ['Silver - 50g bar', 'Investment Grade Gold Bullion', 'SILVER', false],
+        ['1oz bar', 'Investment Grade Silver', 'SILVER', false],
+        ['Platinum - 1oz bar', '', null, false],
+        ['Safe Deposit Box Rental', '', null, false],
+    ])('%s, %s is %s', (name, description, metal, assumed) => {
+        expect(printedMetal(name, description)).toEqual({ metal, assumed });
     });
 });

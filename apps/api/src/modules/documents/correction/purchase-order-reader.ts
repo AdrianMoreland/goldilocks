@@ -32,7 +32,11 @@ const TABLE_ON_LATER_PAGE =
  * into the same model an invoice uses. Only the product description is editable: there are no serial or
  * comment lines, so those edits find nothing to replace.
  */
-export function readPurchaseOrder(doc: OpenPdf): ReadInvoice {
+export function readPurchaseOrder(
+    doc: OpenPdf,
+    /** Takes a line's further description lines. Without it they are refused, because the editor cannot place them. */
+    onOverflow?: (line: number, rows: string[]) => void,
+): ReadInvoice {
     const all = spansOf(doc);
     const spans = all.filter((s) => !blank(s));
     const exact = (label: string): Span | undefined =>
@@ -139,14 +143,24 @@ export function readPurchaseOrder(doc: OpenPdf): ReadInvoice {
             (s) => s.x > rightEdge(item) && rightEdge(s) < rate.x,
         );
         if (!quantity) throw unrecognised('a product row has no quantity');
-        const overflow = spans.some(
-            (s) =>
-                s.y < number.y - SAME_ROW &&
-                s.y > nextY + SAME_ROW &&
-                Math.abs(s.x - hDescription.x) <= COLUMN_TOLERANCE,
-        );
-        if (overflow) {
-            throw unrecognised('a product description runs over several lines');
+        const overflow = spans
+            .filter(
+                (s) =>
+                    s.y < number.y - SAME_ROW &&
+                    s.y > nextY + SAME_ROW &&
+                    Math.abs(s.x - hDescription.x) <= COLUMN_TOLERANCE,
+            )
+            .sort((a, b) => b.y - a.y);
+        if (overflow.length > 0) {
+            if (!onOverflow) {
+                throw unrecognised(
+                    'a product description runs over several lines',
+                );
+            }
+            onOverflow(
+                i,
+                overflow.map((s) => s.text.trim()),
+            );
         }
         return {
             number,
