@@ -2206,6 +2206,11 @@ model OrderRequest {
   spotAsOf        DateTime @db.Timestamptz(6)
   pricesStale     Boolean
   createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  /// Staff queue: "new", "contacted", "completed" or "cancelled".
+  status          String   @default("new")
+  staffNote       String   @default("")
+  updatedAt       DateTime? @db.Timestamptz(6)
+  updatedBy       String?
 
   @@map("order_requests")
 }
