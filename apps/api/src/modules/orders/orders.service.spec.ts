@@ -190,6 +190,21 @@ describe('OrdersService', () => {
         expect(tx.orderEvent.create).not.toHaveBeenCalled();
     });
 
+    it('flags a cash sale of 10,000 euro or more on the order, and nothing else', async () => {
+        const { prisma, orders } = setup();
+        const flag = async (over: Record<string, unknown>) => {
+            prisma.trade.findUnique.mockResolvedValue(trade(over));
+            return (await orders.get(1)).largeCash;
+        };
+        expect(await flag({ paid: 'CASH', receipt: 10000 })).toBe(true);
+        expect(
+            await flag({ paid: 'cash', receipt: null, totalPrice: 12000 }),
+        ).toBe(true);
+        expect(await flag({ paid: 'CASH', receipt: 9999.99 })).toBe(false);
+        expect(await flag({ paid: 'AIB', receipt: 16890 })).toBe(false);
+        expect(await flag({ paid: null, receipt: 16890 })).toBe(false);
+    });
+
     it('throws for an unknown order', async () => {
         const { prisma, orders } = setup();
         prisma.trade.findUnique.mockResolvedValue(null);

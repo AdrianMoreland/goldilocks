@@ -5045,7 +5045,9 @@ var OrderDetailSchema = OrderRowSchema.extend({
   events: z26.array(OrderEventSchema),
   tasks: z26.array(SheetTaskSchema),
   allowedSteps: z26.array(OrderStepEnum),
-  notes: z26.string().nullable()
+  notes: z26.string().nullable(),
+  /** The tradesheet shows this sale paid in cash, at or over the cash procedure threshold. A note only. */
+  largeCash: z26.boolean()
 });
 var OrderListQuerySchema = z26.object({
   queue: z26.union([OrderQueueEnum, z26.literal("all")]).optional(),

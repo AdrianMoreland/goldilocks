@@ -5741,6 +5741,7 @@ declare const OrderDetailSchema: z.ZodObject<{
         POSTED: "POSTED";
     }>>;
     notes: z.ZodNullable<z.ZodString>;
+    largeCash: z.ZodBoolean;
 }, z.core.$strip>;
 type OrderDetail = z.infer<typeof OrderDetailSchema>;
 declare const OrderListQuerySchema: z.ZodObject<{
