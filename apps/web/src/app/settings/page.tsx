@@ -24,6 +24,7 @@ import { useTheme } from "@/hooks/use-theme"
 import { MessageTemplates } from "./message-templates"
 import { readDensity, saveDensity, type Density } from "@/lib/density"
 import { queryKeys } from "@/lib/query-keys"
+import { useMyPermissions } from "@/api/permissions.api"
 
 const SECTIONS = [
     { id: "profile", label: "Profile & preferences" },
@@ -31,7 +32,7 @@ const SECTIONS = [
     { id: "templates", label: "Message templates", adminOnly: true },
     { id: "shortcuts", label: "Keyboard shortcuts" },
     { id: "branch", label: "My branch & board" },
-    { id: "notifications", label: "Notifications", adminOnly: true },
+    { id: "notifications", label: "Notifications" },
     { id: "security", label: "Security & sessions" },
     { id: "theme", label: "Theme" },
 ] as const
@@ -42,7 +43,10 @@ const SECTIONS = [
  */
 export default function SettingsPage() {
     const { isAdmin } = useAuth()
-    const sections = SECTIONS.filter((s) => !("adminOnly" in s) || isAdmin)
+    // Admins have system notifications to mute; anyone who can set a price alert has that one.
+    const { can } = useMyPermissions()
+    const notified = isAdmin || can("analytics.market")
+    const sections = SECTIONS.filter((s) => s.id !== "notifications" || notified)
     return (
         <BaseLayout title="Settings" description="Your preferences, saved on your account">
             <div className="grid gap-6 px-4 lg:grid-cols-[200px_1fr] lg:px-6">
@@ -67,7 +71,7 @@ export default function SettingsPage() {
                     )}
                     <ShortcutsSection />
                     <BranchSection />
-                    {isAdmin && <NotificationsSection />}
+                    {notified && <NotificationsSection />}
                     <SecuritySection />
                     <ThemeSection />
                 </div>
@@ -282,10 +286,12 @@ function TradeSheetCode({ field, label }: { field: "initials" | "branch"; label:
 
 function NotificationsSection() {
     const { prefs, save } = useMyPreferences()
+    const { isAdmin } = useAuth()
     const muted = new Set(prefs.notifications.muted)
+    const kinds = isAdmin ? NOTIFICATION_KINDS : (["price_alert"] as const)
     return (
-        <Section id="notifications" title="Notifications" description="In the app only, under the bell at the top. For admins for now.">
-            {NOTIFICATION_KINDS.map((k) => (
+        <Section id="notifications" title="Notifications" description="In the app only, under the bell at the top.">
+            {kinds.map((k) => (
                 <Row key={k} label={NOTIFICATION_LABELS[k]} htmlFor={`n-${k}`}>
                     <Switch
                         id={`n-${k}`}

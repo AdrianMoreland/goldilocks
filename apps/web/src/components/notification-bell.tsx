@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 
 const when = new Intl.DateTimeFormat("en-IE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 
-/** The header bell: unread count, the latest 30, mark read. Admins only for now (the server only writes theirs). */
+/** The header bell: unread count, the latest 30, mark read. Shown to admins and to people who can set price alerts. */
 export function NotificationBell() {
     const api = useSettingsApi()
     const { user } = useAuth()
