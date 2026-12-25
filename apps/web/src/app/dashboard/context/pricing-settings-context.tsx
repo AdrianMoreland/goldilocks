@@ -1,7 +1,14 @@
 import * as React from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import type { MarketModeState } from "@goldilocks/shared-types"
+import {
+    DEFAULT_ADJUSTMENTS,
+    type AdjustmentGroup,
+    type GroupAdjustment,
+    type MarketAdjustments,
+    type MarketModeState,
+    type UpdateMarketAdjustmentsRequest,
+} from "@goldilocks/shared-types"
 import { useMarketModeApi } from "@/api/market-mode.api"
 import { useAuth } from "@/contexts/auth-context"
 import { queryKeys } from "@/lib/query-keys"
@@ -9,8 +16,8 @@ import type { MetalType } from "@/lib/types"
 
 /**
  * Market-condition modes (held on the server and shared by every user, set by
- * an admin or manager) + per-metal-group adjustment percentages (local to this
- * browser) — ported
+ * an admin or manager) + per-metal-group adjustment percentages (also shared,
+ * set by an admin only) — ported
  * from the pricing workbook's SETTINGS sheet ("Merrion Gold — Pricing
  * Control Centre"). Modes stack additively, matching the sheet's own note:
  * "Weekend + Shortage ON = both adjustments active simultaneously."
@@ -23,24 +30,10 @@ import type { MetalType } from "@/lib/types"
  * spot") — the sheet's own labels for its two shortage columns.
  */
 
-export type MetalGroup = "GOLD" | "SILVER" | "PGM"
+export type MetalGroup = AdjustmentGroup
+export type { GroupAdjustment }
 
 export type MarketMode = "weekend" | "volatile" | "shortage"
-
-export interface GroupAdjustment {
-    wkdBuy: number
-    wkdSell: number
-    volBuy: number
-    volSell: number
-    shortageBuyReduction: number
-    shortageSellIncrease: number
-}
-
-const DEFAULT_ADJUSTMENTS: Record<MetalGroup, GroupAdjustment> = {
-    GOLD: { wkdBuy: 0.025, wkdSell: 0.025, volBuy: 0.005, volSell: 0.005, shortageBuyReduction: 0.0075, shortageSellIncrease: 0.01 },
-    SILVER: { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.0125, volSell: 0.0125, shortageBuyReduction: 0.01, shortageSellIncrease: 0.025 },
-    PGM: { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.025, volSell: 0.025, shortageBuyReduction: 0, shortageSellIncrease: 0 },
-}
 
 const MODE_LABELS: Record<MarketMode, string> = {
     weekend: "WEEKEND",
@@ -62,9 +55,17 @@ interface PricingSettingsContextValue {
     modeChangedBy: string | null
     modeChangedAt: string | null
     toggleMode: (mode: MarketMode) => void
+    /** The shared percentages every quote is priced with: the server's, or the defaults if it cannot answer. */
     adjustments: Record<MetalGroup, GroupAdjustment>
-    updateAdjustment: (group: MetalGroup, field: keyof GroupAdjustment, value: number) => void
-    resetAdjustments: () => void
+    /** False only while the shared percentages are being fetched for the first time: don't price yet. */
+    adjustmentsReady: boolean
+    /** True when they could never be fetched, so the defaults are in use. */
+    adjustmentsUnavailable: boolean
+    adjustmentsChangedBy: string | null
+    adjustmentsChangedAt: string | null
+    /** Admins only; the server enforces it too. */
+    saveAdjustments: (changes: UpdateMarketAdjustmentsRequest, onSaved?: () => void) => void
+    savingAdjustments: boolean
     activeStatusLabel: string
     /** Additive delta to apply to a product's premium % (sell) or discount magnitude % (buy), given the active modes. */
     getAdjustmentDelta: (metal: MetalType, side: "buy" | "sell") => number
@@ -96,7 +97,29 @@ export function PricingSettingsProvider({ children }: { children: React.ReactNod
         onError: () => toast.error("Couldn't change the market mode. It stays as it was."),
     })
 
-    const [adjustments, setAdjustments] = React.useState<Record<MetalGroup, GroupAdjustment>>(DEFAULT_ADJUSTMENTS)
+    // Polled like the mode, so an admin's change reaches every open dashboard within a minute.
+    const adjustmentsQuery = useQuery({
+        queryKey: queryKeys.marketAdjustments,
+        queryFn: api.getAdjustments,
+        refetchInterval: 30_000,
+    })
+    const shared = adjustmentsQuery.data
+    const adjustments = shared?.groups ?? DEFAULT_ADJUSTMENTS
+    const adjustmentsReady = !adjustmentsQuery.isPending
+    const adjustmentsUnavailable = !shared && adjustmentsQuery.isError
+
+    const { mutate: mutateAdjustments, isPending: savingAdjustments } = useMutation({
+        mutationFn: api.setAdjustments,
+        onSuccess: (saved: MarketAdjustments) => {
+            queryClient.setQueryData(queryKeys.marketAdjustments, saved)
+            toast.success("Percentages saved for everyone.")
+        },
+        onError: () => toast.error("Couldn't save the percentages. They stay as they were."),
+    })
+    const saveAdjustments = React.useCallback(
+        (changes: UpdateMarketAdjustmentsRequest, onSaved?: () => void) => mutateAdjustments(changes, { onSuccess: onSaved }),
+        [mutateAdjustments],
+    )
 
     const toggleMode = React.useCallback(
         (mode: MarketMode) => {
@@ -105,12 +128,6 @@ export function PricingSettingsProvider({ children }: { children: React.ReactNod
         },
         [canChangeModes, modes, setModesMutation],
     )
-
-    const updateAdjustment = React.useCallback((group: MetalGroup, field: keyof GroupAdjustment, value: number) => {
-        setAdjustments((prev) => ({ ...prev, [group]: { ...prev[group], [field]: value } }))
-    }, [])
-
-    const resetAdjustments = React.useCallback(() => setAdjustments(DEFAULT_ADJUSTMENTS), [])
 
     const activeStatusLabel = React.useMemo(() => {
         const active = (Object.keys(modes) as MarketMode[]).filter((m) => modes[m])
@@ -131,8 +148,8 @@ export function PricingSettingsProvider({ children }: { children: React.ReactNod
     )
 
     const value = React.useMemo<PricingSettingsContextValue>(
-        () => ({ modes, canChangeModes, modeChangedBy: state?.updatedBy ?? null, modeChangedAt: state?.updatedAt ?? null, toggleMode, adjustments, updateAdjustment, resetAdjustments, activeStatusLabel, getAdjustmentDelta }),
-        [modes, canChangeModes, state?.updatedBy, state?.updatedAt, toggleMode, adjustments, updateAdjustment, resetAdjustments, activeStatusLabel, getAdjustmentDelta],
+        () => ({ modes, canChangeModes, modeChangedBy: state?.updatedBy ?? null, modeChangedAt: state?.updatedAt ?? null, toggleMode, adjustments, adjustmentsReady, adjustmentsUnavailable, adjustmentsChangedBy: shared?.updatedBy ?? null, adjustmentsChangedAt: shared?.updatedAt ?? null, saveAdjustments, savingAdjustments, activeStatusLabel, getAdjustmentDelta }),
+        [modes, canChangeModes, state?.updatedBy, state?.updatedAt, toggleMode, adjustments, adjustmentsReady, adjustmentsUnavailable, shared?.updatedBy, shared?.updatedAt, saveAdjustments, savingAdjustments, activeStatusLabel, getAdjustmentDelta],
     )
 
     return <PricingSettingsContext.Provider value={value}>{children}</PricingSettingsContext.Provider>

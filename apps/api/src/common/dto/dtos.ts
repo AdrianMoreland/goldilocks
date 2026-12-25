@@ -49,6 +49,8 @@ import {
     RoadmapScopeRefreshSchema,
     RoadmapScopeSchema,
     UpdateMarketModeRequestSchema,
+    MarketAdjustmentsSchema,
+    UpdateMarketAdjustmentsRequestSchema,
     CreateBranchRequestSchema,
     UpdateBranchRequestSchema,
     CreateStocktakeRequestSchema,
@@ -489,6 +491,16 @@ export class MarketModeStateDto extends createDto(
 export class UpdateMarketModeRequestDto extends createDto(
     UpdateMarketModeRequestSchema,
     'UpdateMarketModeRequestDto',
+) {}
+
+export class MarketAdjustmentsDto extends createDto(
+    MarketAdjustmentsSchema,
+    'MarketAdjustmentsDto',
+) {}
+
+export class UpdateMarketAdjustmentsRequestDto extends createDto(
+    UpdateMarketAdjustmentsRequestSchema,
+    'UpdateMarketAdjustmentsRequestDto',
 ) {}
 
 // ============================================================================

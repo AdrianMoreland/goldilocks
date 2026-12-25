@@ -357,6 +357,22 @@ model MarketModeState {
   @@map("market_mode_state")
 }
 
+/// How far each market mode moves a price, one row per metal group (GOLD, SILVER, PGM), as fractions
+/// (0.025000 = 2.5%). No row means the defaults in shared-types. Only an Admin writes.
+model MarketAdjustment {
+  metalGroup           String   @id
+  wkdBuy               Decimal  @db.Decimal(8, 6)
+  wkdSell              Decimal  @db.Decimal(8, 6)
+  volBuy               Decimal  @db.Decimal(8, 6)
+  volSell              Decimal  @db.Decimal(8, 6)
+  shortageBuyReduction Decimal  @db.Decimal(8, 6)
+  shortageSellIncrease Decimal  @db.Decimal(8, 6)
+  updatedBy            String?
+  updatedAt            DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("market_adjustments")
+}
+
 /// docs/ROADMAP.md as stored for the Project Management page: one row (id 1) holding the whole Markdown.
 /// `version` is bumped on every save so two editors cannot silently overwrite each other. The file in
 /// the repo stays the reviewed copy: `pnpm --filter api roadmap:import` / `roadmap:export` move it either way.

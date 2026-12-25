@@ -23,6 +23,7 @@ __export(index_exports, {
   ACTIVITY_ACTION_LABELS: () => ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS: () => ACTIVITY_AREAS,
   ACTIVITY_AREA_LABELS: () => ACTIVITY_AREA_LABELS,
+  ADJUSTMENT_GROUPS: () => ADJUSTMENT_GROUPS,
   ADMIN_ONLY_PAGES: () => ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH: () => AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH: () => AI_QUESTION_MAX_LENGTH,
@@ -171,6 +172,7 @@ __export(index_exports, {
   CustomerOrderSchema: () => CustomerOrderSchema,
   CustomerOrderStatusEnum: () => CustomerOrderStatusEnum,
   CustomerProfileSchema: () => CustomerProfileSchema,
+  DEFAULT_ADJUSTMENTS: () => DEFAULT_ADJUSTMENTS,
   DEFAULT_HELD_CUTOFF: () => DEFAULT_HELD_CUTOFF,
   DEFAULT_ROLE_PERMISSIONS: () => DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES: () => DISCREPANCY_ISSUE_TYPES,
@@ -214,6 +216,7 @@ __export(index_exports, {
   FetchSourceEnum: () => FetchSourceEnum,
   FetchTriggerEnum: () => FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE: () => GRAMS_PER_TROY_OUNCE,
+  GroupAdjustmentSchema: () => GroupAdjustmentSchema,
   HELD_CUTOFF_SETTING_KEY: () => HELD_CUTOFF_SETTING_KEY,
   HELD_ORDER_STATUSES: () => HELD_ORDER_STATUSES,
   HandoverSchema: () => HandoverSchema,
@@ -331,6 +334,7 @@ __export(index_exports, {
   ManagementFiguresQuerySchema: () => ManagementFiguresQuerySchema,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
   MarkNotificationsReadSchema: () => MarkNotificationsReadSchema,
+  MarketAdjustmentsSchema: () => MarketAdjustmentsSchema,
   MarketDataResponseSchema: () => MarketDataResponseSchema,
   MarketEventInputSchema: () => MarketEventInputSchema,
   MarketEventListSchema: () => MarketEventListSchema,
@@ -654,6 +658,7 @@ __export(index_exports, {
   UpdateCustomerOrderRequestSchema: () => UpdateCustomerOrderRequestSchema,
   UpdateDiscrepancyRequestSchema: () => UpdateDiscrepancyRequestSchema,
   UpdateKbDocumentRequestSchema: () => UpdateKbDocumentRequestSchema,
+  UpdateMarketAdjustmentsRequestSchema: () => UpdateMarketAdjustmentsRequestSchema,
   UpdateMarketModeRequestSchema: () => UpdateMarketModeRequestSchema,
   UpdateOrderRequestSchema: () => UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema: () => UpdatePermissionMatrixRequestSchema,
@@ -2402,6 +2407,32 @@ var UpdateMarketModeRequestSchema = import_zod15.z.object({
   weekend: import_zod15.z.boolean(),
   volatile: import_zod15.z.boolean(),
   shortage: import_zod15.z.boolean()
+});
+var ADJUSTMENT_GROUPS = ["GOLD", "SILVER", "PGM"];
+var fraction = import_zod15.z.number().min(0).max(1);
+var GroupAdjustmentSchema = import_zod15.z.strictObject({
+  wkdBuy: fraction,
+  wkdSell: fraction,
+  volBuy: fraction,
+  volSell: fraction,
+  shortageBuyReduction: fraction,
+  shortageSellIncrease: fraction
+});
+var DEFAULT_ADJUSTMENTS = {
+  GOLD: { wkdBuy: 0.025, wkdSell: 0.025, volBuy: 5e-3, volSell: 5e-3, shortageBuyReduction: 75e-4, shortageSellIncrease: 0.01 },
+  SILVER: { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.0125, volSell: 0.0125, shortageBuyReduction: 0.01, shortageSellIncrease: 0.025 },
+  PGM: { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.025, volSell: 0.025, shortageBuyReduction: 0, shortageSellIncrease: 0 }
+};
+var MarketAdjustmentsSchema = import_zod15.z.object({
+  groups: import_zod15.z.object({ GOLD: GroupAdjustmentSchema, SILVER: GroupAdjustmentSchema, PGM: GroupAdjustmentSchema }),
+  /** Who last changed any of them (display name); null if they are still the defaults. */
+  updatedBy: import_zod15.z.string().nullable(),
+  updatedAt: import_zod15.z.iso.datetime().nullable()
+});
+var UpdateMarketAdjustmentsRequestSchema = import_zod15.z.strictObject({
+  GOLD: GroupAdjustmentSchema.partial().optional(),
+  SILVER: GroupAdjustmentSchema.partial().optional(),
+  PGM: GroupAdjustmentSchema.partial().optional()
 });
 
 // src/fetch-attempt.schema.ts
@@ -10934,8 +10965,8 @@ var num3 = (n) => String(Math.round(n * 100) / 100);
 function weightLabel(text4) {
   const word = /\b(half|quarter|tenth|twentieth)[\s-]*(?:an?\s+)?(?:troy\s*)?(?:oz|ounce)/i.exec(text4)?.[1];
   if (word) return `${FRACTION[word.toLowerCase()]}oz`;
-  const fraction = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
-  if (fraction) return `${fraction[1]}/${fraction[2]}oz`;
+  const fraction2 = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
+  if (fraction2) return `${fraction2[1]}/${fraction2[2]}oz`;
   const tola = /(\d+)\s*tolas?\b/i.exec(text4);
   if (tola) return `${tola[1]} tola`;
   const w = parseUnitWeight(text4);
@@ -11319,8 +11350,8 @@ var NEXT_STEP = "Issue a credit note and a new invoice in Business Central inste
 function normaliseAmount(value) {
   const cleaned = value.replace(/[,\s€$£]/g, "").replace(/^\(-\)/, "-");
   if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return cleaned;
-  const [whole = "0", fraction = ""] = cleaned.split(".");
-  const trimmed = fraction.replace(/0+$/, "");
+  const [whole = "0", fraction2 = ""] = cleaned.split(".");
+  const trimmed = fraction2.replace(/0+$/, "");
   const sign = whole.startsWith("-") ? "-" : "";
   const digits = whole.replace("-", "").replace(/^0+(?=\d)/, "");
   return `${sign}${digits}${trimmed ? `.${trimmed}` : ""}`;
@@ -11975,8 +12006,8 @@ function takeDate(text4, now) {
   if (!date && (m = NAMED_DATE_RE.exec(rest))) cut(m, dayOfYear(now, Number(m[1]), MONTHS.indexOf(m[2].toLowerCase())));
   if (!date && (m = SLASH_DATE_RE.exec(rest))) {
     const year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : void 0;
-    const fraction = year === void 0 && m[1] === "1" && ["2", "4", "10", "20"].includes(m[2]);
-    if (!fraction) cut(m, dayOfYear(now, Number(m[1]), Number(m[2]) - 1, year));
+    const fraction2 = year === void 0 && m[1] === "1" && ["2", "4", "10", "20"].includes(m[2]);
+    if (!fraction2) cut(m, dayOfYear(now, Number(m[1]), Number(m[2]) - 1, year));
   }
   if (!date && (m = WEEKDAY_RE.exec(rest))) {
     const target = WEEKDAYS.indexOf(m[1].slice(0, 3).toLowerCase());
@@ -12984,6 +13015,7 @@ var MorningBriefSchema = import_zod61.z.object({
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
   ACTIVITY_AREA_LABELS,
+  ADJUSTMENT_GROUPS,
   ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH,
@@ -13132,6 +13164,7 @@ var MorningBriefSchema = import_zod61.z.object({
   CustomerOrderSchema,
   CustomerOrderStatusEnum,
   CustomerProfileSchema,
+  DEFAULT_ADJUSTMENTS,
   DEFAULT_HELD_CUTOFF,
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
@@ -13175,6 +13208,7 @@ var MorningBriefSchema = import_zod61.z.object({
   FetchSourceEnum,
   FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE,
+  GroupAdjustmentSchema,
   HELD_CUTOFF_SETTING_KEY,
   HELD_ORDER_STATUSES,
   HandoverSchema,
@@ -13292,6 +13326,7 @@ var MorningBriefSchema = import_zod61.z.object({
   ManagementFiguresQuerySchema,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
+  MarketAdjustmentsSchema,
   MarketDataResponseSchema,
   MarketEventInputSchema,
   MarketEventListSchema,
@@ -13615,6 +13650,7 @@ var MorningBriefSchema = import_zod61.z.object({
   UpdateCustomerOrderRequestSchema,
   UpdateDiscrepancyRequestSchema,
   UpdateKbDocumentRequestSchema,
+  UpdateMarketAdjustmentsRequestSchema,
   UpdateMarketModeRequestSchema,
   UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema,
