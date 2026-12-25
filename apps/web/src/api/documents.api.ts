@@ -1,7 +1,5 @@
 import { useApiClient } from '@/api/api-client';
-import { ApiError } from '@/hooks/useApi';
-import { API_URL } from '@/api/base';
-import { authorizedFetch } from '@/lib/session';
+import { postPdf, requestFile } from '@/api/http-client';
 import {
     BcFollowUpListResponseSchema,
     CertificateImportResponseSchema,
@@ -16,41 +14,6 @@ import {
     type CorrectionRequest,
     type InvoiceCorrectionState,
 } from '@goldilocks/shared-types';
-
-/** A PDF as bytes and the file name the server chose. JSON helpers would read a PDF as text. */
-async function pdf(
-    path: string,
-    fallbackName: string,
-    init?: RequestInit,
-): Promise<{ blob: Blob; filename: string }> {
-    const res = await authorizedFetch(`${API_URL}${path}`, init);
-    if (!res.ok) {
-        let message = `Request failed (${res.status})`;
-        try {
-            const body = (await res.json()) as { message?: unknown };
-            if (typeof body.message === 'string') message = body.message;
-        } catch {
-            /* keep the status line */
-        }
-        throw new ApiError(message, res.status, '');
-    }
-    const named = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '');
-    return { blob: await res.blob(), filename: named?.[1] ?? fallbackName };
-}
-
-/** Sends a PDF as the raw request body and returns the JSON answer. */
-async function postPdf(path: string, file: File): Promise<unknown> {
-    const res = await authorizedFetch(`${API_URL}${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/pdf' },
-        body: file,
-    });
-    const body = (await res.json().catch(() => ({}))) as { message?: unknown };
-    if (!res.ok) {
-        throw new ApiError(typeof body.message === 'string' ? body.message : `Request failed (${res.status})`, res.status, '');
-    }
-    return body;
-}
 
 async function uploadInvoice(file: File): Promise<InvoiceCorrectionState> {
     return InvoiceCorrectionStateSchema.parse(await postPdf('/documents/invoice-corrections', file));
@@ -67,7 +30,7 @@ export function useDocumentsApi() {
         importCertificate: async (file: File) =>
             CertificateImportResponseSchema.parse(await postPdf('/documents/certificate/import', file)),
         makeCertificate: (draft: CertificateDraft) =>
-            pdf('/documents/certificate', `verification-statement-${draft.invoiceRefs[0] ?? 'document'}.pdf`, {
+            requestFile('/documents/certificate', `verification-statement-${draft.invoiceRefs[0] ?? 'document'}.pdf`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(draft),
@@ -76,12 +39,12 @@ export function useDocumentsApi() {
         lookupRecap: (invoiceRefs: string[]) =>
             client.post('/documents/recap/lookup', { invoiceRefs }, RecapLookupResponseSchema),
         makeRecap: (draft: RecapReady) =>
-            pdf(`/documents/recap`, `holdings-recap-${draft.invoiceRefs[0] ?? 'document'}-${(draft.lots[0]?.metal ?? '').toLowerCase()}.pdf`, {
+            requestFile(`/documents/recap`, `holdings-recap-${draft.invoiceRefs[0] ?? 'document'}-${(draft.lots[0]?.metal ?? '').toLowerCase()}.pdf`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(draft),
             }),
-        download: (id: number) => pdf(`/documents/${id}/download`, 'verification-statement.pdf'),
+        download: (id: number) => requestFile(`/documents/${id}/download`, 'verification-statement.pdf'),
         // Invoice corrections. These also need documents.correct-invoice.
         uploadInvoice,
         correctionState: (invoiceNo: string) =>
@@ -93,7 +56,7 @@ export function useDocumentsApi() {
                 InvoiceCorrectionStateSchema,
             ),
         downloadVersion: (invoiceNo: string, version: number) =>
-            pdf(
+            requestFile(
                 `/documents/invoice-corrections/${encodeURIComponent(invoiceNo)}/versions/${version}/download`,
                 `${/^POR-/i.test(invoiceNo) ? 'purchase-order' : /^PPIN-/i.test(invoiceNo) ? 'purchase-invoice' : 'invoice'}-${invoiceNo}-v${version}.pdf`,
             ),

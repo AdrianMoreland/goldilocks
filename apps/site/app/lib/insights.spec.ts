@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
 
 import { emptyFilters } from "./filters";
-import { earliestReady, facetCounts, isInStockOnly, popularPicks, premiumOverSpot, rangeTiles, similarProducts, sizeSiblings, weightLabel } from "./insights";
+import { biggerBarSwap, earliestReady, facetCounts, isInStockOnly, popularPicks, premiumOverSpot, rangeTiles, similarProducts, sizeSiblings, weightLabel } from "./insights";
 import type { StoreProduct, TickerPrice } from "./store-types";
 
 const make = (over: Partial<StoreProduct> & { id: string }): StoreProduct => ({
@@ -93,5 +93,34 @@ describe("range tile caption", () => {
   it("shows only the from-price, or the product count while prices are hidden", () => {
     expect(en.store.ranges.meta(17, "€144")).toBe("from €144");
     expect(en.store.ranges.meta(17, null)).toBe("17 products");
+  });
+});
+
+describe("biggerBarSwap", () => {
+  const bar = (id: string, weightGrams: number, sellPrice: number | null, over: Partial<StoreProduct> = {}): StoreProduct => ({
+    id, slug: id, sku: id, name: id, metal: "gold", type: "bar", weightGrams, mint: "Acme", purity: "999.9", sellPrice,
+    pricePerGram: null, availability: "in-stock", branches: ["DU"], ...over,
+  });
+  const small = bar("10g", 10, 1000);
+
+  it("offers the bar of the same weight that saves the most, from the served prices", () => {
+    const all = [small, bar("20g", 20, 1990), bar("50g", 50, 4900)];
+    expect(biggerBarSwap(small, 5, all)).toMatchObject({ count: 5, saving: 100, bar: { id: "50g" } });
+    expect(biggerBarSwap(small, 4, all)).toMatchObject({ count: 2, saving: 10 });
+    expect(biggerBarSwap(small, 1, all)).toBeNull();
+  });
+
+  it("says nothing when the larger bar is not like for like, not cheaper, or cannot be had", () => {
+    for (const other of [
+      bar("x", 50, 5000),
+      bar("x", 50, null),
+      bar("x", 50, 4000, { mint: "Other" }),
+      bar("x", 50, 4000, { metal: "silver" }),
+      bar("x", 50, 4000, { type: "coin" }),
+      bar("x", 50, 4000, { purity: "999" }),
+      bar("x", 50, 4000, { availability: "supplier-order" }),
+      bar("x", 55, 4000),
+    ])
+      expect(biggerBarSwap(small, 5, [small, other])).toBeNull();
   });
 });

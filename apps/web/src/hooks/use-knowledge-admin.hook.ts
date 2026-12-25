@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import type { KbDocument, KbDocumentListResponse, KbStatus, KbVisibility, UpdateKbDocumentRequest } from '@goldilocks/shared-types';
 import { useKnowledgeApi } from '@/api/knowledge.api';
-import { ApiError } from '@/hooks/useApi';
+import { ApiError } from '@/api/http-client';
 import { queryKeys } from '@/lib/query-keys';
 
 /** True when the API refused a save because someone else changed the SOP first (HTTP 409). */

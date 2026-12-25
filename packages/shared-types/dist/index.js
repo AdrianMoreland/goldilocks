@@ -5092,7 +5092,9 @@ var OrderDetailSchema = OrderRowSchema.extend({
   events: z28.array(OrderEventSchema),
   tasks: z28.array(SheetTaskSchema),
   allowedSteps: z28.array(OrderStepEnum),
-  notes: z28.string().nullable()
+  notes: z28.string().nullable(),
+  /** The tradesheet shows this sale paid in cash, at or over the cash procedure threshold. A note only. */
+  largeCash: z28.boolean()
 });
 var OrderListQuerySchema = z28.object({
   queue: z28.union([OrderQueueEnum, z28.literal("all")]).optional(),

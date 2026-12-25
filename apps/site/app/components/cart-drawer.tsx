@@ -7,7 +7,7 @@ import { BRANCHES, getBranch, type BranchCode } from "../config/company";
 import { PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
 import { stockLabel } from "../lib/availability";
-import { cartItemCount, markAdded, priceCart, useCart, useCartBranch, useCartDrawer, useLastAdded } from "../lib/cart";
+import { canCheckOut, cartItemCount, markAdded, priceCart, useCart, useCartBranch, useCartDrawer, useLastAdded } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
 import { readinessAt, type ReadyLine } from "../lib/collection";
 import { formatShortDate } from "../lib/dates";
@@ -15,6 +15,8 @@ import { formatEuro } from "../lib/format";
 import { similarProducts } from "../lib/insights";
 import type { StoreProduct } from "../lib/store-types";
 import { useNow } from "../lib/use-now";
+import { BiggerBarHint } from "./bigger-bar-hint";
+import { CheckoutPaused } from "./checkout-paused";
 import { EmptyCart } from "./empty-cart";
 import { ProductImage } from "./product-image";
 import { QuantityStepper } from "./quantity-stepper";
@@ -43,7 +45,7 @@ export function CartDrawer() {
   const [lastAdded, setLastAdded] = useLastAdded();
   const now = useNow();
   const priced = priceCart(cart.lines, catalog.products);
-  const blocked = priced.total === null;
+  const blocked = !canCheckOut(priced, catalog.state);
   const title = useRef<HTMLHeadingElement>(null);
   const chosen = branch ? getBranch(branch) : undefined;
   const lineProducts = priced.lines.flatMap((l) => (l.product ? [l.product] : []));
@@ -146,6 +148,7 @@ export function CartDrawer() {
                         {en.drawer.swap(alt.product.name, chosen.shortName, alt.delta < 0 ? en.drawer.less(formatEuro(-alt.delta * line.quantity)) : alt.delta > 0 ? en.drawer.more(formatEuro(alt.delta * line.quantity)) : en.drawer.same)}
                       </button>
                     )}
+                    {!blocked && <BiggerBarHint line={line} product={product} products={catalog.products} />}
                   </div>
                 </li>
                 );
@@ -161,11 +164,7 @@ export function CartDrawer() {
               <p className="bg-warning text-warning-text rounded-md border border-current/20 px-3 py-2 text-xs leading-relaxed">
                 {PRICE_NOTICE} {en.drawer.notice}
               </p>
-              {blocked && (
-                <p role="status" className="text-destructive text-sm">
-                  {catalog.state === "stale" ? en.cart.stale : en.cart.lineUnavailable}
-                </p>
-              )}
+              {blocked && <CheckoutPaused catalog={catalog} className="text-destructive text-sm" />}
               <Button asChild={!blocked} size="lg" className="w-full" disabled={blocked}>
                 {blocked ? (
                   <span>{en.drawer.continue}</span>

@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { useAuth } from "@/contexts/auth-context"
-import { ApiError } from "@/hooks/useApi"
+import { ApiError } from "@/api/http-client"
 import { inviteToken } from "@/lib/invite-link"
 
 const formSchema = z

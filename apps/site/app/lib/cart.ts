@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { z } from "zod";
 
 import { isBranchCode, type BranchCode } from "../config/company";
-import type { StoreProduct } from "./store-types";
+import type { PriceState, StoreProduct } from "./store-types";
 
 export const CART_STORAGE_KEY = "mg-cart-v1";
 /** The branch chosen in the cart drawer, kept with the cart and offered first at checkout. */
@@ -63,6 +63,9 @@ export function priceCart(lines: CartLine[], products: StoreProduct[]): PricedCa
   const total = priced.length > 0 && priced.every((p) => p.lineTotal !== null) ? toCents(priced.reduce((sum, p) => sum + (p.lineTotal ?? 0), 0)) : null;
   return { lines: priced, total };
 }
+
+/** A request can go only when every line has a price and the prices are not delayed. */
+export const canCheckOut = (cart: Pick<PricedCart, "total">, state: PriceState): boolean => cart.total !== null && state === "live";
 
 export function parseStoredCart(raw: string | null): CartLine[] {
   if (!raw) return [];

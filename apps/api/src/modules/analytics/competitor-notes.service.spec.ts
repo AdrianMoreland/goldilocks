@@ -17,7 +17,11 @@ const row = {
     priceEur: '2150.50',
     checkedOn: new Date('2026-12-20T00:00:00Z'),
     createdById: 'u1',
-    createdBy: { name: 'Sam', email: 'sam@example.com' },
+    createdBy: {
+        firstName: 'Sam',
+        lastName: 'Byrne',
+        email: 'sam@example.com',
+    },
 };
 
 function setup() {
@@ -43,7 +47,7 @@ describe('CompetitorNotesService', () => {
                 product: '1 oz Krugerrand',
                 priceEur: 2150.5,
                 checkedOn: '2026-12-20',
-                addedBy: 'Sam',
+                addedBy: 'Sam Byrne',
                 canRemove: true,
             },
         ]);
@@ -51,10 +55,32 @@ describe('CompetitorNotesService', () => {
             expect.objectContaining({
                 orderBy: [{ checkedOn: 'desc' }, { id: 'desc' }],
                 take: COMPETITOR_NOTES_SHOWN,
+                include: {
+                    createdBy: {
+                        select: {
+                            firstName: true,
+                            lastName: true,
+                            email: true,
+                        },
+                    },
+                },
             }),
         );
         expect((await service.list(other))[0].canRemove).toBe(false);
         expect((await service.list(admin))[0].canRemove).toBe(true);
+    });
+
+    it('falls back to the email, then to nothing, for who added it', async () => {
+        const { table, service } = setup();
+        table.findMany.mockResolvedValue([
+            {
+                ...row,
+                createdBy: { ...row.createdBy, firstName: '', lastName: '' },
+            },
+            { ...row, createdById: null, createdBy: null },
+        ]);
+        const notes = await service.list(author);
+        expect(notes.map((n) => n.addedBy)).toEqual(['sam@example.com', null]);
     });
 
     it('saves the note under the caller', async () => {
