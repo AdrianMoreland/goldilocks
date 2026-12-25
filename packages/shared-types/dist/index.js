@@ -6642,7 +6642,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z60) => t.has(z60)),
+    match: (t) => t.has("year") && ZODIAC.some((z61) => t.has(z61)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9558,6 +9558,7 @@ var PERMISSION_KEYS = [
   "rules.edit",
   "rules.publish",
   "page.assistant",
+  "page.news",
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
   "page.documents",
@@ -9593,6 +9594,7 @@ var PERMISSION_LABELS = {
   "rules.edit": { group: "Rules", label: "Edit sales rules (save a draft)" },
   "rules.publish": { group: "Rules", label: "Publish and roll back sales rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
+  "page.news": { group: "Pages", label: "Market news" },
   "page.documents": { group: "Pages", label: "Documents" },
   "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
   "documents.correct-invoice": { group: "Documents", label: "Correct an issued invoice (PDF copy)" },
@@ -9600,7 +9602,7 @@ var PERMISSION_LABELS = {
   "feature.stock-levels": { group: "Features", label: "Stock levels in the pricing workbook" }
 };
 var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
-var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
+var EVERYONE_PAGES = ["page.dashboard", "page.knowledge", "page.news"];
 var ASSISTANT_ASK = ["assistant.use"];
 var ASSISTANT_DRAFT = ["assistant.use", "assistant.draft"];
 var RULES_WRITE = ["rules.edit", "rules.publish"];
@@ -10642,6 +10644,7 @@ var ACTIVITY_AREAS = [
   "import",
   "knowledge",
   "assistant",
+  "news",
   "analytics",
   "rules",
   "project",
@@ -10662,6 +10665,7 @@ var ACTIVITY_AREA_LABELS = {
   import: "Import",
   knowledge: "Knowledge",
   assistant: "Assistant",
+  news: "Market news",
   analytics: "Analytics",
   rules: "Rules",
   project: "Project",
@@ -11950,6 +11954,36 @@ function managementFiguresCsv(data) {
     ...data.byPerson.map((f) => row("Person", f))
   ]);
 }
+
+// src/news.schema.ts
+import { z as z60 } from "zod";
+var NEWS_METALS = ["GOLD", "SILVER", "PLATINUM", "PALLADIUM"];
+var NewsMetalSchema = z60.enum(NEWS_METALS);
+var NEWS_THEMES = ["central-banks", "inflation", "currencies", "geopolitics", "supply-demand"];
+var NewsThemeSchema = z60.enum(NEWS_THEMES);
+var NEWS_THEME_LABELS = {
+  "central-banks": "Central banks",
+  inflation: "Inflation",
+  currencies: "Currencies",
+  geopolitics: "Geopolitics",
+  "supply-demand": "Supply & demand"
+};
+var NewsItemSchema = z60.object({
+  title: z60.string(),
+  url: z60.url({ protocol: /^https?$/ }),
+  source: z60.string(),
+  publishedAt: z60.string().nullable(),
+  excerpt: z60.string(),
+  metals: z60.array(NewsMetalSchema),
+  themes: z60.array(NewsThemeSchema)
+});
+var NewsListSchema = z60.object({
+  items: z60.array(NewsItemSchema),
+  /** When a source last answered; null until one has. */
+  fetchedAt: z60.string().nullable(),
+  /** Sources that did not answer at the last try; their earlier headlines are still listed. */
+  unavailable: z60.array(z60.string())
+});
 export {
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
@@ -12279,6 +12313,9 @@ export {
   MetalFeedSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
+  NEWS_METALS,
+  NEWS_THEMES,
+  NEWS_THEME_LABELS,
   NOTEBOOK_FOLLOW_UP_DAYS,
   NOTEBOOK_PAGE_MAX,
   NOTEBOOK_RETENTION_MONTHS,
@@ -12292,6 +12329,10 @@ export {
   NameSuggestionDecisionRequestSchema,
   NameSuggestionDecisionResultSchema,
   NameSuggestionTargetSchema,
+  NewsItemSchema,
+  NewsListSchema,
+  NewsMetalSchema,
+  NewsThemeSchema,
   NotebookContactInputSchema,
   NotebookContactLookupSchema,
   NotebookCorrectionsSchema,

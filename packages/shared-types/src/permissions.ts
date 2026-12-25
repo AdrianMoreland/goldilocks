@@ -36,6 +36,7 @@ export const PERMISSION_KEYS = [
   'rules.edit',
   'rules.publish',
   'page.assistant',
+  'page.news',
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
   'page.documents',
@@ -76,6 +77,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'rules.edit': { group: 'Rules', label: 'Edit sales rules (save a draft)' },
   'rules.publish': { group: 'Rules', label: 'Publish and roll back sales rules' },
   'page.assistant': { group: 'Pages', label: 'Assistant' },
+  'page.news': { group: 'Pages', label: 'Market news' },
   'page.documents': { group: 'Pages', label: 'Documents' },
   'documents.generate': { group: 'Documents', label: 'Generate customer documents (PDF)' },
   'documents.correct-invoice': { group: 'Documents', label: 'Correct an issued invoice (PDF copy)' },
@@ -90,7 +92,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
 export const ADMIN_ONLY_PAGES = ['Admin console', 'Project (roadmap)'] as const;
 
 /** Pages every signed-in role has always had. */
-const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge'];
+const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge', 'page.news'];
 
 /**
  * Every staff role may ask the assistant about procedures (they can already read the SOPs and live prices); drafting

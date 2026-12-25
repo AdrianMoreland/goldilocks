@@ -21,6 +21,7 @@ const Analytics = lazy(() => import('@/app/analytics/page'))
 const ManagementFigures = lazy(() => import('@/app/analytics/management/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
 const Assistant = lazy(() => import('@/app/assistant/page'))
+const News = lazy(() => import('@/app/news/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
 const OrderRequests = lazy(() => import('@/app/order-requests/page'))
 const Notebook = lazy(() => import('@/app/notebook/page'))
@@ -133,6 +134,8 @@ export const routes: RouteConfig[] = [
       ? <RequireAdmin><Navigate to="/project" replace /></RequireAdmin>
       : <RequireAdmin><Project2 /></RequireAdmin>
   },
+  // Market news (F-22): every role, any branch; the API enforces the same.
+  { path: "/news", element: <RequirePage page="page.news"><News /></RequirePage> },
   // Analytics: each tab inside checks its own permission; the API refuses the rest.
   { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
   { path: "/analytics/management", element: <RequireAdmin><ManagementFigures /></RequireAdmin> },
