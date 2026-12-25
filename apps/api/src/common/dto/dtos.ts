@@ -2,6 +2,7 @@ import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
     PriceOnDateQuerySchema,
+    MarketEventInputSchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
     HeldCutoffSchema,
@@ -758,6 +759,11 @@ export class AnalyticsQueryDto extends createDto(
 export class PriceOnDateQueryDto extends createDto(
     PriceOnDateQuerySchema,
     'PriceOnDateQueryDto',
+) {}
+
+export class MarketEventInputDto extends createDto(
+    MarketEventInputSchema,
+    'MarketEventInputDto',
 ) {}
 
 export class AiUnansweredQueryDto extends createDto(

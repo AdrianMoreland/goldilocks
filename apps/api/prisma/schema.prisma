@@ -2209,3 +2209,16 @@ model OrderRequest {
 
   @@map("order_requests")
 }
+
+/// A market event typed in by staff (a rate decision, a data release), listed on the Analytics Market tab.
+model MarketEvent {
+  id        Int      @id @default(autoincrement())
+  date      DateTime @db.Date
+  title     String
+  note      String   @default("")
+  createdBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([date])
+  @@map("market_events")
+}
