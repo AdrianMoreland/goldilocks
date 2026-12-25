@@ -15,8 +15,6 @@ export default tseslint.config(
       'src/admin/**',
       // Dead files, listed in the roadmap for deletion (0.1).
       'src/dev/useInitial.ts',
-      'src/hooks/use-metal-spot-prices.hook.ts',
-      'src/hooks/use-metals.hook.ts',
       // shadcn-generated primitives.
       'src/components/ui/**',
       // Components copied from devl.dev for the Rules hub, kept close to upstream; the adapter in ui.tsx is ours and linted.
