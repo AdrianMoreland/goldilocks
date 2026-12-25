@@ -12,6 +12,8 @@ export interface BudgetStripProps {
   products: StoreProduct[];
   spot: TickerPrice[];
   onAdded?: (message: string) => void;
+  /** The calculators page shows the suggestions straight away. */
+  defaultOpen?: boolean;
 }
 
 const KINDS: BasketKind[] = ["either", "coin", "bar"];
@@ -21,9 +23,9 @@ const groupDigits = (raw: string) => {
 };
 
 /** "Not sure what to buy?": folded by default; open, it turns a metal, an amount and coins or bars into one basket. */
-export function BudgetStrip({ products, spot, onAdded }: BudgetStripProps) {
+export function BudgetStrip({ products, spot, onAdded, defaultOpen = false }: BudgetStripProps) {
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [metal, setMetal] = useState<Metal>("gold");
   const [amount, setAmount] = useState("5,000");
   const [kind, setKind] = useState<BasketKind>("either");
