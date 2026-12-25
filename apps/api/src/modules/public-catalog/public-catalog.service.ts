@@ -4,11 +4,12 @@ import { RedisService } from '../../infrastructure/redis/redis.service';
 import { MarketDataService } from '../market-data/market-data.service';
 import { PublicCatalogBuilder } from './public-catalog.builder';
 import { PublicCatalogStore } from './public-catalog.store';
+import { MINUTE_SECONDS } from '../../common/utils/durations';
 
 /** Redis key that allows one shop-triggered vendor fetch per cooldown, across every API instance. */
 export const PUBLIC_REFRESH_LOCK_KEY = 'public:catalog:refresh-lock';
 /** At most one vendor fetch from the shop every 10 minutes, however often the button is pressed. */
-export const PUBLIC_REFRESH_COOLDOWN_SECONDS = 10 * 60;
+export const PUBLIC_REFRESH_COOLDOWN_SECONDS = 10 * MINUTE_SECONDS;
 
 @Injectable()
 export class PublicCatalogService {

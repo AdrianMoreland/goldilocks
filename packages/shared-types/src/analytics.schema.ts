@@ -114,6 +114,11 @@ export interface PricingAnalytics extends AnalyticsBase {
   marketMode: { weekend: boolean; volatile: boolean; shortage: boolean; updatedBy: string | null; updatedAt: string | null };
 }
 
+/** Every stored daily close per metal, EUR/oz, unthinned: the "Max" range on the Market tab. */
+export interface SpotHistoryAnalytics {
+  spot: PricingAnalytics['spot'];
+}
+
 export interface SalesAnalytics extends AnalyticsBase {
   /** Gross profit and margin per month (invoiced trades), split by metal. */
   byMonth: { month: string; goldProfit: number; silverProfit: number; margin: number | null; trades: number }[];

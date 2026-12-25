@@ -1,11 +1,13 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
+    CreatePriceAlertSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
     SetOverridesRequestSchema,
@@ -15,6 +17,7 @@ import {
     AiUnansweredQuerySchema,
     MessageResponseSchema,
     RawSpotPriceSchema,
+    AcceptInviteRequestSchema,
     LoginRequestSchema,
     LoginResponseSchema,
     RefreshRequestSchema,
@@ -63,6 +66,8 @@ import {
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
     TradesheetImportRequestSchema,
+    TradesheetLotsQuerySchema,
+    TradesheetSalesQuerySchema,
     WorkbookChunkRequestSchema,
     BcAwaitingRequestSchema,
     BcHistoryRequestSchema,
@@ -149,6 +154,11 @@ import { createDto } from './dto-generator';
 export class LoginRequestDto extends createDto(
     LoginRequestSchema,
     'LoginRequestDto',
+) {}
+
+export class AcceptInviteRequestDto extends createDto(
+    AcceptInviteRequestSchema,
+    'AcceptInviteRequestDto',
 ) {}
 
 export class LoginResponseDto extends createDto(
@@ -567,6 +577,16 @@ export class TradesheetImportRequestDto extends createDto(
     'TradesheetImportRequestDto',
 ) {}
 
+export class TradesheetSalesQueryDto extends createDto(
+    TradesheetSalesQuerySchema,
+    'TradesheetSalesQueryDto',
+) {}
+
+export class TradesheetLotsQueryDto extends createDto(
+    TradesheetLotsQuerySchema,
+    'TradesheetLotsQueryDto',
+) {}
+
 export class WorkbookChunkRequestDto extends createDto(
     WorkbookChunkRequestSchema,
     'WorkbookChunkRequestDto',
@@ -736,6 +756,11 @@ export class AnalyticsQueryDto extends createDto(
     'AnalyticsQueryDto',
 ) {}
 
+export class PriceOnDateQueryDto extends createDto(
+    PriceOnDateQuerySchema,
+    'PriceOnDateQueryDto',
+) {}
+
 export class AiUnansweredQueryDto extends createDto(
     AiUnansweredQuerySchema,
     'AiUnansweredQueryDto',
@@ -874,4 +899,9 @@ export class NotebookSearchRequestDto extends createDto(
 export class NotebookTaskUpdateDto extends createDto(
     NotebookTaskUpdateSchema,
     'NotebookTaskUpdateDto',
+) {}
+
+export class CreatePriceAlertDto extends createDto(
+    CreatePriceAlertSchema,
+    'CreatePriceAlertDto',
 ) {}

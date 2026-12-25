@@ -61,6 +61,13 @@ export const LiveStockBoardSchema = z.object({
   branch: LiveStockBranchSchema,
   metal: LiveMetalSchema,
   lines: z.array(LiveStockLineSchema),
+  /** Pieces held for customers, shown beside the counts and never taken off them. Optional so an older API still parses. */
+  held: z
+    .object({
+      lines: z.array(z.object({ kind: LiveKindSchema, family: z.string(), variant: z.string(), quantity: z.number().int() })),
+      unmatched: z.number().int(),
+    })
+    .optional(),
 });
 export type LiveStockBoard = z.infer<typeof LiveStockBoardSchema>;
 
