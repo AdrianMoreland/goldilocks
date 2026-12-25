@@ -4,6 +4,8 @@ import {
     NotFoundException,
 } from '@nestjs/common';
 import { DbBrowserService } from './db-browser.service';
+import { DbColumnsService } from './db-columns.service';
+import { DbRowWriterService } from './db-row-writer.service';
 
 interface Col {
     name: string;
@@ -111,16 +113,20 @@ function build(
             return Promise.resolve();
         }),
     };
-    const service = new DbBrowserService(
+    const columns = new DbColumnsService(prisma as never);
+    const service = new DbBrowserService(prisma as never, columns);
+    const writer = new DbRowWriterService(
         prisma as never,
         redis as never,
         audit as never,
         historicSpot as never,
+        columns,
     );
     const sqlOf = (pattern: RegExp) => calls.filter((c) => pattern.test(c.sql));
     const writes = () => sqlOf(/^\s*(INSERT|UPDATE|DELETE)/);
     return {
         service,
+        writer,
         prisma,
         redis,
         audit,
@@ -150,18 +156,18 @@ describe('DbBrowserService', () => {
         it.each(['insert', 'update', 'remove'] as const)(
             'refuses to %s on a read-only table and sends no write SQL',
             async (op) => {
-                const { service, writes } = build();
+                const { writer, writes } = build();
                 const run = () => {
                     if (op === 'insert')
-                        return service.insert('users', { email: 'x' }, 'a');
+                        return writer.insert('users', { email: 'x' }, 'a');
                     if (op === 'update')
-                        return service.update(
+                        return writer.update(
                             'users',
                             { id: 'u1' },
                             { email: 'x' },
                             'a',
                         );
-                    return service.remove('users', { id: 'u1' }, 'a');
+                    return writer.remove('users', { id: 'u1' }, 'a');
                 };
                 await expect(run()).rejects.toThrow(ForbiddenException);
                 expect(writes()).toHaveLength(0);
@@ -169,9 +175,9 @@ describe('DbBrowserService', () => {
         );
 
         it('treats a table that is neither listed nor writable as read-only, not as a lookup', async () => {
-            const { service, calls } = build();
+            const { writer, calls } = build();
             await expect(
-                service.insert('not_a_table', { a: 1 }, 'a'),
+                writer.insert('not_a_table', { a: 1 }, 'a'),
             ).rejects.toThrow(ForbiddenException);
             expect(calls).toHaveLength(0);
         });
@@ -271,31 +277,31 @@ describe('DbBrowserService', () => {
         });
 
         it('rejects a hostile column name on insert and update without writing', async () => {
-            const { service, writes } = build();
+            const { writer, writes } = build();
             const bad = { 'name"; DROP TABLE users; --': 'x' };
 
-            await expect(service.insert('products', bad, 'a')).rejects.toThrow(
+            await expect(writer.insert('products', bad, 'a')).rejects.toThrow(
                 BadRequestException,
             );
             await expect(
-                service.update('products', { id: 1 }, bad, 'a'),
+                writer.update('products', { id: 1 }, bad, 'a'),
             ).rejects.toThrow(BadRequestException);
             expect(writes()).toHaveLength(0);
         });
 
         it('rejects a read-only (generated) column', async () => {
-            const { service, writes } = build();
+            const { writer, writes } = build();
             await expect(
-                service.insert('products', { total: 5 }, 'a'),
+                writer.insert('products', { total: 5 }, 'a'),
             ).rejects.toThrow(/can't be set/);
             expect(writes()).toHaveLength(0);
         });
 
         it('quotes identifiers and binds values, so a hostile value cannot reach the SQL text', async () => {
-            const { service, writes } = build();
+            const { writer, writes } = build();
             const evil = "x'); DROP TABLE users; --";
 
-            await service.insert('products', { sku: evil, name: 'n' }, 'a');
+            await writer.insert('products', { sku: evil, name: 'n' }, 'a');
 
             const [insert] = writes();
             expect(insert.sql).toContain('INSERT INTO "products"');
@@ -336,29 +342,29 @@ describe('DbBrowserService', () => {
 
     describe('keys', () => {
         it('requires every primary key column', async () => {
-            const { service, writes } = build();
+            const { writer, writes } = build();
             await expect(
-                service.update('products', {}, { name: 'x' }, 'a'),
+                writer.update('products', {}, { name: 'x' }, 'a'),
             ).rejects.toThrow(/Missing primary key value "id"/);
             expect(writes()).toHaveLength(0);
         });
 
         it('refuses a table with no primary key', async () => {
-            const { service } = build({
+            const { writer } = build({
                 catalogue: {
                     ...CATALOGUE,
                     products: [col({ name: 'a', type: 'text' })],
                 },
             });
             await expect(
-                service.remove('products', { a: 'x' }, 'a'),
+                writer.remove('products', { a: 'x' }, 'a'),
             ).rejects.toThrow(/no primary key/);
         });
 
         it('casts the key and sets updatedAt on an update', async () => {
-            const { service, writes } = build();
+            const { writer, writes } = build();
 
-            await service.update(
+            await writer.update(
                 'products',
                 { id: 7 },
                 { spreadSell: 2.5 },
@@ -375,18 +381,18 @@ describe('DbBrowserService', () => {
         });
 
         it('refuses an update with nothing to change', async () => {
-            const { service } = build();
+            const { writer } = build();
             await expect(
-                service.update('products', { id: 1 }, {}, 'a'),
+                writer.update('products', { id: 1 }, {}, 'a'),
             ).rejects.toThrow(/Nothing to change/);
         });
     });
 
     describe('writes, audit and cache', () => {
         it('writes, audits inside the transaction, commits, then clears the product cache', async () => {
-            const { service, audit, redis, events, prisma } = build();
+            const { writer, audit, redis, events, prisma } = build();
 
-            const row = await service.insert(
+            const row = await writer.insert(
                 'products',
                 { sku: 'GB-1', name: 'Bar' },
                 'boss@example.com',
@@ -407,10 +413,10 @@ describe('DbBrowserService', () => {
         });
 
         it('does not touch any cache for a table that has none', async () => {
-            const { service, redis, historicSpot } = build({
+            const { writer, redis, historicSpot } = build({
                 writeRows: [{ slug: 'pricing' }],
             });
-            await service.update(
+            await writer.update(
                 'kb_documents',
                 { slug: 'pricing' },
                 { title: 'T' },
@@ -445,13 +451,13 @@ describe('DbBrowserService', () => {
         describe.each(Object.keys(caches))('%s', (table) => {
             const expected = caches[table];
             const check = async (
-                run: (service: DbBrowserService) => Promise<unknown>,
+                run: (writer: DbRowWriterService) => Promise<unknown>,
             ) => {
-                const { service, redis, historicSpot, events } = build({
+                const { writer, redis, historicSpot, events } = build({
                     catalogue,
                     writeRows: [rowOf(table)],
                 });
-                await run(service);
+                await run(writer);
                 if (expected.redis.length > 0) {
                     expect(redis.del).toHaveBeenCalledWith(...expected.redis);
                     expect(events.indexOf('cache')).toBeGreaterThan(
@@ -466,10 +472,10 @@ describe('DbBrowserService', () => {
             };
 
             it('clears its caches after an insert', () =>
-                check((s) => s.insert(table, {}, 'a')));
+                check((w) => w.insert(table, {}, 'a')));
             it('clears its caches after an update', () =>
-                check((s) =>
-                    s.update(
+                check((w) =>
+                    w.update(
                         table,
                         keyOf(table),
                         table === 'kb_documents' ? { title: 'T' } : { id: 1 },
@@ -477,7 +483,7 @@ describe('DbBrowserService', () => {
                     ),
                 ));
             it('clears its caches after a delete', () =>
-                check((s) => s.remove(table, keyOf(table), 'a')));
+                check((w) => w.remove(table, keyOf(table), 'a')));
         });
 
         it('has a cache entry for exactly the tables the console can write', async () => {
@@ -500,10 +506,10 @@ describe('DbBrowserService', () => {
         });
 
         it('answers 404, audits nothing and keeps the cache when no row matched', async () => {
-            const { service, audit, redis } = build({ writeRows: [] });
+            const { writer, audit, redis } = build({ writeRows: [] });
 
             await expect(
-                service.remove('products', { id: 99 }, 'a'),
+                writer.remove('products', { id: 99 }, 'a'),
             ).rejects.toThrow(NotFoundException);
 
             expect(audit.record).not.toHaveBeenCalled();
@@ -511,25 +517,25 @@ describe('DbBrowserService', () => {
         });
 
         it('fails the change and keeps the cache when the audit entry cannot be written', async () => {
-            const { service, audit, redis } = build();
+            const { writer, audit, redis } = build();
             audit.record.mockRejectedValueOnce(new Error('audit down'));
 
             await expect(
-                service.remove('products', { id: 7 }, 'a'),
+                writer.remove('products', { id: 7 }, 'a'),
             ).rejects.toThrow('audit down');
 
             expect(redis.del).not.toHaveBeenCalled();
         });
 
         it('stamps updatedAt on insert when the caller does not give one', async () => {
-            const { service, writes } = build();
-            await service.insert('products', { sku: 'S', name: 'N' }, 'a');
+            const { writer, writes } = build();
+            await writer.insert('products', { sku: 'S', name: 'N' }, 'a');
             expect(writes()[0].sql).toContain('now()');
         });
 
         it('serialises object values as JSON text and null as a real null', async () => {
-            const { service, writes } = build();
-            await service.insert(
+            const { writer, writes } = build();
+            await writer.insert(
                 'products',
                 { sku: 'S', name: null, spreadSell: { a: 1 } },
                 'a',

@@ -14,6 +14,7 @@ export const queryKeys = {
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
     analyticsAll: ['analytics'] as const,
     analyticsHeldCutoff: ['analytics', 'held-cutoff'] as const,
+    analyticsSpotHistory: ['analytics', 'spot-history'] as const,
     analytics: (userId: string, tab: string, preset: string) => ['analytics', userId, tab, preset] as const,
     people: { list: ['people', 'list'] as const, matrix: ['people', 'matrix'] as const },
     // Keyed by viewer: a private account is visible only to its owner.
@@ -28,10 +29,14 @@ export const queryKeys = {
         sessions: (userId: string) => ['settings', 'sessions', userId] as const,
     },
     notifications: (userId: string) => ['notifications', userId] as const,
+    priceAlerts: (userId: string) => ['price-alerts', userId] as const,
     documents: {
         list: ['documents', 'list'] as const,
         correction: (invoiceNo: string) => ['documents', 'correction', invoiceNo] as const,
         followUps: ['documents', 'bc-follow-ups'] as const,
+    },
+    orderRequests: {
+        list: ['order-requests', 'list'] as const,
     },
     tradesheets: {
         all: ['tradesheets'] as const,
@@ -118,6 +123,10 @@ export const queryKeys = {
         inactiveProducts: ['admin', 'inactive-products'] as const,
         errorLog: ['admin', 'error-log'] as const,
         overview: ['admin', 'overview'] as const,
+        health: ['admin', 'health'] as const,
+        healthChecks: ['admin', 'health', 'checks'] as const,
+        healthFetches: (result: string, trigger: string, period: string, limit: number) => ['admin', 'health', 'fetches', result, trigger, period, limit] as const,
+        healthSettings: ['admin', 'health', 'settings'] as const,
         logs: (level: string, q: string) => ['admin', 'logs', level, q] as const,
         audit: ['admin', 'audit'] as const,
         endpoints: ['admin', 'endpoints'] as const,

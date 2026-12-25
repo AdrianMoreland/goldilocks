@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 /**
  * Settings: each person's preferences (saved on their account so they follow them to any browser), the company's
- * quote wording (admins), in-app notifications (admins only for now) and signed-in sessions.
+ * quote wording (admins), in-app notifications (admins, and people's own price alerts) and signed-in sessions.
  */
-export const NOTIFICATION_KINDS = ['feed_down', 'order_step', 'import_review', 'permission_changed'] as const;
+export const NOTIFICATION_KINDS = ['feed_down', 'order_step', 'import_review', 'permission_changed', 'price_alert'] as const;
 export const NotificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof NotificationKindSchema>;
 
@@ -13,6 +13,7 @@ export const NOTIFICATION_LABELS: Record<NotificationKind, string> = {
   order_step: 'An order reached a new step',
   import_review: 'An import finished or items wait for review',
   permission_changed: 'Someone’s role or permissions changed',
+  price_alert: 'A metal price crossed your alert',
 };
 
 export const USER_PREFERENCES_MAX_BYTES = 8_000;

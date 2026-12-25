@@ -263,3 +263,33 @@ describe('AnalyticsService.ratings', () => {
         });
     });
 });
+
+describe('AnalyticsService.spotHistory', () => {
+    it('returns one row per day from all stored closes, gaps as null', async () => {
+        const { service, redis } = setup([
+            [
+                { day: new Date('2019-03-01'), metal: 'GOLD', close: 1100 },
+                { day: new Date('2026-12-23'), metal: 'GOLD', close: 3500 },
+                { day: new Date('2026-12-23'), metal: 'SILVER', close: 40 },
+            ],
+        ]);
+        const out = await service.spotHistory();
+        expect(out.spot).toEqual([
+            {
+                day: '2019-03-01',
+                GOLD: 1100,
+                SILVER: null,
+                PLATINUM: null,
+                PALLADIUM: null,
+            },
+            {
+                day: '2026-12-23',
+                GOLD: 3500,
+                SILVER: 40,
+                PLATINUM: null,
+                PALLADIUM: null,
+            },
+        ]);
+        expect(redis.set).toHaveBeenCalled();
+    });
+});

@@ -9,10 +9,11 @@ import { ErrorLogService } from '../error-log/error-log.service';
 import { DbBrowserService } from './db-browser.service';
 import { RequestMetricsService } from '../request-metrics/request-metrics.service';
 import { SystemHealthService } from './system-health.service';
+import { MINUTE_MS } from '../../common/utils/durations';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 // The page polls; one build per minute is plenty and keeps the catalogue/count queries off every request.
-const CACHE_MS = 60_000;
+const CACHE_MS = MINUTE_MS;
 
 /** Assembles the Overview tab's one payload, so the page makes a single request and every panel shows the same moment. */
 @Injectable()
@@ -60,7 +61,7 @@ export class AdminOverviewService {
     }
 
     private async compute(): Promise<AdminOverview> {
-        const since = new Date(Date.now() - DAY_MS);
+        const since = dayWindowStart(1);
         const [
             health,
             traffic,

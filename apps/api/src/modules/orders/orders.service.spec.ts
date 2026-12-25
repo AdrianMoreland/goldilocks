@@ -117,6 +117,41 @@ describe('OrdersService', () => {
         ).toEqual([3]);
     });
 
+    it('lists quote rows that look paid in their own queue, outside "all"', async () => {
+        const { prisma, orders } = setup();
+        prisma.trade.findMany.mockResolvedValue([
+            trade({ id: 1, customerId: null, productId: 7 }),
+            trade({
+                id: 2,
+                reference: 'DU-G2026412',
+                cptyKind: 'QUOTE_ONLY',
+                cptyRaw: 'Quote Only',
+                receipt: null,
+                customerId: null,
+                productId: 7,
+            }),
+        ]);
+        const all = await orders.list({});
+        expect(all.rows.map((r) => r.id)).toEqual([1]);
+        expect(all.counts).toMatchObject({ paidquote: 1, quote: 1 });
+        const res = await orders.list({ queue: 'paidquote' });
+        expect(res.rows).toHaveLength(1);
+        expect(res.rows[0]).toMatchObject({
+            id: 2,
+            queues: ['quote', 'paidquote'],
+            nextAction: { code: 'CHECK_QUOTE', step: null, who: null },
+        });
+        expect(res.rows[0].nextAction.label).toContain('DU-G2026461');
+
+        // The order's own panel says the same as the list.
+        const rows = (await prisma.trade.findMany()) as Record<
+            string,
+            unknown
+        >[];
+        prisma.trade.findUnique.mockResolvedValue(rows[1]);
+        expect((await orders.get(2)).nextAction.code).toBe('CHECK_QUOTE');
+    });
+
     it('records a step as an event plus the sheet tasks, in one transaction, with an audit entry', async () => {
         const { prisma, tx, audit, orders } = setup();
         prisma.trade.findUnique.mockResolvedValue(trade());

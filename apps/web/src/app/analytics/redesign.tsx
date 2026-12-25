@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import type { AnalyticsMetal, MoneyAnalytics, MoneyFigures, PermissionKey } from "@goldilocks/shared-types"
 import { useMyPermissions } from "@/api/permissions.api"
+import { useAuth } from "@/contexts/auth-context"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { CountTabs } from "@/components/ui/count-tabs"
 import { Button } from "@/components/ui/button"
@@ -19,6 +20,8 @@ import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
 import { MarketMetrics } from "./components/market-metrics-block"
 import { AnswerRatings } from "./components/answer-ratings"
+import { PriceAlerts } from "./components/price-alerts"
+import { PriceLookup } from "./components/price-lookup"
 import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
 import { BLUE, METAL_COLOR, SINGLE } from "./components/colors"
@@ -45,6 +48,7 @@ const read = () => {
 
 export function AnalyticsRedesign() {
     const permissions = useMyPermissions()
+    const { user } = useAuth()
     const [chosen, setChosen] = useState<TabId | null>(read)
     const [range, setRange] = useState<Range>({ preset: "90d" })
     const visible = TABS.filter((t) => permissions.can(t.permission))
@@ -58,7 +62,19 @@ export function AnalyticsRedesign() {
         }
     }
     return (
-        <BaseLayout title="Analytics" description="Market, trade and stock" headerActions={() => <RangeSelect value={range} onChange={setRange} />}>
+        <BaseLayout title="Analytics" description="Market, trade and stock" headerActions={() => (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+                {user?.admin === true && (
+                    <Button asChild size="sm" variant="outline" className="cursor-pointer">
+                        <Link to="/analytics/management" aria-label="Management figures">
+                            <span className="sm:hidden">Figures</span>
+                            <span className="hidden sm:inline">Management figures</span>
+                        </Link>
+                    </Button>
+                )}
+                <RangeSelect value={range} onChange={setRange} />
+            </div>
+        )}>
             <div className="space-y-4 px-4 lg:px-6">
                 {permissions.isPending ? (
                     <TabSkeleton />
@@ -166,8 +182,10 @@ function Market({ range }: { range: Range }) {
                     <Empty>{market.error ? "The price history couldn't be loaded." : "No price history yet."}</Empty>
                 )}
             </div>
+            <PriceAlerts />
             <SectionTitle>Market metrics</SectionTitle>
             <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
+            <PriceLookup />
             <ChartCard title="Market modes" description="Company-wide switches, set in Admin">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     {(["weekend", "volatile", "shortage"] as const).map((m) => (

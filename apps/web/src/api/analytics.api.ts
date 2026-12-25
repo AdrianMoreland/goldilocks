@@ -17,6 +17,7 @@ import {
     OrdersAnalytics,
     PricingAnalytics,
     SalesAnalytics,
+    SpotHistoryAnalytics,
 } from '@goldilocks/shared-types';
 
 /** The Analytics tabs. Shapes come from shared-types; the server builds them, so they are not re-validated here. */
@@ -65,4 +66,15 @@ export function useHeldCutoff() {
         onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save the cut-off."),
     });
     return { cutoff: query.data, loading: query.isPending, save: save.mutate, saving: save.isPending };
+}
+
+/** Every stored daily close, for the Market tab's "Max" range. Loaded only once something asks for Max. */
+export function useSpotHistory(enabled: boolean) {
+    const client = useApiClient();
+    return useQuery({
+        queryKey: queryKeys.analyticsSpotHistory,
+        queryFn: () => client.get('/analytics/spot-history', z.custom<SpotHistoryAnalytics>()),
+        staleTime: 5 * 60_000,
+        enabled,
+    });
 }

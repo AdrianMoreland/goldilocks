@@ -20,8 +20,8 @@ export function useMarketDataApi() {
         /** Today's points since midnight (Dublin): the chart's 1D range. */
         getIntraday: () => client.get('/market-data/intraday', IntradaySpotResponseSchema),
 
-        /** Light poll: price times and auto-refresh state only. */
-        getSpotStatus: () => client.get('/market-data/spot-status', SpotStatusResponseSchema),
+        /** Light poll: price times and auto-refresh state only. Quiet: the feed indicator shows a failure. */
+        getSpotStatus: () => client.get('/market-data/spot-status', SpotStatusResponseSchema, { quiet: true }),
 
         recalculate: (overrides: SpotOverrideRequest) =>
             client.post('/market-data/recalculate', overrides, ProductArraySchema),

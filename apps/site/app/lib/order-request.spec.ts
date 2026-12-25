@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadOrderRequest, saveOrderRequest, stepErrors, validateDetails, type OrderRequest } from "./order-request";
+import { loadOrderRequest, saveOrderRequest, sendOrderRequest, stepErrors, validateDetails, type OrderRequest } from "./order-request";
 
 const valid = { name: "Jane Murphy", email: "jane@example.ie", phone: "+353 87 123 4567", branch: "DU" as const, notes: "", paymentAck: true as const, terms: true as const };
 
@@ -71,7 +71,7 @@ describe("order request storage", () => {
   it("returns null for nothing stored or damaged data", () => {
     const storage = memory();
     expect(loadOrderRequest(storage)).toBeNull();
-    storage.setItem("mg-order-request-v2", "{oops");
+    storage.setItem("mg-order-request-v3", "{oops");
     expect(loadOrderRequest(storage)).toBeNull();
   });
 });
@@ -81,5 +81,42 @@ describe("payment method", () => {
     const stored = { reference: "MG-1", createdAt: "x", spotAsOf: "x", customer: { name: "J", email: "j@x.ie", phone: "087", notes: "" }, branch: "DU", readyBy: null, lines: [], indicativeTotal: 1, placedWhileClosed: false };
     const storage = { getItem: () => JSON.stringify(stored) };
     expect(loadOrderRequest(storage)?.paymentMethod).toBe("bank");
+  });
+});
+
+describe("sending", () => {
+  const body = { reference: "MG-261224-ABCD", ...valid, paymentMethod: "bank" as const, lines: [{ productId: 1, quantity: 1 }] };
+  const answering = (status: number, json: unknown) => (async () => new Response(JSON.stringify(json), { status })) as typeof fetch;
+  const send = (fetcher: typeof fetch) => sendOrderRequest(body, fetcher, "https://api.test");
+
+  it("is stored only when the server says so", async () => {
+    expect(await send(answering(200, { stored: true, reference: body.reference, indicativeTotal: 1 }))).toBe("stored");
+    expect(await send(answering(200, { stored: false, reference: null, indicativeTotal: null }))).toBe("not-sent");
+  });
+  it("posts the request to the public endpoint", async () => {
+    let seen: { url: string; init?: RequestInit } | undefined;
+    await send((async (url: string, init?: RequestInit) => {
+      seen = { url, init };
+      return new Response("{}", { status: 500 });
+    }) as typeof fetch);
+    expect(seen?.url).toBe("https://api.test/public/order-requests");
+    expect(seen?.init?.method).toBe("POST");
+    expect(JSON.parse(String(seen?.init?.body))).toEqual(body);
+  });
+  it("reads a refusal as not sent", async () => {
+    for (const status of [400, 404, 429]) expect(await send(answering(status, {}))).toBe("not-sent");
+  });
+  it("cannot confirm a repeated reference, a server error, a broken answer or no answer", async () => {
+    expect(await send(answering(409, {}))).toBe("unconfirmed");
+    expect(await send(answering(502, {}))).toBe("unconfirmed");
+    expect(await send(answering(200, { ok: true }))).toBe("unconfirmed");
+    expect(
+      await send((async () => {
+        throw new TypeError("offline");
+      }) as typeof fetch),
+    ).toBe("unconfirmed");
+  });
+  it("sends nothing without an API", async () => {
+    expect(await sendOrderRequest(body, answering(200, { stored: true, reference: "x", indicativeTotal: 1 }), "")).toBe("not-sent");
   });
 });

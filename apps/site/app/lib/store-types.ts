@@ -21,6 +21,8 @@ export interface StoreProduct {
   weightGrams: number;
   /** Fineness as printed on the product, for example "999.9". Not in the catalogue contract yet. */
   purity?: string;
+  /** Fineness only when the catalogue itself states it; `purity` may be worked out from the product family. */
+  statedPurity?: string;
   mint: string | null;
   /** Sell price in whole euro, or null while the price is unavailable (stale spot). */
   sellPrice: number | null;

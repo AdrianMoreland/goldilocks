@@ -2,8 +2,7 @@ import { safeErrorText } from '../../common/utils/safe-log';
 import { Injectable, Logger } from '@nestjs/common';
 import type { AiAnswerStatus, AiCitation } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { DAY_MS } from '../../common/utils/durations';
 
 export interface CachedAnswer {
     answer: string;
