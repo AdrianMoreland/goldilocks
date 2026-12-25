@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { ArrowRightLeft, Check, Hash, History, Pencil } from "lucide-react"
+import { ArrowRightLeft, BellRing, Check, Hash, History, Pencil } from "lucide-react"
 import type { LiveStockLine } from "@goldilocks/shared-types"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { keepKeyboardClosedOnTouch } from "@/lib/dialog-focus"
@@ -39,6 +39,7 @@ export function LineActionsSheet({
     onHistory,
     onTransfer,
     onSerials,
+    onLowMark,
 }: {
     line: LiveStockLine
     branchName: string
@@ -48,6 +49,7 @@ export function LineActionsSheet({
     onHistory: () => void
     onTransfer: () => void
     onSerials: () => void
+    onLowMark: () => void
 }) {
     const isBar = line.kind === "BAR"
     return (
@@ -68,6 +70,13 @@ export function LineActionsSheet({
                 <button type="button" className={act} disabled={line.qty < 1} onClick={onTransfer}>
                     <ArrowRightLeft className="text-muted-foreground size-[18px]" />
                     Move to another branch
+                </button>
+            )}
+            {canEdit && (
+                <button type="button" className={act} onClick={onLowMark}>
+                    <BellRing className="text-muted-foreground size-[18px]" />
+                    Low mark
+                    <span className="text-muted-foreground ml-auto text-[13px] font-normal tabular-nums">{line.lowThreshold ?? "not set"}</span>
                 </button>
             )}
             {isBar && (
@@ -125,7 +134,7 @@ export function SerialsSheet({ line, actions, onClose }: { line: LiveStockLine; 
 
 /** A tile's lines in the tiles layout: each refinery of a bar weight, or the one coin line, with the usual row actions. */
 export function TileSheet({ item, branchName, actions, onClose }: { item: TileItem; branchName: string; actions: RowActions; onClose: () => void }) {
-    const sub = [branchName, `${item.qty} in stock`, item.lowMark !== null ? `low at ${item.lowMark}` : null].filter(Boolean).join(" · ")
+    const sub = [branchName, `${item.qty} in stock`, item.held > 0 ? `${item.held} held for customers` : null, item.lowMark !== null ? `low at ${item.lowMark}` : null].filter(Boolean).join(" · ")
     return (
         <BottomSheet title={item.label} sub={sub} onClose={onClose}>
             <div className="-mx-[16px] border-t">

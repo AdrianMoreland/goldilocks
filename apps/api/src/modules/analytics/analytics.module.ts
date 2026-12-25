@@ -7,6 +7,8 @@ import { AnalyticsController } from './analytics.controller';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { AnalyticsService } from './analytics.service';
 import { HeldCutoffService } from './held-cutoff.service';
+import { PriceHistoryController } from './price-history.controller';
+import { PriceHistoryService } from './price-history.service';
 import { PriceSnapshotService } from './price-snapshot.service';
 import { ManagementFiguresController } from './management-figures.controller';
 import { ManagementFiguresService } from './management-figures.service';
@@ -19,12 +21,17 @@ import { ManagementFiguresService } from './management-figures.service';
         AuditLogModule,
         PermissionsModule,
     ],
-    controllers: [AnalyticsController, ManagementFiguresController],
+    controllers: [
+        AnalyticsController,
+        ManagementFiguresController,
+        PriceHistoryController,
+    ],
     providers: [
         AnalyticsService,
         PriceSnapshotService,
         HeldCutoffService,
         ManagementFiguresService,
+        PriceHistoryService,
     ],
 })
 export class AnalyticsModule {}

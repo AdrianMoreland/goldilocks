@@ -1,4 +1,5 @@
 import type { FlowLink, HeatCell } from '@goldilocks/shared-types';
+import { HOUR_MS, DAY_MS } from '../../common/utils/durations';
 
 /** The order steps in the order they happen; POSTED is the end, so a posted order is no longer waiting. */
 export const ORDER_STEPS = [
@@ -10,8 +11,6 @@ export const ORDER_STEPS = [
     'POSTED',
 ] as const;
 const DONE_STEP = 'POSTED';
-const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
 
 /** Postgres EXTRACT(DOW) is 0 = Sunday; the charts start the week on Monday. Missing cells become zero. */
 export function fillHeat(

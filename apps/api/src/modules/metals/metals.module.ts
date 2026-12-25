@@ -14,6 +14,7 @@ import { HistoricSpotService } from './historic-spot.service';
 import { SpotPriceRetentionService } from './spot-price-retention.service';
 import { HistoricSpotCacheStore } from './historic-spot-cache.store';
 import { PriceRefreshSchedule } from './price-refresh-schedule';
+import { PriceAlertsModule } from '../price-alerts/price-alerts.module';
 
 @Module({
     imports: [
@@ -22,6 +23,7 @@ import { PriceRefreshSchedule } from './price-refresh-schedule';
         PrismaModule, // MetalsProvider reads/writes spot history
         MetalPriceApiModule, // external vendor API - infra concern, not a "metals" concern
         AuditLogModule, // the cron pause/resume is audited
+        PriceAlertsModule, // people's thresholds are checked against each newly stored price
     ],
     controllers: [MetalsController],
     providers: [

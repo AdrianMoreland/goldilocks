@@ -31,6 +31,7 @@ import {
     type TabReconciliation,
 } from './tradesheet-import.plan';
 import { planLotAllocation, soldMismatch } from './tradesheet-allocation';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 type Db = Prisma.TransactionClient;
 
@@ -130,7 +131,7 @@ export class TradesheetImportService {
                 return { batchId: batch.id, plan: built.plan, allocation };
             },
             // Backstop: the API is ~140 ms from the database, so even batched, a big file needs room.
-            { timeout: 300_000, maxWait: 10_000 },
+            { timeout: 5 * MINUTE_MS, maxWait: 10 * SECOND_MS },
         );
         // The names were saved with the import; matching them is best effort and never fails it.
         await this.settleNames(newNames, actor, result.batchId);

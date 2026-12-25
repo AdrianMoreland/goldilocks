@@ -19,6 +19,7 @@ import {
     type RelinkRow,
     type RelinkSpec,
 } from './product-relink';
+import { SECOND_MS, MINUTE_MS } from '../../common/utils/durations';
 
 /** Ids per write, so one statement stays small. */
 const CHUNK = 1000;
@@ -373,7 +374,7 @@ export class ProductRelinkService {
                         tx,
                     );
                 },
-                { timeout: 300_000, maxWait: 10_000 },
+                { timeout: 5 * MINUTE_MS, maxWait: 10 * SECOND_MS },
             );
         }
         const out = (t: RelinkTable) => ({
