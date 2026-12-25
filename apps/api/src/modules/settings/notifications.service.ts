@@ -28,7 +28,8 @@ const dublinHour = (d: Date) =>
     );
 
 /**
- * In-app notifications (the header bell). For now only admins receive them. Raising one never throws: a
+ * In-app notifications (the header bell). Admins receive the system ones; anyone can receive their own price
+ * alerts. Raising one never throws: a
  * notification that cannot be written must not undo the order step, import or change that raised it.
  */
 @Injectable()
@@ -62,6 +63,29 @@ export class NotificationsService {
             this.logger.warn(
                 `Could not raise a ${n.kind} notification: ${error instanceof Error ? error.message : String(error)}`,
             );
+        }
+    }
+
+    /** One person's own notification (a price alert). Never throws; says whether it was written. */
+    async notifyUser(
+        userId: string,
+        n: NewNotification,
+    ): Promise<'sent' | 'muted' | 'failed'> {
+        try {
+            const pref = await this.prisma.userPreference.findUnique({
+                where: { userId },
+                select: { data: true },
+            });
+            const prefs = UserPreferencesSchema.safeParse(pref?.data ?? {});
+            if (prefs.success && isMuted(prefs.data.notifications, n.kind))
+                return 'muted';
+            await this.prisma.notification.create({ data: { userId, ...n } });
+            return 'sent';
+        } catch (error) {
+            this.logger.warn(
+                `Could not raise a ${n.kind} notification: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            return 'failed';
         }
     }
 

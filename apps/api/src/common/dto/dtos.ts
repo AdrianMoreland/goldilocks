@@ -1,12 +1,16 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    ManagementFiguresQuerySchema,
     PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
+    SaveRuleDraftSchema,
+    PublishRuleDraftSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
+    CreatePriceAlertSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
     SetOverridesRequestSchema,
@@ -810,6 +814,16 @@ export class MessageTemplateInputDto extends createDto(
     'MessageTemplateInputDto',
 ) {}
 
+export class SaveRuleDraftDto extends createDto(
+    SaveRuleDraftSchema,
+    'SaveRuleDraftDto',
+) {}
+
+export class PublishRuleDraftDto extends createDto(
+    PublishRuleDraftSchema,
+    'PublishRuleDraftDto',
+) {}
+
 export class MarkNotificationsReadDto extends createDto(
     MarkNotificationsReadSchema,
     'MarkNotificationsReadDto',
@@ -898,4 +912,14 @@ export class NotebookSearchRequestDto extends createDto(
 export class NotebookTaskUpdateDto extends createDto(
     NotebookTaskUpdateSchema,
     'NotebookTaskUpdateDto',
+) {}
+
+export class ManagementFiguresQueryDto extends createDto(
+    ManagementFiguresQuerySchema,
+    'ManagementFiguresQueryDto',
+) {}
+
+export class CreatePriceAlertDto extends createDto(
+    CreatePriceAlertSchema,
+    'CreatePriceAlertDto',
 ) {}

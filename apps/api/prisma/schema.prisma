@@ -35,6 +35,7 @@ model User {
   permissionOverrides UserPermissionOverride[]
   preference          UserPreference?
   notifications       Notification[]
+  priceAlerts         PriceAlert[]
   activity            UserActivity[]
   activeHours         UserActiveHour[]
   notebookNotes       NotebookNote[]
@@ -1937,6 +1938,26 @@ model Notification {
   @@map("notifications")
 }
 
+/// One person's threshold on a metal's spot price, in euro per troy ounce. `last*` is the newest stored price the
+/// alert has been compared with, so a crossing is seen once; nothing here is used to price anything.
+model PriceAlert {
+  id             Int       @id @default(autoincrement())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metalType      MetalType
+  /// "above" or "below"
+  direction      String
+  priceEur       Decimal   @db.Decimal(18, 6)
+  lastPriceEur   Decimal?  @db.Decimal(18, 6)
+  lastSeenAt     DateTime? @db.Timestamptz(6)
+  lastNotifiedAt DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([metalType])
+  @@map("price_alerts")
+}
+
 /// One page view or action by a signed-in person (Admin Console, Activity tab). Pages and actions only: never what
 /// someone typed or customer details; `detail` is a short label the app builds. Kept 13 months (ActivityRetentionService).
 model UserActivity {
@@ -2206,6 +2227,77 @@ model OrderRequest {
   spotAsOf        DateTime @db.Timestamptz(6)
   pricesStale     Boolean
   createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  /// Staff queue: "new", "contacted", "completed" or "cancelled".
+  status          String   @default("new")
+  staffNote       String   @default("")
+  updatedAt       DateTime? @db.Timestamptz(6)
+  updatedBy       String?
 
   @@map("order_requests")
+}
+
+/// The sales rules of the Rules hub (F-53). One row, key "sales": the content lives in its versions.
+model RuleSet {
+  id        Int              @id @default(autoincrement())
+  key       String           @unique
+  createdAt DateTime         @default(now()) @db.Timestamptz(6)
+  versions  RuleSetVersion[]
+
+  @@map("rule_sets")
+}
+
+/// One version of a rule set. Only a draft's rules are ever rewritten; publishing and rolling back change the status.
+/// The migration also adds a partial unique index: one draft per set.
+model RuleSetVersion {
+  id            Int       @id @default(autoincrement())
+  ruleSetId     Int
+  ruleSet       RuleSet   @relation(fields: [ruleSetId], references: [id], onDelete: Cascade)
+  version       Int
+  /// "draft", "published" or "rolled-back", as RuleVersionSchema.
+  status        String
+  /// Goes up with every draft save, so one editor cannot overwrite another's changes unseen.
+  revision      Int       @default(1)
+  /// Set when the version is published.
+  effectiveFrom DateTime? @db.Timestamptz(6)
+  createdBy     String
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+  updatedBy     String
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(6)
+  publishedBy   String?
+  publishedAt   DateTime? @db.Timestamptz(6)
+  rolledBackBy  String?
+  rolledBackAt  DateTime? @db.Timestamptz(6)
+  rules         Rule[]
+
+  @@unique([ruleSetId, version])
+  @@map("rule_set_versions")
+}
+
+/// One line of a version: an offer, a rule that picks an offer, a branch's fallback offer, or a premium limit.
+model Rule {
+  id                Int            @id @default(autoincrement())
+  versionId         Int
+  version           RuleSetVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  /// "offer", "offer-rule", "fallback" or "limit".
+  kind              String
+  /// The branch tab ("all", "dublin", "cork", "barcelona"). Null for an offer, which every tab can use.
+  branch            String?
+  /// The offer's or rule's own id inside the set. Null for a fallback.
+  ruleKey           String?
+  position          Int
+  offerId           String?
+  offerKind         String?
+  productId         String?
+  otherProductId    String?
+  quantity          Int?
+  premiumMode       String?
+  premiumPercent    Decimal?       @db.Decimal(7, 4)
+  maxBudget         Decimal?       @db.Decimal(12, 2)
+  minPremiumPercent Decimal?       @db.Decimal(7, 4)
+  condition         Json?
+  effectiveFrom     DateTime?      @db.Timestamptz(6)
+  effectiveUntil    DateTime?      @db.Timestamptz(6)
+
+  @@index([versionId])
+  @@map("rules")
 }
