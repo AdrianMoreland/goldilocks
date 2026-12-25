@@ -11,11 +11,16 @@ const state = vi.hoisted(() => ({
     defaultChannel: null as "whatsapp" | "email" | null,
     permissions: ["page.notebook"] as string[],
     create: vi.fn((_body: unknown) => Promise.resolve({})),
+    /** Set to hold the company wording back until the test lets it through. */
+    holdTemplate: null as null | Promise<void>,
 }))
 
 vi.mock("@/contexts/auth-context", () => ({ useAuth: () => ({ user: { id: "u1", firstName: "Sam" } }) }))
 vi.mock("@/api/settings.api", () => {
-    const quoteTemplate = () => Promise.resolve({ opening: "Good day, {name} here.", closingNote: "Quoted from the {spot_time} price." })
+    const quoteTemplate = async () => {
+        await state.holdTemplate
+        return { opening: "Good day, {name} here.", closingNote: "Quoted from the {spot_time} price." }
+    }
     return {
         useSettingsApi: () => ({ quoteTemplate }),
         useMyPreferences: () => ({ prefs: { quote: { signOff: "Thanks,\nSam", defaultChannel: state.defaultChannel } } }),
@@ -62,6 +67,7 @@ beforeEach(() => {
     state.defaultChannel = null
     state.permissions = ["page.notebook"]
     state.create.mockClear()
+    state.holdTemplate = null
     window.matchMedia = () => ({ matches: false }) as MediaQueryList
     vi.stubGlobal("ClipboardItem", FakeClipboardItem)
     Object.defineProperty(navigator, "clipboard", {
@@ -213,8 +219,9 @@ describe("switch on: the Send to customer window", () => {
     })
 
     it("uses the typed name in the text only, and saves no name with the follow-up", async () => {
-        show("selling")
+        const { client } = show("selling")
         click("Send to customer")
+        await loaded(client)
         fireEvent.change(screen.getByLabelText(/Customer name/), { target: { value: "Jane Testwoman" } })
         fireEvent.click(screen.getByRole("checkbox"))
         click("Copy message")
@@ -232,8 +239,9 @@ describe("switch on: the Send to customer window", () => {
     })
 
     it("remembers the last channel, but a default from Settings wins", async () => {
-        show("selling")
+        const { client } = show("selling")
         click("Send to customer")
+        await loaded(client)
         click("Email")
         click("Copy message")
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
@@ -258,5 +266,57 @@ describe("switch on: the Send to customer window", () => {
         click("More ways to copy")
         fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /Trade sheet/ }))
         expect(onCopyTradeSheet).toHaveBeenCalledWith("GOLD")
+    })
+
+    const bothPrices = async (fetchOtherSide: () => Promise<ListCart>) => {
+        const view = show("buying", { fetchOtherSide })
+        click("Send to customer")
+        await loaded(view.client)
+        click("In stock")
+        click("Price and Buyback")
+        await waitFor(() => expect(screen.getByRole("region", { name: "Message preview" }).textContent).toContain("3,500"))
+        return view
+    }
+    const shownText = () => screen.getByRole("region", { name: "Message preview" }).textContent
+
+    it("prices the other side again when the click happens, and shows the new figures before copying them", async () => {
+        let other = BUYBACK
+        await bothPrices(() => Promise.resolve(other))
+        other = cartOf("selling", 3400)
+
+        click("Copy message")
+        await waitFor(() => expect(shownText()).toContain("3,400"))
+        expect(copied).toBeNull()
+
+        click("Copy message")
+        await waitFor(() => expect(copied).not.toBeNull())
+        expect(copied!.text).toContain("3,400")
+        expect(copied!.text).not.toContain("3,500")
+    })
+
+    it("refreshes the preview when the other side's pricing changes under the same list", async () => {
+        const view = await bothPrices(() => Promise.resolve(BUYBACK))
+        view.rerender({ fetchOtherSide: () => Promise.resolve(cartOf("selling", 3400)) })
+        await waitFor(() => expect(shownText()).toContain("3,400"))
+        expect(shownText()).not.toContain("3,500")
+    })
+
+    it("cannot copy before the company wording has loaded", async () => {
+        let release = () => {}
+        state.holdTemplate = new Promise<void>((resolve) => {
+            release = resolve
+        })
+        show("selling")
+        click("Send to customer")
+        expect((screen.getByRole("button", { name: "Copy message" }) as HTMLButtonElement).disabled).toBe(true)
+        click("Copy message")
+        expect(copied).toBeNull()
+
+        release()
+        await waitFor(() => expect(shownText()).toContain("Good day, Sam here."))
+        click("Copy message")
+        await waitFor(() => expect(copied).not.toBeNull())
+        expect(copied!.text).toContain("Good day, Sam here.")
+        expect(copied!.text).toContain("Quoted from the 10:15 price.")
     })
 })

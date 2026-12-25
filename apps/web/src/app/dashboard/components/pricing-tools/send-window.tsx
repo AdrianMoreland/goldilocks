@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query"
 import { ChevronDown, Copy, Send } from "lucide-react"
 import { toast } from "sonner"
-import type { TradeTransactionType } from "@goldilocks/shared-types"
+import type { CompanyQuoteTemplate, TradeTransactionType } from "@goldilocks/shared-types"
 import { useNotebookApi } from "@/api/notebook.api"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
@@ -44,6 +44,10 @@ export function SendWindow({ cart, transactionType, fetchOtherSide, pending, bef
     // Held here, not in the window: it must still be mounted when the choice is saved.
     const [lastChannel, setLastChannel] = useUserPreference<MessageChannel | null>("send-channel", null)
 
+    // Fetched with the button, not with the window, so the wording is normally there when the window opens.
+    const settingsApi = useSettingsApi()
+    const template = useQuery({ queryKey: queryKeys.settings.quoteTemplate, queryFn: settingsApi.quoteTemplate, enabled: features.redesign, staleTime: 5 * 60_000 })
+
     const open = () => setOpenedAt(Date.now())
     return (
         <>
@@ -63,6 +67,7 @@ export function SendWindow({ cart, transactionType, fetchOtherSide, pending, bef
                     fetchOtherSide={fetchOtherSide}
                     pending={pending}
                     openedAt={openedAt}
+                    template={template}
                     lastChannel={lastChannel}
                     onSent={setLastChannel}
                     onClose={() => setOpenedAt(null)}
@@ -74,21 +79,20 @@ export function SendWindow({ cart, transactionType, fetchOtherSide, pending, bef
 
 type SendDialogProps = Omit<SendWindowProps, "beforeOpen" | "disabled"> & {
     openedAt: number
+    template: UseQueryResult<CompanyQuoteTemplate>
     lastChannel: MessageChannel | null
     onSent: (channel: MessageChannel) => void
     onClose: () => void
 }
 
 /** Mounted only while open, so every choice but the channel starts afresh each time. */
-function SendDialog({ cart, transactionType, fetchOtherSide, pending, openedAt, lastChannel, onSent, onClose, ...table }: SendDialogProps) {
+function SendDialog({ cart, transactionType, fetchOtherSide, pending, openedAt, template, lastChannel, onSent, onClose, ...table }: SendDialogProps) {
     const { prefs } = useMyPreferences()
     const { user } = useAuth()
     const { can } = useMyPermissions()
     const { snapshotAt } = useSpotPrices()
-    const settingsApi = useSettingsApi()
     const notebookApi = useNotebookApi()
     const queryClient = useQueryClient()
-    const template = useQuery({ queryKey: queryKeys.settings.quoteTemplate, queryFn: settingsApi.quoteTemplate, enabled: features.redesign, staleTime: 5 * 60_000 })
     const [picked, setPicked] = useState<MessageChannel | null>(null)
     const [inStock, setInStock] = useState<boolean | null>(null)
     const [both, setBoth] = useState(false)
@@ -96,7 +100,7 @@ function SendDialog({ cart, transactionType, fetchOtherSide, pending, openedAt, 
     const [remind, setRemind] = useState(false)
     const [more, setMore] = useState(false)
     const [busy, setBusy] = useState(false)
-    const [other, setOther] = useState<{ of: ListCart; cart?: ListCart } | null>(null)
+    const [other, setOther] = useState<{ of: ListCart; by: SendWindowProps["fetchOtherSide"]; cart?: ListCart } | null>(null)
 
     // A default channel in Settings wins; without one, the channel used last.
     const channel = picked ?? (features.redesign ? prefs.quote.defaultChannel : null) ?? lastChannel ?? "whatsapp"
@@ -104,50 +108,56 @@ function SendDialog({ cart, transactionType, fetchOtherSide, pending, openedAt, 
     const selectedLabel = isPrice ? "Price" : "Buyback"
     const otherLabel = isPrice ? "Buyback" : "Price"
 
-    // The other side belongs to one exact list: it is priced again when the list changes.
-    const fetchRef = useRef(fetchOtherSide)
-    useEffect(() => {
-        fetchRef.current = fetchOtherSide
-    })
+    // The other side belongs to one exact list and one way of pricing it (product defaults, market modes): a change
+    // to either prices it again.
     useEffect(() => {
         if (!both || pending || !cart) return
         let current = true
-        fetchRef.current().then(
-            (priced) => current && setOther({ of: cart, cart: priced }),
-            () => current && setOther({ of: cart }),
+        fetchOtherSide().then(
+            (priced) => current && setOther({ of: cart, by: fetchOtherSide, cart: priced }),
+            () => current && setOther({ of: cart, by: fetchOtherSide }),
         )
         return () => {
             current = false
         }
-    }, [both, pending, cart])
+    }, [both, pending, cart, fetchOtherSide])
 
-    const otherSide = both && other && other.of === cart ? other : null
+    const otherSide = both && other && other.of === cart && other.by === fetchOtherSide ? other : null
     const otherFailed = otherSide !== null && !otherSide.cart
     // Stock only matters when the customer is buying from us.
     const needsStock = isPrice && inStock === null
 
-    // Built once: the preview shows this object and Copy writes this object.
-    const message = useMemo(() => {
-        if (!cart || pending || needsStock || (both && !otherSide?.cart)) return null
-        const wording = features.redesign
-            ? quoteWording(template.data, user?.firstName, snapshotAt ?? openedAt, prefs.quote.signOff)
-            : undefined
-        return buildCustomerMessage({
-            channel,
-            transactionType,
-            inStock: inStock ?? true,
-            cart,
-            otherCart: otherSide?.cart,
-            customer,
-            wording,
-        })
-    }, [cart, pending, needsStock, both, otherSide, template.data, user?.firstName, snapshotAt, openedAt, prefs.quote.signOff, channel, transactionType, inStock, customer])
+    const loadingWording = template.isLoading
+    const buildWith = useCallback(
+        (cart: ListCart, otherCart: ListCart | undefined) => {
+            const wording = features.redesign
+                ? quoteWording(template.data, user?.firstName, snapshotAt ?? openedAt, prefs.quote.signOff)
+                : undefined
+            return buildCustomerMessage({
+                channel,
+                transactionType,
+                inStock: inStock ?? true,
+                cart,
+                otherCart,
+                customer,
+                wording,
+            })
+        },
+        [template.data, user?.firstName, snapshotAt, openedAt, prefs.quote.signOff, channel, transactionType, inStock, customer],
+    )
+    // The preview shows this object and Copy writes this text.
+    const message = useMemo(
+        () => (!cart || pending || needsStock || loadingWording || (both && !otherSide?.cart) ? null : buildWith(cart, otherSide?.cart)),
+        [cart, pending, needsStock, loadingWording, both, otherSide, buildWith],
+    )
 
     const waiting = pending
         ? "Still repricing - one moment."
         : needsStock
           ? "Choose In stock or Not in stock to see the message."
-          : otherFailed
+          : loadingWording
+            ? "Loading the company wording..."
+            : otherFailed
             ? `Couldn't build the message with both prices. Try "${selectedLabel} only", or check your connection.`
             : "Pricing both sides..."
 
@@ -159,6 +169,23 @@ function SendDialog({ cart, transactionType, fetchOtherSide, pending, openedAt, 
         }
         if (!message || !cart) return
         setBusy(true)
+        // Both prices are worked out again at the click, as the old button did. If the figures moved, they are shown
+        // first: nothing is copied that was not on screen.
+        if (both) {
+            try {
+                const fresh = await fetchOtherSide()
+                if (buildWith(cart, fresh).text !== message.text) {
+                    setOther({ of: cart, by: fetchOtherSide, cart: fresh })
+                    toast.info("Prices have changed - check the message, then copy it.")
+                    setBusy(false)
+                    return
+                }
+            } catch {
+                toast.error(`Couldn't build the message with both prices. Try "${selectedLabel} only", or check your connection.`)
+                setBusy(false)
+                return
+            }
+        }
         try {
             await writeMessageToClipboard(message.text, message.html)
         } catch {
