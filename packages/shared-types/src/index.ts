@@ -119,6 +119,7 @@ export * from './live-stock.schema';
 export * from './product-stock';
 export * from './sheet-apply';
 export * from './held-stock';
+export * from './order-stock';
 export * from './product-names';
 export * from './bc-history';
 export * from './permissions';

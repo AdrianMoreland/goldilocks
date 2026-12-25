@@ -797,6 +797,8 @@ __export(index_exports, {
   onHandSerials: () => onHandSerials,
   orderLifecycle: () => orderLifecycle,
   orderSource: () => orderSource,
+  orderStock: () => orderStock,
+  orderStockAdvice: () => orderStockAdvice,
   ordersCsv: () => ordersCsv,
   paidQuoteAction: () => paidQuoteAction,
   paidQuotes: () => paidQuotes,
@@ -3541,10 +3543,10 @@ function renderBullets(block, previous, kind, out) {
 function buildBlocks(markdown, kind) {
   const blocks = parseBlocks(markdown);
   const out = [];
-  let plain2 = [];
+  let plain3 = [];
   const flush = () => {
-    if (plain2.length > 0) out.push({ type: "markdown", variant: "plain", markdown: plain2.join("\n\n") });
-    plain2 = [];
+    if (plain3.length > 0) out.push({ type: "markdown", variant: "plain", markdown: plain3.join("\n\n") });
+    plain3 = [];
   };
   blocks.forEach((block, index) => {
     if (block.type === "paragraph") {
@@ -3553,10 +3555,10 @@ function buildBlocks(markdown, kind) {
         flush();
         out.push({ type: "rightwrong", right: pair[1] ?? "", wrong: pair[2] ?? "" });
       } else {
-        plain2.push(block.markdown);
+        plain3.push(block.markdown);
       }
     } else if (block.type === "other") {
-      plain2.push(block.markdown);
+      plain3.push(block.markdown);
     } else {
       const previous = blocks[index - 1];
       const sink = [];
@@ -3564,7 +3566,7 @@ function buildBlocks(markdown, kind) {
       else renderBullets(block, previous, kind, sink);
       const only = sink[0];
       if (sink.length === 1 && only?.type === "markdown" && only.variant === "plain") {
-        plain2.push(only.markdown);
+        plain3.push(only.markdown);
       } else {
         flush();
         out.push(...sink);
@@ -5835,14 +5837,14 @@ function isOpenOrder(d, bcOpen) {
       return true;
   }
 }
-function nextAction(lifecycle, source, queues) {
+function nextAction(lifecycle, source, queues, stockAdvice) {
   if (queues.includes("defer")) return { code: "DEFERRED", label: "Open the rows named in the notes and track those", who: "manager", step: null };
   switch (lifecycle) {
     case "QUOTE":
       return { code: "NONE", label: "Nothing: a quote reserves no stock", who: null, step: null };
     case "PAID":
       if (source === "NEEDS_ORDER") return { code: "ORDER", label: "Order the whole order from the supplier", who: "manager", step: "ORDERED" };
-      return { code: "ALLOCATE_OR_ORDER", label: "Check stock: allocate it, or order the whole order", who: "broker", step: "ALLOCATED" };
+      return { code: "ALLOCATE_OR_ORDER", label: source === "UNDECIDED" && stockAdvice || "Check stock: allocate it, or order the whole order", who: "broker", step: "ALLOCATED" };
     case "ORDERED":
       return { code: "ARRIVE", label: "Mark arrived when the delivery is here", who: "manager", step: "ARRIVED" };
     case "ARRIVED":
@@ -9958,6 +9960,70 @@ function heldStock(lines, orders) {
   return { lines: [...held.values()], unmatched };
 }
 
+// src/order-stock.ts
+var plain = (variant) => variant.toLowerCase().replace(/\b(gold|silver|coins?)\b/g, " ").replace(/\s+/g, " ").trim();
+var namedRefinery = (text4) => refineryInText(text4) ?? (/\b(fortuna|rosa)\b/i.test(text4) ? refineryInText("PAMP") : null);
+var sameVariant = (product, family, variant) => product.kind === "BAR" ? variant.toLowerCase() === product.variant.toLowerCase() : family.toLowerCase() === product.family.toLowerCase() && plain(variant) !== "" && plain(variant) === plain(product.variant);
+function heldAs(product, refinery, metal, item) {
+  if (item.metal && item.metal !== metal) return "other";
+  if (/combi|bonded/i.test(item.product)) return "other";
+  const held = readProduct(item.product);
+  if (!held) return "unknown";
+  if (held.kind === "BAR") {
+    if (product.kind !== "BAR" || !sameVariant(product, "", held.variant)) return "other";
+    if (!item.metal) return "unknown";
+    if (!refinery) return "same";
+    const theirs = namedRefinery(item.product);
+    return theirs === null ? "unknown" : theirs === refinery ? "same" : "other";
+  }
+  if (product.kind !== "COIN" || held.family !== product.family) return "other";
+  if (held.weight && product.weight && held.weight !== product.weight) return "other";
+  if (/proof/i.test(held.variant) !== /proof/i.test(product.variant)) return "other";
+  return item.metal && sameVariant(product, held.family, held.variant) ? "same" : "unknown";
+}
+function orderStock({ order, branches, lines, held }) {
+  const { metal, product: text4, branchCode } = order;
+  if (metal !== "GOLD" && metal !== "SILVER" || /bonded|combi/i.test(text4)) return null;
+  const branch = branches.find((b) => b.code === branchCode);
+  const product = readProduct(text4);
+  if (!branch || !product) return null;
+  const refinery = product.kind === "BAR" ? namedRefinery(text4) : null;
+  const at2 = (code) => {
+    let found = lines.filter((l) => l.branchCode === code && l.metal === metal && l.kind === product.kind && sameVariant(product, l.family, l.variant));
+    if (refinery) {
+      if (found.some((l) => !l.refinery && l.qty > 0)) return null;
+      found = found.filter((l) => refineryInText(l.refinery) === refinery);
+    }
+    return found.length ? found.reduce((s, l) => s + l.qty, 0) : null;
+  };
+  const counted = at2(branch.code);
+  if (counted === null) return null;
+  let same2 = 0;
+  let unknown = 0;
+  for (const item of held) {
+    if (item.locationCode !== branch.code) continue;
+    const as = heldAs(product, refinery, metal, item);
+    if (as === "same") same2 += item.quantity;
+    else if (as === "unknown") unknown += item.quantity;
+  }
+  return {
+    branch: branch.name,
+    counted,
+    held: same2,
+    heldUnmatched: unknown,
+    elsewhere: branches.filter((b) => b.code !== branch.code).map((b) => ({ branch: b.name || LIVE_BRANCH_NAMES[b.code] || b.code, counted: at2(b.code) ?? 0 })).filter((b) => b.counted > 0).sort((a, b) => b.counted - a.counted || a.branch.localeCompare(b.branch))
+  };
+}
+function orderStockAdvice(s, qty) {
+  const counted = `${s.counted > 0 ? s.counted : "none"} counted in ${s.branch}`;
+  const matched = s.held > 0 ? `, ${s.held} held for customers` : "";
+  const held = s.heldUnmatched > 0 ? `${matched}, ${s.heldUnmatched} ${s.held > 0 ? "more held" : "held for customers"} not matched to a product` : matched;
+  if (qty === null) return `Stock: ${counted}${held}. Allocate it, or order the whole order`;
+  if (s.counted >= qty) return `In stock: ${counted}${held}. Allocate it`;
+  const elsewhere = s.elsewhere.length ? ` (${s.elsewhere.map((e) => `${e.counted} in ${e.branch}`).join(", ")})` : "";
+  return `Not enough stock: ${counted}${held}, ${qty} needed. Order the whole order${elsewhere}`;
+}
+
 // src/product-names.ts
 var METAL_TOKEN = [
   [/gold/, "GOLD"],
@@ -10997,7 +11063,7 @@ var RecapLotCandidateSchema = import_zod41.z.object({
   /** Refiner or mint of the bars; empty when not known. */
   refinery: import_zod41.z.string()
 });
-function plain(n) {
+function plain2(n) {
   return n.toFixed(DP).replace(/\.?0+$/, "");
 }
 var inOunces = (line) => line.qty >= 100 && /total ounces/i.test(`${line.itemName} ${line.printedName ?? ""} ${line.description ?? ""}`);
@@ -11013,7 +11079,7 @@ function splitOver(total, sizes, scale) {
   if (total === null) return sizes.map(() => null);
   const each = shares(total, sizes.reduce((a, n) => a + n, 0), scale);
   let at2 = 0;
-  return sizes.map((n) => plain(each.slice(at2, at2 += n).reduce((a, v) => a + Math.round(Number(v) * scale), 0) / scale));
+  return sizes.map((n) => plain2(each.slice(at2, at2 += n).reduce((a, v) => a + Math.round(Number(v) * scale), 0) / scale));
 }
 function draftRecapLots(lines) {
   const lots = [];
@@ -11028,13 +11094,13 @@ function draftRecapLots(lines) {
     const loose = inOunces(line);
     let fineOz = null;
     const coinOz = type === "bar" ? null : namedFineOz({ ...line, itemName, metal });
-    if (loose && purityPermille) fineOz = plain(line.qty * (purityPermille / 1e3));
-    else if (coinOz !== null) fineOz = plain(line.qty * coinOz);
+    if (loose && purityPermille) fineOz = plain2(line.qty * (purityPermille / 1e3));
+    else if (coinOz !== null) fineOz = plain2(line.qty * coinOz);
     else if (weight && purityPermille) {
       const oz = weight.unit === "oz" ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
-      fineOz = plain(line.qty * oz * (purityPermille / 1e3));
+      fineOz = plain2(line.qty * oz * (purityPermille / 1e3));
     }
-    const cost = line.cost === null ? null : plain(line.cost);
+    const cost = line.cost === null ? null : plain2(line.cost);
     let bars = barsOf(line, type !== "coin", line.qty);
     const count2 = loose ? Math.max(1, bars.length) : line.qty;
     if (Number.isInteger(count2) && bars.length > count2 && type !== "coin") {
@@ -11092,7 +11158,7 @@ function recapRowCount(line) {
 function shares(total, n, scale) {
   const units = Math.round(Number(total) * scale);
   const base = Math.floor(units / n);
-  return Array.from({ length: n }, (_, i) => plain((base + (i < units - base * n ? 1 : 0)) / scale));
+  return Array.from({ length: n }, (_, i) => plain2((base + (i < units - base * n ? 1 : 0)) / scale));
 }
 function recapRows(lines) {
   return lines.flatMap((line) => {
@@ -13499,6 +13565,8 @@ function managementFiguresCsv(data) {
   onHandSerials,
   orderLifecycle,
   orderSource,
+  orderStock,
+  orderStockAdvice,
   ordersCsv,
   paidQuoteAction,
   paidQuotes,
