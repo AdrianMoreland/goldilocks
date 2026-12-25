@@ -6,13 +6,13 @@ import type { ListCart } from "@/lib/trade-list"
 import type { TradeTransactionType } from "@goldilocks/shared-types"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useQuery } from "@tanstack/react-query"
-import { renderQuoteText } from "@goldilocks/shared-types"
 import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
 import { features } from "@/config/features"
 import { useAuth } from "@/contexts/auth-context"
 import { queryKeys } from "@/lib/query-keys"
 import { useSpotPrices } from "../../context/spot-prices-context"
 import { buildCustomerMessage, type MessageChannel } from "../../utils/customer-message"
+import { quoteWording, writeMessageToClipboard } from "../../utils/quote-message"
 
 interface CustomerMessageButtonProps {
     cart: ListCart | undefined
@@ -68,23 +68,10 @@ export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, p
 
         try {
             const otherCart = both ? await fetchOtherSide() : undefined
-            const fill = (t: string | null) =>
-                t ? renderQuoteText(t, { name: user?.firstName ?? "", spot_time: new Date(snapshotAt ?? Date.now()).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" }) }) : null
-            const wording = features.redesign
-                ? { opening: fill(template.data?.opening ?? null), closingNote: fill(template.data?.closingNote ?? null), signOff: prefs.quote.signOff }
-                : undefined
+            const wording = features.redesign ? quoteWording(template.data, user?.firstName, snapshotAt ?? Date.now(), prefs.quote.signOff) : undefined
             const { text, html } = buildCustomerMessage({ channel, transactionType, inStock: inStock ?? true, cart, otherCart, wording })
 
-            if (html && typeof ClipboardItem !== "undefined") {
-                await navigator.clipboard.write([
-                    new ClipboardItem({
-                        "text/plain": new Blob([text], { type: "text/plain" }),
-                        "text/html": new Blob([html], { type: "text/html" }),
-                    }),
-                ])
-            } else {
-                await navigator.clipboard.writeText(text)
-            }
+            await writeMessageToClipboard(text, html)
             toast.success(`${CHANNEL_LABEL[channel]} message copied - paste it into your reply`)
             trackAction("price.copy", `${CHANNEL_LABEL[channel]} message`)
             setOpen(false)

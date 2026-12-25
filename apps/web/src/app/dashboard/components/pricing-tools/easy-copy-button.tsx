@@ -5,8 +5,7 @@ import type { PriceScope } from "../table/clipboard-table"
 import type { MetalType } from "@/lib/types"
 import { formatMetalName } from "../../utils/formatters"
 
-interface EasyCopyButtonProps {
-    disabled: boolean
+export interface CopyChoicesProps {
     /** True in Price mode (the customer buying), false in Buyback mode: decides which side is named first. */
     isPrice: boolean
     onCopy: (scope: PriceScope) => void
@@ -18,20 +17,64 @@ interface EasyCopyButtonProps {
     tradeSheetMetals?: MetalType[]
     /** Which tab the trade sheet rows are for: sales in Price mode, purchases in Buyback mode. */
     tradeSheetTarget?: "sales" | "purchases"
+}
+
+interface EasyCopyButtonProps extends CopyChoicesProps {
+    disabled: boolean
     /** Runs before the choices open (the stale-spot check); it calls `open` to carry on. */
     beforeOpen?: (open: () => void) => void
 }
 
-/** Easy Copy: asks which prices the copied table should show, then hands the choice to `onCopy`. */
-export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDisabled, onCopyTradeSheet, tradeSheetTarget = "sales", tradeSheetMetals = [] }: EasyCopyButtonProps) {
-    const [open, setOpen] = useState(false)
+/** The table and trade sheet choices, shared by Easy Copy and the "Send to customer" window. */
+export function CopyChoices({ isPrice, onCopy, tableDisabled, onCopyTradeSheet, tradeSheetTarget = "sales", tradeSheetMetals = [], onChosen }: CopyChoicesProps & { onChosen: () => void }) {
     const selected = isPrice ? "Price" : "Buyback"
     const other = isPrice ? "Buyback" : "Price"
 
     const choose = (scope: PriceScope) => {
-        setOpen(false)
+        onChosen()
         onCopy(scope)
     }
+
+    return (
+        <>
+            <Choice
+                icon={<Tag className="size-4" />}
+                label={`${selected} only`}
+                hint={isPrice ? "What the customer would pay" : "What we would pay the customer"}
+                disabled={tableDisabled}
+                onClick={() => choose({ price: isPrice, buyback: !isPrice })}
+            />
+            <Choice
+                icon={<ArrowLeftRight className="size-4" />}
+                label={`${selected} and ${other}`}
+                hint="Both sides, side by side"
+                disabled={tableDisabled}
+                onClick={() => choose({ price: true, buyback: true })}
+            />
+            {onCopyTradeSheet &&
+                tradeSheetMetals.map((metal) => {
+                    const name = formatMetalName(metal)
+                    const tab = `IE ${name}${tradeSheetTarget === "purchases" ? " purchases" : ""}`
+                    return (
+                        <Choice
+                            key={metal}
+                            icon={<FileSpreadsheet className="size-4" />}
+                            label={tradeSheetMetals.length > 1 ? `Trade sheet: ${name}` : "Trade sheet"}
+                            hint={`One row per product, to paste in column A of the ${tab} tab`}
+                            onClick={() => {
+                                onChosen()
+                                onCopyTradeSheet(metal)
+                            }}
+                        />
+                    )
+                })}
+        </>
+    )
+}
+
+/** Easy Copy: asks which prices the copied table should show, then hands the choice to `onCopy`. */
+export function EasyCopyButton({ disabled, beforeOpen, ...choices }: EasyCopyButtonProps) {
+    const [open, setOpen] = useState(false)
 
     return (
         <Popover
@@ -53,37 +96,7 @@ export function EasyCopyButton({ disabled, isPrice, onCopy, beforeOpen, tableDis
             <PopoverContent className="w-72 rounded-2xl p-3" align="center">
                 <div className="flex flex-col gap-2">
                     <p className="text-sm font-bold">What should it copy?</p>
-                    <Choice
-                        icon={<Tag className="size-4" />}
-                        label={`${selected} only`}
-                        hint={isPrice ? "What the customer would pay" : "What we would pay the customer"}
-                        disabled={tableDisabled}
-                        onClick={() => choose({ price: isPrice, buyback: !isPrice })}
-                    />
-                    <Choice
-                        icon={<ArrowLeftRight className="size-4" />}
-                        label={`${selected} and ${other}`}
-                        hint="Both sides, side by side"
-                        disabled={tableDisabled}
-                        onClick={() => choose({ price: true, buyback: true })}
-                    />
-                    {onCopyTradeSheet &&
-                        tradeSheetMetals.map((metal) => {
-                            const name = formatMetalName(metal)
-                            const tab = `IE ${name}${tradeSheetTarget === "purchases" ? " purchases" : ""}`
-                            return (
-                                <Choice
-                                    key={metal}
-                                    icon={<FileSpreadsheet className="size-4" />}
-                                    label={tradeSheetMetals.length > 1 ? `Trade sheet: ${name}` : "Trade sheet"}
-                                    hint={`One row per product, to paste in column A of the ${tab} tab`}
-                                    onClick={() => {
-                                        setOpen(false)
-                                        onCopyTradeSheet(metal)
-                                    }}
-                                />
-                            )
-                        })}
+                    <CopyChoices {...choices} onChosen={() => setOpen(false)} />
                 </div>
             </PopoverContent>
         </Popover>
