@@ -610,6 +610,8 @@ __export(index_exports, {
   TradesheetLotSchema: () => TradesheetLotSchema,
   TradesheetLotsListSchema: () => TradesheetLotsListSchema,
   TradesheetLotsQuerySchema: () => TradesheetLotsQuerySchema,
+  TradesheetPLineSchema: () => TradesheetPLineSchema,
+  TradesheetPLinesSchema: () => TradesheetPLinesSchema,
   TradesheetSaleSchema: () => TradesheetSaleSchema,
   TradesheetSalesListSchema: () => TradesheetSalesListSchema,
   TradesheetSalesQuerySchema: () => TradesheetSalesQuerySchema,
@@ -671,6 +673,7 @@ __export(index_exports, {
   buildRegisterExportRows: () => buildRegisterExportRows,
   bundleScopeFiles: () => bundleScopeFiles,
   calculateProductPrice: () => calculateProductPrice,
+  canFindPLine: () => canFindPLine,
   canSeeKbVisibility: () => canSeeKbVisibility,
   canUseAssistantMode: () => canUseAssistantMode,
   capabilitiesFor: () => capabilitiesFor,
@@ -6552,7 +6555,9 @@ var TradesheetSaleSchema = import_zod28.z.object({
   lotKey: import_zod28.z.string().nullable(),
   /** The imported lot, null when CPTY names none or names one that is not imported. */
   lot: import_zod28.z.object({ id: import_zod28.z.number(), reference: import_zod28.z.string(), qty: import_zod28.z.number().nullable(), left: import_zod28.z.number().nullable() }).nullable(),
-  missingFromImport: import_zod28.z.boolean()
+  missingFromImport: import_zod28.z.boolean(),
+  /** The sale was deferred to another row, which is where its lot gets named. */
+  carriedOver: import_zod28.z.boolean().optional()
 });
 var TradesheetLotSchema = import_zod28.z.object({
   id: import_zod28.z.number(),
@@ -6585,6 +6590,29 @@ var TradesheetLotsListSchema = import_zod28.z.object({
   rows: import_zod28.z.array(TradesheetLotSchema)
 });
 var TradesheetLotDetailSchema = import_zod28.z.object({ lot: TradesheetLotSchema, sales: import_zod28.z.array(TradesheetSaleSchema) });
+var canFindPLine = (s) => !s.lot && !s.carriedOver && s.state !== "QUOTE" && !(s.state === "INVOICED" && !s.lotKey);
+var TradesheetPLineSchema = import_zod28.z.object({
+  lot: TradesheetLotSchema,
+  /** The product cell reads the same as the sale's. False: a different wording matched to the same product. */
+  sameName: import_zod28.z.boolean(),
+  sameBranch: import_zod28.z.boolean(),
+  /** The lot has enough left for the whole sale. Null when the sale gives no quantity. */
+  covers: import_zod28.z.boolean().nullable(),
+  /** The lot was received after the sale's date. */
+  receivedAfterSale: import_zod28.z.boolean(),
+  /** The lot's Comments cell says more than a plain "N sold", for example that an item is damaged. */
+  checkComment: import_zod28.z.boolean(),
+  /** What the lot's Comments cell would read with this sale, only when that loses nothing written there. Null when a person has to work it out. */
+  soldComment: import_zod28.z.string().nullable()
+});
+var TradesheetPLinesSchema = import_zod28.z.object({
+  sale: TradesheetSaleSchema,
+  /** False when the sale's product text was never read, so nothing can be matched to it. */
+  productKnown: import_zod28.z.boolean(),
+  /** Lots that fit, of which `rows` holds the best. */
+  total: import_zod28.z.number(),
+  rows: import_zod28.z.array(TradesheetPLineSchema)
+});
 
 // src/product-order.ts
 var METAL_RANK = { GOLD: 0, SILVER: 1, PLATINUM: 2, PALLADIUM: 3 };
@@ -13274,6 +13302,8 @@ function managementFiguresCsv(data) {
   TradesheetLotSchema,
   TradesheetLotsListSchema,
   TradesheetLotsQuerySchema,
+  TradesheetPLineSchema,
+  TradesheetPLinesSchema,
   TradesheetSaleSchema,
   TradesheetSalesListSchema,
   TradesheetSalesQuerySchema,
@@ -13335,6 +13365,7 @@ function managementFiguresCsv(data) {
   buildRegisterExportRows,
   bundleScopeFiles,
   calculateProductPrice,
+  canFindPLine,
   canSeeKbVisibility,
   canUseAssistantMode,
   capabilitiesFor,
