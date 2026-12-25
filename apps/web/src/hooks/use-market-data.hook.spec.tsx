@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react"
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { statusRetryDelay, useMarketData } from "./use-market-data.hook"
+import { statusRetryDelay, useMarketData, useRetryMetalSpot } from "./use-market-data.hook"
 
 const api = vi.hoisted(() => ({
     getMarketData: vi.fn(),
@@ -11,10 +11,11 @@ const api = vi.hoisted(() => ({
     recalculate: vi.fn(),
     refreshMarketData: vi.fn(),
 }))
+const admin = vi.hoisted(() => ({ retryMetal: vi.fn() }))
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), warning: vi.fn(), success: vi.fn(), dismiss: vi.fn() }))
 
 vi.mock("@/api/market-data.api", () => ({ useMarketDataApi: () => api }))
-vi.mock("@/api/admin.api", () => ({ useAdminApi: () => ({}) }))
+vi.mock("@/api/admin.api", () => ({ useAdminApi: () => admin }))
 vi.mock("sonner", () => ({ toast }))
 
 const times = { snapshotAt: "2026-01-05T10:00:00.000Z", lastFetchAt: "2026-01-05T10:00:00.000Z", autoRefreshPaused: false }
@@ -22,7 +23,7 @@ const times = { snapshotAt: "2026-01-05T10:00:00.000Z", lastFetchAt: "2026-01-05
 function render() {
     const client = new QueryClient()
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    return renderHook(() => useMarketData({ quiet: true }), { wrapper })
+    return renderHook(() => ({ ...useMarketData({ quiet: true }), retry: useRetryMetalSpot() }), { wrapper })
 }
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
 
@@ -60,6 +61,17 @@ describe("feed status", () => {
         await wait(20_000)
         expect(result.current.feedStatus).toBe("live")
         expect(toast.dismiss).toHaveBeenCalledWith("price-feed-offline")
+    })
+
+    it("finishes a card's Retry while the status check is still failing", async () => {
+        api.getSpotStatus.mockRejectedValue(new Error("down"))
+        admin.retryMetal.mockResolvedValue({})
+        const { result } = render()
+        await wait(10)
+        await act(async () => result.current.retry.mutate("GOLD"))
+        await wait(10)
+        expect(result.current.retry.isPending).toBe(false)
+        expect(toast.success).toHaveBeenCalledWith("Gold price fetched")
     })
 
     it("reads offline as soon as the browser loses its connection", async () => {

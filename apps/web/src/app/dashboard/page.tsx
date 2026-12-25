@@ -291,7 +291,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                     activeMetal={selectedMetal}
                     onActiveMetalChange={setSelectedMetal}
                     isLoading={loading}
-                    hasError={Boolean(error) || feedStatus === 'offline'}
+                    hasError={Boolean(error) || (feedStatus === 'offline' && prices.length === 0)}
                     onRetry={() => refresh()}
                 />
             </div>

@@ -244,7 +244,8 @@ export function useRetryMetalSpot() {
         mutationFn: (metal: MetalType) => retryMetal(metal),
         onSuccess: async (_spot, metal) => {
             await queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all, exact: true });
-            await queryClient.invalidateQueries({ queryKey: queryKeys.spotStatus });
+            // Not awaited: while the status check is failing it keeps retrying, so this would never settle.
+            void queryClient.invalidateQueries({ queryKey: queryKeys.spotStatus });
             toast.success(`${metal.charAt(0)}${metal.slice(1).toLowerCase()} price fetched`);
         },
         onError: (_error, metal) => {
