@@ -1,6 +1,14 @@
 import { RequiresPermission } from '../../common/decorators/permission.decorator';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
-import { Body, Controller, Get, Patch, Put, Req, UseGuards } from '@nestjs/common';
+import {
+    Body,
+    Controller,
+    Get,
+    Patch,
+    Put,
+    Req,
+    UseGuards,
+} from '@nestjs/common';
 import {
     ApiBearerAuth,
     ApiOperation,
@@ -18,7 +26,10 @@ import {
     UpdateMarketModeRequestDto,
 } from '../../common/dto/dtos';
 import { MarketModeService } from './market-mode.service';
-import type { MarketAdjustments, MarketModeState } from '@goldilocks/shared-types';
+import type {
+    MarketAdjustments,
+    MarketModeState,
+} from '@goldilocks/shared-types';
 
 @ApiTags('market-mode')
 @RequiresCapability('pricingWorkbook')

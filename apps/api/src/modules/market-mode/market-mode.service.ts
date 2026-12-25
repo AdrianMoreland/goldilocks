@@ -31,7 +31,9 @@ function label(state: UpdateMarketModeRequest): string {
     return on.length === 0 ? 'standard' : on.join(' + ');
 }
 
-const FIELDS = Object.keys(DEFAULT_ADJUSTMENTS.GOLD) as (keyof GroupAdjustment)[];
+const FIELDS = Object.keys(
+    DEFAULT_ADJUSTMENTS.GOLD,
+) as (keyof GroupAdjustment)[];
 
 const FIELD_LABELS: Record<keyof GroupAdjustment, string> = {
     wkdBuy: 'weekend buyback',
@@ -152,7 +154,10 @@ export class MarketModeService {
                     const value = next[group]?.[field];
                     const old = before.groups[group][field];
                     // The column keeps six decimals; compare what would actually be stored.
-                    if (value === undefined || value.toFixed(6) === old.toFixed(6))
+                    if (
+                        value === undefined ||
+                        value.toFixed(6) === old.toFixed(6)
+                    )
                         continue;
                     changed[field] = value;
                     entries.push(

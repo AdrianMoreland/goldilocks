@@ -126,7 +126,10 @@ describe('MarketModeService percentages', () => {
 
         const { groups, updatedBy } = await service.getAdjustments();
 
-        expect(groups.GOLD).toEqual({ ...DEFAULT_ADJUSTMENTS.GOLD, wkdBuy: 0.03 });
+        expect(groups.GOLD).toEqual({
+            ...DEFAULT_ADJUSTMENTS.GOLD,
+            wkdBuy: 0.03,
+        });
         expect(groups.SILVER).toEqual(DEFAULT_ADJUSTMENTS.SILVER);
         expect(groups.PGM).toEqual(DEFAULT_ADJUSTMENTS.PGM);
         expect(updatedBy).toBe('Ann Byrne');
