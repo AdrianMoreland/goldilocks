@@ -254,8 +254,9 @@ export const en = {
     unavailableLine: "Price unavailable",
     unavailableTotal: "Not available while prices are delayed",
     checkout: "Go to checkout",
-    stale: "Prices are delayed, so checkout is paused. Please call us for a live price.",
+    stale: "Prices are delayed, so checkout is paused. Refresh them, or call us for a live price.",
     lineUnavailable: "One or more items are no longer available. Remove them to continue.",
+    biggerBar: (count: number, from: string, to: string, saving: string) => `Swap ${count} × ${from} for 1 × ${to} and save ${saving}`,
   },
   checkout: {
     title: "Send your order request",
