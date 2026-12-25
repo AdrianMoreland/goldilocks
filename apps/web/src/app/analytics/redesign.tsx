@@ -22,6 +22,7 @@ import { MarketMetrics } from "./components/market-metrics-block"
 import { AnswerRatings } from "./components/answer-ratings"
 import { PriceAlerts } from "./components/price-alerts"
 import { PriceLookup } from "./components/price-lookup"
+import { MarketEvents } from "./components/market-events"
 import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
 import { BLUE, METAL_COLOR, SINGLE } from "./components/colors"
@@ -185,6 +186,7 @@ function Market({ range }: { range: Range }) {
             <PriceAlerts />
             <SectionTitle>Market metrics</SectionTitle>
             <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
+            <MarketEvents />
             <PriceLookup />
             <ChartCard title="Market modes" description="Company-wide switches, set in Admin">
                 <div className="flex flex-wrap items-center gap-2 text-sm">

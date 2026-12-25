@@ -36,6 +36,8 @@ import { ManagementFiguresController } from '../../modules/analytics/management-
 import { ManagementFiguresService } from '../../modules/analytics/management-figures.service';
 import { PriceHistoryController } from '../../modules/analytics/price-history.controller';
 import { PriceHistoryService } from '../../modules/analytics/price-history.service';
+import { MarketEventsController } from '../../modules/analytics/market-events.controller';
+import { MarketEventsService } from '../../modules/analytics/market-events.service';
 import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
 import {
     DEFAULT_ROLE_PERMISSIONS,
@@ -137,6 +139,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AnalyticsController,
     ManagementFiguresController,
     PriceHistoryController,
+    MarketEventsController,
     AuthController,
     BranchesController,
     ErrorLogController,
@@ -377,6 +380,11 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             .fn()
             .mockImplementation((body: unknown) => Promise.resolve(body)),
     };
+    const marketEvents = {
+        list: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockResolvedValue({ id: 1 }),
+        remove: jest.fn().mockResolvedValue(undefined),
+    };
     const intradaySpot = {
         today: jest.fn().mockResolvedValue({
             since: '2026-12-01T00:00:00.000Z',
@@ -445,6 +453,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
                 { provide: PriceHistoryService, useValue: {} },
+                { provide: MarketEventsService, useValue: marketEvents },
                 { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: ManagementFiguresService, useValue: figures },
@@ -526,6 +535,29 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     const protectedRoutes = listRoutes().filter(
         (r) => !PUBLIC_ROUTES.has(r.key),
     );
+
+    it('keeps market events to people who can see the Market tab', async () => {
+        const event = { date: '2027-01-27', title: 'Fed rate decision' };
+        const add = { method: 'POST', url: '/analytics/market-events' };
+        const remove = { method: 'DELETE', url: '/analytics/market-events/1' };
+
+        // 'market' holds the tab key without the Analytics page itself.
+        for (const token of ['staff', 'uk', 'market']) {
+            await send({ method: 'GET', url: add.url }, token).expect(403);
+            await send(add, token).send(event).expect(403);
+            await send(remove, token).expect(403);
+        }
+        expect(marketEvents.create).not.toHaveBeenCalled();
+        expect(marketEvents.remove).not.toHaveBeenCalled();
+
+        await send(add, 'admin').send(event).expect(201);
+        expect(marketEvents.create).toHaveBeenCalledWith(
+            { ...event, note: '' },
+            'boss@example.com',
+        );
+        await send(add, 'admin').send({ date: 'soon' }).expect(400);
+        await send(remove, 'admin').expect(204);
+    });
 
     it('discovers the routes it is meant to guard', () => {
         expect(listRoutes().length).toBeGreaterThan(30);

@@ -7,6 +7,8 @@ import { AnalyticsController } from './analytics.controller';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { AnalyticsService } from './analytics.service';
 import { HeldCutoffService } from './held-cutoff.service';
+import { MarketEventsController } from './market-events.controller';
+import { MarketEventsService } from './market-events.service';
 import { PriceHistoryController } from './price-history.controller';
 import { PriceHistoryService } from './price-history.service';
 import { PriceSnapshotService } from './price-snapshot.service';
@@ -25,6 +27,7 @@ import { ManagementFiguresService } from './management-figures.service';
         AnalyticsController,
         ManagementFiguresController,
         PriceHistoryController,
+        MarketEventsController,
     ],
     providers: [
         AnalyticsService,
@@ -32,6 +35,7 @@ import { ManagementFiguresService } from './management-figures.service';
         HeldCutoffService,
         ManagementFiguresService,
         PriceHistoryService,
+        MarketEventsService,
     ],
 })
 export class AnalyticsModule {}

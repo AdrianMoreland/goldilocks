@@ -59,6 +59,7 @@ export * from './public-price-history.schema';
 export * from './portfolio-builder-math';
 export * from './session.schema';
 export * from './query.schema';
+export * from './market-event.schema';
 export * from './branch.schema';
 export * from './branch-access';
 export * from './assistant-access';
