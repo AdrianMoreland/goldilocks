@@ -1,3 +1,4 @@
+import { PriceAlertsService } from '../price-alerts/price-alerts.service';
 import { MetalsProvider } from './metals.provider';
 import type { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import type { MetalPriceApiPort } from '../../infrastructure/metal-price-api/metal-price-api.port';
@@ -54,6 +55,7 @@ function build({ autoRefreshRunning = true } = {}) {
     const metrics = { recordCacheHit: jest.fn(), recordCacheMiss: jest.fn() };
     const attempts = { record: jest.fn().mockResolvedValue(undefined) };
     const schedule = { isRunning: jest.fn(() => autoRefreshRunning) };
+    const priceAlerts = { check: jest.fn().mockResolvedValue(undefined) };
     const provider = new MetalsProvider(
         prisma as unknown as PrismaService,
         api as unknown as MetalPriceApiPort,
@@ -61,11 +63,33 @@ function build({ autoRefreshRunning = true } = {}) {
         metrics as unknown as CascadeMetricsService,
         attempts as unknown as FetchAttemptService,
         schedule as unknown as PriceRefreshSchedule,
+        priceAlerts as unknown as PriceAlertsService,
     );
-    return { provider, prisma, api, spotCache, metrics, attempts };
+    return {
+        provider,
+        prisma,
+        api,
+        spotCache,
+        metrics,
+        attempts,
+        priceAlerts,
+    };
 }
 
 describe('MetalsProvider.refreshAll', () => {
+    it('hands the stored prices to the price alerts, and nothing when nothing is stored', async () => {
+        const { provider, api, priceAlerts } = build();
+        api.livePrices.mockResolvedValue(liveResponse(ALL_RATES));
+        await provider.refreshAll('CRON');
+        expect(priceAlerts.check).toHaveBeenCalledTimes(1);
+        expect(priceAlerts.check.mock.calls[0][0]).toHaveLength(4);
+
+        priceAlerts.check.mockClear();
+        api.livePrices.mockRejectedValue(new Error('down'));
+        await provider.refreshAll('CRON');
+        expect(priceAlerts.check).not.toHaveBeenCalled();
+    });
+
     it('stores, caches and returns a live price for every metal the vendor returned', async () => {
         const { provider, prisma, api, spotCache, attempts } = build();
         api.livePrices.mockResolvedValue(liveResponse(ALL_RATES));
