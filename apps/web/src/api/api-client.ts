@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { ApiError, useApi } from '@/hooks/useApi';
+import { ApiError, request } from '@/api/http-client';
 import { recordClientError } from '@/lib/error-log';
 
 /**
@@ -32,71 +32,67 @@ function parseResponse<TSchema extends z.ZodTypeAny>(schema: TSchema, result: un
 /** `silentShape`: no toast for an unexpected response shape either (it is still logged); for a screen a customer sees. */
 type Quiet = { quiet?: boolean; silentShape?: boolean };
 
+async function get<TSchema extends z.ZodTypeAny>(
+    url: string,
+    schema: TSchema,
+    quiet?: Quiet,
+): Promise<z.infer<TSchema>> {
+    const result = await request(url, undefined, quiet);
+    return parseResponse(schema, result, 'GET', url, quiet?.silentShape);
+}
+
+async function post<TSchema extends z.ZodTypeAny>(
+    url: string,
+    body: unknown,
+    schema: TSchema,
+    quiet?: Quiet,
+): Promise<z.infer<TSchema>> {
+    const result = await request(url, {
+        method: 'POST',
+        body: JSON.stringify(body),
+    }, quiet);
+
+    return parseResponse(schema, result, 'POST', url);
+}
+
+async function put<TSchema extends z.ZodTypeAny>(
+    url: string,
+    body: unknown,
+    schema: TSchema,
+): Promise<z.infer<TSchema>> {
+    const result = await request(url, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+    });
+
+    return parseResponse(schema, result, 'PUT', url);
+}
+
+async function patch<TSchema extends z.ZodTypeAny>(
+    url: string,
+    body: unknown,
+    schema: TSchema,
+    quiet?: Quiet,
+): Promise<z.infer<TSchema>> {
+    const result = await request(url, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+    }, quiet);
+
+    return parseResponse(schema, result, 'PATCH', url);
+}
+
+// No body parameter on purpose: proxies often drop a DELETE body, so ids go in the URL.
+async function del<TSchema extends z.ZodTypeAny>(url: string, schema: TSchema, quiet?: Quiet): Promise<z.infer<TSchema>> {
+    const result = await request(url, { method: 'DELETE' }, quiet);
+
+    return parseResponse(schema, result, 'DELETE', url);
+}
+
+/** The app's one HTTP client: typed requests whose answers are checked against their schema. */
+export const apiClient = { get, post, put, patch, del };
+
+/** The client as the resource hooks (`*.api.ts`) take it. */
 export function useApiClient() {
-    const { request } = useApi();
-
-    async function get<TSchema extends z.ZodTypeAny>(
-        url: string,
-        schema: TSchema,
-        quiet?: Quiet,
-    ): Promise<z.infer<TSchema>> {
-        const result = await request(url, undefined, quiet);
-        return parseResponse(schema, result, 'GET', url, quiet?.silentShape);
-    }
-
-    async function post<TSchema extends z.ZodTypeAny>(
-        url: string,
-        body: unknown,
-        schema: TSchema,
-        quiet?: Quiet,
-    ): Promise<z.infer<TSchema>> {
-        const result = await request(url, {
-            method: 'POST',
-            body: JSON.stringify(body),
-        }, quiet);
-
-        return parseResponse(schema, result, 'POST', url);
-    }
-
-    async function put<TSchema extends z.ZodTypeAny>(
-        url: string,
-        body: unknown,
-        schema: TSchema,
-    ): Promise<z.infer<TSchema>> {
-        const result = await request(url, {
-            method: 'PUT',
-            body: JSON.stringify(body),
-        });
-
-        return parseResponse(schema, result, 'PUT', url);
-    }
-
-    async function patch<TSchema extends z.ZodTypeAny>(
-        url: string,
-        body: unknown,
-        schema: TSchema,
-        quiet?: Quiet,
-    ): Promise<z.infer<TSchema>> {
-        const result = await request(url, {
-            method: 'PATCH',
-            body: JSON.stringify(body),
-        }, quiet);
-
-        return parseResponse(schema, result, 'PATCH', url);
-    }
-
-    // No body parameter on purpose: proxies often drop a DELETE body, so ids go in the URL.
-    async function del<TSchema extends z.ZodTypeAny>(url: string, schema: TSchema, quiet?: Quiet): Promise<z.infer<TSchema>> {
-        const result = await request(url, { method: 'DELETE' }, quiet);
-
-        return parseResponse(schema, result, 'DELETE', url);
-    }
-
-    return {
-        get,
-        post,
-        put,
-        patch,
-        del,
-    };
+    return apiClient;
 }

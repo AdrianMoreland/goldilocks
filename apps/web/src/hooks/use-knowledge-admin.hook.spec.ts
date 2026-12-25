@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '@/hooks/useApi';
+import { ApiError } from '@/api/http-client';
 import { isEditConflict } from './use-knowledge-admin.hook';
 
 describe('isEditConflict', () => {
