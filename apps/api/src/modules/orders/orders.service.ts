@@ -30,6 +30,7 @@ import type { Prisma } from '../../../prisma/generated/client';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { dayWindowStart } from '../../common/utils/date.utils';
+import { addStockAdvice } from './order-stock-advice';
 
 /** How far back the order list looks. Older sales are history, not work to do. */
 const WINDOW_DAYS = 120;
@@ -208,6 +209,7 @@ export class OrdersService {
                         .includes(needle),
             )
             .slice(0, MAX_ROWS);
+        await addStockAdvice(this.prisma, rows);
 
         const openTasks = await this.prisma.sheetTask.count({
             where: { status: 'OPEN' },
@@ -224,6 +226,7 @@ export class OrdersService {
         const detail = this.toDetail(t);
         if (t.cptyKind === 'QUOTE_ONLY')
             flagPaidQuote(detail, await this.paidQuoteFor(t));
+        await addStockAdvice(this.prisma, [detail]);
         return detail;
     }
 

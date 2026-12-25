@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import type { TradesheetLot, TradesheetLotView, TradesheetSale } from "@goldilocks/shared-types"
+import { canFindPLine, type TradesheetLot, type TradesheetLotView, type TradesheetPLine, type TradesheetSale } from "@goldilocks/shared-types"
+import { toast } from "sonner"
+import { Copy } from "lucide-react"
 import { useTradesheetImportApi } from "@/api/tradesheet-import.api"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { queryKeys } from "@/lib/query-keys"
+import { cn } from "@/lib/utils"
 
 const PAGE = 50
 const METAL = { GOLD: "Gold", SILVER: "Silver", PGM: "PGM" } as const
@@ -98,7 +101,7 @@ function Empty({ loading, failed, children }: { loading: boolean; failed: boolea
 const meta = (...parts: Array<string | null>) => parts.filter(Boolean).join(" · ")
 
 /** One sale. Wraps on a phone; the lot button drills to what it was taken from. */
-function SaleLine({ sale, onOpenLot }: { sale: TradesheetSale; onOpenLot?: OpenLot }) {
+function SaleLine({ sale, onOpenLot, onFindPLine }: { sale: TradesheetSale; onOpenLot?: OpenLot; onFindPLine?: (id: number) => void }) {
     const { lot } = sale
     return (
         <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
@@ -122,9 +125,16 @@ function SaleLine({ sale, onOpenLot }: { sale: TradesheetSale; onOpenLot?: OpenL
                         </span>
                     </Button>
                 ) : (
-                    <span className="text-muted-foreground max-w-56 text-sm break-words">
-                        {sale.lotKey ? `${sale.cpty}: lot not imported` : (sale.cpty ?? "No lot named")}
-                    </span>
+                    <div className="flex flex-col items-start gap-1.5">
+                        <span className="text-muted-foreground max-w-56 text-sm break-words">
+                            {sale.lotKey ? `${sale.cpty}: lot not imported` : (sale.cpty ?? "No lot named")}
+                        </span>
+                        {onFindPLine && canFindPLine(sale) && (
+                            <Button variant="outline" size="sm" onClick={() => onFindPLine(sale.id)}>
+                                Find P-line
+                            </Button>
+                        )}
+                    </div>
                 ))}
         </li>
     )
@@ -133,6 +143,7 @@ function SaleLine({ sale, onOpenLot }: { sale: TradesheetSale; onOpenLot?: OpenL
 export function SalesView({ onOpenLot }: { onOpenLot: OpenLot }) {
     const api = useTradesheetImportApi()
     const { q, metal, offset, setOffset, bar } = useListFilters()
+    const [finding, setFinding] = useState<number | null>(null)
     const list = useQuery({
         queryKey: queryKeys.tradesheets.sales(q, metal, offset),
         queryFn: () => api.sales({ q: q || undefined, metal: metal || undefined, limit: PAGE, offset }),
@@ -150,14 +161,124 @@ export function SalesView({ onOpenLot }: { onOpenLot: OpenLot }) {
                     ) : (
                         <ul className="divide-y">
                             {list.data.rows.map((s) => (
-                                <SaleLine key={s.id} sale={s} onOpenLot={onOpenLot} />
+                                <SaleLine key={s.id} sale={s} onOpenLot={onOpenLot} onFindPLine={setFinding} />
                             ))}
                         </ul>
                     )}
                     <Pager total={list.data?.total ?? 0} offset={offset} onOffset={setOffset} />
                 </CardContent>
             </Card>
+            <PLinePanel saleId={finding} onClose={() => setFinding(null)} />
         </div>
+    )
+}
+
+async function copy(value: string) {
+    try {
+        await navigator.clipboard.writeText(value)
+        toast.success(`Copied ${value}`)
+    } catch {
+        toast.error("Could not copy. Select the text and copy it.")
+    }
+}
+
+function CopyValue({ label, value }: { label: string; value: string }) {
+    return (
+        <Button variant="outline" size="sm" className="h-auto min-w-0 py-1.5 whitespace-normal" onClick={() => void copy(value)}>
+            <Copy className="size-3.5 shrink-0" aria-hidden />
+            <span className="text-muted-foreground">{label}</span>
+            <span className="font-mono text-xs break-all">{value}</span>
+        </Button>
+    )
+}
+
+function PLine({ suggestion: p, saleQty }: { suggestion: TradesheetPLine; saleQty: number | null }) {
+    const notes = [
+        p.checkComment && "Read the comment before using this lot",
+        p.covers === false && `Only ${p.lot.left} left, the sale is for ${saleQty}`,
+        p.receivedAfterSale && "Received after the sale",
+        !p.sameName && "Same product, worded differently",
+        !p.sameBranch && "Another branch",
+    ].filter((n): n is string => Boolean(n))
+    return (
+        <li className="space-y-2 py-3">
+            <div className="flex items-start justify-between gap-4">
+                <LotSummary lot={p.lot} />
+                <Left lot={p.lot} />
+            </div>
+            {notes.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                    {notes.map((n) => (
+                        <Badge key={n} variant="outline" className={cn(WARN, "whitespace-normal")}>
+                            {n}
+                        </Badge>
+                    ))}
+                </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+                <CopyValue label="For CPTY" value={p.lot.reference} />
+                {p.soldComment && <CopyValue label="For Comments" value={p.soldComment} />}
+            </div>
+        </li>
+    )
+}
+
+/** The lots a sale with no lot could come from. Nothing is saved: staff pick one and write it in the sheet. */
+function PLinePanel({ saleId, onClose }: { saleId: number | null; onClose: () => void }) {
+    const api = useTradesheetImportApi()
+    // The last sale asked about stays on screen while the panel slides shut.
+    const [shown, setShown] = useState(saleId)
+    if (saleId !== null && saleId !== shown) setShown(saleId)
+    const found = useQuery({
+        queryKey: queryKeys.tradesheets.plines(shown ?? 0),
+        queryFn: () => api.plines(shown!),
+        enabled: shown !== null,
+    })
+    const data = found.data
+    return (
+        <Sheet open={saleId !== null} onOpenChange={(open) => !open && onClose()}>
+            <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-xl">
+                <SheetHeader>
+                    <SheetTitle>Find P-line</SheetTitle>
+                    <SheetDescription>
+                        Suggestions from the imported purchase lots. Check one, copy it into the sheet, then import the month again.
+                    </SheetDescription>
+                </SheetHeader>
+                <div className="space-y-4 px-4 pb-6">
+                    {!data ? (
+                        <Empty loading={found.isLoading} failed={found.isError}>
+                            Sale not found.
+                        </Empty>
+                    ) : (
+                        <>
+                            <ul>
+                                <SaleLine sale={data.sale} />
+                            </ul>
+                            {data.rows.length === 0 ? (
+                                <p className="text-muted-foreground py-3 text-sm">
+                                    {data.sale.lot
+                                        ? "This sale now has a lot."
+                                        : data.productKnown
+                                          ? "No imported lot of this product has items left."
+                                          : "The sheet gives no product for this sale, so no lot can be matched."}
+                                </p>
+                            ) : (
+                                <div>
+                                    <h3 className="text-sm font-medium">
+                                        {data.total > data.rows.length ? `Best ${data.rows.length} of ${data.total} lots` : `Lots that could fit (${data.total})`}
+                                    </h3>
+                                    <ul className="divide-y">
+                                        {data.rows.map((p) => (
+                                            <PLine key={p.lot.id} suggestion={p} saleQty={data.sale.qty} />
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+                        </>
+                    )}
+                </div>
+            </SheetContent>
+        </Sheet>
     )
 }
 

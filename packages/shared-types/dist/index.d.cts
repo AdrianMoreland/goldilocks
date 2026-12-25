@@ -1270,6 +1270,33 @@ type PublicSpot = z.infer<typeof PublicSpotSchema>;
 type PublicProduct = z.infer<typeof PublicProductSchema>;
 type PublicCatalog = z.infer<typeof publicCatalogSchema>;
 
+declare const PublicPriceHistoryQuerySchema: z.ZodObject<{
+    metal: z.ZodEnum<{
+        GOLD: "GOLD";
+        SILVER: "SILVER";
+        PLATINUM: "PLATINUM";
+        PALLADIUM: "PALLADIUM";
+    }>;
+}, z.core.$strip>;
+/**
+ * GET /public/price-history - a metal's stored market closes, oldest first: daily for the last year, weekly before that,
+ * at most five years. Market price per troy ounce only, never a product price.
+ */
+declare const publicPriceHistorySchema: z.ZodObject<{
+    metal: z.ZodEnum<{
+        GOLD: "GOLD";
+        SILVER: "SILVER";
+        PLATINUM: "PLATINUM";
+        PALLADIUM: "PALLADIUM";
+    }>;
+    points: z.ZodArray<z.ZodObject<{
+        date: z.ZodISODate;
+        eurPerOz: z.ZodNumber;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+type PublicPriceHistoryQuery = z.infer<typeof PublicPriceHistoryQuerySchema>;
+type PublicPriceHistory = z.infer<typeof publicPriceHistorySchema>;
+
 type PortfolioProductType = 'bar' | 'coin';
 type PriorityStrength = 'none' | 'low' | 'medium' | 'high';
 type PortfolioProductTypeFilter = 'either' | 'bar' | 'coin';
@@ -2094,7 +2121,7 @@ type AiUnansweredReport = z.infer<typeof AiUnansweredReportSchema>;
  * permission. Add a page by adding its key here and to the presets it belongs to; the database stores keys as text,
  * so a removed key is simply ignored.
  */
-declare const PERMISSION_KEYS: readonly ["analytics.market", "analytics.trade", "analytics.stock", "assistant.usage", "assistant.use", "assistant.draft", "admin.audit", "page.dashboard", "page.inventory", "page.analytics", "page.knowledge", "page.stocktake", "page.customer-orders", "page.order-requests", "page.orders", "page.import", "page.customers", "page.invoices", "page.tradesheets", "page.rules", "page.assistant", "page.documents", "documents.generate", "documents.correct-invoice", "page.notebook", "feature.stock-levels"];
+declare const PERMISSION_KEYS: readonly ["analytics.market", "analytics.trade", "analytics.stock", "assistant.usage", "assistant.use", "assistant.draft", "admin.audit", "page.dashboard", "page.inventory", "page.analytics", "page.knowledge", "page.stocktake", "page.customer-orders", "page.order-requests", "page.orders", "page.import", "page.customers", "page.invoices", "page.tradesheets", "page.rules", "rules.edit", "rules.publish", "page.assistant", "page.documents", "documents.generate", "documents.correct-invoice", "page.notebook", "feature.stock-levels"];
 declare const PermissionKeySchema: z.ZodEnum<{
     "analytics.market": "analytics.market";
     "analytics.trade": "analytics.trade";
@@ -2116,6 +2143,8 @@ declare const PermissionKeySchema: z.ZodEnum<{
     "page.invoices": "page.invoices";
     "page.tradesheets": "page.tradesheets";
     "page.rules": "page.rules";
+    "rules.edit": "rules.edit";
+    "rules.publish": "rules.publish";
     "page.assistant": "page.assistant";
     "page.documents": "page.documents";
     "documents.generate": "documents.generate";
@@ -2153,34 +2182,11 @@ interface PermissionSubject {
 }
 /** A person's permissions, sorted. Expired overrides and keys no longer in the list are ignored. */
 declare function effectivePermissions(subject: PermissionSubject, presets: readonly RolePermissionRow[], overrides: readonly PermissionOverrideRow[], now: Date): PermissionKey[];
-declare const PermissionListSchema: z.ZodArray<z.ZodEnum<{
-    "analytics.market": "analytics.market";
-    "analytics.trade": "analytics.trade";
-    "analytics.stock": "analytics.stock";
-    "assistant.usage": "assistant.usage";
-    "assistant.use": "assistant.use";
-    "assistant.draft": "assistant.draft";
-    "admin.audit": "admin.audit";
-    "page.dashboard": "page.dashboard";
-    "page.inventory": "page.inventory";
-    "page.analytics": "page.analytics";
-    "page.knowledge": "page.knowledge";
-    "page.stocktake": "page.stocktake";
-    "page.customer-orders": "page.customer-orders";
-    "page.order-requests": "page.order-requests";
-    "page.orders": "page.orders";
-    "page.import": "page.import";
-    "page.customers": "page.customers";
-    "page.invoices": "page.invoices";
-    "page.tradesheets": "page.tradesheets";
-    "page.rules": "page.rules";
-    "page.assistant": "page.assistant";
-    "page.documents": "page.documents";
-    "documents.generate": "documents.generate";
-    "documents.correct-invoice": "documents.correct-invoice";
-    "page.notebook": "page.notebook";
-    "feature.stock-levels": "feature.stock-levels";
-}>>;
+/**
+ * For reading responses only, never requests. The API releases before the web app, so an older build can be sent a key
+ * it does not know yet: that key is dropped (it grants nothing) instead of failing the whole response.
+ */
+declare const PermissionListResponseSchema: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
 
 /**
  * What a person may do with the internal assistant, decided in ONE place. The API (every assistant route) and every
@@ -3211,6 +3217,19 @@ declare const PriceQuotaSchema: z.ZodObject<{
     used: z.ZodNumber;
     limit: z.ZodNullable<z.ZodNumber>;
 }, z.core.$strip>;
+/** The newest stored price of one metal. Read from the database only. */
+declare const MetalFeedSchema: z.ZodObject<{
+    metal: z.ZodEnum<{
+        GOLD: "GOLD";
+        SILVER: "SILVER";
+        PLATINUM: "PLATINUM";
+        PALLADIUM: "PALLADIUM";
+    }>;
+    priceAt: z.ZodNullable<z.ZodISODateTime>;
+    receivedAt: z.ZodNullable<z.ZodISODateTime>;
+    source: z.ZodNullable<z.ZodString>;
+    failures24h: z.ZodNumber;
+}, z.core.$strip>;
 declare const HealthSnapshotSchema: z.ZodObject<{
     checkedAt: z.ZodISODateTime;
     commitSha: z.ZodNullable<z.ZodString>;
@@ -3239,6 +3258,18 @@ declare const HealthSnapshotSchema: z.ZodObject<{
         used: z.ZodNumber;
         limit: z.ZodNullable<z.ZodNumber>;
     }, z.core.$strip>>;
+    metals: z.ZodNullable<z.ZodArray<z.ZodObject<{
+        metal: z.ZodEnum<{
+            GOLD: "GOLD";
+            SILVER: "SILVER";
+            PLATINUM: "PLATINUM";
+            PALLADIUM: "PALLADIUM";
+        }>;
+        priceAt: z.ZodNullable<z.ZodISODateTime>;
+        receivedAt: z.ZodNullable<z.ZodISODateTime>;
+        source: z.ZodNullable<z.ZodString>;
+        failures24h: z.ZodNumber;
+    }, z.core.$strip>>>;
 }, z.core.$strip>;
 declare const HealthHistoryQuerySchema: z.ZodObject<{
     limit: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
@@ -3306,6 +3337,18 @@ declare const HealthDiagnosticsSchema: z.ZodObject<{
             used: z.ZodNumber;
             limit: z.ZodNullable<z.ZodNumber>;
         }, z.core.$strip>>;
+        metals: z.ZodNullable<z.ZodArray<z.ZodObject<{
+            metal: z.ZodEnum<{
+                GOLD: "GOLD";
+                SILVER: "SILVER";
+                PLATINUM: "PLATINUM";
+                PALLADIUM: "PALLADIUM";
+            }>;
+            priceAt: z.ZodNullable<z.ZodISODateTime>;
+            receivedAt: z.ZodNullable<z.ZodISODateTime>;
+            source: z.ZodNullable<z.ZodString>;
+            failures24h: z.ZodNumber;
+        }, z.core.$strip>>>;
     }, z.core.$strip>;
     settings: z.ZodArray<z.ZodObject<{
         name: z.ZodString;
@@ -3354,6 +3397,7 @@ type HealthDependency = z.infer<typeof HealthDependencyEnum>;
 type HealthCheckStatus = z.infer<typeof HealthCheckStatusEnum>;
 type HealthCheckResult = z.infer<typeof HealthCheckResultSchema>;
 type HealthCheckRecord = z.infer<typeof HealthCheckRecordSchema>;
+type MetalFeed = z.infer<typeof MetalFeedSchema>;
 type PriceQuota = z.infer<typeof PriceQuotaSchema>;
 type HealthSnapshot = z.infer<typeof HealthSnapshotSchema>;
 type HealthHistoryQuery = z.infer<typeof HealthHistoryQuerySchema>;
@@ -5426,7 +5470,8 @@ interface NextAction {
     /** The step that button records, if any. */
     step: OrderStep | null;
 }
-declare function nextAction(lifecycle: OrderLifecycle, source: OrderSource, queues: readonly OrderQueue[]): NextAction;
+/** `stockAdvice` (see order-stock) replaces only the words for a paid order still to be decided: step and role stay. */
+declare function nextAction(lifecycle: OrderLifecycle, source: OrderSource, queues: readonly OrderQueue[], stockAdvice?: string): NextAction;
 /** Steps that may be recorded from a stage. Allocation and ordering are both possible from Paid: stock decides. */
 declare function allowedSteps(lifecycle: OrderLifecycle, source: OrderSource): OrderStep[];
 /** The role that may record a step. */
@@ -6209,6 +6254,7 @@ declare const TradesheetSaleSchema: z.ZodObject<{
         left: z.ZodNullable<z.ZodNumber>;
     }, z.core.$strip>>;
     missingFromImport: z.ZodBoolean;
+    carriedOver: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strip>;
 type TradesheetSale = z.infer<typeof TradesheetSaleSchema>;
 declare const TradesheetLotSchema: z.ZodObject<{
@@ -6266,6 +6312,7 @@ declare const TradesheetSalesListSchema: z.ZodObject<{
             left: z.ZodNullable<z.ZodNumber>;
         }, z.core.$strip>>;
         missingFromImport: z.ZodBoolean;
+        carriedOver: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 type TradesheetSalesList = z.infer<typeof TradesheetSalesListSchema>;
@@ -6349,9 +6396,113 @@ declare const TradesheetLotDetailSchema: z.ZodObject<{
             left: z.ZodNullable<z.ZodNumber>;
         }, z.core.$strip>>;
         missingFromImport: z.ZodBoolean;
+        carriedOver: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>>;
 }, z.core.$strip>;
 type TradesheetLotDetail = z.infer<typeof TradesheetLotDetailSchema>;
+/**
+ * Whether "Find P-line" applies to a sale: it has no lot, is a real sale that was not carried to another row, and
+ * was not filled by a supplier order (invoiced with no P-line in CPTY means a supplier invoice is the link).
+ */
+declare const canFindPLine: (s: Pick<TradesheetSale, "lot" | "state" | "lotKey" | "carriedOver">) => boolean;
+declare const TradesheetPLineSchema: z.ZodObject<{
+    lot: z.ZodObject<{
+        id: z.ZodNumber;
+        reference: z.ZodString;
+        metal: z.ZodEnum<{
+            GOLD: "GOLD";
+            SILVER: "SILVER";
+            PGM: "PGM";
+        }>;
+        branchCode: z.ZodNullable<z.ZodString>;
+        client: z.ZodString;
+        received: z.ZodNullable<z.ZodString>;
+        qty: z.ZodNullable<z.ZodNumber>;
+        product: z.ZodString;
+        sold: z.ZodNumber;
+        left: z.ZodNullable<z.ZodNumber>;
+        overBy: z.ZodNumber;
+        comment: z.ZodNullable<z.ZodString>;
+        commentSold: z.ZodNullable<z.ZodNumber>;
+        disagrees: z.ZodBoolean;
+        repeat: z.ZodBoolean;
+        missingFromImport: z.ZodBoolean;
+    }, z.core.$strip>;
+    sameName: z.ZodBoolean;
+    sameBranch: z.ZodBoolean;
+    covers: z.ZodNullable<z.ZodBoolean>;
+    receivedAfterSale: z.ZodBoolean;
+    checkComment: z.ZodBoolean;
+    soldComment: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
+type TradesheetPLine = z.infer<typeof TradesheetPLineSchema>;
+declare const TradesheetPLinesSchema: z.ZodObject<{
+    sale: z.ZodObject<{
+        id: z.ZodNumber;
+        reference: z.ZodString;
+        metal: z.ZodEnum<{
+            GOLD: "GOLD";
+            SILVER: "SILVER";
+            PGM: "PGM";
+        }>;
+        branchCode: z.ZodNullable<z.ZodString>;
+        client: z.ZodString;
+        date: z.ZodNullable<z.ZodString>;
+        qty: z.ZodNullable<z.ZodNumber>;
+        product: z.ZodString;
+        state: z.ZodEnum<{
+            HEDGED: "HEDGED";
+            DEFERRED: "DEFERRED";
+            QUOTE: "QUOTE";
+            AWAITING_HEDGE: "AWAITING_HEDGE";
+            INVOICED: "INVOICED";
+            UNKNOWN: "UNKNOWN";
+        }>;
+        cpty: z.ZodNullable<z.ZodString>;
+        lotKey: z.ZodNullable<z.ZodString>;
+        lot: z.ZodNullable<z.ZodObject<{
+            id: z.ZodNumber;
+            reference: z.ZodString;
+            qty: z.ZodNullable<z.ZodNumber>;
+            left: z.ZodNullable<z.ZodNumber>;
+        }, z.core.$strip>>;
+        missingFromImport: z.ZodBoolean;
+        carriedOver: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strip>;
+    productKnown: z.ZodBoolean;
+    total: z.ZodNumber;
+    rows: z.ZodArray<z.ZodObject<{
+        lot: z.ZodObject<{
+            id: z.ZodNumber;
+            reference: z.ZodString;
+            metal: z.ZodEnum<{
+                GOLD: "GOLD";
+                SILVER: "SILVER";
+                PGM: "PGM";
+            }>;
+            branchCode: z.ZodNullable<z.ZodString>;
+            client: z.ZodString;
+            received: z.ZodNullable<z.ZodString>;
+            qty: z.ZodNullable<z.ZodNumber>;
+            product: z.ZodString;
+            sold: z.ZodNumber;
+            left: z.ZodNullable<z.ZodNumber>;
+            overBy: z.ZodNumber;
+            comment: z.ZodNullable<z.ZodString>;
+            commentSold: z.ZodNullable<z.ZodNumber>;
+            disagrees: z.ZodBoolean;
+            repeat: z.ZodBoolean;
+            missingFromImport: z.ZodBoolean;
+        }, z.core.$strip>;
+        sameName: z.ZodBoolean;
+        sameBranch: z.ZodBoolean;
+        covers: z.ZodNullable<z.ZodBoolean>;
+        receivedAfterSale: z.ZodBoolean;
+        checkComment: z.ZodBoolean;
+        soldComment: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+type TradesheetPLines = z.infer<typeof TradesheetPLinesSchema>;
 
 interface OrderableProduct {
     id: number;
@@ -9368,6 +9519,57 @@ declare function heldStock(lines: {
     quantity: number;
 }[]): HeldStock;
 
+/** What live stock shows for one order's product. Read only: nothing is moved or set aside. */
+interface OrderStock {
+    branch: string;
+    counted: number;
+    /** Pieces held for customers at that branch. Shown beside the count, never taken off it. */
+    held: number;
+    /** Pieces held at that branch that may or may not be these goods: said, so no held figure reads as the whole. */
+    heldUnmatched: number;
+    /** Other stock locations that have some, largest first. */
+    elsewhere: {
+        branch: string;
+        counted: number;
+    }[];
+}
+interface OrderStockLine {
+    branchCode: string;
+    metal: string;
+    kind: LiveKind;
+    family: string;
+    variant: string;
+    refinery: string;
+    qty: number;
+}
+interface OrderStockInput {
+    order: {
+        branchCode: string | null;
+        metal: string;
+        product: string;
+    };
+    /** Branches whose stock has been loaded. A branch not listed is never reported as having none. */
+    branches: {
+        code: string;
+        name: string;
+    }[];
+    lines: OrderStockLine[];
+    held: {
+        locationCode: string | null;
+        metal: string | null;
+        product: string;
+        quantity: number;
+    }[];
+}
+/**
+ * Null when live stock cannot answer for sure: platinum and palladium (one mixed sheet), bonded or CombiBar products,
+ * a name that cannot be read, a branch with no stock loaded, or no line for exactly these goods (a proof is not an
+ * ordinary coin, one refinery's bar is not another's).
+ */
+declare function orderStock({ order, branches, lines, held }: OrderStockInput): OrderStock | null;
+/** The suggestion in words, for a paid order nobody has allocated or ordered yet. */
+declare function orderStockAdvice(s: OrderStock, qty: number | null): string;
+
 /**
  * Small helpers for product names that settle themselves: the metal a name was seen under, and the Business Central
  * item number a Zoho SKU stands for.
@@ -10805,6 +11007,8 @@ declare const PermissionOverrideSchema: z.ZodObject<{
         "page.invoices": "page.invoices";
         "page.tradesheets": "page.tradesheets";
         "page.rules": "page.rules";
+        "rules.edit": "rules.edit";
+        "rules.publish": "rules.publish";
         "page.assistant": "page.assistant";
         "page.documents": "page.documents";
         "documents.generate": "documents.generate";
@@ -10862,6 +11066,8 @@ declare const AdminUserSchema: z.ZodObject<{
             "page.invoices": "page.invoices";
             "page.tradesheets": "page.tradesheets";
             "page.rules": "page.rules";
+            "rules.edit": "rules.edit";
+            "rules.publish": "rules.publish";
             "page.assistant": "page.assistant";
             "page.documents": "page.documents";
             "documents.generate": "documents.generate";
@@ -10875,34 +11081,7 @@ declare const AdminUserSchema: z.ZodObject<{
         createdBy: z.ZodString;
         createdAt: z.ZodString;
     }, z.core.$strip>>;
-    permissions: z.ZodArray<z.ZodEnum<{
-        "analytics.market": "analytics.market";
-        "analytics.trade": "analytics.trade";
-        "analytics.stock": "analytics.stock";
-        "assistant.usage": "assistant.usage";
-        "assistant.use": "assistant.use";
-        "assistant.draft": "assistant.draft";
-        "admin.audit": "admin.audit";
-        "page.dashboard": "page.dashboard";
-        "page.inventory": "page.inventory";
-        "page.analytics": "page.analytics";
-        "page.knowledge": "page.knowledge";
-        "page.stocktake": "page.stocktake";
-        "page.customer-orders": "page.customer-orders";
-        "page.order-requests": "page.order-requests";
-        "page.orders": "page.orders";
-        "page.import": "page.import";
-        "page.customers": "page.customers";
-        "page.invoices": "page.invoices";
-        "page.tradesheets": "page.tradesheets";
-        "page.rules": "page.rules";
-        "page.assistant": "page.assistant";
-        "page.documents": "page.documents";
-        "documents.generate": "documents.generate";
-        "documents.correct-invoice": "documents.correct-invoice";
-        "page.notebook": "page.notebook";
-        "feature.stock-levels": "feature.stock-levels";
-    }>>;
+    permissions: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
 }, z.core.$strip>;
 type AdminUser = z.infer<typeof AdminUserSchema>;
 declare const AdminUserListSchema: z.ZodArray<z.ZodObject<{
@@ -10951,6 +11130,8 @@ declare const AdminUserListSchema: z.ZodArray<z.ZodObject<{
             "page.invoices": "page.invoices";
             "page.tradesheets": "page.tradesheets";
             "page.rules": "page.rules";
+            "rules.edit": "rules.edit";
+            "rules.publish": "rules.publish";
             "page.assistant": "page.assistant";
             "page.documents": "page.documents";
             "documents.generate": "documents.generate";
@@ -10964,34 +11145,7 @@ declare const AdminUserListSchema: z.ZodArray<z.ZodObject<{
         createdBy: z.ZodString;
         createdAt: z.ZodString;
     }, z.core.$strip>>;
-    permissions: z.ZodArray<z.ZodEnum<{
-        "analytics.market": "analytics.market";
-        "analytics.trade": "analytics.trade";
-        "analytics.stock": "analytics.stock";
-        "assistant.usage": "assistant.usage";
-        "assistant.use": "assistant.use";
-        "assistant.draft": "assistant.draft";
-        "admin.audit": "admin.audit";
-        "page.dashboard": "page.dashboard";
-        "page.inventory": "page.inventory";
-        "page.analytics": "page.analytics";
-        "page.knowledge": "page.knowledge";
-        "page.stocktake": "page.stocktake";
-        "page.customer-orders": "page.customer-orders";
-        "page.order-requests": "page.order-requests";
-        "page.orders": "page.orders";
-        "page.import": "page.import";
-        "page.customers": "page.customers";
-        "page.invoices": "page.invoices";
-        "page.tradesheets": "page.tradesheets";
-        "page.rules": "page.rules";
-        "page.assistant": "page.assistant";
-        "page.documents": "page.documents";
-        "documents.generate": "documents.generate";
-        "documents.correct-invoice": "documents.correct-invoice";
-        "page.notebook": "page.notebook";
-        "feature.stock-levels": "feature.stock-levels";
-    }>>;
+    permissions: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
 }, z.core.$strip>>;
 declare const UpdateUserRequestSchema: z.ZodObject<{
     role: z.ZodOptional<z.ZodEnum<{
@@ -11030,6 +11184,8 @@ declare const SetOverridesRequestSchema: z.ZodObject<{
             "page.invoices": "page.invoices";
             "page.tradesheets": "page.tradesheets";
             "page.rules": "page.rules";
+            "rules.edit": "rules.edit";
+            "rules.publish": "rules.publish";
             "page.assistant": "page.assistant";
             "page.documents": "page.documents";
             "documents.generate": "documents.generate";
@@ -11043,147 +11199,13 @@ declare const SetOverridesRequestSchema: z.ZodObject<{
     reason: z.ZodString;
 }, z.core.$strip>;
 type SetOverridesRequest = z.infer<typeof SetOverridesRequestSchema>;
+/** Response only: unknown keys are dropped. Writes send single cells, so a dropped key is never removed by a save. */
 declare const PermissionMatrixSchema: z.ZodObject<{
-    ADMIN: z.ZodArray<z.ZodEnum<{
-        "analytics.market": "analytics.market";
-        "analytics.trade": "analytics.trade";
-        "analytics.stock": "analytics.stock";
-        "assistant.usage": "assistant.usage";
-        "assistant.use": "assistant.use";
-        "assistant.draft": "assistant.draft";
-        "admin.audit": "admin.audit";
-        "page.dashboard": "page.dashboard";
-        "page.inventory": "page.inventory";
-        "page.analytics": "page.analytics";
-        "page.knowledge": "page.knowledge";
-        "page.stocktake": "page.stocktake";
-        "page.customer-orders": "page.customer-orders";
-        "page.order-requests": "page.order-requests";
-        "page.orders": "page.orders";
-        "page.import": "page.import";
-        "page.customers": "page.customers";
-        "page.invoices": "page.invoices";
-        "page.tradesheets": "page.tradesheets";
-        "page.rules": "page.rules";
-        "page.assistant": "page.assistant";
-        "page.documents": "page.documents";
-        "documents.generate": "documents.generate";
-        "documents.correct-invoice": "documents.correct-invoice";
-        "page.notebook": "page.notebook";
-        "feature.stock-levels": "feature.stock-levels";
-    }>>;
-    MANAGER: z.ZodArray<z.ZodEnum<{
-        "analytics.market": "analytics.market";
-        "analytics.trade": "analytics.trade";
-        "analytics.stock": "analytics.stock";
-        "assistant.usage": "assistant.usage";
-        "assistant.use": "assistant.use";
-        "assistant.draft": "assistant.draft";
-        "admin.audit": "admin.audit";
-        "page.dashboard": "page.dashboard";
-        "page.inventory": "page.inventory";
-        "page.analytics": "page.analytics";
-        "page.knowledge": "page.knowledge";
-        "page.stocktake": "page.stocktake";
-        "page.customer-orders": "page.customer-orders";
-        "page.order-requests": "page.order-requests";
-        "page.orders": "page.orders";
-        "page.import": "page.import";
-        "page.customers": "page.customers";
-        "page.invoices": "page.invoices";
-        "page.tradesheets": "page.tradesheets";
-        "page.rules": "page.rules";
-        "page.assistant": "page.assistant";
-        "page.documents": "page.documents";
-        "documents.generate": "documents.generate";
-        "documents.correct-invoice": "documents.correct-invoice";
-        "page.notebook": "page.notebook";
-        "feature.stock-levels": "feature.stock-levels";
-    }>>;
-    SALES: z.ZodArray<z.ZodEnum<{
-        "analytics.market": "analytics.market";
-        "analytics.trade": "analytics.trade";
-        "analytics.stock": "analytics.stock";
-        "assistant.usage": "assistant.usage";
-        "assistant.use": "assistant.use";
-        "assistant.draft": "assistant.draft";
-        "admin.audit": "admin.audit";
-        "page.dashboard": "page.dashboard";
-        "page.inventory": "page.inventory";
-        "page.analytics": "page.analytics";
-        "page.knowledge": "page.knowledge";
-        "page.stocktake": "page.stocktake";
-        "page.customer-orders": "page.customer-orders";
-        "page.order-requests": "page.order-requests";
-        "page.orders": "page.orders";
-        "page.import": "page.import";
-        "page.customers": "page.customers";
-        "page.invoices": "page.invoices";
-        "page.tradesheets": "page.tradesheets";
-        "page.rules": "page.rules";
-        "page.assistant": "page.assistant";
-        "page.documents": "page.documents";
-        "documents.generate": "documents.generate";
-        "documents.correct-invoice": "documents.correct-invoice";
-        "page.notebook": "page.notebook";
-        "feature.stock-levels": "feature.stock-levels";
-    }>>;
-    ACCOUNTING: z.ZodArray<z.ZodEnum<{
-        "analytics.market": "analytics.market";
-        "analytics.trade": "analytics.trade";
-        "analytics.stock": "analytics.stock";
-        "assistant.usage": "assistant.usage";
-        "assistant.use": "assistant.use";
-        "assistant.draft": "assistant.draft";
-        "admin.audit": "admin.audit";
-        "page.dashboard": "page.dashboard";
-        "page.inventory": "page.inventory";
-        "page.analytics": "page.analytics";
-        "page.knowledge": "page.knowledge";
-        "page.stocktake": "page.stocktake";
-        "page.customer-orders": "page.customer-orders";
-        "page.order-requests": "page.order-requests";
-        "page.orders": "page.orders";
-        "page.import": "page.import";
-        "page.customers": "page.customers";
-        "page.invoices": "page.invoices";
-        "page.tradesheets": "page.tradesheets";
-        "page.rules": "page.rules";
-        "page.assistant": "page.assistant";
-        "page.documents": "page.documents";
-        "documents.generate": "documents.generate";
-        "documents.correct-invoice": "documents.correct-invoice";
-        "page.notebook": "page.notebook";
-        "feature.stock-levels": "feature.stock-levels";
-    }>>;
-    AUDITOR: z.ZodArray<z.ZodEnum<{
-        "analytics.market": "analytics.market";
-        "analytics.trade": "analytics.trade";
-        "analytics.stock": "analytics.stock";
-        "assistant.usage": "assistant.usage";
-        "assistant.use": "assistant.use";
-        "assistant.draft": "assistant.draft";
-        "admin.audit": "admin.audit";
-        "page.dashboard": "page.dashboard";
-        "page.inventory": "page.inventory";
-        "page.analytics": "page.analytics";
-        "page.knowledge": "page.knowledge";
-        "page.stocktake": "page.stocktake";
-        "page.customer-orders": "page.customer-orders";
-        "page.order-requests": "page.order-requests";
-        "page.orders": "page.orders";
-        "page.import": "page.import";
-        "page.customers": "page.customers";
-        "page.invoices": "page.invoices";
-        "page.tradesheets": "page.tradesheets";
-        "page.rules": "page.rules";
-        "page.assistant": "page.assistant";
-        "page.documents": "page.documents";
-        "documents.generate": "documents.generate";
-        "documents.correct-invoice": "documents.correct-invoice";
-        "page.notebook": "page.notebook";
-        "feature.stock-levels": "feature.stock-levels";
-    }>>;
+    ADMIN: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
+    MANAGER: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
+    SALES: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
+    ACCOUNTING: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
+    AUDITOR: z.ZodPipe<z.ZodArray<z.ZodString>, z.ZodTransform<("analytics.market" | "analytics.trade" | "analytics.stock" | "assistant.usage" | "assistant.use" | "assistant.draft" | "admin.audit" | "page.dashboard" | "page.inventory" | "page.analytics" | "page.knowledge" | "page.stocktake" | "page.customer-orders" | "page.order-requests" | "page.orders" | "page.import" | "page.customers" | "page.invoices" | "page.tradesheets" | "page.rules" | "rules.edit" | "rules.publish" | "page.assistant" | "page.documents" | "documents.generate" | "documents.correct-invoice" | "page.notebook" | "feature.stock-levels")[], string[]>>;
 }, z.core.$strip>;
 type PermissionMatrix = Record<PermissionRole, readonly PermissionKey[]>;
 /** Only the cells the admin toggled, so two admins editing at once never undo each other's work. */
@@ -11217,6 +11239,8 @@ declare const UpdatePermissionMatrixRequestSchema: z.ZodObject<{
             "page.invoices": "page.invoices";
             "page.tradesheets": "page.tradesheets";
             "page.rules": "page.rules";
+            "rules.edit": "rules.edit";
+            "rules.publish": "rules.publish";
             "page.assistant": "page.assistant";
             "page.documents": "page.documents";
             "documents.generate": "documents.generate";
@@ -12629,7 +12653,7 @@ interface RequestFacts {
  * The version that applies at a moment: the highest published one whose start date has come. Drafts and rolled-back
  * versions never apply, so rolling one back brings the one before it into use again.
  */
-declare function activeRuleVersion(versions: readonly RuleVersion[], at: Date): RuleVersion | null;
+declare function activeRuleVersion<T extends Pick<RuleVersion, 'version' | 'status' | 'effectiveFrom'>>(versions: readonly T[], at: Date): T | null;
 interface MatchedOffer {
     offer: RuleOffer;
     /** Null when this is the fallback. */
@@ -12676,6 +12700,476 @@ interface QuoteInput {
  * normal premium leaves the normal premium in place.
  */
 declare function quoteOffer(input: QuoteInput): RuleQuote;
+
+/**
+ * `version` and `revision` say which draft the editor loaded, so a later one is never overwritten. A revision restarts
+ * with each version, so both are needed. With no draft, send revision 0 and the number after the newest version.
+ */
+declare const SaveRuleDraftSchema: z.ZodObject<{
+    version: z.ZodNumber;
+    revision: z.ZodNumber;
+    rules: z.ZodObject<{
+        offers: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            kind: z.ZodEnum<{
+                push: "push";
+                manager: "manager";
+                offer: "offer";
+                swap: "swap";
+                mix: "mix";
+                "best-fit": "best-fit";
+            }>;
+            productId: z.ZodOptional<z.ZodString>;
+            otherProductId: z.ZodOptional<z.ZodString>;
+            quantity: z.ZodDefault<z.ZodNumber>;
+            premium: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                mode: z.ZodLiteral<"normal">;
+            }, z.core.$strip>, z.ZodObject<{
+                mode: z.ZodLiteral<"match">;
+                productId: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                mode: z.ZodLiteral<"fixed">;
+                percent: z.ZodString;
+            }, z.core.$strip>], "mode">>;
+            maxBudget: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+        offerRules: z.ZodObject<{
+            all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+            dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+            cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+            barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+        }, z.core.$strip>;
+        fallbacks: z.ZodObject<{
+            all: z.ZodOptional<z.ZodString>;
+            dublin: z.ZodOptional<z.ZodString>;
+            cork: z.ZodOptional<z.ZodString>;
+            barcelona: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+        limits: z.ZodObject<{
+            all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+            dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+            cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+            barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+        }, z.core.$strip>;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+/** Without `effectiveFrom`, or with a moment already gone, the version applies from now. */
+declare const PublishRuleDraftSchema: z.ZodObject<{
+    version: z.ZodNumber;
+    revision: z.ZodNumber;
+    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+}, z.core.$strip>;
+declare const RuleVersionSummarySchema: z.ZodObject<{
+    version: z.ZodNumber;
+    status: z.ZodEnum<{
+        draft: "draft";
+        published: "published";
+        "rolled-back": "rolled-back";
+    }>;
+    revision: z.ZodNumber;
+    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+    updatedBy: z.ZodString;
+    updatedAt: z.ZodISODateTime;
+    publishedBy: z.ZodOptional<z.ZodString>;
+    publishedAt: z.ZodOptional<z.ZodISODateTime>;
+    rolledBackBy: z.ZodOptional<z.ZodString>;
+    rolledBackAt: z.ZodOptional<z.ZodISODateTime>;
+}, z.core.$strip>;
+declare const RuleVersionDetailSchema: z.ZodObject<{
+    version: z.ZodNumber;
+    status: z.ZodEnum<{
+        draft: "draft";
+        published: "published";
+        "rolled-back": "rolled-back";
+    }>;
+    revision: z.ZodNumber;
+    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+    updatedBy: z.ZodString;
+    updatedAt: z.ZodISODateTime;
+    publishedBy: z.ZodOptional<z.ZodString>;
+    publishedAt: z.ZodOptional<z.ZodISODateTime>;
+    rolledBackBy: z.ZodOptional<z.ZodString>;
+    rolledBackAt: z.ZodOptional<z.ZodISODateTime>;
+    rules: z.ZodObject<{
+        offers: z.ZodArray<z.ZodObject<{
+            id: z.ZodString;
+            kind: z.ZodEnum<{
+                push: "push";
+                manager: "manager";
+                offer: "offer";
+                swap: "swap";
+                mix: "mix";
+                "best-fit": "best-fit";
+            }>;
+            productId: z.ZodOptional<z.ZodString>;
+            otherProductId: z.ZodOptional<z.ZodString>;
+            quantity: z.ZodDefault<z.ZodNumber>;
+            premium: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                mode: z.ZodLiteral<"normal">;
+            }, z.core.$strip>, z.ZodObject<{
+                mode: z.ZodLiteral<"match">;
+                productId: z.ZodString;
+            }, z.core.$strip>, z.ZodObject<{
+                mode: z.ZodLiteral<"fixed">;
+                percent: z.ZodString;
+            }, z.core.$strip>], "mode">>;
+            maxBudget: z.ZodOptional<z.ZodNumber>;
+        }, z.core.$strip>>;
+        offerRules: z.ZodObject<{
+            all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+            dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+            cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+            barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                offerId: z.ZodString;
+            }, z.core.$strip>>>;
+        }, z.core.$strip>;
+        fallbacks: z.ZodObject<{
+            all: z.ZodOptional<z.ZodString>;
+            dublin: z.ZodOptional<z.ZodString>;
+            cork: z.ZodOptional<z.ZodString>;
+            barcelona: z.ZodOptional<z.ZodString>;
+        }, z.core.$strip>;
+        limits: z.ZodObject<{
+            all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+            dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+            cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+            barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                id: z.ZodString;
+                when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                minPremiumPercent: z.ZodString;
+            }, z.core.$strip>>>;
+        }, z.core.$strip>;
+    }, z.core.$strip>;
+}, z.core.$strip>;
+declare const RulesOverviewSchema: z.ZodObject<{
+    active: z.ZodNullable<z.ZodObject<{
+        version: z.ZodNumber;
+        status: z.ZodEnum<{
+            draft: "draft";
+            published: "published";
+            "rolled-back": "rolled-back";
+        }>;
+        revision: z.ZodNumber;
+        effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+        updatedBy: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+        publishedBy: z.ZodOptional<z.ZodString>;
+        publishedAt: z.ZodOptional<z.ZodISODateTime>;
+        rolledBackBy: z.ZodOptional<z.ZodString>;
+        rolledBackAt: z.ZodOptional<z.ZodISODateTime>;
+        rules: z.ZodObject<{
+            offers: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                kind: z.ZodEnum<{
+                    push: "push";
+                    manager: "manager";
+                    offer: "offer";
+                    swap: "swap";
+                    mix: "mix";
+                    "best-fit": "best-fit";
+                }>;
+                productId: z.ZodOptional<z.ZodString>;
+                otherProductId: z.ZodOptional<z.ZodString>;
+                quantity: z.ZodDefault<z.ZodNumber>;
+                premium: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    mode: z.ZodLiteral<"normal">;
+                }, z.core.$strip>, z.ZodObject<{
+                    mode: z.ZodLiteral<"match">;
+                    productId: z.ZodString;
+                }, z.core.$strip>, z.ZodObject<{
+                    mode: z.ZodLiteral<"fixed">;
+                    percent: z.ZodString;
+                }, z.core.$strip>], "mode">>;
+                maxBudget: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strip>>;
+            offerRules: z.ZodObject<{
+                all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+                dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+                cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+                barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+            }, z.core.$strip>;
+            fallbacks: z.ZodObject<{
+                all: z.ZodOptional<z.ZodString>;
+                dublin: z.ZodOptional<z.ZodString>;
+                cork: z.ZodOptional<z.ZodString>;
+                barcelona: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+            limits: z.ZodObject<{
+                all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+                dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+                cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+                barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+            }, z.core.$strip>;
+        }, z.core.$strip>;
+    }, z.core.$strip>>;
+    draft: z.ZodNullable<z.ZodObject<{
+        version: z.ZodNumber;
+        status: z.ZodEnum<{
+            draft: "draft";
+            published: "published";
+            "rolled-back": "rolled-back";
+        }>;
+        revision: z.ZodNumber;
+        effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+        updatedBy: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+        publishedBy: z.ZodOptional<z.ZodString>;
+        publishedAt: z.ZodOptional<z.ZodISODateTime>;
+        rolledBackBy: z.ZodOptional<z.ZodString>;
+        rolledBackAt: z.ZodOptional<z.ZodISODateTime>;
+        rules: z.ZodObject<{
+            offers: z.ZodArray<z.ZodObject<{
+                id: z.ZodString;
+                kind: z.ZodEnum<{
+                    push: "push";
+                    manager: "manager";
+                    offer: "offer";
+                    swap: "swap";
+                    mix: "mix";
+                    "best-fit": "best-fit";
+                }>;
+                productId: z.ZodOptional<z.ZodString>;
+                otherProductId: z.ZodOptional<z.ZodString>;
+                quantity: z.ZodDefault<z.ZodNumber>;
+                premium: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
+                    mode: z.ZodLiteral<"normal">;
+                }, z.core.$strip>, z.ZodObject<{
+                    mode: z.ZodLiteral<"match">;
+                    productId: z.ZodString;
+                }, z.core.$strip>, z.ZodObject<{
+                    mode: z.ZodLiteral<"fixed">;
+                    percent: z.ZodString;
+                }, z.core.$strip>], "mode">>;
+                maxBudget: z.ZodOptional<z.ZodNumber>;
+            }, z.core.$strip>>;
+            offerRules: z.ZodObject<{
+                all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+                dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+                cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+                barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    offerId: z.ZodString;
+                }, z.core.$strip>>>;
+            }, z.core.$strip>;
+            fallbacks: z.ZodObject<{
+                all: z.ZodOptional<z.ZodString>;
+                dublin: z.ZodOptional<z.ZodString>;
+                cork: z.ZodOptional<z.ZodString>;
+                barcelona: z.ZodOptional<z.ZodString>;
+            }, z.core.$strip>;
+            limits: z.ZodObject<{
+                all: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+                dublin: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+                cork: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+                barcelona: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                    effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+                    effectiveUntil: z.ZodOptional<z.ZodISODateTime>;
+                    id: z.ZodString;
+                    when: z.ZodType<RuleCondition, unknown, z.core.$ZodTypeInternals<RuleCondition, unknown>>;
+                    minPremiumPercent: z.ZodString;
+                }, z.core.$strip>>>;
+            }, z.core.$strip>;
+        }, z.core.$strip>;
+    }, z.core.$strip>>;
+    versions: z.ZodArray<z.ZodObject<{
+        version: z.ZodNumber;
+        status: z.ZodEnum<{
+            draft: "draft";
+            published: "published";
+            "rolled-back": "rolled-back";
+        }>;
+        revision: z.ZodNumber;
+        effectiveFrom: z.ZodOptional<z.ZodISODateTime>;
+        updatedBy: z.ZodString;
+        updatedAt: z.ZodISODateTime;
+        publishedBy: z.ZodOptional<z.ZodString>;
+        publishedAt: z.ZodOptional<z.ZodISODateTime>;
+        rolledBackBy: z.ZodOptional<z.ZodString>;
+        rolledBackAt: z.ZodOptional<z.ZodISODateTime>;
+    }, z.core.$strip>>;
+}, z.core.$strip>;
+type SaveRuleDraft = z.infer<typeof SaveRuleDraftSchema>;
+type PublishRuleDraft = z.infer<typeof PublishRuleDraftSchema>;
+type RuleVersionSummary = z.infer<typeof RuleVersionSummarySchema>;
+type RuleVersionDetail = z.infer<typeof RuleVersionDetailSchema>;
+type RulesOverview = z.infer<typeof RulesOverviewSchema>;
 
 /** Placeholders a stored message template may use, written {{likeThis}}. */
 declare const MESSAGE_PLACEHOLDERS: readonly ["customerName", "items", "validity", "signature"];
@@ -12913,4 +13407,35 @@ declare const SetCollectionCheckRequestSchema: z.ZodObject<{
 }, z.core.$strip>;
 type SetCollectionCheckRequest = z.infer<typeof SetCollectionCheckRequestSchema>;
 
-export { ACTIVITY_ACTION_LABELS, ACTIVITY_AREAS, ACTIVITY_AREA_LABELS, ADMIN_ONLY_PAGES, AI_MESSAGE_MAX_LENGTH, AI_QUESTION_MAX_LENGTH, AI_STAFF_NOTES_MAX_LENGTH, AI_UNANSWERED_WEEKS, ALIAS_USAGE_SOURCES, ALIAS_VIEWS, ANALYTICS_PRESETS, ASSISTANT_DRAFT_MODES, type AcceptInviteRequest, AcceptInviteRequestSchema, type ActivityArea, type ActivityBatch, ActivityBatchSchema, type ActivityEvent, ActivityEventSchema, type ActivityFeedItem, type ActivityOverview, type ActivityPerson, type ActivityPersonDetail, type AddBarRequest, AddBarRequestSchema, type AddCoinRequest, AddCoinRequestSchema, type AddEvidenceRequest, AddEvidenceRequestSchema, type AddLiveStockBarRequest, AddLiveStockBarRequestSchema, type AdjustLiveStockRequest, AdjustLiveStockRequestSchema, type AdminLogEntry, AdminLogEntrySchema, type AdminLogsQuery, AdminLogsQuerySchema, AdminLogsResponseSchema, type AdminOverview, AdminOverviewSchema, type AdminUser, AdminUserListSchema, AdminUserSchema, type AiAnswerStatus, AiAnswerStatusEnum, type AiCitation, AiCitationSchema, type AiFeedbackRequest, AiFeedbackRequestSchema, type AiMode, AiModeEnum, type AiSpotNote, AiSpotNoteSchema, type AiStatus, AiStatusSchema, type AiUnansweredItem, AiUnansweredItemSchema, type AiUnansweredQuery, AiUnansweredQuerySchema, type AiUnansweredReport, AiUnansweredReportSchema, type AiUnansweredStatus, AiUnansweredStatusEnum, type AiUnansweredWeek, AiUnansweredWeekSchema, type AiUsage, AiUsageSchema, type AliasCounts, AliasCountsSchema, type AliasRow, AliasRowSchema, type AliasSeenIn, AliasSeenInSchema, type AliasTarget, AliasTargetSchema, type AliasUsageExample, AliasUsageExampleSchema, type AliasUsageMetal, AliasUsageMetalSchema, type AliasUsageResponse, AliasUsageResponseSchema, type AliasUsageSource, AliasUsageSourceSchema, type AliasesQuery, AliasesQuerySchema, type AliasesResponse, AliasesResponseSchema, type AllocationSummary, AllocationSummarySchema, type AnalyticsKpi, type AnalyticsMetal, type AnalyticsNote, type AnalyticsPeriod, type AnalyticsPreset, AnalyticsPresetSchema, type AnalyticsQuery, AnalyticsQuerySchema, type AnalyticsRange, ApiCatalogueSchema, type ApiEndpoint, type ApiEndpointParameter, ApiEndpointParameterSchema, ApiEndpointSchema, type ApiErrorResponse, ApiErrorResponseSchema, type ApiSuccessResponse, ApiSuccessResponseSchema, type AppNotification, type AppOnlyTasks, type ApplicationStatus, type ApplyPerMetalRequest, ApplyPerMetalRequestSchema, type ApplyPerMetalResult, ApplyPerMetalResultSchema, type ApplyRow, type AskRequest, type AskRequestInput, AskRequestSchema, type AskResponse, AskResponseSchema, type AskStreamEvent, AskStreamEventSchema, type AssistantAccess, type AuditEntry, AuditEntrySchema, AuditLogResponseSchema, AuditQuerySchema, type AuthResponse, AuthResponseSchema, BAR_EXPORT_HEADERS, BAR_STATUSES, BC_FOLLOW_UP_STATES, BC_HISTORY_KINDS, BRAND, BRAND_MARK, type BackfillHistoryQuery, BackfillHistoryQuerySchema, type BarImportRow, type BarOrigin, BarOriginEnum, type BarStatus, BarStatusEnum, type BarSummary, type BarsImportResult, type BaselineBar, type BaselineBarRow, BaselineBarRowSchema, type BaselineCoinRow, BaselineCoinRowSchema, type BaselineFix, type BaselineIssue, type BaselineLine, type BaselinePlan, type BcAwaitingRequest, BcAwaitingRequestSchema, type BcAwaitingResult, BcAwaitingResultSchema, type BcFollowUpItem, BcFollowUpItemSchema, type BcFollowUpListResponse, BcFollowUpListResponseSchema, type BcHistoryKind, type BcHistoryMapped, type BcHistoryRequest, BcHistoryRequestSchema, type BcHistoryResult, BcHistoryResultSchema, type BcItem, BcItemProductOptionSchema, BcItemSchema, type BcItemsResponse, BcItemsResponseSchema, type BcLedgerRow, BcLedgerRowSchema, type BcReceiptRow, BcReceiptRowSchema, type BcReportResult, type BcSalesProductAction, BcSalesProductActionSchema, type BcSalesProductRow, BcSalesProductRowSchema, type BcSalesProductsApplyRequest, BcSalesProductsApplyRequestSchema, type BcSalesProductsApplyResult, BcSalesProductsApplyResultSchema, type BcSalesProductsPreview, BcSalesProductsPreviewSchema, type BcShipmentLineRow, BcShipmentLineRowSchema, type BcShipmentRow, BcShipmentRowSchema, type Branch, type BranchRegion, BranchRegionEnum, BranchSchema, type BrokenKbLink, CARD_FEE_PERCENT, CASH_AML_THRESHOLD, COIN_DESIGNS, COIN_EXPORT_HEADERS, COLLAPSE_ABOVE_CHARACTERS, COLLECTED_FLAGS, COLLECTED_TASK, COLLECTION_CHECKS, COLLECTION_CHECK_LABELS, COMPANY, CPTY_KINDS, CUSTOMER_ORDERS_MAX_ROWS, CUSTOMER_ORDER_STATUSES, CUSTOMER_ORDER_STATUS_LABELS, type Capabilities, type CapabilitySubject, type CarryForwardRequest, CarryForwardRequestSchema, type CarryForwardResult, CarryForwardResultSchema, type CatalogueProductRef, type CertificateDraft, CertificateDraftSchema, type CertificateImportResponse, CertificateImportResponseSchema, type CertificateLookupRequest, CertificateLookupRequestSchema, type CertificateLookupResponse, CertificateLookupResponseSchema, CertificateProductDraftSchema, type CertificateReady, CertificateReadySchema, type CertificateSource, type CertificateSourceLine, type ChangePasswordInput, ChangePasswordSchema, type ChatbotAnalytics, type ClientErrorReport, type ClientErrorReportBatch, ClientErrorReportBatchSchema, ClientErrorReportSchema, type Coerced, type CoinDesign, type CoinImportRow, type CollectedInfo, type CollectionCheck, type CollectionCheckItem, CollectionCheckItemEnum, CollectionCheckListSchema, CollectionCheckSchema, type CollectionStage, type ColorMode, ColorModeEnum, type ColumnKind, type CompanyQuoteTemplate, CompanyQuoteTemplateSchema, type CompanyRecord, type CorrectionClassification, type CorrectionEdit, CorrectionEditSchema, type CorrectionRequest, CorrectionRequestSchema, type CountLine, type CptyInfo, type CptyKind, type CreateBranchRequest, CreateBranchRequestSchema, type CreateCustomerOrderRequest, CreateCustomerOrderRequestSchema, type CreateDiscrepancyRequest, CreateDiscrepancyRequestSchema, type CreateLiveStockLineRequest, CreateLiveStockLineRequestSchema, type CreateOrderRequest, CreateOrderRequestSchema, type CreatePriceAlert, CreatePriceAlertSchema, type CreateProductDto, CreateProductDtoSchema, type CreateSalesProductRequest, CreateSalesProductRequestSchema, type CreateSpotPriceDto, CreateSpotPriceDtoSchema, type CreateStocktakeRequest, CreateStocktakeRequestSchema, type CreateUserRequest, CreateUserRequestSchema, CurrencyEnum, CustomerInvoiceRowSchema, type CustomerListResponse, CustomerListResponseSchema, type CustomerListRow, CustomerListRowSchema, type CustomerOrder, type CustomerOrderChanges, type CustomerOrderEvidence, CustomerOrderEvidenceSchema, type CustomerOrderImportRow, type CustomerOrderPlanOptions, CustomerOrderRowSchema, CustomerOrderSchema, type CustomerOrderStatus, CustomerOrderStatusEnum, type CustomerProfile, CustomerProfileSchema, type CustomerSafeLine, type CustomersAnalytics, DEFAULT_HELD_CUTOFF, DEFAULT_ROLE_PERMISSIONS, DISCREPANCY_ISSUE_TYPES, DOCUMENT_KIND_LABEL, type DateOrder, type DayValue, type DbColumn, DbColumnSchema, type DbDeleteQuery, DbDeleteQuerySchema, type DbInsertRequest, DbInsertRequestSchema, DbRowResponseSchema, type DbRowsQuery, DbRowsQuerySchema, type DbRowsResponse, DbRowsResponseSchema, type DbTableSummary, DbTableSummarySchema, DbTablesResponseSchema, type DbUpdateRequest, DbUpdateRequestSchema, type DeferredLinks, type DerivedOrder, type DesignDoc, type DesignRule, type DesignTokens, type DetectedFile, type Discrepancy, type DiscrepancyIssueType, DiscrepancyIssueTypeEnum, DiscrepancySchema, type DocSection, type DocumentDetectResponse, DocumentDetectResponseSchema, type DocumentKind, DocumentKindSchema, type DocumentListResponse, DocumentListResponseSchema, type DocumentSummary, DocumentSummarySchema, type DuplicateRow, DuplicateRowSchema, type DuplicatesResponse, DuplicatesResponseSchema, EMPTY_SCOPE_VIEW, EVIDENCE_KINDS, EVIDENCE_KIND_LABELS, type ErrorLogEntry, ErrorLogEntrySchema, type ErrorLogKind, ErrorLogKindEnum, ErrorLogQuerySchema, type ErrorLogSeverity, ErrorLogSeverityEnum, type ErrorLogSource, ErrorLogSourceEnum, type EvidenceKind, EvidenceKindEnum, type ExistingCustomerOrder, type ExpectedCustomerStockResponse, ExpectedCustomerStockSchema, FAKE_CUSTOMERS, FIRST_TRADE_YEAR, FIT_HIGH, FIT_HIGH_SILVER, FIT_LOW, FOREIGN_COINS, type FetchAttempt, FetchAttemptSchema, FetchLogQuerySchema, type FetchMetrics, FetchMetricsSchema, type FetchSource, FetchSourceEnum, type FetchTrigger, FetchTriggerEnum, type FileKind, type FillKind, type FlowLink, type ForeignCoin, GRAMS_PER_TROY_OUNCE, HELD_CUTOFF_SETTING_KEY, HELD_ORDER_STATUSES, type Handover, HandoverSchema, type HeaderMap, type HealthCheck, type HealthCheckRecord, HealthCheckRecordSchema, type HealthCheckResult, HealthCheckResultSchema, HealthCheckSchema, type HealthCheckStatus, HealthCheckStatusEnum, type HealthDependency, HealthDependencyEnum, type HealthDiagnostics, HealthDiagnosticsSchema, type HealthFetchHistoryQuery, HealthFetchHistoryQuerySchema, type HealthHistoryQuery, HealthHistoryQuerySchema, type HealthItem, HealthItemSchema, type HealthSnapshot, HealthSnapshotSchema, type HealthStatus, HealthStatusEnum, type HeatCell, type HeldCutoff, HeldCutoffSchema, type HeldQuantity, type HeldStock, type HistoricCloseQuery, HistoricCloseQuerySchema, type HistoricSpot, HistoricSpotSchema, type HoldingLot, type HoldingLotResult, type HoldingsResult, type HourlyStats, HourlyStatsSchema, IMPORT_SCHEMA_VERSION, IMPORT_TABLE_NAMES, IMPORT_TABLE_SPECS, INVITE_PASSWORD_MAX, INVITE_PASSWORD_MIN, ISSUE_TYPE_LABELS, ITEM_EVENT_KINDS, ITEM_STATUSES, ImportBatchListSchema, type ImportBatchSummary, ImportBatchSummarySchema, type ImportCustomerOrdersRequest, ImportCustomerOrdersRequestSchema, type ImportCustomerOrdersResult, ImportCustomerOrdersResultSchema, type ImportJournalRequest, ImportJournalRequestSchema, type ImportJournalResult, ImportJournalResultSchema, ImportMetaSchema, type ImportPhysicalRequest, ImportPhysicalRequestSchema, type ImportPhysicalResult, ImportPhysicalResultSchema, type ImportReadResult, type ImportRow, type ImportRowIssue, type ImportRowIssueCode, ImportRowIssueCodeSchema, ImportRowIssueSchema, type ImportSource, type ImportTableName, ImportTableSchemas, type IntradaySpotResponse, IntradaySpotResponseSchema, type InventoryAnalytics, type InventoryBarRow, InventoryBarRowSchema, type InventoryBarsQuery, InventoryBarsQuerySchema, type InventoryBarsResponse, InventoryBarsResponseSchema, type InventoryCoinRow, InventoryCoinRowSchema, type InventoryCoinsQuery, InventoryCoinsQuerySchema, type InventoryCoinsResponse, InventoryCoinsResponseSchema, type InventoryPosition, InventoryPositionSchema, type InventoryStocktakeRef, InventoryStocktakeRefSchema, type InviteUserRequest, InviteUserRequestSchema, InvoiceCollectedSchema, type InvoiceCorrectionState, InvoiceCorrectionStateSchema, type InvoiceDetail, InvoiceDetailSchema, type InvoiceLine, InvoiceLineRowSchema, InvoiceLineSchema, InvoiceLinkRowSchema, type InvoiceListResponse, InvoiceListResponseSchema, type InvoiceListRow, InvoiceListRowSchema, type InvoiceModel, InvoiceModelSchema, type ItemEventKind, type ItemStatus, type ItemTrace, type ItemTraceEvent, ItemTraceEventSchema, type ItemTraceQuery, ItemTraceQuerySchema, ItemTraceSchema, JOURNAL_EXPORT_HEADERS, type JournalImportResult, type JournalImportRow, KB_BC_HUB, KB_BC_HUB_PATH, KB_CATEGORIES, KB_CATEGORY_INFO, KB_FLOW_BARS, KB_GUIDE, KB_REVIEW_MONTHS, KB_REVIEW_WARNING_DAYS, KB_TERMS, KB_UNRESOLVED_HREF_PREFIX, type KbArticleLayout, type KbBcChainLink, type KbBcHub, type KbBcHubFlow, type KbBcHubItem, type KbBcScreen, type KbBcTrap, type KbBlock, type KbCategory, KbCategoryEnum, type KbDocument, type KbDocumentListResponse, KbDocumentListResponseSchema, KbDocumentSchema, type KbFlowBar, type KbFlowTone, type KbFormRow, type KbFrontmatter, KbFrontmatterSchema, type KbGuide, type KbGuideBc, type KbGuideBranch, type KbGuideGate, type KbGuideIcon, type KbGuideLibraryTarget, type KbGuideLink, type KbGuideNode, type KbGuidePhase, type KbGuideShortcut, type KbGuideTarget, type KbIndexedDocument, type KbIndexedSection, type KbJurisdiction, KbJurisdictionEnum, type KbLayoutEntry, type KbLinkRef, type KbListItem, type KbMarkdownVariant, type KbRenderBlock, type KbReviewState, type KbReviewStatus, type KbSearchHit, type KbSection, type KbSectionKind, KbSlugSchema, type KbSnippetPart, type KbStatus, KbStatusEnum, type KbTerm, type KbVisibility, KbVisibilityEnum, type KpiUnit, LINK_CONFIDENCES, LINK_TYPES, LIVE_BRANCH_CODES, LIVE_BRANCH_NAMES, type LabelValue, type LatestHandover, LatestHandoverSchema, type LimitRule, LimitRuleSchema, type LineCandidate, type LineText, type LineType, type LinkBcItemRequest, LinkBcItemRequestSchema, type LinkDecisionRequest, LinkDecisionRequestSchema, type LinkDecisionResult, LinkDecisionResultSchema, LinkDecisionSchema, type LinkLiveStockBranchRequest, LinkLiveStockBranchRequestSchema, type LinkStatus, LiveBarStatusSchema, type LiveBaselinePreview, LiveBaselinePreviewSchema, type LiveBaselineRequest, LiveBaselineRequestSchema, type LiveBaselineResult, LiveBaselineResultSchema, type LiveKind, LiveKindSchema, type LiveMetal, LiveMetalSchema, LiveMovementSourceSchema, type LiveStockBar, LiveStockBarSchema, type LiveStockBoard, type LiveStockBoardQuery, LiveStockBoardQuerySchema, LiveStockBoardSchema, type LiveStockBranch, LiveStockBranchSchema, type LiveStockBranchesResponse, LiveStockBranchesResponseSchema, type LiveStockLine, LiveStockLineSchema, type LiveStockMovement, LiveStockMovementSchema, type LogLevel, LogLevelEnum, type LoginInput, type LoginRequest, LoginRequestSchema, type LoginResponse, LoginResponseSchema, LoginSchema, type LowThresholdRequest, LowThresholdRequestSchema, MAX_LISTED_ISSUES, MAX_OFFERS, MAX_RECAP_ROWS, MELT_CATEGORIES, MESSAGE_PLACEHOLDERS, type MapAliasRequest, MapAliasRequestSchema, type MappingSuggestion, type MarkNotificationsRead, MarkNotificationsReadSchema, type MarketDataResponse, MarketDataResponseSchema, type MarketModeState, MarketModeStateSchema, type MatchCatalogue, type MatchConfidence, type MatchInput, type MatchMetal, type MatchOutcome, type MatchPricingProduct, type MatchSpecificProduct, type MatchedOffer, type MeltCalculatorRequest, MeltCalculatorRequestSchema, type MeltCalculatorResponse, MeltCalculatorResponseSchema, type MeltCategoryData, MeltCategoryDataSchema, type MeltCategoryKey, MeltCategoryKeyEnum, type MessageFormat, MessageFormatSchema, type MessagePlaceholder, type MessageResponse, MessageResponseSchema, type MessageTemplate, type MessageTemplateInput, MessageTemplateInputSchema, MessageTemplateListSchema, MessageTemplateSchema, type MessageValues, type MetalFrom, type MetalSymbol, MetalSymbolSchema, type MetalType, MetalTypeEnum, type MoneyAnalytics, type MoneyFigures, NOTEBOOK_FOLLOW_UP_DAYS, NOTEBOOK_PAGE_MAX, NOTEBOOK_RETENTION_MONTHS, NOTEBOOK_STATUSES, NOTEBOOK_TASKS_MAX, NOTEBOOK_TEXT_MAX, NOTIFICATION_KINDS, NOTIFICATION_LABELS, type NameSuggestionAcceptRequest, NameSuggestionAcceptRequestSchema, type NameSuggestionAcceptResult, NameSuggestionAcceptResultSchema, type NameSuggestionDecisionRequest, NameSuggestionDecisionRequestSchema, type NameSuggestionDecisionResult, NameSuggestionDecisionResultSchema, type NameSuggestionTarget, NameSuggestionTargetSchema, type NewLine, type NextAction, type NoteCorrections, type NoteDue, type NoteMissingField, type NotePayment, type NoteProduct, type NoteProductCorrection, type NoteText, type NoteTodo, type NoteTodoCorrection, type NoteType, type NoteWarning, type NotebookClosedQuotes, type NotebookColleague, type NotebookContact, type NotebookContactInput, NotebookContactInputSchema, type NotebookContactLookup, NotebookContactLookupSchema, type NotebookCorrections, NotebookCorrectionsSchema, type NotebookCustomer, type NotebookCustomerLookup, NotebookCustomerLookupSchema, type NotebookHandOver, NotebookHandOverSchema, type NotebookLastOrder, type NotebookNote, type NotebookNoteCreate, NotebookNoteCreateSchema, type NotebookNoteLinks, type NotebookNoteSummary, type NotebookNoteType, NotebookNoteTypeEnum, type NotebookNoteUpdate, NotebookNoteUpdateSchema, type NotebookOpenOrder, type NotebookQuote, NotebookQuoteCartSchema, type NotebookQuoteCreate, NotebookQuoteCreateSchema, type NotebookQuoteLine, type NotebookRepriceRequest, NotebookRepriceRequestSchema, type NotebookRequestedItem, type NotebookSearchRequest, NotebookSearchRequestSchema, type NotebookSearchResponse, type NotebookStatus, NotebookStatusEnum, type NotebookStockRequest, NotebookStockRequestSchema, type NotebookStockResponse, type NotebookTarget, type NotebookTargetPrice, type NotebookTask, type NotebookTaskInput, NotebookTaskInputSchema, type NotebookTaskUpdate, NotebookTaskUpdateSchema, type NotebookTodayResponse, type NotebookTodayTask, type NotebookWaitingQuote, type NotificationKind, NotificationKindSchema, NotificationListSchema, NotificationSchema, OPTIONAL_COLUMNS, ORDER_LIFECYCLE, ORDER_LIFECYCLE_LABELS, ORDER_REQUEST_LIST_LIMIT, ORDER_REQUEST_MAX_LINES, ORDER_REQUEST_MAX_QUANTITY, ORDER_REQUEST_NOTES_MAX, ORDER_REQUEST_STAFF_NOTE_MAX, ORDER_REQUEST_STATUSES, ORDER_REQUEST_STATUS_LABELS, ORDER_STEPS, type OfferPremium, OfferPremiumSchema, type OfferRule, OfferRuleSchema, type OpsAnalytics, type OrderDetail, OrderDetailSchema, type OrderEvent, OrderEventSchema, type OrderFacts, type OrderLifecycle, OrderLifecycleEnum, type OrderLink, type OrderListQuery, OrderListQuerySchema, type OrderListResponse, OrderListResponseSchema, type OrderQueue, OrderQueueEnum, OrderRequestLineSchema, OrderRequestPaymentMethodEnum, type OrderRequestResponse, OrderRequestResponseSchema, type OrderRequestStatus, OrderRequestStatusEnum, type OrderRole, type OrderRow, OrderRowSchema, type OrderSource, OrderSourceEnum, type OrderStep, OrderStepEnum, type OrderableProduct, type OrdersAnalytics, type OverAllocatedLot, OverAllocatedLotSchema, type OverAllocatedResponse, OverAllocatedResponseSchema, PERMISSION_KEYS, PERMISSION_LABELS, PLAN_ROW_STATUSES, PORTFOLIO_MAX_BUDGET, PORTFOLIO_MAX_QTY, PORTFOLIO_SMALL_INVESTOR_LIMIT, PRICE_ALERT_DIRECTIONS, PRICE_ALERT_MAX_PER_PERSON, PRODUCT_FAMILIES, PRODUCT_NORM_EXAMPLES, PRODUCT_RULE_FIELDS, PUBLIC_BRANCH_CODES, PURCHASE_FIELDS, type Pagination, PaginationSchema, type PaidQuote, type ParseIssue, type ParseKbResult, type ParseNoteOptions, type ParsedBarWeight, type ParsedCoin, type ParsedKbDocument, type ParsedNote, type ParsedPurchase, type ParsedReference, type ParsedSale, type ParsedWeight, PaymentRowSchema, type PerMetalChoice, PerMetalChoiceSchema, type PermissionKey, PermissionKeySchema, PermissionListSchema, type PermissionMatrix, PermissionMatrixSchema, type PermissionOverride, type PermissionOverrideRow, PermissionOverrideSchema, type PermissionRole, type PermissionSubject, type PhysicalRegister, PhysicalRegisterSchema, type PlanContext, type PlanCounts, PlanCountsSchema, type PlanRow, PlanRowSchema, type PlanRowStatus, PlanRowStatusEnum, Platform, type PlatformType, type PortfolioBuildRequest, PortfolioBuildRequestSchema, type PortfolioBuildResponse, PortfolioBuildResponseSchema, type PortfolioCandidateProduct, type PortfolioCandidateResult, type PortfolioLineItem, type PortfolioLineItemDto, PortfolioLineItemSchema, type PortfolioProductType, type PortfolioProductTypeFilter, PortfolioProductTypeFilterEnum, type PortfolioStrategyId, type PortfolioStrategyResult, type PortfolioStrategyResultDto, PortfolioStrategyResultSchema, PremiumPercentSchema, type PriceAlert, type PriceAlertDirection, PriceAlertDirectionSchema, PriceAlertListSchema, PriceAlertSchema, type PriceOnDate, type PriceOnDateQuery, PriceOnDateQuerySchema, type PriceQuota, PriceQuotaSchema, type PriceRow, type PricingAnalytics, type PricingProductOption, PricingProductOptionListSchema, PricingProductOptionSchema, type PricingSkuGuess, type PrintedBar, type PriorApplication, type PriorityStrength, PriorityStrengthEnum, type Product, ProductArraySchema, type ProductCategory, ProductCategoryEnum, type ProductDecision, type ProductFamily, type ProductMapDTO, ProductMapSchema, type ProductMatch, type ProductPriceHistory, ProductSchema, type ProductStockKey, type ProductStockLevel, ProductStockLevelSchema, ProductStockLevelsResponseSchema, type Products, ProductsSchema, type ProfitAnalysisMissingField, type ProfitAnalysisMissingFieldDto, ProfitAnalysisMissingFieldEnum, type ProfitAnalysisRequest, ProfitAnalysisRequestSchema, type ProfitAnalysisResponse, ProfitAnalysisResponseSchema, type PublicAvailability, PublicAvailabilityEnum, type PublicBranch, type PublicBranchCode, PublicBranchEnum, type PublicCatalog, type PublicCategory, type PublicProduct, PublicProductSchema, type PublicSpot, PublicSpotSchema, type PurchaseField, QUOTE_LINK_DAYS, QUOTE_PLACEHOLDERS, type QtyAndProduct, type QuoteCheckRow, type QuoteInput, QuoteRowSchema, RECORD_PAGE_MAX, REDACTED_CODE_COLUMNS, REDACTED_NAME_TABLES, REDACTED_TEXT_COLUMNS, REFINERIES, REGISTER_EXPORT_HEADERS, RELINK_TABLES, REPLY_STYLE_MAX_LENGTH, REPLY_STYLE_SETTING_KEY, REQUEST_RULE_FIELDS, ROADMAP_QUEUE_MAX_TEXT, ROADMAP_SCOPE_FILES, RULE_BRANCHES, RULE_CATEGORIES, RULE_INTENTS, RULE_METALS, type RawKbFile, type RawProduct, RawProductSchema, type RawSheets, type RawSpotPrice, RawSpotPriceSchema, type RecalculateOverrides, RecalculateOverridesSchema, type RecapImportResponse, RecapImportResponseSchema, type RecapLookupRequest, RecapLookupRequestSchema, type RecapLookupResponse, RecapLookupResponseSchema, type RecapLotCandidate, RecapLotCandidateSchema, type RecapReady, RecapReadySchema, type RecapSourceLine, type ReconcileResult, ReconcileResultSchema, type RecordSearchRequest, RecordSearchRequestSchema, type RecordStepRequest, RecordStepRequestSchema, type RecordedPrice, type RedactionMapRow, type ReferenceType, type RefineryAliasEntry, type RefreshRequest, RefreshRequestSchema, type RefreshResponse, RefreshResponseSchema, type RegisterEntry, type RegisterInput, RegisterSchema, type RelinkRequest, RelinkRequestSchema, type RelinkResult, RelinkResultSchema, type RelinkTable, type RelinkTableResult, RelinkTableResultSchema, type ReplyStyle, type ReplyStyleResponse, ReplyStyleResponseSchema, ReplyStyleSchema, type RequestFacts, type ResolveInput, type ResolveMethod, type ResolveResult, type ResolveSheetApplicationRequest, ResolveSheetApplicationRequestSchema, type ResolvedKbLink, type ResolverData, type ReviewLinkRow, ReviewLinkRowSchema, ReviewLinkTypeSchema, type ReviewLinksQuery, ReviewLinksQuerySchema, type ReviewLinksResponse, ReviewLinksResponseSchema, type ReviewPageQuery, ReviewPageQuerySchema, type ReviewReason, type ReviewSummary, ReviewSummarySchema, type RoadmapDocument, RoadmapDocumentSchema, type RoadmapEdit, RoadmapEditError, type RoadmapEditRequest, RoadmapEditRequestSchema, RoadmapEditSchema, type RoadmapInbox, type RoadmapInboxItem, RoadmapInboxItemSchema, type RoadmapInboxPromote, RoadmapInboxPromoteSchema, type RoadmapInboxRefresh, RoadmapInboxRefreshSchema, RoadmapInboxSchema, type RoadmapMergeEntry, type RoadmapMergeKind, type RoadmapMergeResult, type RoadmapProgress, type RoadmapPullRequest, RoadmapPullRequestSchema, type RoadmapPullResult, RoadmapPullResultSchema, type RoadmapPushRequest, RoadmapPushRequestSchema, type RoadmapPushResult, RoadmapPushResultSchema, type RoadmapQueueAppended, RoadmapQueueAppendedSchema, type RoadmapQueueEntry, RoadmapQueueEntrySchema, type RoadmapQueueFiledRequest, RoadmapQueueFiledRequestSchema, type RoadmapQueueFiledResult, RoadmapQueueFiledResultSchema, type RoadmapQueueList, RoadmapQueueListSchema, type RoadmapQueueRequest, RoadmapQueueRequestSchema, type RoadmapQueueSource, RoadmapQueueSourceSchema, type RoadmapScope, type RoadmapScopeDecision, RoadmapScopeDecisionSchema, type RoadmapScopeDone, RoadmapScopeDoneSchema, type RoadmapScopeItem, RoadmapScopeItemSchema, type RoadmapScopeKey, RoadmapScopeKeySchema, type RoadmapScopeRefresh, RoadmapScopeRefreshSchema, RoadmapScopeSchema, type RoadmapScopeTask, RoadmapScopeTaskSchema, type RoadmapScopeView, RoadmapScopeViewSchema, type RoadmapSection, type RoadmapSyncStatus, RoadmapSyncStatusSchema, type RoadmapTask, type RolePermissionRow, type RouteStats, RouteStatsSchema, type RowPlan, type RowResolveInput, type RowResolveMethod, type RowResolveResult, type RowResolverData, type RuleBranchId, type RuleCondition, type RuleContext, type RuleFacts, type RuleFieldCatalogue, type RuleOffer, RuleOfferSchema, type RuleOperator, type RuleQuote, type RuleSet, RuleSetSchema, type RuleVersion, RuleVersionSchema, SAFE_STATUSES, SALE_FIELDS, SHEETS, SOP_SCOPE_BY_REGION, SPOT_FETCH_INTERVAL_MS, SPOT_LATE_AFTER_MS, SPOT_RED_AFTER_MS, SPOT_STALE_AFTER_MS, STEP_ROLE, STOCK_METALS, SYSTEMS, type SaleField, type SalesAnalytics, type SalesProduct, type SalesProductId, SalesProductListSchema, type SalesProductRef, SalesProductSchema, type SaveHandoverRequest, SaveHandoverRequestSchema, type SerialComparison, type SerialHolder, SerialsCheckedEnum, type SessionBranch, SessionBranchSchema, type SessionUser, SessionUserRoleEnum, SessionUserSchema, type SetCollectionCheckRequest, SetCollectionCheckRequestSchema, type SetKbStatusRequest, SetKbStatusRequestSchema, type SetKbVisibilityRequest, SetKbVisibilityRequestSchema, type SetLiveStockBarStatusRequest, SetLiveStockBarStatusRequestSchema, type SetOverridesRequest, SetOverridesRequestSchema, type SetUserBranchRequest, SetUserBranchRequestSchema, type SettingEntry, SettingEntrySchema, type SettleNamesRequest, SettleNamesRequestSchema, type SettleNamesResult, SettleNamesResultSchema, type SettleResult, SettleResultSchema, type SheetApplyItem, SheetApplyItemSchema, type SheetApplyPreview, SheetApplyPreviewSchema, type SheetApplyResult, SheetApplyResultSchema, type SheetCell, type SheetKind, SheetKindSchema, SheetLineOptionSchema, type SheetName, SheetNameEnum, type SheetRow, type SheetTask, type SheetTaskDraft, type SheetTaskListQuery, SheetTaskListQuerySchema, SheetTaskSchema, type SheetValue, ShippedNotCollectedListSchema, type ShippedNotCollectedRow, ShippedNotCollectedRowSchema, type ShippedNotCollectedTasksResult, ShippedNotCollectedTasksResultSchema, type SignedInSession, SignedInSessionListSchema, SignedInSessionSchema, type SkipReason, type SoldInfo, type SopScope, type SopScopeTable, type SpotFreshness, type SpotFreshnessState, type SpotHistoryAnalytics, type SpotPrice, SpotPriceArraySchema, type SpotPriceMapDTO, SpotPriceMapSchema, SpotPriceSchema, type SpotRow, type SpotStatusResponse, SpotStatusResponseSchema, type StaffOrderRequest, type StaffOrderRequestList, StaffOrderRequestListSchema, StaffOrderRequestSchema, type StepContext, type StockExtraAnalytics, type StockLevelState, StockLevelStateSchema, type StockLineForMatch, type StockMetal, StockMetalEnum, StockMetalSchema, type StockOrderMetal, type Stocktake, type StocktakeBar, StocktakeBarSchema, type StocktakeCoin, StocktakeCoinSchema, type StocktakeDetail, StocktakeDetailSchema, type StocktakeLine, StocktakeLineSchema, StocktakeSchema, type StocktakeStatus, StocktakeStatusEnum, type StocktakeSummary, type SuggestableProduct, TRADESHEET_LOT_VIEWS, TRADE_CART_MAX_ITEMS, TRADE_METAL_SLIDER_BOUNDS, TRADE_STATES, type TabClassification, type TabHeaders, type TabKind, type TabPlan, TabPlanSchema, type TabType, TableSizeSchema, type TaskCheck, TaskCheckEnum, type TaskQueryParams, TaskQueryParamsSchema, type TaskRef, type TaskStatus, TaskStatusSchema, type TokenAnalytics, type TrackingEntry, type TradeBootstrapResponse, TradeBootstrapResponseSchema, type TradeCartItemRequest, TradeCartItemRequestSchema, type TradeCartLine, TradeCartLineSchema, type TradeCartRequest, TradeCartRequestSchema, type TradeCartResponse, TradeCartResponseSchema, type TradeLineKey, type TradeMatch, type TradeProduct, TradeProductSchema, type TradeState, type TradeStateResult, type TradeTransactionType, TradeTransactionTypeEnum, type TradesheetImportPlan, TradesheetImportPlanSchema, type TradesheetImportRequest, TradesheetImportRequestSchema, type TradesheetImportResult, TradesheetImportResultSchema, type TradesheetLine, type TradesheetLot, type TradesheetLotDetail, TradesheetLotDetailSchema, TradesheetLotSchema, type TradesheetLotView, type TradesheetLotsList, TradesheetLotsListSchema, type TradesheetLotsQuery, TradesheetLotsQuerySchema, type TradesheetSale, TradesheetSaleSchema, type TradesheetSalesList, TradesheetSalesListSchema, type TradesheetSalesQuery, TradesheetSalesQuerySchema, type TradesheetTab, TradesheetTabSchema, type TransferLiveStockRequest, TransferLiveStockRequestSchema, UI_SETTINGS_MAX_BYTES, USER_PREFERENCES_MAX_BYTES, type UiSettings, UiSettingsSchema, type UnredactResult, type UnresolvedLotRow, UnresolvedLotRowSchema, type UnresolvedLotsResponse, UnresolvedLotsResponseSchema, type UpdateBarRequest, UpdateBarRequestSchema, type UpdateBranchRequest, UpdateBranchRequestSchema, type UpdateCoinRequest, UpdateCoinRequestSchema, type UpdateCustomerOrderRequest, UpdateCustomerOrderRequestSchema, type UpdateDiscrepancyRequest, UpdateDiscrepancyRequestSchema, type UpdateKbDocumentRequest, UpdateKbDocumentRequestSchema, type UpdateMarketModeRequest, UpdateMarketModeRequestSchema, type UpdateOrderRequest, UpdateOrderRequestSchema, type UpdatePermissionMatrixRequest, UpdatePermissionMatrixRequestSchema, type UpdateProductFullDto, UpdateProductFullDtoSchema, type UpdateStockRequest, UpdateStockRequestSchema, type UpdateStocktakeLineRequest, UpdateStocktakeLineRequestSchema, type UpdateStocktakeRequest, UpdateStocktakeRequestSchema, type UpdateUserRequest, UpdateUserRequestSchema, type User, type UserPreferences, UserPreferencesSchema, type UserProfile, UserProfileSchema, UserRole, type UserRoleType, UserSchema, UserStatus, type UserStatusType, VIEW_AS_HEADER, VIEW_AS_OPTIONS, type ViewAsOption, WORKBOOK_CHUNK_MAX_ROWS, WORKBOOK_LOAD_ORDER, type WorkbookChunkRequest, WorkbookChunkRequestSchema, type WorkbookChunkResult, WorkbookChunkResultSchema, type WorkbookLoadTable, absorbFile, activeRuleVersion, activityActionLabel, activityAreaOf, aiInputLimit, aliasKey, aliasOk, allowedSteps, applyRoadmapEdit, assignOccurrences, assistantAccess, bcDate, bcEventKind, bcItemNoFromSku, buildArticleLayout, buildBarExportRows, buildBlocks, buildCertificateDraft, buildCoinExportRows, buildJournalExportRows, buildNameLookup, buildPortfolioStrategies, buildRecapLots, buildRegisterExportRows, bundleScopeFiles, calculateProductPrice, canSeeKbVisibility, canUseAssistantMode, capabilitiesFor, certificateTotals, classifyCorrection, classifyCpty, classifySection, classifyTab, coerceCell, coinTokens, collectionStage, companyAddressLines, compareProcedures, compareProducts, compareSerials, compareStockLabels, computeCurrentBuybackValue, computeHoldings, computeMeltValue, computeProfit, computeRequiredSpotForTarget, computeTransactionPrice, computeVariance, conditionSchema, coreRef, countTasks, createErrorReference, customerOrderChanges, customerSafeRow, deriveMetalHint, deriveOrder, deriveTradeState, detectBcHistoryKind, detectDateOrder, detectFileType, detectTabType, diffOverrides, diffPermissionMatrix, diffUserChanges, documentKindOf, downsampleSeries, draftRecapLots, effectivePermissions, effectiveVatRate, evaluateOffers, expectedCustomerStock, extractQtyAndProduct, extractSources, fakeRedactionMap, fakeWorkbookSheets, fillKind, findAppOnlyTasks, findBrokenLinks, findDuplicateSerials, findHeaderRow, findLinks, findTodos, fingerprint, flowBarFor, flowNextSlug, guessSheetMonth, guessSheetMonthFromTabs, guideLibraryTargets, headingAnchor, hedgeAsksToOrder, heldKey, heldStock, homePathFor, indexKbDocument, isBarLine, isBondedProduct, isCashOverThreshold, isClosingBar, isDraftMode, isMuted, isOpenOrder, isPhysicallyHere, isRealSerial, isRealTradeYear, isReferenceCell, isSpotMarketClosed, isStopStep, itemStatusAfter, kbArticlePath, kbReviewDueOn, kbReviewStatus, limitQuery, lineMatchesKey, lineType, linkOrdersToTradesheet, listedRefinery, liveRefinery, liveSerialKey, mapBcHistory, mapBcReport, mapOutsideCode, mapPurchaseHeaders, mapSaleHeaders, matchLines, matchProductName, matchTradeLine, matchesCondition, meltLabel, mergeMetalPrices, mergeRoadmap, metalAwareAlias, metalInText, metalsFitting, namedFineOz, nextAction, normaliseBackfillHeaders, normaliseName, normaliseProductText, normaliseRefinery, normalizeClient, normalizeProductName, normalizeReference, normalizeSerial, onHandSerials, orderLifecycle, orderSource, ordersCsv, paidQuoteAction, paidQuotes, parseBarWeight, parseBarsPaste, parseBlocks, parseCoinName, parseCoinsPaste, parseCustomerOrdersPaste, parseDecisions, parseDeferredLinks, parseDesignDoc, parseJournalPaste, parseKbDocument, parseMetal, parseNote, parsePastedTable, parseProductName, parsePurchaseRow, parseQuantity, parseReference, parseRoadmap, parseSaleRow, parseScopeBundle, parseScopeFile, parseSheetDate, parseSheetNumber, parseSoldComment, parseSpotInput, parseTrackingPaste, parseTradesheetPaste, parseTsv, parseUnitWeight, parseUserAgent, parseViewAs, parseWeight, parseWeightGrams, planAutolinks, planBarImport, planBaseline, planCustomerOrderImport, planRow, planUpload, priceMetalEvidence, pricingSkuFor, procedureFlow, productRuleFacts, productStockKey, productStockLevels, publicAvailability, publicBranches, publicCatalogSchema, publicCategory, publicMint, publicSlug, quoteOffer, readBars, readCollected, readForeignCoin, readImportWorkbook, readProduct, readTargetPrice, recapProduct, recapRowCount, recapRows, referenceMatchKey, refineryInText, refineryLabel, refineryMatch, refineryOfRest, refineryWords, renderMessageTemplate, renderQuoteText, resolveAnalyticsPeriod, resolveProduct, resolveRowProduct, rewriteKbLinks, roundBuyPrice, roundSellPrice, rowIsBlank, ruleTone, searchKb, serialKey, shareTermsAcrossBlocks, sheetTasksForStep, solveMissingPurchaseField, sopScopeFor, sortBranchCodes, splitDocSections, splitFrontmatter, splitScopeBundle, splitSections, splitSerials, spotFreshness, spotLookup, strictestLimit, stripHeader, suggestProductForBcItem, summarizeBars, summarizeLines, taskShowsDone, termRegExp, toCsv, toIsoDate, toPlainText, totalCounted, unitSpec, unknownPlaceholders, unredactTables, variantGrams, withCardFee, withoutOptionalColumns };
+/** Management figures (F-24): one calendar month, by branch, product and person. Read from stored trades. */
+declare const ManagementFiguresQuerySchema: z.ZodObject<{
+    month: z.ZodOptional<z.ZodString>;
+}, z.core.$strip>;
+type ManagementFiguresQuery = z.infer<typeof ManagementFiguresQuerySchema>;
+interface ManagementFigure {
+    label: string;
+    /** Trades with money received, their pieces and their receipts. */
+    trades: number;
+    pieces: number;
+    sales: number;
+    /** Profit as stored on the tradesheet. */
+    profit: number;
+    /** profit ÷ receipts over paid trades that have a profit; null when there is none. */
+    margin: number | null;
+    /** Quote episodes (see QUOTE_LINK_DAYS), those that were paid, and those still within the window. */
+    quotes: number;
+    converted: number;
+    open: number;
+}
+interface ManagementFigures {
+    month: string;
+    total: ManagementFigure;
+    byBranch: ManagementFigure[];
+    byProduct: ManagementFigure[];
+    byPerson: ManagementFigure[];
+}
+declare const conversionRate: (f: Pick<ManagementFigure, "quotes" | "converted">) => number | null;
+/** The month as one CSV file. Text cells that a spreadsheet would run as a formula are escaped by toCsv. */
+declare function managementFiguresCsv(data: ManagementFigures): string;
+
+export { ACTIVITY_ACTION_LABELS, ACTIVITY_AREAS, ACTIVITY_AREA_LABELS, ADMIN_ONLY_PAGES, AI_MESSAGE_MAX_LENGTH, AI_QUESTION_MAX_LENGTH, AI_STAFF_NOTES_MAX_LENGTH, AI_UNANSWERED_WEEKS, ALIAS_USAGE_SOURCES, ALIAS_VIEWS, ANALYTICS_PRESETS, ASSISTANT_DRAFT_MODES, type AcceptInviteRequest, AcceptInviteRequestSchema, type ActivityArea, type ActivityBatch, ActivityBatchSchema, type ActivityEvent, ActivityEventSchema, type ActivityFeedItem, type ActivityOverview, type ActivityPerson, type ActivityPersonDetail, type AddBarRequest, AddBarRequestSchema, type AddCoinRequest, AddCoinRequestSchema, type AddEvidenceRequest, AddEvidenceRequestSchema, type AddLiveStockBarRequest, AddLiveStockBarRequestSchema, type AdjustLiveStockRequest, AdjustLiveStockRequestSchema, type AdminLogEntry, AdminLogEntrySchema, type AdminLogsQuery, AdminLogsQuerySchema, AdminLogsResponseSchema, type AdminOverview, AdminOverviewSchema, type AdminUser, AdminUserListSchema, AdminUserSchema, type AiAnswerStatus, AiAnswerStatusEnum, type AiCitation, AiCitationSchema, type AiFeedbackRequest, AiFeedbackRequestSchema, type AiMode, AiModeEnum, type AiSpotNote, AiSpotNoteSchema, type AiStatus, AiStatusSchema, type AiUnansweredItem, AiUnansweredItemSchema, type AiUnansweredQuery, AiUnansweredQuerySchema, type AiUnansweredReport, AiUnansweredReportSchema, type AiUnansweredStatus, AiUnansweredStatusEnum, type AiUnansweredWeek, AiUnansweredWeekSchema, type AiUsage, AiUsageSchema, type AliasCounts, AliasCountsSchema, type AliasRow, AliasRowSchema, type AliasSeenIn, AliasSeenInSchema, type AliasTarget, AliasTargetSchema, type AliasUsageExample, AliasUsageExampleSchema, type AliasUsageMetal, AliasUsageMetalSchema, type AliasUsageResponse, AliasUsageResponseSchema, type AliasUsageSource, AliasUsageSourceSchema, type AliasesQuery, AliasesQuerySchema, type AliasesResponse, AliasesResponseSchema, type AllocationSummary, AllocationSummarySchema, type AnalyticsKpi, type AnalyticsMetal, type AnalyticsNote, type AnalyticsPeriod, type AnalyticsPreset, AnalyticsPresetSchema, type AnalyticsQuery, AnalyticsQuerySchema, type AnalyticsRange, ApiCatalogueSchema, type ApiEndpoint, type ApiEndpointParameter, ApiEndpointParameterSchema, ApiEndpointSchema, type ApiErrorResponse, ApiErrorResponseSchema, type ApiSuccessResponse, ApiSuccessResponseSchema, type AppNotification, type AppOnlyTasks, type ApplicationStatus, type ApplyPerMetalRequest, ApplyPerMetalRequestSchema, type ApplyPerMetalResult, ApplyPerMetalResultSchema, type ApplyRow, type AskRequest, type AskRequestInput, AskRequestSchema, type AskResponse, AskResponseSchema, type AskStreamEvent, AskStreamEventSchema, type AssistantAccess, type AuditEntry, AuditEntrySchema, AuditLogResponseSchema, AuditQuerySchema, type AuthResponse, AuthResponseSchema, BAR_EXPORT_HEADERS, BAR_STATUSES, BC_FOLLOW_UP_STATES, BC_HISTORY_KINDS, BRAND, BRAND_MARK, type BackfillHistoryQuery, BackfillHistoryQuerySchema, type BarImportRow, type BarOrigin, BarOriginEnum, type BarStatus, BarStatusEnum, type BarSummary, type BarsImportResult, type BaselineBar, type BaselineBarRow, BaselineBarRowSchema, type BaselineCoinRow, BaselineCoinRowSchema, type BaselineFix, type BaselineIssue, type BaselineLine, type BaselinePlan, type BcAwaitingRequest, BcAwaitingRequestSchema, type BcAwaitingResult, BcAwaitingResultSchema, type BcFollowUpItem, BcFollowUpItemSchema, type BcFollowUpListResponse, BcFollowUpListResponseSchema, type BcHistoryKind, type BcHistoryMapped, type BcHistoryRequest, BcHistoryRequestSchema, type BcHistoryResult, BcHistoryResultSchema, type BcItem, BcItemProductOptionSchema, BcItemSchema, type BcItemsResponse, BcItemsResponseSchema, type BcLedgerRow, BcLedgerRowSchema, type BcReceiptRow, BcReceiptRowSchema, type BcReportResult, type BcSalesProductAction, BcSalesProductActionSchema, type BcSalesProductRow, BcSalesProductRowSchema, type BcSalesProductsApplyRequest, BcSalesProductsApplyRequestSchema, type BcSalesProductsApplyResult, BcSalesProductsApplyResultSchema, type BcSalesProductsPreview, BcSalesProductsPreviewSchema, type BcShipmentLineRow, BcShipmentLineRowSchema, type BcShipmentRow, BcShipmentRowSchema, type Branch, type BranchRegion, BranchRegionEnum, BranchSchema, type BrokenKbLink, CARD_FEE_PERCENT, CASH_AML_THRESHOLD, COIN_DESIGNS, COIN_EXPORT_HEADERS, COLLAPSE_ABOVE_CHARACTERS, COLLECTED_FLAGS, COLLECTED_TASK, COLLECTION_CHECKS, COLLECTION_CHECK_LABELS, COMPANY, CPTY_KINDS, CUSTOMER_ORDERS_MAX_ROWS, CUSTOMER_ORDER_STATUSES, CUSTOMER_ORDER_STATUS_LABELS, type Capabilities, type CapabilitySubject, type CarryForwardRequest, CarryForwardRequestSchema, type CarryForwardResult, CarryForwardResultSchema, type CatalogueProductRef, type CertificateDraft, CertificateDraftSchema, type CertificateImportResponse, CertificateImportResponseSchema, type CertificateLookupRequest, CertificateLookupRequestSchema, type CertificateLookupResponse, CertificateLookupResponseSchema, CertificateProductDraftSchema, type CertificateReady, CertificateReadySchema, type CertificateSource, type CertificateSourceLine, type ChangePasswordInput, ChangePasswordSchema, type ChatbotAnalytics, type ClientErrorReport, type ClientErrorReportBatch, ClientErrorReportBatchSchema, ClientErrorReportSchema, type Coerced, type CoinDesign, type CoinImportRow, type CollectedInfo, type CollectionCheck, type CollectionCheckItem, CollectionCheckItemEnum, CollectionCheckListSchema, CollectionCheckSchema, type CollectionStage, type ColorMode, ColorModeEnum, type ColumnKind, type CompanyQuoteTemplate, CompanyQuoteTemplateSchema, type CompanyRecord, type CorrectionClassification, type CorrectionEdit, CorrectionEditSchema, type CorrectionRequest, CorrectionRequestSchema, type CountLine, type CptyInfo, type CptyKind, type CreateBranchRequest, CreateBranchRequestSchema, type CreateCustomerOrderRequest, CreateCustomerOrderRequestSchema, type CreateDiscrepancyRequest, CreateDiscrepancyRequestSchema, type CreateLiveStockLineRequest, CreateLiveStockLineRequestSchema, type CreateOrderRequest, CreateOrderRequestSchema, type CreatePriceAlert, CreatePriceAlertSchema, type CreateProductDto, CreateProductDtoSchema, type CreateSalesProductRequest, CreateSalesProductRequestSchema, type CreateSpotPriceDto, CreateSpotPriceDtoSchema, type CreateStocktakeRequest, CreateStocktakeRequestSchema, type CreateUserRequest, CreateUserRequestSchema, CurrencyEnum, CustomerInvoiceRowSchema, type CustomerListResponse, CustomerListResponseSchema, type CustomerListRow, CustomerListRowSchema, type CustomerOrder, type CustomerOrderChanges, type CustomerOrderEvidence, CustomerOrderEvidenceSchema, type CustomerOrderImportRow, type CustomerOrderPlanOptions, CustomerOrderRowSchema, CustomerOrderSchema, type CustomerOrderStatus, CustomerOrderStatusEnum, type CustomerProfile, CustomerProfileSchema, type CustomerSafeLine, type CustomersAnalytics, DEFAULT_HELD_CUTOFF, DEFAULT_ROLE_PERMISSIONS, DISCREPANCY_ISSUE_TYPES, DOCUMENT_KIND_LABEL, type DateOrder, type DayValue, type DbColumn, DbColumnSchema, type DbDeleteQuery, DbDeleteQuerySchema, type DbInsertRequest, DbInsertRequestSchema, DbRowResponseSchema, type DbRowsQuery, DbRowsQuerySchema, type DbRowsResponse, DbRowsResponseSchema, type DbTableSummary, DbTableSummarySchema, DbTablesResponseSchema, type DbUpdateRequest, DbUpdateRequestSchema, type DeferredLinks, type DerivedOrder, type DesignDoc, type DesignRule, type DesignTokens, type DetectedFile, type Discrepancy, type DiscrepancyIssueType, DiscrepancyIssueTypeEnum, DiscrepancySchema, type DocSection, type DocumentDetectResponse, DocumentDetectResponseSchema, type DocumentKind, DocumentKindSchema, type DocumentListResponse, DocumentListResponseSchema, type DocumentSummary, DocumentSummarySchema, type DuplicateRow, DuplicateRowSchema, type DuplicatesResponse, DuplicatesResponseSchema, EMPTY_SCOPE_VIEW, EVIDENCE_KINDS, EVIDENCE_KIND_LABELS, type ErrorLogEntry, ErrorLogEntrySchema, type ErrorLogKind, ErrorLogKindEnum, ErrorLogQuerySchema, type ErrorLogSeverity, ErrorLogSeverityEnum, type ErrorLogSource, ErrorLogSourceEnum, type EvidenceKind, EvidenceKindEnum, type ExistingCustomerOrder, type ExpectedCustomerStockResponse, ExpectedCustomerStockSchema, FAKE_CUSTOMERS, FIRST_TRADE_YEAR, FIT_HIGH, FIT_HIGH_SILVER, FIT_LOW, FOREIGN_COINS, type FetchAttempt, FetchAttemptSchema, FetchLogQuerySchema, type FetchMetrics, FetchMetricsSchema, type FetchSource, FetchSourceEnum, type FetchTrigger, FetchTriggerEnum, type FileKind, type FillKind, type FlowLink, type ForeignCoin, GRAMS_PER_TROY_OUNCE, HELD_CUTOFF_SETTING_KEY, HELD_ORDER_STATUSES, type Handover, HandoverSchema, type HeaderMap, type HealthCheck, type HealthCheckRecord, HealthCheckRecordSchema, type HealthCheckResult, HealthCheckResultSchema, HealthCheckSchema, type HealthCheckStatus, HealthCheckStatusEnum, type HealthDependency, HealthDependencyEnum, type HealthDiagnostics, HealthDiagnosticsSchema, type HealthFetchHistoryQuery, HealthFetchHistoryQuerySchema, type HealthHistoryQuery, HealthHistoryQuerySchema, type HealthItem, HealthItemSchema, type HealthSnapshot, HealthSnapshotSchema, type HealthStatus, HealthStatusEnum, type HeatCell, type HeldCutoff, HeldCutoffSchema, type HeldQuantity, type HeldStock, type HistoricCloseQuery, HistoricCloseQuerySchema, type HistoricSpot, HistoricSpotSchema, type HoldingLot, type HoldingLotResult, type HoldingsResult, type HourlyStats, HourlyStatsSchema, IMPORT_SCHEMA_VERSION, IMPORT_TABLE_NAMES, IMPORT_TABLE_SPECS, INVITE_PASSWORD_MAX, INVITE_PASSWORD_MIN, ISSUE_TYPE_LABELS, ITEM_EVENT_KINDS, ITEM_STATUSES, ImportBatchListSchema, type ImportBatchSummary, ImportBatchSummarySchema, type ImportCustomerOrdersRequest, ImportCustomerOrdersRequestSchema, type ImportCustomerOrdersResult, ImportCustomerOrdersResultSchema, type ImportJournalRequest, ImportJournalRequestSchema, type ImportJournalResult, ImportJournalResultSchema, ImportMetaSchema, type ImportPhysicalRequest, ImportPhysicalRequestSchema, type ImportPhysicalResult, ImportPhysicalResultSchema, type ImportReadResult, type ImportRow, type ImportRowIssue, type ImportRowIssueCode, ImportRowIssueCodeSchema, ImportRowIssueSchema, type ImportSource, type ImportTableName, ImportTableSchemas, type IntradaySpotResponse, IntradaySpotResponseSchema, type InventoryAnalytics, type InventoryBarRow, InventoryBarRowSchema, type InventoryBarsQuery, InventoryBarsQuerySchema, type InventoryBarsResponse, InventoryBarsResponseSchema, type InventoryCoinRow, InventoryCoinRowSchema, type InventoryCoinsQuery, InventoryCoinsQuerySchema, type InventoryCoinsResponse, InventoryCoinsResponseSchema, type InventoryPosition, InventoryPositionSchema, type InventoryStocktakeRef, InventoryStocktakeRefSchema, type InviteUserRequest, InviteUserRequestSchema, InvoiceCollectedSchema, type InvoiceCorrectionState, InvoiceCorrectionStateSchema, type InvoiceDetail, InvoiceDetailSchema, type InvoiceLine, InvoiceLineRowSchema, InvoiceLineSchema, InvoiceLinkRowSchema, type InvoiceListResponse, InvoiceListResponseSchema, type InvoiceListRow, InvoiceListRowSchema, type InvoiceModel, InvoiceModelSchema, type ItemEventKind, type ItemStatus, type ItemTrace, type ItemTraceEvent, ItemTraceEventSchema, type ItemTraceQuery, ItemTraceQuerySchema, ItemTraceSchema, JOURNAL_EXPORT_HEADERS, type JournalImportResult, type JournalImportRow, KB_BC_HUB, KB_BC_HUB_PATH, KB_CATEGORIES, KB_CATEGORY_INFO, KB_FLOW_BARS, KB_GUIDE, KB_REVIEW_MONTHS, KB_REVIEW_WARNING_DAYS, KB_TERMS, KB_UNRESOLVED_HREF_PREFIX, type KbArticleLayout, type KbBcChainLink, type KbBcHub, type KbBcHubFlow, type KbBcHubItem, type KbBcScreen, type KbBcTrap, type KbBlock, type KbCategory, KbCategoryEnum, type KbDocument, type KbDocumentListResponse, KbDocumentListResponseSchema, KbDocumentSchema, type KbFlowBar, type KbFlowTone, type KbFormRow, type KbFrontmatter, KbFrontmatterSchema, type KbGuide, type KbGuideBc, type KbGuideBranch, type KbGuideGate, type KbGuideIcon, type KbGuideLibraryTarget, type KbGuideLink, type KbGuideNode, type KbGuidePhase, type KbGuideShortcut, type KbGuideTarget, type KbIndexedDocument, type KbIndexedSection, type KbJurisdiction, KbJurisdictionEnum, type KbLayoutEntry, type KbLinkRef, type KbListItem, type KbMarkdownVariant, type KbRenderBlock, type KbReviewState, type KbReviewStatus, type KbSearchHit, type KbSection, type KbSectionKind, KbSlugSchema, type KbSnippetPart, type KbStatus, KbStatusEnum, type KbTerm, type KbVisibility, KbVisibilityEnum, type KpiUnit, LINK_CONFIDENCES, LINK_TYPES, LIVE_BRANCH_CODES, LIVE_BRANCH_NAMES, type LabelValue, type LatestHandover, LatestHandoverSchema, type LimitRule, LimitRuleSchema, type LineCandidate, type LineText, type LineType, type LinkBcItemRequest, LinkBcItemRequestSchema, type LinkDecisionRequest, LinkDecisionRequestSchema, type LinkDecisionResult, LinkDecisionResultSchema, LinkDecisionSchema, type LinkLiveStockBranchRequest, LinkLiveStockBranchRequestSchema, type LinkStatus, LiveBarStatusSchema, type LiveBaselinePreview, LiveBaselinePreviewSchema, type LiveBaselineRequest, LiveBaselineRequestSchema, type LiveBaselineResult, LiveBaselineResultSchema, type LiveKind, LiveKindSchema, type LiveMetal, LiveMetalSchema, LiveMovementSourceSchema, type LiveStockBar, LiveStockBarSchema, type LiveStockBoard, type LiveStockBoardQuery, LiveStockBoardQuerySchema, LiveStockBoardSchema, type LiveStockBranch, LiveStockBranchSchema, type LiveStockBranchesResponse, LiveStockBranchesResponseSchema, type LiveStockLine, LiveStockLineSchema, type LiveStockMovement, LiveStockMovementSchema, type LogLevel, LogLevelEnum, type LoginInput, type LoginRequest, LoginRequestSchema, type LoginResponse, LoginResponseSchema, LoginSchema, type LowThresholdRequest, LowThresholdRequestSchema, MAX_LISTED_ISSUES, MAX_OFFERS, MAX_RECAP_ROWS, MELT_CATEGORIES, MESSAGE_PLACEHOLDERS, type ManagementFigure, type ManagementFigures, type ManagementFiguresQuery, ManagementFiguresQuerySchema, type MapAliasRequest, MapAliasRequestSchema, type MappingSuggestion, type MarkNotificationsRead, MarkNotificationsReadSchema, type MarketDataResponse, MarketDataResponseSchema, type MarketModeState, MarketModeStateSchema, type MatchCatalogue, type MatchConfidence, type MatchInput, type MatchMetal, type MatchOutcome, type MatchPricingProduct, type MatchSpecificProduct, type MatchedOffer, type MeltCalculatorRequest, MeltCalculatorRequestSchema, type MeltCalculatorResponse, MeltCalculatorResponseSchema, type MeltCategoryData, MeltCategoryDataSchema, type MeltCategoryKey, MeltCategoryKeyEnum, type MessageFormat, MessageFormatSchema, type MessagePlaceholder, type MessageResponse, MessageResponseSchema, type MessageTemplate, type MessageTemplateInput, MessageTemplateInputSchema, MessageTemplateListSchema, MessageTemplateSchema, type MessageValues, type MetalFeed, MetalFeedSchema, type MetalFrom, type MetalSymbol, MetalSymbolSchema, type MetalType, MetalTypeEnum, type MoneyAnalytics, type MoneyFigures, NOTEBOOK_FOLLOW_UP_DAYS, NOTEBOOK_PAGE_MAX, NOTEBOOK_RETENTION_MONTHS, NOTEBOOK_STATUSES, NOTEBOOK_TASKS_MAX, NOTEBOOK_TEXT_MAX, NOTIFICATION_KINDS, NOTIFICATION_LABELS, type NameSuggestionAcceptRequest, NameSuggestionAcceptRequestSchema, type NameSuggestionAcceptResult, NameSuggestionAcceptResultSchema, type NameSuggestionDecisionRequest, NameSuggestionDecisionRequestSchema, type NameSuggestionDecisionResult, NameSuggestionDecisionResultSchema, type NameSuggestionTarget, NameSuggestionTargetSchema, type NewLine, type NextAction, type NoteCorrections, type NoteDue, type NoteMissingField, type NotePayment, type NoteProduct, type NoteProductCorrection, type NoteText, type NoteTodo, type NoteTodoCorrection, type NoteType, type NoteWarning, type NotebookClosedQuotes, type NotebookColleague, type NotebookContact, type NotebookContactInput, NotebookContactInputSchema, type NotebookContactLookup, NotebookContactLookupSchema, type NotebookCorrections, NotebookCorrectionsSchema, type NotebookCustomer, type NotebookCustomerLookup, NotebookCustomerLookupSchema, type NotebookHandOver, NotebookHandOverSchema, type NotebookLastOrder, type NotebookNote, type NotebookNoteCreate, NotebookNoteCreateSchema, type NotebookNoteLinks, type NotebookNoteSummary, type NotebookNoteType, NotebookNoteTypeEnum, type NotebookNoteUpdate, NotebookNoteUpdateSchema, type NotebookOpenOrder, type NotebookQuote, NotebookQuoteCartSchema, type NotebookQuoteCreate, NotebookQuoteCreateSchema, type NotebookQuoteLine, type NotebookRepriceRequest, NotebookRepriceRequestSchema, type NotebookRequestedItem, type NotebookSearchRequest, NotebookSearchRequestSchema, type NotebookSearchResponse, type NotebookStatus, NotebookStatusEnum, type NotebookStockRequest, NotebookStockRequestSchema, type NotebookStockResponse, type NotebookTarget, type NotebookTargetPrice, type NotebookTask, type NotebookTaskInput, NotebookTaskInputSchema, type NotebookTaskUpdate, NotebookTaskUpdateSchema, type NotebookTodayResponse, type NotebookTodayTask, type NotebookWaitingQuote, type NotificationKind, NotificationKindSchema, NotificationListSchema, NotificationSchema, OPTIONAL_COLUMNS, ORDER_LIFECYCLE, ORDER_LIFECYCLE_LABELS, ORDER_REQUEST_LIST_LIMIT, ORDER_REQUEST_MAX_LINES, ORDER_REQUEST_MAX_QUANTITY, ORDER_REQUEST_NOTES_MAX, ORDER_REQUEST_STAFF_NOTE_MAX, ORDER_REQUEST_STATUSES, ORDER_REQUEST_STATUS_LABELS, ORDER_STEPS, type OfferPremium, OfferPremiumSchema, type OfferRule, OfferRuleSchema, type OpsAnalytics, type OrderDetail, OrderDetailSchema, type OrderEvent, OrderEventSchema, type OrderFacts, type OrderLifecycle, OrderLifecycleEnum, type OrderLink, type OrderListQuery, OrderListQuerySchema, type OrderListResponse, OrderListResponseSchema, type OrderQueue, OrderQueueEnum, OrderRequestLineSchema, OrderRequestPaymentMethodEnum, type OrderRequestResponse, OrderRequestResponseSchema, type OrderRequestStatus, OrderRequestStatusEnum, type OrderRole, type OrderRow, OrderRowSchema, type OrderSource, OrderSourceEnum, type OrderStep, OrderStepEnum, type OrderStock, type OrderStockInput, type OrderStockLine, type OrderableProduct, type OrdersAnalytics, type OverAllocatedLot, OverAllocatedLotSchema, type OverAllocatedResponse, OverAllocatedResponseSchema, PERMISSION_KEYS, PERMISSION_LABELS, PLAN_ROW_STATUSES, PORTFOLIO_MAX_BUDGET, PORTFOLIO_MAX_QTY, PORTFOLIO_SMALL_INVESTOR_LIMIT, PRICE_ALERT_DIRECTIONS, PRICE_ALERT_MAX_PER_PERSON, PRODUCT_FAMILIES, PRODUCT_NORM_EXAMPLES, PRODUCT_RULE_FIELDS, PUBLIC_BRANCH_CODES, PURCHASE_FIELDS, type Pagination, PaginationSchema, type PaidQuote, type ParseIssue, type ParseKbResult, type ParseNoteOptions, type ParsedBarWeight, type ParsedCoin, type ParsedKbDocument, type ParsedNote, type ParsedPurchase, type ParsedReference, type ParsedSale, type ParsedWeight, PaymentRowSchema, type PerMetalChoice, PerMetalChoiceSchema, type PermissionKey, PermissionKeySchema, PermissionListResponseSchema, type PermissionMatrix, PermissionMatrixSchema, type PermissionOverride, type PermissionOverrideRow, PermissionOverrideSchema, type PermissionRole, type PermissionSubject, type PhysicalRegister, PhysicalRegisterSchema, type PlanContext, type PlanCounts, PlanCountsSchema, type PlanRow, PlanRowSchema, type PlanRowStatus, PlanRowStatusEnum, Platform, type PlatformType, type PortfolioBuildRequest, PortfolioBuildRequestSchema, type PortfolioBuildResponse, PortfolioBuildResponseSchema, type PortfolioCandidateProduct, type PortfolioCandidateResult, type PortfolioLineItem, type PortfolioLineItemDto, PortfolioLineItemSchema, type PortfolioProductType, type PortfolioProductTypeFilter, PortfolioProductTypeFilterEnum, type PortfolioStrategyId, type PortfolioStrategyResult, type PortfolioStrategyResultDto, PortfolioStrategyResultSchema, PremiumPercentSchema, type PriceAlert, type PriceAlertDirection, PriceAlertDirectionSchema, PriceAlertListSchema, PriceAlertSchema, type PriceOnDate, type PriceOnDateQuery, PriceOnDateQuerySchema, type PriceQuota, PriceQuotaSchema, type PriceRow, type PricingAnalytics, type PricingProductOption, PricingProductOptionListSchema, PricingProductOptionSchema, type PricingSkuGuess, type PrintedBar, type PriorApplication, type PriorityStrength, PriorityStrengthEnum, type Product, ProductArraySchema, type ProductCategory, ProductCategoryEnum, type ProductDecision, type ProductFamily, type ProductMapDTO, ProductMapSchema, type ProductMatch, type ProductPriceHistory, ProductSchema, type ProductStockKey, type ProductStockLevel, ProductStockLevelSchema, ProductStockLevelsResponseSchema, type Products, ProductsSchema, type ProfitAnalysisMissingField, type ProfitAnalysisMissingFieldDto, ProfitAnalysisMissingFieldEnum, type ProfitAnalysisRequest, ProfitAnalysisRequestSchema, type ProfitAnalysisResponse, ProfitAnalysisResponseSchema, type PublicAvailability, PublicAvailabilityEnum, type PublicBranch, type PublicBranchCode, PublicBranchEnum, type PublicCatalog, type PublicCategory, type PublicPriceHistory, type PublicPriceHistoryQuery, PublicPriceHistoryQuerySchema, type PublicProduct, PublicProductSchema, type PublicSpot, PublicSpotSchema, type PublishRuleDraft, PublishRuleDraftSchema, type PurchaseField, QUOTE_LINK_DAYS, QUOTE_PLACEHOLDERS, type QtyAndProduct, type QuoteCheckRow, type QuoteInput, QuoteRowSchema, RECORD_PAGE_MAX, REDACTED_CODE_COLUMNS, REDACTED_NAME_TABLES, REDACTED_TEXT_COLUMNS, REFINERIES, REGISTER_EXPORT_HEADERS, RELINK_TABLES, REPLY_STYLE_MAX_LENGTH, REPLY_STYLE_SETTING_KEY, REQUEST_RULE_FIELDS, ROADMAP_QUEUE_MAX_TEXT, ROADMAP_SCOPE_FILES, RULE_BRANCHES, RULE_CATEGORIES, RULE_INTENTS, RULE_METALS, type RawKbFile, type RawProduct, RawProductSchema, type RawSheets, type RawSpotPrice, RawSpotPriceSchema, type RecalculateOverrides, RecalculateOverridesSchema, type RecapImportResponse, RecapImportResponseSchema, type RecapLookupRequest, RecapLookupRequestSchema, type RecapLookupResponse, RecapLookupResponseSchema, type RecapLotCandidate, RecapLotCandidateSchema, type RecapReady, RecapReadySchema, type RecapSourceLine, type ReconcileResult, ReconcileResultSchema, type RecordSearchRequest, RecordSearchRequestSchema, type RecordStepRequest, RecordStepRequestSchema, type RecordedPrice, type RedactionMapRow, type ReferenceType, type RefineryAliasEntry, type RefreshRequest, RefreshRequestSchema, type RefreshResponse, RefreshResponseSchema, type RegisterEntry, type RegisterInput, RegisterSchema, type RelinkRequest, RelinkRequestSchema, type RelinkResult, RelinkResultSchema, type RelinkTable, type RelinkTableResult, RelinkTableResultSchema, type ReplyStyle, type ReplyStyleResponse, ReplyStyleResponseSchema, ReplyStyleSchema, type RequestFacts, type ResolveInput, type ResolveMethod, type ResolveResult, type ResolveSheetApplicationRequest, ResolveSheetApplicationRequestSchema, type ResolvedKbLink, type ResolverData, type ReviewLinkRow, ReviewLinkRowSchema, ReviewLinkTypeSchema, type ReviewLinksQuery, ReviewLinksQuerySchema, type ReviewLinksResponse, ReviewLinksResponseSchema, type ReviewPageQuery, ReviewPageQuerySchema, type ReviewReason, type ReviewSummary, ReviewSummarySchema, type RoadmapDocument, RoadmapDocumentSchema, type RoadmapEdit, RoadmapEditError, type RoadmapEditRequest, RoadmapEditRequestSchema, RoadmapEditSchema, type RoadmapInbox, type RoadmapInboxItem, RoadmapInboxItemSchema, type RoadmapInboxPromote, RoadmapInboxPromoteSchema, type RoadmapInboxRefresh, RoadmapInboxRefreshSchema, RoadmapInboxSchema, type RoadmapMergeEntry, type RoadmapMergeKind, type RoadmapMergeResult, type RoadmapProgress, type RoadmapPullRequest, RoadmapPullRequestSchema, type RoadmapPullResult, RoadmapPullResultSchema, type RoadmapPushRequest, RoadmapPushRequestSchema, type RoadmapPushResult, RoadmapPushResultSchema, type RoadmapQueueAppended, RoadmapQueueAppendedSchema, type RoadmapQueueEntry, RoadmapQueueEntrySchema, type RoadmapQueueFiledRequest, RoadmapQueueFiledRequestSchema, type RoadmapQueueFiledResult, RoadmapQueueFiledResultSchema, type RoadmapQueueList, RoadmapQueueListSchema, type RoadmapQueueRequest, RoadmapQueueRequestSchema, type RoadmapQueueSource, RoadmapQueueSourceSchema, type RoadmapScope, type RoadmapScopeDecision, RoadmapScopeDecisionSchema, type RoadmapScopeDone, RoadmapScopeDoneSchema, type RoadmapScopeItem, RoadmapScopeItemSchema, type RoadmapScopeKey, RoadmapScopeKeySchema, type RoadmapScopeRefresh, RoadmapScopeRefreshSchema, RoadmapScopeSchema, type RoadmapScopeTask, RoadmapScopeTaskSchema, type RoadmapScopeView, RoadmapScopeViewSchema, type RoadmapSection, type RoadmapSyncStatus, RoadmapSyncStatusSchema, type RoadmapTask, type RolePermissionRow, type RouteStats, RouteStatsSchema, type RowPlan, type RowResolveInput, type RowResolveMethod, type RowResolveResult, type RowResolverData, type RuleBranchId, type RuleCondition, type RuleContext, type RuleFacts, type RuleFieldCatalogue, type RuleOffer, RuleOfferSchema, type RuleOperator, type RuleQuote, type RuleSet, RuleSetSchema, type RuleVersion, type RuleVersionDetail, RuleVersionDetailSchema, RuleVersionSchema, type RuleVersionSummary, RuleVersionSummarySchema, type RulesOverview, RulesOverviewSchema, SAFE_STATUSES, SALE_FIELDS, SHEETS, SOP_SCOPE_BY_REGION, SPOT_FETCH_INTERVAL_MS, SPOT_LATE_AFTER_MS, SPOT_RED_AFTER_MS, SPOT_STALE_AFTER_MS, STEP_ROLE, STOCK_METALS, SYSTEMS, type SaleField, type SalesAnalytics, type SalesProduct, type SalesProductId, SalesProductListSchema, type SalesProductRef, SalesProductSchema, type SaveHandoverRequest, SaveHandoverRequestSchema, type SaveRuleDraft, SaveRuleDraftSchema, type SerialComparison, type SerialHolder, SerialsCheckedEnum, type SessionBranch, SessionBranchSchema, type SessionUser, SessionUserRoleEnum, SessionUserSchema, type SetCollectionCheckRequest, SetCollectionCheckRequestSchema, type SetKbStatusRequest, SetKbStatusRequestSchema, type SetKbVisibilityRequest, SetKbVisibilityRequestSchema, type SetLiveStockBarStatusRequest, SetLiveStockBarStatusRequestSchema, type SetOverridesRequest, SetOverridesRequestSchema, type SetUserBranchRequest, SetUserBranchRequestSchema, type SettingEntry, SettingEntrySchema, type SettleNamesRequest, SettleNamesRequestSchema, type SettleNamesResult, SettleNamesResultSchema, type SettleResult, SettleResultSchema, type SheetApplyItem, SheetApplyItemSchema, type SheetApplyPreview, SheetApplyPreviewSchema, type SheetApplyResult, SheetApplyResultSchema, type SheetCell, type SheetKind, SheetKindSchema, SheetLineOptionSchema, type SheetName, SheetNameEnum, type SheetRow, type SheetTask, type SheetTaskDraft, type SheetTaskListQuery, SheetTaskListQuerySchema, SheetTaskSchema, type SheetValue, ShippedNotCollectedListSchema, type ShippedNotCollectedRow, ShippedNotCollectedRowSchema, type ShippedNotCollectedTasksResult, ShippedNotCollectedTasksResultSchema, type SignedInSession, SignedInSessionListSchema, SignedInSessionSchema, type SkipReason, type SoldInfo, type SopScope, type SopScopeTable, type SpotFreshness, type SpotFreshnessState, type SpotHistoryAnalytics, type SpotPrice, SpotPriceArraySchema, type SpotPriceMapDTO, SpotPriceMapSchema, SpotPriceSchema, type SpotRow, type SpotStatusResponse, SpotStatusResponseSchema, type StaffOrderRequest, type StaffOrderRequestList, StaffOrderRequestListSchema, StaffOrderRequestSchema, type StepContext, type StockExtraAnalytics, type StockLevelState, StockLevelStateSchema, type StockLineForMatch, type StockMetal, StockMetalEnum, StockMetalSchema, type StockOrderMetal, type Stocktake, type StocktakeBar, StocktakeBarSchema, type StocktakeCoin, StocktakeCoinSchema, type StocktakeDetail, StocktakeDetailSchema, type StocktakeLine, StocktakeLineSchema, StocktakeSchema, type StocktakeStatus, StocktakeStatusEnum, type StocktakeSummary, type SuggestableProduct, TRADESHEET_LOT_VIEWS, TRADE_CART_MAX_ITEMS, TRADE_METAL_SLIDER_BOUNDS, TRADE_STATES, type TabClassification, type TabHeaders, type TabKind, type TabPlan, TabPlanSchema, type TabType, TableSizeSchema, type TaskCheck, TaskCheckEnum, type TaskQueryParams, TaskQueryParamsSchema, type TaskRef, type TaskStatus, TaskStatusSchema, type TokenAnalytics, type TrackingEntry, type TradeBootstrapResponse, TradeBootstrapResponseSchema, type TradeCartItemRequest, TradeCartItemRequestSchema, type TradeCartLine, TradeCartLineSchema, type TradeCartRequest, TradeCartRequestSchema, type TradeCartResponse, TradeCartResponseSchema, type TradeLineKey, type TradeMatch, type TradeProduct, TradeProductSchema, type TradeState, type TradeStateResult, type TradeTransactionType, TradeTransactionTypeEnum, type TradesheetImportPlan, TradesheetImportPlanSchema, type TradesheetImportRequest, TradesheetImportRequestSchema, type TradesheetImportResult, TradesheetImportResultSchema, type TradesheetLine, type TradesheetLot, type TradesheetLotDetail, TradesheetLotDetailSchema, TradesheetLotSchema, type TradesheetLotView, type TradesheetLotsList, TradesheetLotsListSchema, type TradesheetLotsQuery, TradesheetLotsQuerySchema, type TradesheetPLine, TradesheetPLineSchema, type TradesheetPLines, TradesheetPLinesSchema, type TradesheetSale, TradesheetSaleSchema, type TradesheetSalesList, TradesheetSalesListSchema, type TradesheetSalesQuery, TradesheetSalesQuerySchema, type TradesheetTab, TradesheetTabSchema, type TransferLiveStockRequest, TransferLiveStockRequestSchema, UI_SETTINGS_MAX_BYTES, USER_PREFERENCES_MAX_BYTES, type UiSettings, UiSettingsSchema, type UnredactResult, type UnresolvedLotRow, UnresolvedLotRowSchema, type UnresolvedLotsResponse, UnresolvedLotsResponseSchema, type UpdateBarRequest, UpdateBarRequestSchema, type UpdateBranchRequest, UpdateBranchRequestSchema, type UpdateCoinRequest, UpdateCoinRequestSchema, type UpdateCustomerOrderRequest, UpdateCustomerOrderRequestSchema, type UpdateDiscrepancyRequest, UpdateDiscrepancyRequestSchema, type UpdateKbDocumentRequest, UpdateKbDocumentRequestSchema, type UpdateMarketModeRequest, UpdateMarketModeRequestSchema, type UpdateOrderRequest, UpdateOrderRequestSchema, type UpdatePermissionMatrixRequest, UpdatePermissionMatrixRequestSchema, type UpdateProductFullDto, UpdateProductFullDtoSchema, type UpdateStockRequest, UpdateStockRequestSchema, type UpdateStocktakeLineRequest, UpdateStocktakeLineRequestSchema, type UpdateStocktakeRequest, UpdateStocktakeRequestSchema, type UpdateUserRequest, UpdateUserRequestSchema, type User, type UserPreferences, UserPreferencesSchema, type UserProfile, UserProfileSchema, UserRole, type UserRoleType, UserSchema, UserStatus, type UserStatusType, VIEW_AS_HEADER, VIEW_AS_OPTIONS, type ViewAsOption, WORKBOOK_CHUNK_MAX_ROWS, WORKBOOK_LOAD_ORDER, type WorkbookChunkRequest, WorkbookChunkRequestSchema, type WorkbookChunkResult, WorkbookChunkResultSchema, type WorkbookLoadTable, absorbFile, activeRuleVersion, activityActionLabel, activityAreaOf, aiInputLimit, aliasKey, aliasOk, allowedSteps, applyRoadmapEdit, assignOccurrences, assistantAccess, bcDate, bcEventKind, bcItemNoFromSku, buildArticleLayout, buildBarExportRows, buildBlocks, buildCertificateDraft, buildCoinExportRows, buildJournalExportRows, buildNameLookup, buildPortfolioStrategies, buildRecapLots, buildRegisterExportRows, bundleScopeFiles, calculateProductPrice, canFindPLine, canSeeKbVisibility, canUseAssistantMode, capabilitiesFor, certificateTotals, classifyCorrection, classifyCpty, classifySection, classifyTab, coerceCell, coinTokens, collectionStage, companyAddressLines, compareProcedures, compareProducts, compareSerials, compareStockLabels, computeCurrentBuybackValue, computeHoldings, computeMeltValue, computeProfit, computeRequiredSpotForTarget, computeTransactionPrice, computeVariance, conditionSchema, conversionRate, coreRef, countTasks, createErrorReference, customerOrderChanges, customerSafeRow, deriveMetalHint, deriveOrder, deriveTradeState, detectBcHistoryKind, detectDateOrder, detectFileType, detectTabType, diffOverrides, diffPermissionMatrix, diffUserChanges, documentKindOf, downsampleSeries, draftRecapLots, effectivePermissions, effectiveVatRate, evaluateOffers, expectedCustomerStock, extractQtyAndProduct, extractSources, fakeRedactionMap, fakeWorkbookSheets, fillKind, findAppOnlyTasks, findBrokenLinks, findDuplicateSerials, findHeaderRow, findLinks, findTodos, fingerprint, flowBarFor, flowNextSlug, guessSheetMonth, guessSheetMonthFromTabs, guideLibraryTargets, headingAnchor, hedgeAsksToOrder, heldKey, heldStock, homePathFor, indexKbDocument, isBarLine, isBondedProduct, isCashOverThreshold, isClosingBar, isDraftMode, isMuted, isOpenOrder, isPhysicallyHere, isRealSerial, isRealTradeYear, isReferenceCell, isSpotMarketClosed, isStopStep, itemStatusAfter, kbArticlePath, kbReviewDueOn, kbReviewStatus, limitQuery, lineMatchesKey, lineType, linkOrdersToTradesheet, listedRefinery, liveRefinery, liveSerialKey, managementFiguresCsv, mapBcHistory, mapBcReport, mapOutsideCode, mapPurchaseHeaders, mapSaleHeaders, matchLines, matchProductName, matchTradeLine, matchesCondition, meltLabel, mergeMetalPrices, mergeRoadmap, metalAwareAlias, metalInText, metalsFitting, namedFineOz, nextAction, normaliseBackfillHeaders, normaliseName, normaliseProductText, normaliseRefinery, normalizeClient, normalizeProductName, normalizeReference, normalizeSerial, onHandSerials, orderLifecycle, orderSource, orderStock, orderStockAdvice, ordersCsv, paidQuoteAction, paidQuotes, parseBarWeight, parseBarsPaste, parseBlocks, parseCoinName, parseCoinsPaste, parseCustomerOrdersPaste, parseDecisions, parseDeferredLinks, parseDesignDoc, parseJournalPaste, parseKbDocument, parseMetal, parseNote, parsePastedTable, parseProductName, parsePurchaseRow, parseQuantity, parseReference, parseRoadmap, parseSaleRow, parseScopeBundle, parseScopeFile, parseSheetDate, parseSheetNumber, parseSoldComment, parseSpotInput, parseTrackingPaste, parseTradesheetPaste, parseTsv, parseUnitWeight, parseUserAgent, parseViewAs, parseWeight, parseWeightGrams, planAutolinks, planBarImport, planBaseline, planCustomerOrderImport, planRow, planUpload, priceMetalEvidence, pricingSkuFor, procedureFlow, productRuleFacts, productStockKey, productStockLevels, publicAvailability, publicBranches, publicCatalogSchema, publicCategory, publicMint, publicPriceHistorySchema, publicSlug, quoteOffer, readBars, readCollected, readForeignCoin, readImportWorkbook, readProduct, readTargetPrice, recapProduct, recapRowCount, recapRows, referenceMatchKey, refineryInText, refineryLabel, refineryMatch, refineryOfRest, refineryWords, renderMessageTemplate, renderQuoteText, resolveAnalyticsPeriod, resolveProduct, resolveRowProduct, rewriteKbLinks, roundBuyPrice, roundSellPrice, rowIsBlank, ruleTone, searchKb, serialKey, shareTermsAcrossBlocks, sheetTasksForStep, solveMissingPurchaseField, sopScopeFor, sortBranchCodes, splitDocSections, splitFrontmatter, splitScopeBundle, splitSections, splitSerials, spotFreshness, spotLookup, strictestLimit, stripHeader, suggestProductForBcItem, summarizeBars, summarizeLines, taskShowsDone, termRegExp, toCsv, toIsoDate, toPlainText, totalCounted, unitSpec, unknownPlaceholders, unredactTables, variantGrams, withCardFee, withoutOptionalColumns };
