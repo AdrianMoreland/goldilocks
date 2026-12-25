@@ -5,6 +5,8 @@ import {
     PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
+    SaveRuleDraftSchema,
+    PublishRuleDraftSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
@@ -810,6 +812,16 @@ export class CompanyQuoteTemplateDto extends createDto(
 export class MessageTemplateInputDto extends createDto(
     MessageTemplateInputSchema,
     'MessageTemplateInputDto',
+) {}
+
+export class SaveRuleDraftDto extends createDto(
+    SaveRuleDraftSchema,
+    'SaveRuleDraftDto',
+) {}
+
+export class PublishRuleDraftDto extends createDto(
+    PublishRuleDraftSchema,
+    'PublishRuleDraftDto',
 ) {}
 
 export class MarkNotificationsReadDto extends createDto(

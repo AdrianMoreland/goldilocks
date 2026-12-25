@@ -6582,7 +6582,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z55) => t.has(z55)),
+    match: (t) => t.has("year") && ZODIAC.some((z56) => t.has(z56)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9430,6 +9430,9 @@ var PERMISSION_KEYS = [
   "page.invoices",
   "page.tradesheets",
   "page.rules",
+  // The sales rules behind the Rules hub (F-53): saving a draft, and publishing or rolling back a version.
+  "rules.edit",
+  "rules.publish",
   "page.assistant",
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
@@ -9463,6 +9466,8 @@ var PERMISSION_LABELS = {
   "page.invoices": { group: "Pages", label: "Invoices" },
   "page.tradesheets": { group: "Pages", label: "Trade sheets" },
   "page.rules": { group: "Pages", label: "Rules" },
+  "rules.edit": { group: "Rules", label: "Edit sales rules (save a draft)" },
+  "rules.publish": { group: "Rules", label: "Publish and roll back sales rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
   "page.documents": { group: "Pages", label: "Documents" },
   "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
@@ -9474,12 +9479,13 @@ var ADMIN_ONLY_PAGES = ["Admin console", "Project (roadmap)"];
 var EVERYONE_PAGES = ["page.dashboard", "page.knowledge"];
 var ASSISTANT_ASK = ["assistant.use"];
 var ASSISTANT_DRAFT = ["assistant.use", "assistant.draft"];
+var RULES_WRITE = ["rules.edit", "rules.publish"];
 var DEFAULT_ROLE_PERMISSIONS = {
   ADMIN: PERMISSION_KEYS,
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders", "page.order-requests"],
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, ...RULES_WRITE, "page.stocktake", "page.customer-orders", "page.order-requests"],
   SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.order-requests"],
   ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
   AUDITOR: ["admin.audit", ...EVERYONE_PAGES, ...ASSISTANT_ASK]
@@ -11434,7 +11440,7 @@ var RuleOfferSchema = z51.object({
   quantity: z51.number().int().min(1).max(1e4).default(1),
   premium: OfferPremiumSchema.default({ mode: "normal" }),
   /** The offer is only for stated budgets up to this many euros. */
-  maxBudget: z51.number().min(0).optional()
+  maxBudget: z51.number().min(0).max(1e8).multipleOf(0.01).optional()
 });
 var OfferRuleSchema = z51.object({
   id: id3,
@@ -11559,6 +11565,62 @@ function quoteOffer(input) {
   };
 }
 
+// src/rules/api.schema.ts
+import { z as z52 } from "zod";
+function setProblems(rules) {
+  const problems = [];
+  const unique = (ids, what) => {
+    const repeated = ids.find((id4, index) => ids.indexOf(id4) !== index);
+    if (repeated !== void 0) problems.push(`${what} id "${repeated}" is used twice`);
+  };
+  const offers = new Set(rules.offers.map((offer) => offer.id));
+  const offerRules = Object.values(rules.offerRules).flatMap((list2) => list2 ?? []);
+  const limits = Object.values(rules.limits).flatMap((list2) => list2 ?? []);
+  unique(rules.offers.map((offer) => offer.id), "Offer");
+  unique(offerRules.map((rule) => rule.id), "Offer rule");
+  unique(limits.map((rule) => rule.id), "Limit");
+  for (const id4 of [...offerRules.map((rule) => rule.offerId), ...Object.values(rules.fallbacks)]) {
+    if (id4 !== void 0 && !offers.has(id4)) problems.push(`There is no offer "${id4}"`);
+  }
+  for (const rule of [...offerRules, ...limits]) {
+    const { effectiveFrom: from, effectiveUntil: until } = rule;
+    if (from && until && Date.parse(until) <= Date.parse(from)) problems.push(`Rule "${rule.id}" ends before it starts`);
+  }
+  return problems;
+}
+var SaveRuleDraftSchema = z52.object({
+  version: z52.number().int().min(1),
+  revision: z52.number().int().min(0),
+  rules: RuleSetSchema.superRefine((rules, ctx) => {
+    for (const message of setProblems(rules)) ctx.addIssue({ code: "custom", message });
+  })
+});
+var PublishRuleDraftSchema = z52.object({
+  version: z52.number().int().min(1),
+  revision: z52.number().int().min(1),
+  effectiveFrom: z52.iso.datetime({ offset: true }).optional()
+});
+var RuleVersionSummarySchema = z52.object({
+  version: z52.number().int().min(1),
+  status: RuleVersionSchema.shape.status,
+  revision: z52.number().int().min(1),
+  effectiveFrom: z52.iso.datetime().optional(),
+  updatedBy: z52.string(),
+  updatedAt: z52.iso.datetime(),
+  publishedBy: z52.string().optional(),
+  publishedAt: z52.iso.datetime().optional(),
+  rolledBackBy: z52.string().optional(),
+  rolledBackAt: z52.iso.datetime().optional()
+});
+var RuleVersionDetailSchema = RuleVersionSummarySchema.extend({ rules: RuleSetSchema });
+var RulesOverviewSchema = z52.object({
+  /** The published version in force now. */
+  active: RuleVersionDetailSchema.nullable(),
+  draft: RuleVersionDetailSchema.nullable(),
+  /** Every version, newest first. */
+  versions: z52.array(RuleVersionSummarySchema)
+});
+
 // src/message-template.ts
 var MESSAGE_PLACEHOLDERS = ["customerName", "items", "validity", "signature"];
 var TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
@@ -11571,54 +11633,54 @@ function unknownPlaceholders(template) {
 }
 
 // src/message-template.schema.ts
-import { z as z52 } from "zod";
-var MessageFormatSchema = z52.enum(["whatsapp", "email"]);
-var MessageTemplateInputSchema = z52.object({
-  name: z52.string().trim().min(1, "Give the template a name.").max(80),
+import { z as z53 } from "zod";
+var MessageFormatSchema = z53.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = z53.object({
+  name: z53.string().trim().min(1, "Give the template a name.").max(80),
   format: MessageFormatSchema,
-  body: z52.string().trim().min(1, "Write the message.").max(4e3)
+  body: z53.string().trim().min(1, "Write the message.").max(4e3)
 });
 var MessageTemplateSchema = MessageTemplateInputSchema.extend({
-  id: z52.number().int(),
-  updatedBy: z52.string(),
-  updatedAt: z52.iso.datetime()
+  id: z53.number().int(),
+  updatedBy: z53.string(),
+  updatedAt: z53.iso.datetime()
 });
-var MessageTemplateListSchema = z52.array(MessageTemplateSchema);
+var MessageTemplateListSchema = z53.array(MessageTemplateSchema);
 
 // src/order-request.schema.ts
-import { z as z53 } from "zod";
+import { z as z54 } from "zod";
 var ORDER_REQUEST_MAX_LINES = 50;
 var ORDER_REQUEST_MAX_QUANTITY = 99;
 var ORDER_REQUEST_NOTES_MAX = 1e3;
-var OrderRequestPaymentMethodEnum = z53.enum(["bank", "card", "cash"]);
-var OrderRequestLineSchema = z53.object({
-  productId: z53.number().int().positive().max(2147483647),
-  quantity: z53.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+var OrderRequestPaymentMethodEnum = z54.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = z54.object({
+  productId: z54.number().int().positive().max(2147483647),
+  quantity: z54.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
 });
-var CreateOrderRequestSchema = z53.object({
+var CreateOrderRequestSchema = z54.object({
   /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
-  reference: z53.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
-  name: z53.string().trim().min(2).max(200),
-  email: z53.string().trim().max(254).pipe(z53.email()),
-  phone: z53.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  reference: z54.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: z54.string().trim().min(2).max(200),
+  email: z54.string().trim().max(254).pipe(z54.email()),
+  phone: z54.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
   branch: PublicBranchEnum,
-  notes: z53.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  notes: z54.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
   paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
   /** Both boxes must be ticked. */
-  paymentAck: z53.literal(true),
-  terms: z53.literal(true),
-  lines: z53.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+  paymentAck: z54.literal(true),
+  terms: z54.literal(true),
+  lines: z54.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
 });
-var OrderRequestResponseSchema = z53.object({
+var OrderRequestResponseSchema = z54.object({
   /** False while saving is switched off: nothing was kept. */
-  stored: z53.boolean(),
+  stored: z54.boolean(),
   /** Null when nothing was stored. */
-  reference: z53.string().nullable(),
+  reference: z54.string().nullable(),
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
-  indicativeTotal: z53.number().nullable()
+  indicativeTotal: z54.number().nullable()
 });
 var ORDER_REQUEST_STATUSES = ["new", "contacted", "completed", "cancelled"];
-var OrderRequestStatusEnum = z53.enum(ORDER_REQUEST_STATUSES);
+var OrderRequestStatusEnum = z54.enum(ORDER_REQUEST_STATUSES);
 var ORDER_REQUEST_STATUS_LABELS = {
   new: "New",
   contacted: "Contacted",
@@ -11627,49 +11689,49 @@ var ORDER_REQUEST_STATUS_LABELS = {
 };
 var ORDER_REQUEST_STAFF_NOTE_MAX = 2e3;
 var ORDER_REQUEST_LIST_LIMIT = 500;
-var StaffOrderRequestSchema = z53.object({
-  id: z53.number().int(),
-  reference: z53.string(),
-  name: z53.string(),
-  email: z53.string(),
-  phone: z53.string(),
-  branch: z53.string(),
+var StaffOrderRequestSchema = z54.object({
+  id: z54.number().int(),
+  reference: z54.string(),
+  name: z54.string(),
+  email: z54.string(),
+  phone: z54.string(),
+  branch: z54.string(),
   /** The customer's own message. */
-  notes: z53.string(),
-  paymentMethod: z53.string(),
-  lines: z53.array(
-    z53.object({
-      productId: z53.number().int(),
-      name: z53.string(),
-      quantity: z53.number(),
-      unitPrice: z53.number(),
-      lineTotal: z53.number()
+  notes: z54.string(),
+  paymentMethod: z54.string(),
+  lines: z54.array(
+    z54.object({
+      productId: z54.number().int(),
+      name: z54.string(),
+      quantity: z54.number(),
+      unitPrice: z54.number(),
+      lineTotal: z54.number()
     })
   ),
-  indicativeTotal: z53.number(),
-  spotAsOf: z53.string(),
-  pricesStale: z53.boolean(),
-  createdAt: z53.string(),
+  indicativeTotal: z54.number(),
+  spotAsOf: z54.string(),
+  pricesStale: z54.boolean(),
+  createdAt: z54.string(),
   status: OrderRequestStatusEnum,
-  staffNote: z53.string(),
-  updatedAt: z53.string().nullable(),
-  updatedBy: z53.string().nullable()
+  staffNote: z54.string(),
+  updatedAt: z54.string().nullable(),
+  updatedBy: z54.string().nullable()
 });
-var StaffOrderRequestListSchema = z53.object({
+var StaffOrderRequestListSchema = z54.object({
   /** False while the website does not save requests, so none can arrive. */
-  savingEnabled: z53.boolean(),
-  requests: z53.array(StaffOrderRequestSchema)
+  savingEnabled: z54.boolean(),
+  requests: z54.array(StaffOrderRequestSchema)
 });
-var UpdateOrderRequestSchema = z53.object({
+var UpdateOrderRequestSchema = z54.object({
   status: OrderRequestStatusEnum.optional(),
-  staffNote: z53.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
+  staffNote: z54.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
 }).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
 
 // src/management-figures.schema.ts
-import { z as z54 } from "zod";
-var ManagementFiguresQuerySchema = z54.object({
+import { z as z55 } from "zod";
+var ManagementFiguresQuerySchema = z55.object({
   /** YYYY-MM; the current month (Dublin) when left out. */
-  month: z54.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
+  month: z55.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
 });
 var conversionRate = (f) => f.quotes > 0 ? f.converted / f.quotes : null;
 var HEADERS = [
@@ -12141,6 +12203,7 @@ export {
   PublicBranchEnum,
   PublicProductSchema,
   PublicSpotSchema,
+  PublishRuleDraftSchema,
   QUOTE_LINK_DAYS,
   QUOTE_PLACEHOLDERS,
   QuoteRowSchema,
@@ -12217,7 +12280,10 @@ export {
   RouteStatsSchema,
   RuleOfferSchema,
   RuleSetSchema,
+  RuleVersionDetailSchema,
   RuleVersionSchema,
+  RuleVersionSummarySchema,
+  RulesOverviewSchema,
   SAFE_STATUSES,
   SALE_FIELDS,
   SHEETS,
@@ -12232,6 +12298,7 @@ export {
   SalesProductListSchema,
   SalesProductSchema,
   SaveHandoverRequestSchema,
+  SaveRuleDraftSchema,
   SerialsCheckedEnum,
   SessionBranchSchema,
   SessionUserRoleEnum,
