@@ -144,4 +144,5 @@ export * from './rules';
 export * from './message-template';
 export * from './message-template.schema';
 export * from './order-request.schema';
+export * from './collections';
 export * from './management-figures.schema';

@@ -6615,7 +6615,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z57) => t.has(z57)),
+    match: (t) => t.has("year") && ZODIAC.some((z58) => t.has(z58)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11824,11 +11824,43 @@ var UpdateOrderRequestSchema = z55.object({
   staffNote: z55.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
 }).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
 
-// src/management-figures.schema.ts
+// src/collections.ts
 import { z as z56 } from "zod";
-var ManagementFiguresQuerySchema = z56.object({
+var COLLECTION_CHECKS = ["CONTENTS", "BAGGED", "INVOICE"];
+var COLLECTION_CHECK_LABELS = {
+  CONTENTS: "Contents checked against the invoice",
+  BAGGED: "Bag is in the customer safe",
+  INVOICE: "Paid and invoiced in BC"
+};
+function collectionStage(order) {
+  if (order.queues.includes("defer")) return null;
+  switch (order.lifecycle) {
+    case "ALLOCATED":
+    case "MATCHED":
+      return "READY";
+    case "PAID":
+    case "ORDERED":
+    case "ARRIVED":
+      return "COMING";
+    default:
+      return null;
+  }
+}
+var CollectionCheckItemEnum = z56.enum(COLLECTION_CHECKS);
+var CollectionCheckSchema = z56.object({
+  tradeId: z56.number(),
+  item: CollectionCheckItemEnum,
+  by: z56.string(),
+  at: z56.iso.datetime()
+});
+var CollectionCheckListSchema = z56.array(CollectionCheckSchema);
+var SetCollectionCheckRequestSchema = z56.object({ item: CollectionCheckItemEnum, done: z56.boolean() });
+
+// src/management-figures.schema.ts
+import { z as z57 } from "zod";
+var ManagementFiguresQuerySchema = z57.object({
   /** YYYY-MM; the current month (Dublin) when left out. */
-  month: z56.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
+  month: z57.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
 });
 var conversionRate = (f) => f.quotes > 0 ? f.converted / f.quotes : null;
 var HEADERS = [
@@ -11973,6 +12005,8 @@ export {
   COLLAPSE_ABOVE_CHARACTERS,
   COLLECTED_FLAGS,
   COLLECTED_TASK,
+  COLLECTION_CHECKS,
+  COLLECTION_CHECK_LABELS,
   COMPANY,
   CPTY_KINDS,
   CUSTOMER_ORDERS_MAX_ROWS,
@@ -11989,6 +12023,9 @@ export {
   ChangePasswordSchema,
   ClientErrorReportBatchSchema,
   ClientErrorReportSchema,
+  CollectionCheckItemEnum,
+  CollectionCheckListSchema,
+  CollectionCheckSchema,
   ColorModeEnum,
   CompanyQuoteTemplateSchema,
   CorrectionEditSchema,
@@ -12401,6 +12438,7 @@ export {
   SessionBranchSchema,
   SessionUserRoleEnum,
   SessionUserSchema,
+  SetCollectionCheckRequestSchema,
   SetKbStatusRequestSchema,
   SetKbVisibilityRequestSchema,
   SetLiveStockBarStatusRequestSchema,
@@ -12535,6 +12573,7 @@ export {
   classifyTab,
   coerceCell,
   coinTokens,
+  collectionStage,
   companyAddressLines,
   compareProcedures,
   compareProducts,

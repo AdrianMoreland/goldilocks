@@ -123,6 +123,8 @@ __export(index_exports, {
   COLLAPSE_ABOVE_CHARACTERS: () => COLLAPSE_ABOVE_CHARACTERS,
   COLLECTED_FLAGS: () => COLLECTED_FLAGS,
   COLLECTED_TASK: () => COLLECTED_TASK,
+  COLLECTION_CHECKS: () => COLLECTION_CHECKS,
+  COLLECTION_CHECK_LABELS: () => COLLECTION_CHECK_LABELS,
   COMPANY: () => COMPANY,
   CPTY_KINDS: () => CPTY_KINDS,
   CUSTOMER_ORDERS_MAX_ROWS: () => CUSTOMER_ORDERS_MAX_ROWS,
@@ -139,6 +141,9 @@ __export(index_exports, {
   ChangePasswordSchema: () => ChangePasswordSchema,
   ClientErrorReportBatchSchema: () => ClientErrorReportBatchSchema,
   ClientErrorReportSchema: () => ClientErrorReportSchema,
+  CollectionCheckItemEnum: () => CollectionCheckItemEnum,
+  CollectionCheckListSchema: () => CollectionCheckListSchema,
+  CollectionCheckSchema: () => CollectionCheckSchema,
   ColorModeEnum: () => ColorModeEnum,
   CompanyQuoteTemplateSchema: () => CompanyQuoteTemplateSchema,
   CorrectionEditSchema: () => CorrectionEditSchema,
@@ -551,6 +556,7 @@ __export(index_exports, {
   SessionBranchSchema: () => SessionBranchSchema,
   SessionUserRoleEnum: () => SessionUserRoleEnum,
   SessionUserSchema: () => SessionUserSchema,
+  SetCollectionCheckRequestSchema: () => SetCollectionCheckRequestSchema,
   SetKbStatusRequestSchema: () => SetKbStatusRequestSchema,
   SetKbVisibilityRequestSchema: () => SetKbVisibilityRequestSchema,
   SetLiveStockBarStatusRequestSchema: () => SetLiveStockBarStatusRequestSchema,
@@ -685,6 +691,7 @@ __export(index_exports, {
   classifyTab: () => classifyTab,
   coerceCell: () => coerceCell,
   coinTokens: () => coinTokens,
+  collectionStage: () => collectionStage,
   companyAddressLines: () => companyAddressLines,
   compareProcedures: () => compareProcedures,
   compareProducts: () => compareProducts,
@@ -7532,7 +7539,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z57) => t.has(z57)),
+    match: (t) => t.has("year") && ZODIAC.some((z58) => t.has(z58)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -12741,11 +12748,43 @@ var UpdateOrderRequestSchema = import_zod55.z.object({
   staffNote: import_zod55.z.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
 }).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
 
-// src/management-figures.schema.ts
+// src/collections.ts
 var import_zod56 = require("zod");
-var ManagementFiguresQuerySchema = import_zod56.z.object({
+var COLLECTION_CHECKS = ["CONTENTS", "BAGGED", "INVOICE"];
+var COLLECTION_CHECK_LABELS = {
+  CONTENTS: "Contents checked against the invoice",
+  BAGGED: "Bag is in the customer safe",
+  INVOICE: "Paid and invoiced in BC"
+};
+function collectionStage(order) {
+  if (order.queues.includes("defer")) return null;
+  switch (order.lifecycle) {
+    case "ALLOCATED":
+    case "MATCHED":
+      return "READY";
+    case "PAID":
+    case "ORDERED":
+    case "ARRIVED":
+      return "COMING";
+    default:
+      return null;
+  }
+}
+var CollectionCheckItemEnum = import_zod56.z.enum(COLLECTION_CHECKS);
+var CollectionCheckSchema = import_zod56.z.object({
+  tradeId: import_zod56.z.number(),
+  item: CollectionCheckItemEnum,
+  by: import_zod56.z.string(),
+  at: import_zod56.z.iso.datetime()
+});
+var CollectionCheckListSchema = import_zod56.z.array(CollectionCheckSchema);
+var SetCollectionCheckRequestSchema = import_zod56.z.object({ item: CollectionCheckItemEnum, done: import_zod56.z.boolean() });
+
+// src/management-figures.schema.ts
+var import_zod57 = require("zod");
+var ManagementFiguresQuerySchema = import_zod57.z.object({
   /** YYYY-MM; the current month (Dublin) when left out. */
-  month: import_zod56.z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
+  month: import_zod57.z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
 });
 var conversionRate = (f) => f.quotes > 0 ? f.converted / f.quotes : null;
 var HEADERS = [
@@ -12891,6 +12930,8 @@ function managementFiguresCsv(data) {
   COLLAPSE_ABOVE_CHARACTERS,
   COLLECTED_FLAGS,
   COLLECTED_TASK,
+  COLLECTION_CHECKS,
+  COLLECTION_CHECK_LABELS,
   COMPANY,
   CPTY_KINDS,
   CUSTOMER_ORDERS_MAX_ROWS,
@@ -12907,6 +12948,9 @@ function managementFiguresCsv(data) {
   ChangePasswordSchema,
   ClientErrorReportBatchSchema,
   ClientErrorReportSchema,
+  CollectionCheckItemEnum,
+  CollectionCheckListSchema,
+  CollectionCheckSchema,
   ColorModeEnum,
   CompanyQuoteTemplateSchema,
   CorrectionEditSchema,
@@ -13319,6 +13363,7 @@ function managementFiguresCsv(data) {
   SessionBranchSchema,
   SessionUserRoleEnum,
   SessionUserSchema,
+  SetCollectionCheckRequestSchema,
   SetKbStatusRequestSchema,
   SetKbVisibilityRequestSchema,
   SetLiveStockBarStatusRequestSchema,
@@ -13453,6 +13498,7 @@ function managementFiguresCsv(data) {
   classifyTab,
   coerceCell,
   coinTokens,
+  collectionStage,
   companyAddressLines,
   compareProcedures,
   compareProducts,

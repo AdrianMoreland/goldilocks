@@ -65,6 +65,7 @@ import {
     CreateCustomerOrderRequestSchema,
     RecordStepRequestSchema,
     SaveHandoverRequestSchema,
+    SetCollectionCheckRequestSchema,
     UpdateCustomerOrderRequestSchema,
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
@@ -922,4 +923,9 @@ export class ManagementFiguresQueryDto extends createDto(
 export class CreatePriceAlertDto extends createDto(
     CreatePriceAlertSchema,
     'CreatePriceAlertDto',
+) {}
+
+export class SetCollectionCheckRequestDto extends createDto(
+    SetCollectionCheckRequestSchema,
+    'SetCollectionCheckRequestDto',
 ) {}
