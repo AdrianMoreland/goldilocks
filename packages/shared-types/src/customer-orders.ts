@@ -4,21 +4,30 @@ import type { StockMetal } from './stocktake-physical';
 /**
  * Where an item for a customer is in its life. TO_ORDER (paid, not yet ordered from the supplier), ORDERED and
  * IN_TRANSIT are not in the branch yet.
- * DELIVERED is here but not bagged; BAGGED is in the customer safe. COLLECTED has left with the customer.
+ * DELIVERED is here but not yet in the customer safe; BAGGED is in it and is shown as Allocated (rows stored as
+ * ALLOCATED mean the same). COLLECTED has left with the customer.
  * Collection is never inferred from one source: the evidence log records where each claim came from.
  */
 export const CUSTOMER_ORDER_STATUSES = ['TO_ORDER', 'ORDERED', 'IN_TRANSIT', 'DELIVERED', 'BAGGED', 'ALLOCATED', 'COLLECTED'] as const;
 export type CustomerOrderStatus = (typeof CUSTOMER_ORDER_STATUSES)[number];
 
 export const CUSTOMER_ORDER_STATUS_LABELS: Record<CustomerOrderStatus, string> = {
-  TO_ORDER: 'To order (pending supplier)',
+  TO_ORDER: 'Need ordering',
   ORDERED: 'Ordered',
   IN_TRANSIT: 'In transit',
-  DELIVERED: 'Here, not bagged',
-  BAGGED: 'Bagged (customer safe)',
-  ALLOCATED: 'Allocated (customer safe)',
+  DELIVERED: 'Delivered',
+  BAGGED: 'Allocated',
+  ALLOCATED: 'Allocated',
   COLLECTED: 'Collected',
 };
+
+/** The statuses people choose from and filter by. ALLOCATED is left out: it reads the same as BAGGED. */
+export const CUSTOMER_ORDER_STATUS_CHOICES = CUSTOMER_ORDER_STATUSES.filter((s) => s !== 'ALLOCATED');
+
+/** The choice a stored status shows as. Nothing is rewritten: a row stored as ALLOCATED keeps its value. */
+export function shownOrderStatus(status: CustomerOrderStatus): CustomerOrderStatus {
+  return status === 'ALLOCATED' ? 'BAGGED' : status;
+}
 
 /** Physically in the branch, so still part of stock and of the customer-safe count. */
 export function isPhysicallyHere(status: CustomerOrderStatus): boolean {
@@ -114,6 +123,7 @@ export function parseSheetDate(raw: string | undefined): string | null {
 }
 
 const STATUS_WORDS: Record<string, CustomerOrderStatus> = {
+  'need ordering': 'TO_ORDER',
   'to order': 'TO_ORDER',
   'needs product': 'TO_ORDER',
   'pending supplier': 'TO_ORDER',
@@ -122,6 +132,7 @@ const STATUS_WORDS: Record<string, CustomerOrderStatus> = {
   transit: 'IN_TRANSIT',
   delivered: 'DELIVERED',
   bagged: 'BAGGED',
+  allocated: 'BAGGED',
   collected: 'COLLECTED',
 };
 

@@ -392,7 +392,7 @@ export class AnalyticsService {
                     SELECT state::text AS label, count(*)::int AS value FROM trades
                     WHERE date BETWEEN ${current.from}::date AND ${current.to}::date GROUP BY 1 ORDER BY 2 DESC`,
                 this.prisma.$queryRaw<{ label: string; value: number }[]>`
-                    SELECT status::text AS label, count(*)::int AS value FROM customer_order_items GROUP BY 1 ORDER BY 2 DESC`,
+                    SELECT CASE status::text WHEN 'ALLOCATED' THEN 'BAGGED' ELSE status::text END AS label, count(*)::int AS value FROM customer_order_items GROUP BY 1 ORDER BY 2 DESC`,
                 this.prisma.$queryRaw<
                     {
                         tradeId: number;

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import type { AnalyticsMetal, MoneyAnalytics, MoneyFigures, PermissionKey } from "@goldilocks/shared-types"
+import { CUSTOMER_ORDER_STATUS_LABELS, type AnalyticsMetal, type CustomerOrderStatus, type MoneyAnalytics, type MoneyFigures, type PermissionKey } from "@goldilocks/shared-types"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useAuth } from "@/contexts/auth-context"
 import { BaseLayout } from "@/components/layouts/base-layout"
@@ -661,6 +661,8 @@ const STATUS_COLOR: Record<string, string> = {
     MISSING: "oklch(0.62 0.21 27)",
 }
 const titledColors = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).map(([k, v]) => [titleCase(k), v]))
+/** An order status under the same name the Customer orders page gives it. */
+const orderStatusName = (s: string) => CUSTOMER_ORDER_STATUS_LABELS[s as CustomerOrderStatus] ?? titleCase(s)
 const BUCKETS = [
     { label: "0–7 days", min: 0, max: 7 },
     { label: "8–30 days", min: 8, max: 30 },
@@ -727,9 +729,9 @@ function TradesAndOrders({ o, x, preset }: { preset: string; o: NonNullable<Retu
                     {statusTotal === 0 ? (
                         <Empty>No order items.</Empty>
                     ) : statusView === "donut" ? (
-                        <Donut data={o.orderItemStatus.map((s) => ({ label: titleCase(s.label), value: s.value }))} center={fmt.count(statusTotal)} sub="items" format={fmt.count} colors={titledColors(STATUS_COLOR)} size={260} />
+                        <Donut data={o.orderItemStatus.map((s) => ({ label: orderStatusName(s.label), value: s.value }))} center={fmt.count(statusTotal)} sub="items" format={fmt.count} colors={Object.fromEntries(Object.entries(STATUS_COLOR).map(([k, v]) => [orderStatusName(k), v]))} size={260} />
                     ) : (
-                        <ColorBars data={o.orderItemStatus.map((s) => ({ label: titleCase(s.label), value: s.value, color: STATUS_COLOR[s.label.toUpperCase()] ?? SINGLE }))} format={fmt.count} />
+                        <ColorBars data={o.orderItemStatus.map((s) => ({ label: orderStatusName(s.label), value: s.value, color: STATUS_COLOR[s.label.toUpperCase()] ?? SINGLE }))} format={fmt.count} />
                     )}
                 </ChartCard>
             </div>

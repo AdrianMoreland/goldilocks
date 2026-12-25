@@ -4450,14 +4450,18 @@ var CarryForwardResultSchema = z24.object({
 // src/customer-orders.ts
 var CUSTOMER_ORDER_STATUSES = ["TO_ORDER", "ORDERED", "IN_TRANSIT", "DELIVERED", "BAGGED", "ALLOCATED", "COLLECTED"];
 var CUSTOMER_ORDER_STATUS_LABELS = {
-  TO_ORDER: "To order (pending supplier)",
+  TO_ORDER: "Need ordering",
   ORDERED: "Ordered",
   IN_TRANSIT: "In transit",
-  DELIVERED: "Here, not bagged",
-  BAGGED: "Bagged (customer safe)",
-  ALLOCATED: "Allocated (customer safe)",
+  DELIVERED: "Delivered",
+  BAGGED: "Allocated",
+  ALLOCATED: "Allocated",
   COLLECTED: "Collected"
 };
+var CUSTOMER_ORDER_STATUS_CHOICES = CUSTOMER_ORDER_STATUSES.filter((s) => s !== "ALLOCATED");
+function shownOrderStatus(status) {
+  return status === "ALLOCATED" ? "BAGGED" : status;
+}
 function isPhysicallyHere(status) {
   return status === "DELIVERED" || status === "BAGGED" || status === "ALLOCATED";
 }
@@ -4516,6 +4520,7 @@ function parseSheetDate(raw) {
   return null;
 }
 var STATUS_WORDS = {
+  "need ordering": "TO_ORDER",
   "to order": "TO_ORDER",
   "needs product": "TO_ORDER",
   "pending supplier": "TO_ORDER",
@@ -4524,6 +4529,7 @@ var STATUS_WORDS = {
   transit: "IN_TRANSIT",
   delivered: "DELIVERED",
   bagged: "BAGGED",
+  allocated: "BAGGED",
   collected: "COLLECTED"
 };
 var none = (v) => {
@@ -11905,6 +11911,7 @@ export {
   CPTY_KINDS,
   CUSTOMER_ORDERS_MAX_ROWS,
   CUSTOMER_ORDER_STATUSES,
+  CUSTOMER_ORDER_STATUS_CHOICES,
   CUSTOMER_ORDER_STATUS_LABELS,
   CarryForwardRequestSchema,
   CarryForwardResultSchema,
@@ -12659,6 +12666,7 @@ export {
   serialKey,
   shareTermsAcrossBlocks,
   sheetTasksForStep,
+  shownOrderStatus,
   solveMissingPurchaseField,
   sopScopeFor,
   sortBranchCodes,

@@ -66,7 +66,7 @@ describe('CustomerOrdersService.update', () => {
         expect(audit.record).toHaveBeenCalledWith(
             'a@b.ie',
             'customer-order-status',
-            expect.stringContaining('Bagged (customer safe) -> Collected'),
+            expect.stringContaining('Allocated -> Collected'),
             tx,
         );
     });
@@ -236,5 +236,20 @@ describe('CustomerOrdersService.expectedStock', () => {
                 where: { status: { in: ['DELIVERED', 'BAGGED', 'ALLOCATED'] } },
             }),
         );
+    });
+});
+
+describe('CustomerOrdersService.list', () => {
+    it('filters Allocated across both stored values and leaves other statuses alone', async () => {
+        const { service, prisma } = setup();
+        await service.list({ status: 'BAGGED' });
+        await service.list({ status: 'ORDERED' });
+        const wheres = prisma.customerOrderItem.findMany.mock.calls.map(
+            (c: [{ where: unknown }]) => c[0].where,
+        );
+        expect(wheres).toEqual([
+            { status: { in: ['BAGGED', 'ALLOCATED'] } },
+            { status: 'ORDERED' },
+        ]);
     });
 });

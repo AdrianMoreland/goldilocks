@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CUSTOMER_ORDER_STATUS_CHOICES,
+  CUSTOMER_ORDER_STATUS_LABELS,
   expectedCustomerStock,
+  shownOrderStatus,
   isPhysicallyHere,
   linkOrdersToTradesheet,
   parseTradesheetPaste,
@@ -185,5 +188,24 @@ describe('ImportCustomerOrdersRequestSchema', () => {
     const paste = (rows: number) => ({ metal: 'GOLD', text: Array(rows).fill('x').join('\n') });
     expect(ImportCustomerOrdersRequestSchema.safeParse(paste(CUSTOMER_ORDERS_MAX_ROWS)).success).toBe(true);
     expect(ImportCustomerOrdersRequestSchema.safeParse(paste(CUSTOMER_ORDERS_MAX_ROWS + 1)).success).toBe(false);
+  });
+});
+
+describe('shared order statuses', () => {
+  it('offers Allocated once, stored as BAGGED', () => {
+    const labels = CUSTOMER_ORDER_STATUS_CHOICES.map((s) => CUSTOMER_ORDER_STATUS_LABELS[s]);
+    expect(labels).toEqual(['Need ordering', 'Ordered', 'In transit', 'Delivered', 'Allocated', 'Collected']);
+    expect(CUSTOMER_ORDER_STATUS_CHOICES).toContain('BAGGED');
+    expect(shownOrderStatus('ALLOCATED')).toBe('BAGGED');
+    expect(shownOrderStatus('BAGGED')).toBe('BAGGED');
+  });
+
+  it('reads the new names from a pasted sheet', () => {
+    const { rows, issues } = parseCustomerOrdersPaste(
+      'BRANCH\tClient\tQTY\tProduct\tSTATUS\nDU\tA Client\t1\t1oz bar\tAllocated\nDU\tB Client\t1\t1oz bar\tNeed ordering',
+      null,
+    );
+    expect(issues).toEqual([]);
+    expect(rows.map((r) => r.status)).toEqual(['BAGGED', 'TO_ORDER']);
   });
 });

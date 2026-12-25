@@ -3,6 +3,7 @@ import {
     compareStockLabels,
     CUSTOMER_ORDER_STATUS_LABELS,
     expectedCustomerStock,
+    shownOrderStatus,
     parseCustomerOrdersPaste,
     planCustomerOrderImport,
     type AddEvidenceRequest,
@@ -52,7 +53,13 @@ export class CustomerOrdersService {
     }): Promise<CustomerOrder[]> {
         const rows = await this.prisma.customerOrderItem.findMany({
             where: {
-                ...(filter.status && { status: filter.status }),
+                // Allocated covers rows stored under either of its two values.
+                ...(filter.status && {
+                    status:
+                        shownOrderStatus(filter.status) === 'BAGGED'
+                            ? { in: ['BAGGED', 'ALLOCATED'] }
+                            : filter.status,
+                }),
                 ...(filter.locationCode && {
                     locationCode: filter.locationCode.toUpperCase(),
                 }),

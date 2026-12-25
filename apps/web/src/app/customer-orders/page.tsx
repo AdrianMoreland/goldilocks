@@ -7,8 +7,9 @@ import { features } from "@/config/features"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import {
-    CUSTOMER_ORDER_STATUSES,
+    CUSTOMER_ORDER_STATUS_CHOICES,
     CUSTOMER_ORDER_STATUS_LABELS,
+    shownOrderStatus,
     EVIDENCE_KINDS,
     EVIDENCE_KIND_LABELS,
     STOCK_METALS,
@@ -66,7 +67,7 @@ export function CustomerOrdersContent() {
         const needle = q.trim().toLowerCase()
         return (data ?? []).filter(
             (o) =>
-                (status === "ALL" || (status === "OPEN" ? o.status !== "COLLECTED" : o.status === status)) &&
+                (status === "ALL" || (status === "OPEN" ? o.status !== "COLLECTED" : shownOrderStatus(o.status) === status)) &&
                 (branch === "all" || o.locationCode === branch) &&
                 (!needle || [o.client, o.product, o.reference, o.bcOrderNo].some((v) => v?.toLowerCase().includes(needle))),
         )
@@ -79,7 +80,7 @@ export function CustomerOrdersContent() {
                     <select className={select} value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status">
                         <option value="OPEN">Not collected</option>
                         <option value="ALL">All</option>
-                        {CUSTOMER_ORDER_STATUSES.map((s) => (
+                        {CUSTOMER_ORDER_STATUS_CHOICES.map((s) => (
                             <option key={s} value={s}>
                                 {CUSTOMER_ORDER_STATUS_LABELS[s]}
                             </option>
@@ -154,11 +155,11 @@ export function CustomerOrdersContent() {
                                             <TableCell>
                                                 <select
                                                     className={cn(select, "h-8")}
-                                                    value={o.status}
+                                                    value={shownOrderStatus(o.status)}
                                                     onChange={(e) => update.mutate({ id: o.id, body: { status: e.target.value as CustomerOrderStatus } })}
                                                     aria-label={`Status of ${o.client} ${o.product}`}
                                                 >
-                                                    {CUSTOMER_ORDER_STATUSES.map((s) => (
+                                                    {CUSTOMER_ORDER_STATUS_CHOICES.map((s) => (
                                                         <option key={s} value={s}>
                                                             {CUSTOMER_ORDER_STATUS_LABELS[s]}
                                                         </option>
@@ -335,7 +336,7 @@ function AddForm({ onAdded }: { onAdded: () => void }) {
             <Input type="number" min={1} placeholder="Qty" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} />
             <Input placeholder="Tradesheet reference" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
             <select className={select} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as CustomerOrderStatus })} aria-label="Status">
-                {CUSTOMER_ORDER_STATUSES.map((s) => (
+                {CUSTOMER_ORDER_STATUS_CHOICES.map((s) => (
                     <option key={s} value={s}>
                         {CUSTOMER_ORDER_STATUS_LABELS[s]}
                     </option>
@@ -390,7 +391,7 @@ function ImportBox({ onImported }: { onImported: () => void }) {
                 </select>
                 <select className={select} value={fallback} onChange={(e) => change(() => setFallback(e.target.value as CustomerOrderStatus | ""))} aria-label="Status for rows without one">
                     <option value="">Status comes from the sheet</option>
-                    {CUSTOMER_ORDER_STATUSES.map((s) => (
+                    {CUSTOMER_ORDER_STATUS_CHOICES.map((s) => (
                         <option key={s} value={s}>
                             All rows: {CUSTOMER_ORDER_STATUS_LABELS[s]}
                         </option>
