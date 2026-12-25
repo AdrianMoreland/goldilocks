@@ -9,6 +9,7 @@ import {
     ORDER_LIFECYCLE_LABELS,
     allowedSteps,
     deriveOrder,
+    isCashOverThreshold,
     isOpenOrder,
     nextAction,
     paidQuoteAction,
@@ -259,6 +260,11 @@ export class OrdersService {
             tasks: t.tasks.map(toSheetTask),
             allowedSteps: allowedSteps(d.lifecycle, d.source),
             notes: t.notes,
+            // "Paid" on the tradesheet holds how it was paid: AIB, CARD, CASH.
+            largeCash: isCashOverThreshold(
+                t.paid ?? '',
+                num(t.receipt) ?? num(t.totalPrice) ?? 0,
+            ),
         };
     }
 

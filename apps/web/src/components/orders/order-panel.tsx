@@ -32,6 +32,11 @@ function PanelBody({ o, onStep, onTaskDone, busy }: { o: OrderDetail; onStep: (s
                 </p>
             </div>
             <LifecycleChips lifecycle={o.lifecycle} source={o.source} />
+            {o.largeCash && (
+                <p role="note" className="text-destructive text-sm">
+                    Cash of EUR 10,000 or more: do the extra checks.
+                </p>
+            )}
             <p className="text-muted-foreground text-xs">
                 {o.source === "STOCK" && "Filled from stock: Ordered and Arrived do not apply."}
                 {o.source === "SUPPLIER" && "Filled from a supplier order: the supplier invoice number is the link, so no P-line. It reads Ordered until the delivery is marked arrived."}
