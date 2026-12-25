@@ -5,13 +5,14 @@ import { Tabs, TabsContent } from "@/components/ui/tabs"
 import type { MetalType, Product } from "@/lib/types"
 import { useProductTable } from "@/hooks/use-product-table"
 import { ProductFilterBar } from "./product-filter-bar"
+import { FilteredNotice } from "./filtered-notice"
 import { ProductTableBody } from "./product-table-body"
 import { MobileProductList } from "./mobile-product-list"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
 import { METAL_TABS } from "./metal-tabs"
 import { usePricingTools } from "../../context/pricing-tools-context"
 import { useSpotPrices } from "../../context/spot-prices-context"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
 import { feeProducts } from "@/lib/card-fee"
 import { formatSpot } from "../../utils/formatters"
 import { copyRowsToClipboard } from "./copy-rows-button"
@@ -43,7 +44,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
     // the matching row here. See use-trade-tools.hook.ts / trade-tab.tsx.
-    const { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters } =
+    const { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters, unfilteredCount } =
         useProductTable(priced, rowSelection, setRowSelection, initialTabFor(activeMetal))
 
     // The Trade tab's Easy Copy button copies whatever is ticked here, in the
@@ -127,6 +128,10 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                     }
                     onCopy={() => copyRowsToClipboard(selectedProducts, table.getVisibleLeafColumns().map((c) => c.id))}
                 />
+
+                {preview.v02 && isFiltered && data.length > 0 && (
+                    <FilteredNotice shown={table.getFilteredRowModel().rows.length} total={unfilteredCount} onShowAll={resetFilters} />
+                )}
 
                 {narrow ? (
                     <MobileProductList
