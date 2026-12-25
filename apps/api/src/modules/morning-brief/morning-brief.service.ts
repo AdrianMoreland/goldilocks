@@ -124,7 +124,13 @@ export class MorningBriefService {
             this.orders.list({ queue: 'all' }),
             this.collections.list(),
         ]);
-        const ready = rows.filter((r) => collectionStage(r) === 'READY');
+        // Longest waiting first, as on the collections board; the order list arrives newest first.
+        const ready = rows
+            .filter((r) => collectionStage(r) === 'READY')
+            .sort(
+                (a, b) =>
+                    (a.date ?? '').localeCompare(b.date ?? '') || a.id - b.id,
+            );
         return {
             total: ready.length,
             coming: rows.filter((r) => collectionStage(r) === 'COMING').length,

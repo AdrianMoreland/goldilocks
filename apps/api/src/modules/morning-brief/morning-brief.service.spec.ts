@@ -86,9 +86,9 @@ function build(held: readonly PermissionKey[], stamp = NOW.toISOString()) {
     const notebook = {
         today: jest.fn().mockResolvedValue({
             tasks: [
-                { id: 1, text: 'overdue', dueAt: '2026-12-20T09:00:00.000Z' },
-                { id: 2, text: 'tonight', dueAt: '2026-12-28T23:30:00.000Z' },
-                { id: 3, text: 'tomorrow', dueAt: '2026-12-29T00:30:00.000Z' },
+                { id: 1, text: 'overdue', dueAt: '2026-06-20T09:00:00.000Z' },
+                { id: 2, text: 'tonight', dueAt: '2026-06-28T22:30:00.000Z' },
+                { id: 3, text: 'tomorrow', dueAt: '2026-06-28T23:30:00.000Z' },
                 { id: 4, text: 'undated', dueAt: null },
             ],
         }),
@@ -160,10 +160,28 @@ describe('MorningBriefService', () => {
         ]);
     });
 
+    it('lists the longest waiting first, so the cut drops the newest', async () => {
+        const t = build(['page.orders']);
+        // Newest first, as the order list returns them.
+        t.orders.list.mockResolvedValue({
+            rows: Array.from({ length: 12 }, (_, i) => ({
+                ...order(12 - i, 'ALLOCATED'),
+                date: `2026-12-${String(12 - i).padStart(2, '0')}`,
+            })),
+        });
+        const { collections } = await t.service.brief(staff, NOW);
+        expect(collections?.total).toBe(12);
+        expect(collections?.rows.map((r) => r.id)).toEqual([
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+        ]);
+    });
+
     it('shows to-dos due today or overdue, for the person asking', async () => {
         const t = build(['page.notebook']);
-        const { todos } = await t.service.brief(staff, NOW);
+        // Summer, when Dublin's day ends at 23:00 UTC.
+        const summer = new Date('2026-06-28T07:00:00Z');
+        const { todos } = await t.service.brief(staff, summer);
         expect(todos?.map((x) => x.id)).toEqual([1, 2]);
-        expect(t.notebook.today).toHaveBeenCalledWith(staff, NOW);
+        expect(t.notebook.today).toHaveBeenCalledWith(staff, summer);
     });
 });
