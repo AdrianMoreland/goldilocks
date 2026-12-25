@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { ArrowRight, ChevronDown } from "lucide-react"
+import { WithJargon } from "@/components/jargon-help"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { useMyPermissions } from "@/api/permissions.api"
@@ -95,13 +96,13 @@ export function ProductTab() {
             <div className="grid grid-cols-2 gap-2.5">
                 <HeroPrice
                     tone="price"
-                    label="Price"
+                    label={<WithJargon word="Price">Price</WithJargon>}
                     value={formatPrice(live.priceSell)}
                     note={`${formatPercent(live.spreadSell * 100)} premium${cardFee ? `, +${CARD_FEE_PERCENT}% fee` : ""}`}
                 />
                 <HeroPrice
                     tone="buyback"
-                    label="Buyback"
+                    label={<WithJargon word="Buyback">Buyback</WithJargon>}
                     value={formatPrice(live.priceBuy)}
                     note={`${formatPercent(live.spreadBuy * 100)} discount`}
                 />
@@ -137,7 +138,7 @@ export function ProductTab() {
                 <Disclosure title="Margin & VAT" summary={`Spread ${formatPercent(marginPercent)}`}>
                     <div className="grid grid-cols-2 gap-3">
                         <MiniStat label="Spread %" value={formatPercent(marginPercent)} />
-                        <MiniStat label="Spread (price − buyback)" value={formatPrice(marginEuro)} />
+                        <MiniStat label={<WithJargon word="Spread">Spread (price − buyback)</WithJargon>} value={formatPrice(marginEuro)} />
                         <MiniStat label="€/gram (price)" value={formatEuro(pricePerGramSell)} />
                         <MiniStat label="€/gram (buyback)" value={formatEuro(pricePerGramBuy)} />
                         <MiniStat label="VAT rate" value={formatPercent(live.vatRate * 100)} />
@@ -175,7 +176,7 @@ function Disclosure({ title, summary, children }: { title: string; summary: stri
     )
 }
 
-function HeroPrice({ tone, label, value, note }: { tone: "price" | "buyback"; label: string; value: string; note: string }) {
+function HeroPrice({ tone, label, value, note }: { tone: "price" | "buyback"; label: ReactNode; value: string; note: string }) {
     return (
         <div
             className="flex flex-col gap-1 rounded-2xl border p-3.5"
@@ -188,7 +189,7 @@ function HeroPrice({ tone, label, value, note }: { tone: "price" | "buyback"; la
     )
 }
 
-function MiniStat({ label, value }: { label: string; value: string }) {
+function MiniStat({ label, value }: { label: ReactNode; value: string }) {
     return (
         <div>
             <div className="text-muted-foreground text-[11px]">{label}</div>
