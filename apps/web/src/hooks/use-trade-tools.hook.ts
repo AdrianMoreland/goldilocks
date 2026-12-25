@@ -41,7 +41,9 @@ export function useTradeTools(
     pendingTradeProductId: number | null = null,
     clearPendingTradeProduct: () => void = () => {},
 ) {
-    const api = useTradeApi();
+    // Held, so that `quoteOppositeSide` changes only when what it prices from changes (the client is one constant).
+    const tradeApi = useTradeApi();
+    const [api] = useState(tradeApi);
     const { getAdjustmentDelta } = usePricingSettings();
     const gold = useToolSpot('trade', 'GOLD');
     const silver = useToolSpot('trade', 'SILVER');
