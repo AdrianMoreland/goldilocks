@@ -21,6 +21,8 @@ import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
 import { MessageTemplatesController } from '../../modules/message-templates/message-templates.controller';
+import { RulesController } from '../../modules/rules/rules.controller';
+import { RulesService } from '../../modules/rules/rules.service';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -95,6 +97,7 @@ import { ActivityController } from '../../modules/activity/activity.controller';
 import { AdminActivityController } from '../../modules/activity/activity.controller';
 import { BcAwaitingController } from '../../modules/imports/imports.controller';
 import { BcHistoryController } from '../../modules/imports/imports.controller';
+import { CollectionsController } from '../../modules/orders/collections.controller';
 import { CustomerOrdersController } from '../../modules/customer-orders/customer-orders.controller';
 import { CustomersController } from '../../modules/customer-records/customer-records.controller';
 import { DocumentsController } from '../../modules/documents/documents.controller';
@@ -110,6 +113,7 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { PublicPriceHistoryController } from '../../modules/public-catalog/public-price-history.controller';
 import { OrderRequestsStaffController } from '../../modules/order-requests/order-requests-staff.controller';
 import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
 import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
@@ -126,6 +130,7 @@ import { PriceAlertsService } from '../../modules/price-alerts/price-alerts.serv
 const CONTROLLERS: Type<unknown>[] = [
     PriceAlertsController,
     MessageTemplatesController,
+    RulesController,
     NotebookController,
     NotebookLinksController,
     AppController,
@@ -156,6 +161,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AdminActivityController,
     BcAwaitingController,
     BcHistoryController,
+    CollectionsController,
     CustomerOrdersController,
     CustomersController,
     DocumentsController,
@@ -169,6 +175,7 @@ const CONTROLLERS: Type<unknown>[] = [
     LiveStockController,
     OrdersController,
     PublicCatalogController,
+    PublicPriceHistoryController,
     OrderRequestsController,
     OrderRequestsStaffController,
     ReviewController,
@@ -195,6 +202,8 @@ const PUBLIC_ROUTES = new Set([
     // The public shop reads prices without an account; both routes are rate-limited and return only indicative prices.
     'GET /public/catalog',
     'POST /public/catalog/refresh',
+    // Past market closes per metal for the shop: read-only, rate-limited, date and price only.
+    'GET /public/price-history',
     // A website order request: rate-limited, and stores nothing unless ORDER_REQUESTS_ENABLED is "true".
     'POST /public/order-requests',
 ]);
@@ -347,6 +356,8 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             if (token === 'admin') return admin;
             if (token === 'uk') return ukStaff;
             if (token === 'market') return marketOnly;
+            if (token === 'manager') return manager;
+            if (token === 'rule-editor') return ruleEditor;
             throw new (await import('@nestjs/common')).UnauthorizedException(
                 'Invalid or expired token',
             );
@@ -381,8 +392,32 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             points: [],
         }),
     };
-    const productsService = { updateStock: jest.fn().mockResolvedValue({}) };
+    const productsService = {
+        updateStock: jest.fn().mockResolvedValue({}),
+        updateShopDescription: jest.fn().mockResolvedValue({}),
+    };
     const tradeService = { getBootstrap: jest.fn().mockResolvedValue({}) };
+    const rulesService = {
+        overview: jest.fn().mockResolvedValue({}),
+        version: jest.fn().mockResolvedValue({}),
+        saveDraft: jest.fn().mockResolvedValue({}),
+        publish: jest.fn().mockResolvedValue({}),
+        rollBack: jest.fn().mockResolvedValue({}),
+    };
+    // Sales rules (F-53): who holds the keys through the shipped presets or their own overrides.
+    const manager = {
+        id: 'u9',
+        email: 'manager@example.com',
+        admin: false,
+        role: 'MANAGER',
+    };
+    const ruleEditor = {
+        id: 'u10',
+        email: 'editor@example.com',
+        admin: false,
+        role: 'SALES',
+        overrides: [{ key: 'rules.edit', granted: true, expiresAt: null }],
+    };
 
     beforeAll(async () => {
         const moduleRef = await Test.createTestingModule({
@@ -456,6 +491,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 },
                 { provide: SettingsService, useValue: {} },
                 { provide: NotebookService, useValue: {} },
+                { provide: RulesService, useValue: rulesService },
                 { provide: SessionsService, useValue: {} },
                 { provide: NotificationsService, useValue: {} },
                 { provide: MarketDataService, useValue: marketData },
@@ -912,6 +948,87 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         });
     });
 
+    describe('sales rules', () => {
+        const draft = {
+            version: 1,
+            revision: 0,
+            rules: { offers: [], offerRules: {}, fallbacks: {}, limits: {} },
+        };
+        const calls = {
+            read: (token: string) =>
+                send({ method: 'GET', url: '/rules' }, token),
+            readVersion: (token: string) =>
+                send({ method: 'GET', url: '/rules/versions/1' }, token),
+            save: (token: string) =>
+                send({ method: 'PUT', url: '/rules/draft' }, token).send(draft),
+            publish: (token: string) =>
+                send(
+                    { method: 'POST', url: '/rules/draft/publish' },
+                    token,
+                ).send({ version: 1, revision: 1 }),
+            rollBack: (token: string) =>
+                send(
+                    { method: 'POST', url: '/rules/versions/1/rollback' },
+                    token,
+                ),
+        };
+
+        it.each(['manager', 'admin'])(
+            'lets a %s read, save, publish and roll back',
+            async (token) => {
+                for (const call of Object.values(calls))
+                    await call(token).expect(200);
+            },
+        );
+
+        it.each(['staff', 'accounting'])(
+            'refuses %s everything, reading included',
+            async (token) => {
+                for (const call of Object.values(calls))
+                    await call(token).expect(403);
+                for (const stub of Object.values(rulesService))
+                    expect(stub).not.toHaveBeenCalled();
+            },
+        );
+
+        it('keeps publishing and rolling back apart from editing', async () => {
+            await calls.read('rule-editor').expect(200);
+            await calls.save('rule-editor').expect(200);
+            await calls.publish('rule-editor').expect(403);
+            await calls.rollBack('rule-editor').expect(403);
+        });
+
+        it('refuses an admin viewing the app as Sales', async () => {
+            await calls.save('admin').set('X-View-As', 'SALES').expect(403);
+        });
+
+        it.each([
+            ['no version', { revision: 0, rules: draft.rules }],
+            ['no revision', { version: 1, rules: draft.rules }],
+            ['no rules', { version: 1, revision: 0 }],
+            [
+                'a rule naming a missing offer',
+                {
+                    version: 1,
+                    revision: 0,
+                    rules: { ...draft.rules, fallbacks: { all: 'nothing' } },
+                },
+            ],
+        ])('answers 400 to a draft with %s', async (_why, body) => {
+            await send({ method: 'PUT', url: '/rules/draft' }, 'manager')
+                .send(body)
+                .expect(400);
+            expect(rulesService.saveDraft).not.toHaveBeenCalled();
+        });
+
+        it('answers 400 to a version that is not a number', async () => {
+            await send(
+                { method: 'GET', url: '/rules/versions/abc' },
+                'manager',
+            ).expect(400);
+        });
+    });
+
     describe('Knowledge Center editing', () => {
         it.each([
             ['PATCH', '/knowledge/documents/pricing'],
@@ -1041,6 +1158,58 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 7,
                 'boss@example.com',
             );
+        });
+    });
+
+    describe('shop text', () => {
+        const route = {
+            method: 'PATCH',
+            url: '/products/admin/products/1/shop-description',
+        };
+
+        it('is refused to anonymous and non-admin callers', async () => {
+            await send(route).send({ shopDescription: 'x' }).expect(401);
+            await send(route, 'staff')
+                .send({ shopDescription: 'x' })
+                .expect(403);
+            expect(
+                productsService.updateShopDescription,
+            ).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            {},
+            { shopDescription: 5 },
+            { shopDescription: 'x'.repeat(2001) },
+        ])('rejects body %#', async (body) => {
+            await send(route, 'admin').send(body).expect(400);
+            expect(
+                productsService.updateShopDescription,
+            ).not.toHaveBeenCalled();
+        });
+
+        it('passes the trimmed text on for an admin', async () => {
+            await send(route, 'admin')
+                .send({ shopDescription: '  A bar.  ' })
+                .expect(200);
+            expect(productsService.updateShopDescription).toHaveBeenCalledWith(
+                1,
+                { shopDescription: 'A bar.' },
+                'boss@example.com',
+            );
+        });
+    });
+
+    describe('assistant answer ratings', () => {
+        const ratings = { method: 'GET', url: '/analytics/ai-ratings' };
+
+        it.each(['staff', 'market'])('refuses %s', async (who) => {
+            await send(ratings, who).expect(403);
+        });
+
+        it('lets an admin past the guards', async () => {
+            const res = await send(ratings, 'admin');
+            expect([401, 403, 404]).not.toContain(res.status);
         });
     });
 

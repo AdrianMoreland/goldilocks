@@ -24,6 +24,8 @@ export interface StoreProduct {
   /** Fineness only when the catalogue itself states it; `purity` may be worked out from the product family. */
   statedPurity?: string;
   mint: string | null;
+  /** Staff-written text for the product page, when set. */
+  shopDescription?: string;
   /** Sell price in whole euro, or null while the price is unavailable (stale spot). */
   sellPrice: number | null;
   /** Euro per gram, cent precision, or null with the price. */

@@ -62,6 +62,7 @@ export function toRawProduct(product: PrismaProduct): RawProduct {
         category: product.category ?? null,
 
         description: product.description,
+        shopDescription: product.shopDescription,
 
         createdAt: product.createdAt.toISOString(),
         updatedAt: product.updatedAt.toISOString(),

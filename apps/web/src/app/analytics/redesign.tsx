@@ -19,6 +19,7 @@ import { ChartCard, Empty, KpiRow, TabSkeleton } from "./components/kit"
 import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "./components/charts"
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
 import { MarketMetrics } from "./components/market-metrics-block"
+import { AnswerRatings } from "./components/answer-ratings"
 import { PriceAlerts } from "./components/price-alerts"
 import { PriceLookup } from "./components/price-lookup"
 import { MarketEvents } from "./components/market-events"
@@ -94,6 +95,7 @@ export function AnalyticsRedesign() {
                         {active.id === "market" && <Market range={range} />}
                         {active.id === "trade" && <Trade range={range} />}
                         {active.id === "stock" && <Stock range={range} />}
+                        <AnswerRatings preset={range.preset} />
                     </>
                 )}
             </div>
