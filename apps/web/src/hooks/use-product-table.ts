@@ -8,6 +8,7 @@ import type { Product } from "@/lib/types"
 import { useAuth } from "@/contexts/auth-context"
 import { useLocalStorageState } from "@/hooks/use-local-storage-state.hook"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
+import { preview } from "@/config/features"
 import { METAL_TABS, MetalTabValue } from "@/app/dashboard/components/table/metal-tabs"
 import { buildDisplayProducts, isVariantProduct, type DisplayProduct } from "@/app/dashboard/components/table/product-grouping"
 import {productColumns} from "@/app/dashboard/components/table/product-columns.tsx";
@@ -79,7 +80,10 @@ export function useProductTable(
         },
         [setSorting],
     )
-    const [search, setSearch] = useLocalStorageState<string>(`${storagePrefix}:search`, "")
+    // v02: every visit starts with an empty search; one saved earlier is left where it is and not read. Filters stay saved.
+    const savedSearch = useLocalStorageState<string>(`${storagePrefix}:search`, "")
+    const visitSearch = React.useState("")
+    const [search, setSearch] = preview.v02 ? visitSearch : savedSearch
     const [selectedTab, setSelectedTab] = React.useState<MetalTabValue>(initialTab)
 
     React.useEffect(() => {
@@ -140,11 +144,17 @@ export function useProductTable(
         [table, rowSelection, sorting, columnFilters, filteredData],
     )
 
+    // The products on this metal with no search or filter: what "Show all" brings back.
+    const unfilteredCount = React.useMemo(
+        () => filterBySearch(filterByMetalTab(displayProducts, selectedTab), "").length,
+        [displayProducts, selectedTab],
+    )
+
     const isFiltered = columnFilters.length > 0 || search.trim().length > 0
     const resetFilters = React.useCallback(() => {
         setColumnFilters([])
         setSearch("")
     }, [setColumnFilters, setSearch])
 
-    return { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters }
+    return { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters, unfilteredCount }
 }
