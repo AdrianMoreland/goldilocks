@@ -124,6 +124,7 @@ import {
     ProductSchema,
     SpotPriceSchema,
     UpdateProductFullDtoSchema,
+    UpdateShopDescriptionSchema,
     TradeBootstrapResponseSchema,
     TradeCartRequestSchema,
     TradeCartResponseSchema,
@@ -243,6 +244,11 @@ export class ProductResponseDto extends createDto(
 export class UpdateProductDto extends createDto(
     UpdateProductFullDtoSchema,
     'UpdateProductDto',
+) {}
+
+export class UpdateShopDescriptionDto extends createDto(
+    UpdateShopDescriptionSchema,
+    'UpdateShopDescriptionDto',
 ) {}
 
 export class UpdateStockRequestDto extends createDto(

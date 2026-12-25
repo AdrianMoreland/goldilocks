@@ -65,6 +65,8 @@ model Product {
   /// the dashboard then infers it from the name.
   category      ProductCategory?
   description   String?
+  /// Text for the public shop's product page. Published on the no-login catalogue; `description` is not.
+  shopDescription String?
   createdAt     DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime         @updatedAt @db.Timestamptz(6)
   /// Soft delete — set instead of removing the row, so a deleted product

@@ -121,6 +121,7 @@ export const queryKeys = {
         fetchLog: ['admin', 'fetch-log'] as const,
         deletedProducts: ['admin', 'deleted-products'] as const,
         inactiveProducts: ['admin', 'inactive-products'] as const,
+        shopText: ['admin', 'shop-text'] as const,
         errorLog: ['admin', 'error-log'] as const,
         overview: ['admin', 'overview'] as const,
         logs: (level: string, q: string) => ['admin', 'logs', level, q] as const,

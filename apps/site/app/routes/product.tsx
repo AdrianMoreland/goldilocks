@@ -94,6 +94,8 @@ export default function ProductPage() {
 
               <BuyControl product={product} />
 
+              {product.shopDescription && <p className="text-sm leading-relaxed break-words whitespace-pre-line">{product.shopDescription}</p>}
+
               <dl className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-md border">
                 <Cell label={en.product.metal}>{en.filters.metals[product.metal]}</Cell>
                 <Cell label={en.product.type}>{en.product.typeTag[product.type]}</Cell>

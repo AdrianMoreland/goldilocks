@@ -71,6 +71,8 @@ export const RawProductSchema = z.object({
   isActive: z.boolean(),
   category: ProductCategoryEnum.nullable().optional(),
   description: z.string().nullable().optional(),
+  /** Staff-written text shown on the public shop's product page. Never the admin `description`. */
+  shopDescription: z.string().nullable().optional(),
   createdAt: isoDateString,
   updatedAt: isoDateString,
 });
@@ -104,6 +106,16 @@ export const UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, created
   expectedUpdatedAt: z.iso.datetime().optional(),
 });
 
+
+export const SHOP_DESCRIPTION_MAX = 2000;
+
+/** PATCH of the shop text alone; an empty string removes it from the shop. */
+export const UpdateShopDescriptionSchema = z.object({
+  shopDescription: z.string().trim().max(SHOP_DESCRIPTION_MAX),
+  /** As on a product edit: the save is refused (409) if the product changed since this was read. */
+  expectedUpdatedAt: z.iso.datetime().optional(),
+});
+export type UpdateShopDescription = z.infer<typeof UpdateShopDescriptionSchema>;
 
 export const UpdateStockRequestSchema = z.object({
   stock_quantity: z.number().int().nonnegative(),
