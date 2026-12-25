@@ -50,3 +50,64 @@ export const OrderRequestResponseSchema = z.object({
 
 export type CreateOrderRequest = z.infer<typeof CreateOrderRequestSchema>;
 export type OrderRequestResponse = z.infer<typeof OrderRequestResponseSchema>;
+
+/** The staff queue's states. Any state can be set from any other, so a mistake can be put right. */
+export const ORDER_REQUEST_STATUSES = ['new', 'contacted', 'completed', 'cancelled'] as const;
+export const OrderRequestStatusEnum = z.enum(ORDER_REQUEST_STATUSES);
+export const ORDER_REQUEST_STATUS_LABELS: Record<(typeof ORDER_REQUEST_STATUSES)[number], string> = {
+  new: 'New',
+  contacted: 'Contacted',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+export const ORDER_REQUEST_STAFF_NOTE_MAX = 2000;
+/** The list holds the newest this many. */
+export const ORDER_REQUEST_LIST_LIMIT = 500;
+
+/** A stored request as staff see it. Money is what the server recorded when it arrived. */
+export const StaffOrderRequestSchema = z.object({
+  id: z.number().int(),
+  reference: z.string(),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  branch: z.string(),
+  /** The customer's own message. */
+  notes: z.string(),
+  paymentMethod: z.string(),
+  lines: z.array(
+    z.object({
+      productId: z.number().int(),
+      name: z.string(),
+      quantity: z.number(),
+      unitPrice: z.number(),
+      lineTotal: z.number(),
+    }),
+  ),
+  indicativeTotal: z.number(),
+  spotAsOf: z.string(),
+  pricesStale: z.boolean(),
+  createdAt: z.string(),
+  status: OrderRequestStatusEnum,
+  staffNote: z.string(),
+  updatedAt: z.string().nullable(),
+  updatedBy: z.string().nullable(),
+});
+
+export const StaffOrderRequestListSchema = z.object({
+  /** False while the website does not save requests, so none can arrive. */
+  savingEnabled: z.boolean(),
+  requests: z.array(StaffOrderRequestSchema),
+});
+
+export const UpdateOrderRequestSchema = z
+  .object({
+    status: OrderRequestStatusEnum.optional(),
+    staffNote: z.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional(),
+  })
+  .refine((b) => b.status !== undefined || b.staffNote !== undefined, 'Nothing to change');
+
+export type OrderRequestStatus = z.infer<typeof OrderRequestStatusEnum>;
+export type StaffOrderRequest = z.infer<typeof StaffOrderRequestSchema>;
+export type StaffOrderRequestList = z.infer<typeof StaffOrderRequestListSchema>;
+export type UpdateOrderRequest = z.infer<typeof UpdateOrderRequestSchema>;

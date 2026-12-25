@@ -105,6 +105,7 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { OrderRequestsStaffController } from '../../modules/order-requests/order-requests-staff.controller';
 import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
 import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
 import { ReviewController } from '../../modules/review/review.controller';
@@ -162,6 +163,7 @@ const CONTROLLERS: Type<unknown>[] = [
     OrdersController,
     PublicCatalogController,
     OrderRequestsController,
+    OrderRequestsStaffController,
     ReviewController,
     SheetApplyController,
     SheetTasksController,
