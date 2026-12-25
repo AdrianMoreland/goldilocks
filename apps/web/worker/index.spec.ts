@@ -21,4 +21,14 @@ describe("staff link redirect", () => {
         const served = await worker.fetch(new Request("https://app.merrion.gold/a"), { ASSETS: assets })
         expect(await served.text()).toBe("asset")
     })
+
+    it("asks search engines not to list the test site, and leaves the staff app's answers as they are", async () => {
+        const assets = { fetch: async () => new Response("asset", { headers: { etag: "abc" } }) }
+        const test = await worker.fetch(new Request("https://next.merrion.gold/dashboard"), { ASSETS: assets })
+        expect(await test.text()).toBe("asset")
+        expect(test.headers.get("etag")).toBe("abc")
+        expect(test.headers.get("x-robots-tag")).toBe("noindex, nofollow")
+        const staff = await worker.fetch(new Request("https://app.merrion.gold/dashboard"), { ASSETS: assets })
+        expect(staff.headers.get("x-robots-tag")).toBeNull()
+    })
 })

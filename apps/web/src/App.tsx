@@ -7,6 +7,7 @@ import { ThemePreferenceProvider } from '@/contexts/theme-preference-context'
 import { AppRouter } from '@/components/router/app-router'
 import { ActivityTracker } from '@/components/activity-tracker'
 import { Toaster } from '@/components/ui/sonner'
+import { TestSiteLabel } from '@/components/test-site-label'
 import { useEffect } from 'react'
 import { initGTM } from '@/utils/analytics'
 
@@ -32,6 +33,7 @@ function App() {
                                 </Router>
                             </DocksProvider>
                             <Toaster />
+                            <TestSiteLabel />
                         </SidebarConfigProvider>
                     </ThemePreferenceProvider>
                 </AuthProvider>
