@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Activity, Database, MousePointerClick, Gauge, KeyRound, ScrollText, SquareTerminal, Table2, Users } from "lucide-react"
+import { Activity, Database, HeartPulse, MousePointerClick, Gauge, KeyRound, ScrollText, SquareTerminal, Store, Table2, Users } from "lucide-react"
 import { RangeSelect, type Range } from "@/app/analytics/components/range"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
@@ -15,9 +15,12 @@ import { PeopleTab } from "./components/people/people-tab"
 import { RolesTab } from "./components/roles/roles-tab"
 import { OpsTab } from "./components/ops/ops-tab"
 import { ActivityTab } from "./components/activity/activity-tab"
+import { HealthTab } from "./components/health/health-tab"
+import { ShopTextTab } from "./components/shop/shop-text-tab"
 
 const TABS = [
     { value: "overview", label: "Overview", icon: Activity },
+    { value: "health", label: "Health", icon: HeartPulse },
     // Who uses the app, when, where and what they do.
     { value: "activity", label: "Activity", icon: MousePointerClick },
     // The price-feed and import charts and the held cut-off; they left Analytics.
@@ -25,6 +28,8 @@ const TABS = [
     { value: "logs", label: "Logs", icon: ScrollText },
     { value: "api", label: "API tester", icon: SquareTerminal },
     { value: "database", label: "Database", icon: Database },
+    // The words the public shop shows for each product.
+    { value: "shop", label: "Shop text", icon: Store },
     // The redesign's People tab; without the flag it stays out.
     ...(features.redesign ? ([{ value: "people", label: "People", icon: Users }] as const) : []),
     // Roles & permissions is where an admin hands the new pages (Assistant, Analytics tabs) to other roles.
@@ -75,6 +80,9 @@ export default function AdminPage() {
                     <TabsContent value="overview">
                         <OverviewTab onOpenLogs={() => setParams({ tab: "logs" }, { replace: true })} />
                     </TabsContent>
+                    <TabsContent value="health">
+                        <HealthTab />
+                    </TabsContent>
                     <TabsContent value="activity">
                         <ActivityTab range={opsRange} />
                     </TabsContent>
@@ -89,6 +97,9 @@ export default function AdminPage() {
                     </TabsContent>
                     <TabsContent value="database">
                         <DatabaseTab />
+                    </TabsContent>
+                    <TabsContent value="shop">
+                        <ShopTextTab />
                     </TabsContent>
                     <TabsContent value="roles">
                         <RolesTab />

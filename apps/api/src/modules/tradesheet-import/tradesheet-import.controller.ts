@@ -16,6 +16,7 @@ import type {
     TradesheetImportResult,
     TradesheetLotDetail,
     TradesheetLotsList,
+    TradesheetPLines,
     TradesheetSalesList,
 } from '@goldilocks/shared-types';
 import { TradesheetImportService } from './tradesheet-import.service';
@@ -47,6 +48,15 @@ export class TradesheetImportController {
     @ApiOperation({ summary: 'Imported sales, newest first.' })
     sales(@Body() body: TradesheetSalesQueryDto): Promise<TradesheetSalesList> {
         return this.browse.sales(body);
+    }
+
+    @Get('sales/:id/plines')
+    @ApiOperation({
+        summary:
+            'Purchase lots a sale with no lot could come from. Writes nothing.',
+    })
+    plines(@Param('id', ParseIntPipe) id: number): Promise<TradesheetPLines> {
+        return this.browse.plines(id);
     }
 
     @Post('lots')

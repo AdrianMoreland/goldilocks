@@ -8,7 +8,7 @@ const ALWAYS: QueryKey[] = [['admin', 'db'], queryKeys.admin.overview, queryKeys
 /**
  * Web queries that read a writable table through their own endpoints, so a console edit, insert or delete
  * must refetch them. Every writable table is listed (an empty list is a decision, not an omission); the
- * API's own caches for the same tables are in db-browser.service.ts.
+ * API's own caches for the same tables are in db-browser.tables.ts.
  */
 const BY_TABLE: Record<string, QueryKey[]> = {
     products: [
