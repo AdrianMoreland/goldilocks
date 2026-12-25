@@ -132,6 +132,7 @@ export * from './price-history.schema';
 export * from './people.schema';
 export * from './activity.schema';
 export * from './settings.schema';
+export * from './price-alert.schema';
 export * from './view-as';
 export * from './notebook.schema';
 export * from './notebook-parse';
