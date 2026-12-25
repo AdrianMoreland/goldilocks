@@ -17,6 +17,7 @@ import { LiveStockService } from '../live-stock/live-stock.service';
 import { IntradaySpotService } from '../market-data/intraday-spot.service';
 import { MarketDataService } from '../market-data/market-data.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
+import { ProductsService } from '../products/products.service';
 import { PublicCatalogBuilder } from './public-catalog.builder';
 import { PublicCatalogController } from './public-catalog.controller';
 import { PublicCatalogService } from './public-catalog.service';
@@ -70,6 +71,7 @@ describe('GET /public/catalog', () => {
         set: jest.fn().mockResolvedValue(undefined),
         increment: jest.fn(),
     };
+    const products = { getRawProducts: jest.fn().mockResolvedValue([raw]) };
     const liveStock = { productLevels: jest.fn().mockResolvedValue([]) };
     const intraday = { lastDay: jest.fn().mockResolvedValue(new Map()) };
 
@@ -107,6 +109,7 @@ describe('GET /public/catalog', () => {
                 },
                 { provide: MarketDataService, useValue: marketData },
                 { provide: LiveStockService, useValue: liveStock },
+                { provide: ProductsService, useValue: products },
                 { provide: IntradaySpotService, useValue: intraday },
                 // No cache hit: every request builds from the source.
                 { provide: RedisService, useValue: redis },
@@ -126,6 +129,18 @@ describe('GET /public/catalog', () => {
 
     const get = () =>
         request(app.getHttpServer() as Server).get('/public/catalog');
+
+    it('publishes the shop text, and never the admin description', async () => {
+        marketData.getPublicQuote.mockResolvedValue(quote());
+        products.getRawProducts.mockResolvedValueOnce([
+            { ...raw, shopDescription: 'Struck by PAMP.' },
+        ]);
+        const res = await get().expect(200);
+        const body = publicCatalogSchema.parse(res.body);
+
+        expect(body.products[0].shopDescription).toBe('Struck by PAMP.');
+        expect(JSON.stringify(res.body)).not.toContain('secret note');
+    });
 
     it('needs no auth and returns only public fields', async () => {
         marketData.getPublicQuote.mockResolvedValue(quote());

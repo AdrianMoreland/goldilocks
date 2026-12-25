@@ -136,6 +136,7 @@ export function usePricingWorkbook() {
         lastFetchAt,
         autoRefreshPaused,
         freshness,
+        feedStatus,
         isStale,
         degradedMetals,
         recalc,
@@ -241,6 +242,7 @@ export function usePricingWorkbook() {
         lastFetchAt,
         autoRefreshPaused,
         freshness,
+        feedStatus,
         isStale,
         degradedMetals,
 

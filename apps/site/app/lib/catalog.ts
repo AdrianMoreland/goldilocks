@@ -26,6 +26,7 @@ export interface PublicCatalog {
     availability: Availability;
     sellPrice: number | null;
     pricePerGram: number | null;
+    shopDescription?: string;
     /** Branches with the product in stock. Planned for GET /public/catalog; until then read from the sample. */
     branches?: BranchCode[];
     /** Fineness as printed on the product. Not in the contract yet; until then derived by sampleFineness. */
@@ -90,6 +91,7 @@ export function toCatalog(raw: PublicCatalog): Catalog {
       type: p.category.toLowerCase() as ProductType,
       weightGrams: p.weightGrams,
       mint: p.mint,
+      shopDescription: p.shopDescription,
       availability: p.availability,
       branches: branchesOf(p),
       lowStock: p.availability === "in-stock" && (p.lowStock ?? LOW_STOCK.has(p.slug)),

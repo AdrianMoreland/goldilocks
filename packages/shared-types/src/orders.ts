@@ -147,14 +147,16 @@ export interface NextAction {
   step: OrderStep | null;
 }
 
-export function nextAction(lifecycle: OrderLifecycle, source: OrderSource, queues: readonly OrderQueue[]): NextAction {
+/** `stockAdvice` (see order-stock) replaces only the words for a paid order still to be decided: step and role stay. */
+export function nextAction(lifecycle: OrderLifecycle, source: OrderSource, queues: readonly OrderQueue[], stockAdvice?: string): NextAction {
   if (queues.includes('defer')) return { code: 'DEFERRED', label: 'Open the rows named in the notes and track those', who: 'manager', step: null };
   switch (lifecycle) {
     case 'QUOTE':
       return { code: 'NONE', label: 'Nothing: a quote reserves no stock', who: null, step: null };
     case 'PAID':
       if (source === 'NEEDS_ORDER') return { code: 'ORDER', label: 'Order the whole order from the supplier', who: 'manager', step: 'ORDERED' };
-      return { code: 'ALLOCATE_OR_ORDER', label: 'Check stock: allocate it, or order the whole order', who: 'broker', step: 'ALLOCATED' };
+      // A P-line row (source STOCK) may already be taken off the count, so live stock cannot speak for it.
+      return { code: 'ALLOCATE_OR_ORDER', label: (source === 'UNDECIDED' && stockAdvice) || 'Check stock: allocate it, or order the whole order', who: 'broker', step: 'ALLOCATED' };
     case 'ORDERED':
       return { code: 'ARRIVE', label: 'Mark arrived when the delivery is here', who: 'manager', step: 'ARRIVED' };
     case 'ARRIVED':

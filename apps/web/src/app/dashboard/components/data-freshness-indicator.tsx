@@ -1,7 +1,8 @@
-import { PauseIcon } from "lucide-react"
+import { PauseIcon, RotateCw, WifiOff } from "lucide-react"
 import type { FetchSource, SpotFreshness } from "@goldilocks/shared-types"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import type { FeedStatus } from "@/hooks/use-market-data.hook"
 import { useNextFetchCountdown } from "@/hooks/use-next-fetch-countdown.hook"
 import { FETCH_SOURCE_LABEL } from "../utils/fetch-source"
 import { formatAge, formatSnapshotTime } from "../utils/formatters"
@@ -15,6 +16,14 @@ interface DataFreshnessIndicatorProps {
     lastFetchAt: string | null
     fetchSource?: FetchSource
     autoRefreshPaused: boolean
+    /** Whether the checks for new prices are getting through. */
+    feedStatus: FeedStatus
+}
+
+const FEED_ADVICE: Record<FeedStatus, string> = {
+    live: "Connected to the price service.",
+    retrying: "The last check for new prices failed. Trying again.",
+    offline: "Can't reach the price service, so prices may be out of date. Check before quoting, or click refresh.",
 }
 
 /**
@@ -24,7 +33,7 @@ interface DataFreshnessIndicatorProps {
  * grey while the market is closed). Where the prices were read from and when
  * we fetched them are in the tooltip.
  */
-export function DataFreshnessIndicator({ freshness, snapshotAt, lastFetchAt, fetchSource, autoRefreshPaused }: DataFreshnessIndicatorProps) {
+export function DataFreshnessIndicator({ freshness, snapshotAt, lastFetchAt, fetchSource, autoRefreshPaused, feedStatus }: DataFreshnessIndicatorProps) {
     const countdown = useNextFetchCountdown()
     const { state } = freshness
     const time = snapshotAt ? formatSnapshotTime(snapshotAt) : "…"
@@ -36,13 +45,27 @@ export function DataFreshnessIndicator({ freshness, snapshotAt, lastFetchAt, fet
                 <div
                     className="focus-visible:ring-ring/50 flex cursor-help items-center gap-1.5 rounded px-1 text-xs outline-none focus-visible:ring-[3px]"
                     tabIndex={0}
-                    aria-label={`Prices as of ${time}, ${priceAge}. ${FRESHNESS_LABEL[state]}.${autoRefreshPaused ? " Auto-refresh paused." : ""}`}
+                    aria-label={`Prices as of ${time}, ${priceAge}. ${FRESHNESS_LABEL[state]}.${autoRefreshPaused ? " Auto-refresh paused." : ""} ${FEED_ADVICE[feedStatus]}`}
                 >
                     <span className={cn("size-2 shrink-0 rounded-full", FRESHNESS_DOT_CLASS[state])} aria-hidden />
                     <span className={cn("hidden whitespace-nowrap tabular-nums md:inline", FRESHNESS_TEXT_CLASS[state])}>
                         As of {time}
                         {snapshotAt && <span className="hidden lg:inline"> · {priceAge}</span>}
                     </span>
+                    {feedStatus === "live" ? (
+                        // Paused says enough on its own: "Live" beside it would read as prices still updating.
+                        !autoRefreshPaused && snapshotAt && <span className="text-muted-foreground hidden md:inline">Live</span>
+                    ) : (
+                        <span
+                            className={cn(
+                                "inline-flex items-center gap-1 font-medium whitespace-nowrap",
+                                feedStatus === "offline" ? FRESHNESS_TEXT_CLASS.stale : FRESHNESS_TEXT_CLASS.late,
+                            )}
+                        >
+                            {feedStatus === "offline" ? <WifiOff className="size-3" aria-hidden /> : <RotateCw className="size-3 animate-spin" aria-hidden />}
+                            {feedStatus === "offline" ? "Offline" : "Retrying"}
+                        </span>
+                    )}
                     {autoRefreshPaused && (
                         <span className="text-muted-foreground hidden items-center gap-0.5 whitespace-nowrap md:inline-flex">
                             <PauseIcon className="size-3" aria-hidden />
@@ -56,6 +79,7 @@ export function DataFreshnessIndicator({ freshness, snapshotAt, lastFetchAt, fet
                     Market price as of {time} ({priceAge}).
                 </p>
                 <p className="opacity-80">{FRESHNESS_ADVICE[state]}</p>
+                <p className="opacity-80">{FEED_ADVICE[feedStatus]}</p>
                 {lastFetchAt && (
                     <p className="opacity-80">
                         Fetched from the price API at {formatSnapshotTime(lastFetchAt)} ({formatAge(freshness.fetchAgeMs)})

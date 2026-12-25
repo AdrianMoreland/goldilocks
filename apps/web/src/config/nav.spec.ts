@@ -20,23 +20,23 @@ describe("navGroupsFor", () => {
   it("gives an admin the Stock & orders group and a separate Admin group when asked", () => {
     const groups = navGroupsFor({ isAdmin: true, can: adminCan, grouped: true, capabilities: withWorkbook })
     expect(groups.map((group) => group.label)).toEqual(["Navigation", "Stock & orders", "Admin"])
-    expect(groups[0].items.map((item) => item.url)).toEqual(["/dashboard", "/analytics", "/order-requests", "/knowledge", "/assistant", "/rules"])
+    expect(groups[0].items.map((item) => item.url)).toEqual(["/dashboard", "/analytics", "/order-requests", "/knowledge", "/news", "/assistant", "/rules"])
     expect(groups[1].items.map((item) => item.url)).toEqual(["/inventory", "/orders", "/crm"])
     expect(groups[2].items.map((item) => item.url)).toEqual(["/admin", "/project"])
   })
 
   it("offers a plain user the workbook and the Knowledge Center only", () => {
-    expect(urls({ isAdmin: false, can: holding("SALES"), capabilities: withWorkbook })).toEqual(["/dashboard", "/order-requests", "/knowledge"])
+    expect(urls({ isAdmin: false, can: holding("SALES"), capabilities: withWorkbook })).toEqual(["/dashboard", "/order-requests", "/knowledge", "/news"])
   })
 
   it("hides the workbook from a branch without it", () => {
-    expect(urls({ isAdmin: false, can: holding("SALES"), capabilities: withoutWorkbook })).toEqual(["/order-requests", "/knowledge"])
+    expect(urls({ isAdmin: false, can: holding("SALES"), capabilities: withoutWorkbook })).toEqual(["/order-requests", "/knowledge", "/news"])
   })
 
   it("adds stocktake and CRM for a manager, and nothing else", () => {
     const access = { isAdmin: false, can: holding("MANAGER"), capabilities: withWorkbook }
     expect(navGroupsFor(access).map((group) => group.label)).toEqual(["Navigation", "Manager"])
-    expect(urls(access)).toEqual(["/dashboard", "/order-requests", "/knowledge", "/stocktake", "/crm"])
+    expect(urls(access)).toEqual(["/dashboard", "/order-requests", "/knowledge", "/news", "/stocktake", "/crm"])
   })
 
   it("gives an admin the whole admin group, CRM and the console included", () => {
@@ -45,6 +45,7 @@ describe("navGroupsFor", () => {
       "/analytics",
       "/order-requests",
       "/knowledge",
+      "/news",
       "/assistant",
       "/rules",
       "/stocktake",
@@ -57,7 +58,7 @@ describe("navGroupsFor", () => {
   it("shows the Rules hub only to people it has been switched on for", () => {
     expect(urls({ isAdmin: false, can: holding("MANAGER"), capabilities: withWorkbook })).not.toContain("/rules")
     expect(urls({ isAdmin: false, can: holding("MANAGER", ["page.rules"]), capabilities: withWorkbook })).toContain("/rules")
-    expect(urls({ isAdmin: true, can: adminCan, capabilities: withoutWorkbook }).slice(0, 4)).toEqual(["/order-requests", "/knowledge", "/assistant", "/rules"])
+    expect(urls({ isAdmin: true, can: adminCan, capabilities: withoutWorkbook }).slice(0, 5)).toEqual(["/order-requests", "/knowledge", "/news", "/assistant", "/rules"])
   })
 
   it("never offers the admin console or the roadmap to a non-admin, whatever they are granted", () => {
