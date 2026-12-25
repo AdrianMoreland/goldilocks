@@ -110,6 +110,7 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { PublicPriceHistoryController } from '../../modules/public-catalog/public-price-history.controller';
 import { OrderRequestsStaffController } from '../../modules/order-requests/order-requests-staff.controller';
 import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
 import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
@@ -169,6 +170,7 @@ const CONTROLLERS: Type<unknown>[] = [
     LiveStockController,
     OrdersController,
     PublicCatalogController,
+    PublicPriceHistoryController,
     OrderRequestsController,
     OrderRequestsStaffController,
     ReviewController,
@@ -195,6 +197,8 @@ const PUBLIC_ROUTES = new Set([
     // The public shop reads prices without an account; both routes are rate-limited and return only indicative prices.
     'GET /public/catalog',
     'POST /public/catalog/refresh',
+    // Past market closes per metal for the shop: read-only, rate-limited, date and price only.
+    'GET /public/price-history',
     // A website order request: rate-limited, and stores nothing unless ORDER_REQUESTS_ENABLED is "true".
     'POST /public/order-requests',
 ]);
