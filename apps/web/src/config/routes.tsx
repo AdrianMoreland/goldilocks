@@ -20,6 +20,7 @@ const Analytics = lazy(() => import('@/app/analytics/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
 const Assistant = lazy(() => import('@/app/assistant/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
+const OrderRequests = lazy(() => import('@/app/order-requests/page'))
 const Notebook = lazy(() => import('@/app/notebook/page'))
 const CrmCustomers = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomersTab })))
 const CrmCustomerOrders = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomerOrdersTab })))
@@ -142,6 +143,8 @@ export const routes: RouteConfig[] = [
         { path: "/orders", element: <RequirePage page="page.orders"><Orders /></RequirePage> },
       ]
     : []),
+  // Website order requests (F-32); the API enforces the same permission on every call
+  { path: "/order-requests", element: <RequirePage page="page.order-requests"><OrderRequests /></RequirePage> },
   // Month-end stocktake: admins and managers; the API enforces the same on every call
   {
     path: "/stocktake",

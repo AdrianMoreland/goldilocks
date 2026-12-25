@@ -499,7 +499,7 @@ export function buildRegisterExportRows(entries: RegisterEntry[]): string[][] {
 export function toCsv(headers: readonly string[], rows: (string | number)[][]): string {
   const esc = (v: string | number) => {
     let s = String(v);
-    if (typeof v === 'string' && /^[=+\-@]/.test(s) && Number.isNaN(Number(s))) s = `'${s}`;
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\r\n');

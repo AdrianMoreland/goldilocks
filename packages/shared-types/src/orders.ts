@@ -39,6 +39,7 @@ export type OrderQueue =
   | 'bcanom' // BC prepayment or match anomaly
   | 'over' // P-line over-allocated
   | 'defer' // deferred placeholder
+  | 'paidquote' // still "Quote Only" on the tradesheet, though it looks paid
   | 'quote';
 
 export interface OrderFacts {
