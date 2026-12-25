@@ -10,8 +10,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { queryKeys } from "@/lib/query-keys"
 import { Panel, PanelEmpty } from "../panel"
 
-/** Unsaved text, with the product version it was started from so a newer change is not overwritten. */
-type Draft = { text: string; updatedAt: string }
+/** Unsaved text, with the stored text it was started from, to notice when someone else has changed it since. */
+type Draft = { text: string; from: string }
+type DraftChange = (draft: Draft | undefined) => Draft | undefined
 
 /** Edits the text the public shop shows on each product's page. */
 export function ShopTextTab() {
@@ -22,9 +23,10 @@ export function ShopTextTab() {
     const [drafts, setDrafts] = React.useState<Record<number, Draft>>({})
     const product = sorted.find((p) => p.id === selected)
 
-    const setDraft = (id: number, draft: Draft | null) =>
+    const changeDraft = (id: number, change: DraftChange) =>
         setDrafts((all) => {
             const next = { ...all }
+            const draft = change(all[id])
             if (draft) next[id] = draft
             else delete next[id]
             return next
@@ -52,30 +54,37 @@ export function ShopTextTab() {
                             </SelectContent>
                         </Select>
                     </div>
-                    {product && <Editor key={product.id} product={product} draft={drafts[product.id]} onDraft={(d) => setDraft(product.id, d)} />}
+                    {product && <Editor key={product.id} product={product} draft={drafts[product.id]} onDraft={(change) => changeDraft(product.id, change)} />}
                 </div>
             )}
         </Panel>
     )
 }
 
-function Editor({ product, draft, onDraft }: { product: RawProduct; draft: Draft | undefined; onDraft: (draft: Draft | null) => void }) {
+function Editor({ product, draft, onDraft }: { product: RawProduct; draft: Draft | undefined; onDraft: (change: DraftChange) => void }) {
     const api = useProductsApi()
     const queryClient = useQueryClient()
     const [saving, setSaving] = React.useState(false)
     const stored = product.shopDescription ?? ""
     const text = draft?.text ?? stored
     const changed = text.trim() !== stored
+    const changedElsewhere = !saving && draft !== undefined && changed && draft.from !== stored
 
     const save = async () => {
         setSaving(true)
         try {
-            await api.updateShopDescription(product.id, { shopDescription: text, expectedUpdatedAt: draft?.updatedAt ?? product.updatedAt })
-            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.shopText })
-            onDraft(null)
+            await api.updateShopDescription(product.id, { shopDescription: text, expectedUpdatedAt: product.updatedAt })
+            // The dashboard holds each product's version too; a stale one would refuse its next edit.
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: queryKeys.admin.shopText }),
+                queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all }),
+            ])
+            // Anything typed while the save was on its way stays as an unsaved change.
+            onDraft((now) => (now && now.text !== text ? { text: now.text, from: text.trim() } : undefined))
             toast.success(text.trim() ? `Shop text saved for ${product.name}` : `Shop text removed from ${product.name}`)
         } catch {
-            // useApi already shows an error toast on failure
+            // useApi already shows an error toast. Reload, so a change made elsewhere (409) is shown and a retry can work.
+            await queryClient.invalidateQueries({ queryKey: queryKeys.admin.shopText })
         } finally {
             setSaving(false)
         }
@@ -90,17 +99,26 @@ function Editor({ product, draft, onDraft }: { product: RawProduct; draft: Draft
                     className="min-h-40"
                     maxLength={SHOP_DESCRIPTION_MAX}
                     value={text}
-                    onChange={(e) => onDraft({ text: e.target.value, updatedAt: draft?.updatedAt ?? product.updatedAt })}
+                    onChange={(e) => {
+                        const value = e.target.value
+                        onDraft((now) => ({ text: value, from: now?.from ?? stored }))
+                    }}
                 />
                 <p className="text-muted-foreground text-xs tabular-nums">
                     {text.length} of {SHOP_DESCRIPTION_MAX} characters. Save it empty to remove it from the shop.
                 </p>
+                {changedElsewhere && (
+                    <p role="alert" className="text-destructive text-sm break-words whitespace-pre-line">
+                        This text was changed by someone else. It now reads: {stored || "(no text)"}
+                        {"\n"}Save replaces it with yours. Discard changes keeps theirs.
+                    </p>
+                )}
                 <div className="flex gap-2">
                     <Button className="cursor-pointer" disabled={!changed || saving} onClick={save}>
                         {saving ? "Saving…" : "Save"}
                     </Button>
                     {draft && (
-                        <Button variant="outline" className="cursor-pointer" disabled={saving} onClick={() => onDraft(null)}>
+                        <Button variant="outline" className="cursor-pointer" disabled={saving} onClick={() => onDraft(() => undefined)}>
                             Discard changes
                         </Button>
                     )}
