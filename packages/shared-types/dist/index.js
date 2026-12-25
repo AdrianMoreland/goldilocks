@@ -9410,6 +9410,8 @@ var PERMISSION_KEYS = [
   "page.knowledge",
   "page.stocktake",
   "page.customer-orders",
+  // Website order requests, with the customer's contact details (F-32).
+  "page.order-requests",
   "page.orders",
   "page.import",
   "page.customers",
@@ -9442,6 +9444,7 @@ var PERMISSION_LABELS = {
   "page.knowledge": { group: "Pages", label: "SOP library" },
   "page.stocktake": { group: "Pages", label: "Stocktake" },
   "page.customer-orders": { group: "Pages", label: "Customer orders" },
+  "page.order-requests": { group: "Pages", label: "Order requests" },
   "page.orders": { group: "Pages", label: "Orders" },
   "page.import": { group: "Pages", label: "Import" },
   "page.customers": { group: "Pages", label: "Customers" },
@@ -9464,8 +9467,8 @@ var DEFAULT_ROLE_PERMISSIONS = {
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders"],
-  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders", "page.order-requests"],
+  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.order-requests"],
   ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
   AUDITOR: ["admin.audit", ...EVERYONE_PAGES, ...ASSISTANT_ASK]
 };
@@ -11602,6 +11605,53 @@ var OrderRequestResponseSchema = z53.object({
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
   indicativeTotal: z53.number().nullable()
 });
+var ORDER_REQUEST_STATUSES = ["new", "contacted", "completed", "cancelled"];
+var OrderRequestStatusEnum = z53.enum(ORDER_REQUEST_STATUSES);
+var ORDER_REQUEST_STATUS_LABELS = {
+  new: "New",
+  contacted: "Contacted",
+  completed: "Completed",
+  cancelled: "Cancelled"
+};
+var ORDER_REQUEST_STAFF_NOTE_MAX = 2e3;
+var ORDER_REQUEST_LIST_LIMIT = 500;
+var StaffOrderRequestSchema = z53.object({
+  id: z53.number().int(),
+  reference: z53.string(),
+  name: z53.string(),
+  email: z53.string(),
+  phone: z53.string(),
+  branch: z53.string(),
+  /** The customer's own message. */
+  notes: z53.string(),
+  paymentMethod: z53.string(),
+  lines: z53.array(
+    z53.object({
+      productId: z53.number().int(),
+      name: z53.string(),
+      quantity: z53.number(),
+      unitPrice: z53.number(),
+      lineTotal: z53.number()
+    })
+  ),
+  indicativeTotal: z53.number(),
+  spotAsOf: z53.string(),
+  pricesStale: z53.boolean(),
+  createdAt: z53.string(),
+  status: OrderRequestStatusEnum,
+  staffNote: z53.string(),
+  updatedAt: z53.string().nullable(),
+  updatedBy: z53.string().nullable()
+});
+var StaffOrderRequestListSchema = z53.object({
+  /** False while the website does not save requests, so none can arrive. */
+  savingEnabled: z53.boolean(),
+  requests: z53.array(StaffOrderRequestSchema)
+});
+var UpdateOrderRequestSchema = z53.object({
+  status: OrderRequestStatusEnum.optional(),
+  staffNote: z53.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
+}).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
 
 // src/collections.ts
 import { z as z54 } from "zod";
@@ -11990,9 +12040,13 @@ export {
   OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_LIST_LIMIT,
   ORDER_REQUEST_MAX_LINES,
   ORDER_REQUEST_MAX_QUANTITY,
   ORDER_REQUEST_NOTES_MAX,
+  ORDER_REQUEST_STAFF_NOTE_MAX,
+  ORDER_REQUEST_STATUSES,
+  ORDER_REQUEST_STATUS_LABELS,
   ORDER_STEPS,
   OfferPremiumSchema,
   OfferRuleSchema,
@@ -12005,6 +12059,7 @@ export {
   OrderRequestLineSchema,
   OrderRequestPaymentMethodEnum,
   OrderRequestResponseSchema,
+  OrderRequestStatusEnum,
   OrderRowSchema,
   OrderSourceEnum,
   OrderStepEnum,
@@ -12185,6 +12240,8 @@ export {
   SpotPriceMapSchema,
   SpotPriceSchema,
   SpotStatusResponseSchema,
+  StaffOrderRequestListSchema,
+  StaffOrderRequestSchema,
   StockLevelStateSchema,
   StockMetalEnum,
   StockMetalSchema,
@@ -12234,6 +12291,7 @@ export {
   UpdateDiscrepancyRequestSchema,
   UpdateKbDocumentRequestSchema,
   UpdateMarketModeRequestSchema,
+  UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema,
   UpdateProductFullDtoSchema,
   UpdateStockRequestSchema,

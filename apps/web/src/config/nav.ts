@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  Inbox,
   ClipboardCheck,
   Workflow,
   Boxes,
@@ -75,6 +76,13 @@ const navGroups: NavGroup[] = [
         requires: "pricingWorkbook",
         page: "page.analytics",
         keywords: ["charts", "reports", "profit", "margin", "sales", "trends"],
+      },
+      {
+        title: "Order requests",
+        url: "/order-requests",
+        icon: Inbox,
+        page: "page.order-requests",
+        keywords: ["website orders", "online orders", "enquiries", "requests", "queue"],
       },
       {
         title: "SOP",
