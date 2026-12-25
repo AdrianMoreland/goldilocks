@@ -10,7 +10,7 @@ import { Eye, EyeOff } from "lucide-react"
 import { features } from "@/config/features"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/auth-context"
-import { ApiError } from "@/hooks/useApi"
+import { ApiError } from "@/api/http-client"
 import { Button } from "@/components/ui/button"
 import {
   Card,

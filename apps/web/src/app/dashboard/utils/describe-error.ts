@@ -1,4 +1,4 @@
-import { ApiError } from "@/hooks/useApi"
+import { ApiError } from "@/api/http-client"
 
 export interface DescribedError {
     /** What went wrong, in plain words. */

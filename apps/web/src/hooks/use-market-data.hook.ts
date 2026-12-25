@@ -2,7 +2,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ApiError } from '@/hooks/useApi';
+import { ApiError } from '@/api/http-client';
 import { useMarketDataApi, type SpotOverrideRequest } from '@/api/market-data.api';
 import { useAdminApi } from '@/api/admin.api';
 import { queryKeys } from '@/lib/query-keys';
