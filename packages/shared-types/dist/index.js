@@ -4900,14 +4900,14 @@ function isOpenOrder(d, bcOpen) {
       return true;
   }
 }
-function nextAction(lifecycle, source, queues) {
+function nextAction(lifecycle, source, queues, stockAdvice) {
   if (queues.includes("defer")) return { code: "DEFERRED", label: "Open the rows named in the notes and track those", who: "manager", step: null };
   switch (lifecycle) {
     case "QUOTE":
       return { code: "NONE", label: "Nothing: a quote reserves no stock", who: null, step: null };
     case "PAID":
       if (source === "NEEDS_ORDER") return { code: "ORDER", label: "Order the whole order from the supplier", who: "manager", step: "ORDERED" };
-      return { code: "ALLOCATE_OR_ORDER", label: "Check stock: allocate it, or order the whole order", who: "broker", step: "ALLOCATED" };
+      return { code: "ALLOCATE_OR_ORDER", label: source === "UNDECIDED" && stockAdvice || "Check stock: allocate it, or order the whole order", who: "broker", step: "ALLOCATED" };
     case "ORDERED":
       return { code: "ARRIVE", label: "Mark arrived when the delivery is here", who: "manager", step: "ARRIVED" };
     case "ARRIVED":
@@ -8998,6 +8998,41 @@ function heldStock(lines, orders) {
   return { lines: [...held.values()], unmatched };
 }
 
+// src/order-stock.ts
+function orderStock({ order, branches, lines, held }) {
+  const { metal, product: text4, branchCode } = order;
+  if (metal !== "GOLD" && metal !== "SILVER" || /bonded|combi/i.test(text4)) return null;
+  const branch = branches.find((b) => b.code === branchCode);
+  const product = readProduct(text4);
+  if (!branch || !product) return null;
+  const at2 = (code) => {
+    const here = lines.filter((l) => l.branchCode === code && l.metal === metal);
+    const candidates = here.map((l, i) => ({ lineId: i, kind: l.kind, family: l.family, variant: l.variant, refinery: l.refinery, qty: l.qty, lastManualOn: null }));
+    let found = matchLines2(product, candidates);
+    if (/pamp/i.test(text4)) found = found.filter((l) => /pamp/i.test(l.refinery));
+    const first = found[0];
+    if (!first || new Set(found.map(heldKey)).size !== 1) return null;
+    return { key: heldKey(first), counted: found.reduce((s, l) => s + l.qty, 0), here };
+  };
+  const own = at2(branch.code);
+  if (!own) return null;
+  const orders = held.filter((h) => h.locationCode === branch.code && (h.metal === metal || h.metal === null));
+  return {
+    branch: branch.name,
+    counted: own.counted,
+    held: heldStock(own.here, orders).lines.find((h) => heldKey(h) === own.key)?.quantity ?? 0,
+    elsewhere: branches.filter((b) => b.code !== branch.code).map((b) => ({ branch: b.name || LIVE_BRANCH_NAMES[b.code] || b.code, counted: at2(b.code)?.counted ?? 0 })).filter((b) => b.counted > 0).sort((a, b) => b.counted - a.counted || a.branch.localeCompare(b.branch))
+  };
+}
+function orderStockAdvice(s, qty) {
+  const counted = `${s.counted > 0 ? s.counted : "none"} counted in ${s.branch}`;
+  const held = s.held > 0 ? `, ${s.held} held for customers` : "";
+  if (qty === null) return `Stock: ${counted}${held}. Allocate it, or order the whole order`;
+  if (s.counted >= qty) return `In stock: ${counted}${held}. Allocate it`;
+  const elsewhere = s.elsewhere.length ? ` (${s.elsewhere.map((e) => `${e.counted} in ${e.branch}`).join(", ")})` : "";
+  return `Not enough stock: ${counted}${held}, ${qty} needed. Order the whole order${elsewhere}`;
+}
+
 // src/product-names.ts
 var METAL_TOKEN = [
   [/gold/, "GOLD"],
@@ -12331,6 +12366,8 @@ export {
   onHandSerials,
   orderLifecycle,
   orderSource,
+  orderStock,
+  orderStockAdvice,
   ordersCsv,
   paidQuoteAction,
   paidQuotes,
