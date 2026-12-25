@@ -38,7 +38,7 @@ function Tile({ item, onOpen }: { item: TileItem; onOpen: () => void }) {
         <button
             type="button"
             onClick={onOpen}
-            aria-label={`${item.label}: ${item.qty} in stock, ${word.label.toLowerCase()}${item.lowMark !== null ? `, low at ${item.lowMark}` : ""}. Open`}
+            aria-label={`${item.label}: ${item.qty} in stock, ${item.held > 0 ? `${item.held} held for customers, ` : ""}${word.label.toLowerCase()}${item.lowMark !== null ? `, low at ${item.lowMark}` : ""}. Open`}
             className="bg-card hover:bg-muted/50 flex min-h-[136px] min-w-0 flex-col gap-[6px] rounded-xl border p-[12px] text-left"
         >
             <span className="text-[14px] leading-tight font-bold">{item.label}</span>
@@ -46,6 +46,7 @@ function Tile({ item, onOpen }: { item: TileItem; onOpen: () => void }) {
                 {item.qty}
                 <span className="text-muted-foreground ml-[4px] text-[12px] font-semibold">in stock</span>
             </span>
+            {item.held > 0 && <span className="text-[12px] font-semibold">{item.held} held for customers</span>}
             <span aria-hidden className="bg-muted relative mt-auto block h-[8px] rounded-full">
                 <span className={cn("absolute inset-y-0 left-0 rounded-full", LEVEL_BAR[item.level])} style={{ width: `${fill}%` }} />
                 {mark !== null && <span className="bg-foreground/70 absolute -inset-y-[3px] w-[2px]" style={{ left: `${mark}%` }} />}

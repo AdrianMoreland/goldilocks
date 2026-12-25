@@ -19,12 +19,12 @@ const held = (role: PermissionRole, extra: PermissionKey[] = []) => {
 describe("navGroupsFor with the preview features on", () => {
   it("keeps Inventory and Analytics away from every role until an admin switches them on", () => {
     expect(urls({ isAdmin: false, can: held("MANAGER"), capabilities: { pricingWorkbook: true } })).not.toContain("/inventory")
-    expect(urls({ isAdmin: false, can: held("SALES"), capabilities: { pricingWorkbook: true } })).toEqual(["/dashboard", "/knowledge", "/news"])
+    expect(urls({ isAdmin: false, can: held("SALES"), capabilities: { pricingWorkbook: true } })).toEqual(["/dashboard", "/order-requests", "/knowledge", "/news"])
   })
 
   it("offers Inventory to a role it was switched on for, with or without the workbook", () => {
-    expect(urls({ isAdmin: false, can: held("SALES", ["page.inventory", "page.analytics"]), capabilities: { pricingWorkbook: true } })).toEqual(["/dashboard", "/inventory", "/analytics", "/knowledge", "/news"])
-    expect(urls({ isAdmin: false, can: held("SALES", ["page.inventory", "page.analytics"]), capabilities: { pricingWorkbook: false } })).toEqual(["/inventory", "/knowledge", "/news"])
+    expect(urls({ isAdmin: false, can: held("SALES", ["page.inventory", "page.analytics"]), capabilities: { pricingWorkbook: true } })).toEqual(["/dashboard", "/inventory", "/analytics", "/order-requests", "/knowledge", "/news"])
+    expect(urls({ isAdmin: false, can: held("SALES", ["page.inventory", "page.analytics"]), capabilities: { pricingWorkbook: false } })).toEqual(["/inventory", "/order-requests", "/knowledge", "/news"])
   })
 
   it("lists Inventory once for admins, in their Stock & orders group", () => {

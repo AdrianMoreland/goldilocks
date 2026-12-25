@@ -7,6 +7,7 @@ import {
 } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
+import { HOUR_MS } from '../../common/utils/durations';
 
 export interface NewNotification {
     kind: NotificationKind;
@@ -16,7 +17,7 @@ export interface NewNotification {
 }
 
 const LIST_SIZE = 30;
-const FEED_ALERT_GAP_MS = 60 * 60_000;
+const FEED_ALERT_GAP_MS = HOUR_MS;
 const dublinHour = (d: Date) =>
     Number(
         new Intl.DateTimeFormat('en-GB', {
@@ -27,7 +28,8 @@ const dublinHour = (d: Date) =>
     );
 
 /**
- * In-app notifications (the header bell). For now only admins receive them. Raising one never throws: a
+ * In-app notifications (the header bell). Admins receive the system ones; anyone can receive their own price
+ * alerts. Raising one never throws: a
  * notification that cannot be written must not undo the order step, import or change that raised it.
  */
 @Injectable()
@@ -61,6 +63,29 @@ export class NotificationsService {
             this.logger.warn(
                 `Could not raise a ${n.kind} notification: ${error instanceof Error ? error.message : String(error)}`,
             );
+        }
+    }
+
+    /** One person's own notification (a price alert). Never throws; says whether it was written. */
+    async notifyUser(
+        userId: string,
+        n: NewNotification,
+    ): Promise<'sent' | 'muted' | 'failed'> {
+        try {
+            const pref = await this.prisma.userPreference.findUnique({
+                where: { userId },
+                select: { data: true },
+            });
+            const prefs = UserPreferencesSchema.safeParse(pref?.data ?? {});
+            if (prefs.success && isMuted(prefs.data.notifications, n.kind))
+                return 'muted';
+            await this.prisma.notification.create({ data: { userId, ...n } });
+            return 'sent';
+        } catch (error) {
+            this.logger.warn(
+                `Could not raise a ${n.kind} notification: ${error instanceof Error ? error.message : String(error)}`,
+            );
+            return 'failed';
         }
     }
 

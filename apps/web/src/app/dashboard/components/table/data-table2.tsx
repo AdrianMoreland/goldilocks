@@ -15,6 +15,7 @@ import { features } from "@/config/features"
 import { feeProducts } from "@/lib/card-fee"
 import { formatSpot } from "../../utils/formatters"
 import { copyRowsToClipboard } from "./copy-rows-button"
+import { downloadProductCsv } from "./export-csv"
 
 interface DataTableProps {
     data: Product[]
@@ -116,6 +117,14 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                     }}
                     cardFee={cardFee}
                     onToggleCardFee={() => setCardFee((on) => !on)}
+                    onExport={() =>
+                        downloadProductCsv(
+                            table.getRowModel().rows.map((row) => row.original),
+                            table.getVisibleLeafColumns().map((c) => c.id),
+                            selectedTab,
+                            cardFee,
+                        )
+                    }
                     onCopy={() => copyRowsToClipboard(selectedProducts, table.getVisibleLeafColumns().map((c) => c.id))}
                 />
 

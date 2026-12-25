@@ -5,8 +5,12 @@ import App from './App.tsx'
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {ErrorBoundary} from '@/components/error-boundary'
 import {recordClientError} from '@/lib/error-log'
+import {captureInviteLink} from '@/lib/invite-link'
 import {DevSupport} from "@react-buddy/ide-toolbox";
 import {ComponentPreviews, useInitial} from "@/dev";
+
+// Before anything renders or loads analytics: an invite link carries its token in the address.
+captureInviteLink()
 
 // After a deploy the hashed files an already-open tab points at are gone, so opening a lazy page fails with
 // "Importing a module script failed". Reload once to pick up the new build. The timestamp stops a reload loop

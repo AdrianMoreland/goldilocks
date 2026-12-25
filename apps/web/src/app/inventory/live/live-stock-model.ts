@@ -1,4 +1,4 @@
-import { variantGrams, type LiveStockLine } from "@goldilocks/shared-types"
+import { heldKey, variantGrams, type HeldStock, type LiveStockLine } from "@goldilocks/shared-types"
 
 export type StockLevel = "zero" | "low" | "ok"
 
@@ -23,9 +23,18 @@ export interface BarWeight {
     lines: LiveStockLine[]
 }
 
+/** Pieces held for customers, by heldKey (a bar weight, or a coin family and variant). */
+export type HeldCounts = ReadonlyMap<string, number>
+
+const NONE_HELD: HeldCounts = new Map()
+
+export const heldCounts = (held: HeldStock | undefined): HeldCounts => new Map((held?.lines ?? []).map((h) => [heldKey(h), h.quantity]))
+
 export interface GroupOptions {
     showAll: boolean
     query: string
+    /** A line with pieces held for customers stays listed at zero, so the figure is not hidden with it. */
+    held?: HeldCounts
 }
 
 function matches(line: LiveStockLine, q: string): boolean {
@@ -38,8 +47,8 @@ function matches(line: LiveStockLine, q: string): boolean {
         .every((w) => hay.includes(w))
 }
 
-function visible(lines: LiveStockLine[], { showAll, query }: GroupOptions): LiveStockLine[] {
-    return lines.filter((l) => (showAll || l.qty > 0 || l.unassigned > 0) && matches(l, query.trim()))
+function visible(lines: LiveStockLine[], { showAll, query, held = NONE_HELD }: GroupOptions): LiveStockLine[] {
+    return lines.filter((l) => (showAll || l.qty > 0 || l.unassigned > 0 || held.has(heldKey(l))) && matches(l, query.trim()))
 }
 
 const familyOrder = (a: string, b: string) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b))
@@ -133,6 +142,8 @@ export function levelOfMany(lines: Pick<LiveStockLine, "qty" | "lowThreshold">[]
 
 export interface GridCell {
     qty: number
+    /** Pieces held for customers, shown beside qty. Absent when none. */
+    held?: number
     level: StockLevel
 }
 
@@ -153,7 +164,9 @@ export interface GridGroup {
  * Every line across branches, for comparing counts: bars one row per weight (refineries added up), coins one row per
  * family and variant. Rows that are empty everywhere are left out; they only push the useful rows off the screen.
  */
-export function branchGrid(boards: { code: string; lines: LiveStockLine[] }[]): GridGroup[] {
+export function branchGrid(boards: { code: string; lines: LiveStockLine[]; held?: HeldStock }[]): GridGroup[] {
+    // A bar row is a weight and a coin row a family and variant, the same keys the held figures use.
+    const heldBy = new Map(boards.map((b) => [b.code, heldCounts(b.held)]))
     const rows = new Map<string, { kind: "BAR" | "COIN"; family: string; variant: string; byBranch: Map<string, LiveStockLine[]> }>()
     for (const { code, lines } of boards) {
         for (const l of lines) {
@@ -166,11 +179,14 @@ export function branchGrid(boards: { code: string; lines: LiveStockLine[] }[]): 
     const built = [...rows.entries()]
         .map(([key, r]) => {
             const cells: Record<string, GridCell> = {}
-            for (const [code, ls] of r.byBranch) cells[code] = { qty: ls.reduce((n, l) => n + l.qty, 0), level: levelOfMany(ls) }
+            for (const [code, ls] of r.byBranch) {
+                const held = heldBy.get(code)?.get(key)
+                cells[code] = { qty: ls.reduce((n, l) => n + l.qty, 0), level: levelOfMany(ls), ...(held ? { held } : {}) }
+            }
             const total = Object.values(cells).reduce((n, c) => n + c.qty, 0)
             return { ...r, key, label: r.kind === "BAR" ? `${r.variant} bar` : `${r.family} ${r.variant}`.trim(), cells, total }
         })
-        .filter((r) => r.total > 0)
+        .filter((r) => r.total > 0 || Object.values(r.cells).some((c) => c.held))
     const bySize = (a: { variant: string }, b: { variant: string }) => variantGrams(a.variant) - variantGrams(b.variant) || a.variant.localeCompare(b.variant)
     const strip = ({ key, label, cells, total }: GridRow) => ({ key, label, cells, total })
     return [
@@ -185,6 +201,8 @@ export interface TileItem {
     kind: "BAR" | "COIN"
     label: string
     qty: number
+    /** Pieces held for customers, shown beside qty. */
+    held: number
     /** The low mark: the line's own, or for a bar weight the sum of its refineries' marks; null when none is set. */
     lowMark: number | null
     level: StockLevel
@@ -194,7 +212,7 @@ export interface TileItem {
 }
 
 /** Bars first (smallest weight first), then coins in their family order, as the groups already sort them. */
-export function tileItems(bars: BarWeight[], coins: CoinFamily[]): TileItem[] {
+export function tileItems(bars: BarWeight[], coins: CoinFamily[], held: HeldCounts = NONE_HELD): TileItem[] {
     const barTiles = bars.map((w): TileItem => {
         const marks = w.lines.filter((l) => l.lowThreshold !== null)
         return {
@@ -202,6 +220,7 @@ export function tileItems(bars: BarWeight[], coins: CoinFamily[]): TileItem[] {
             kind: "BAR",
             label: `${w.variant} bar`,
             qty: w.total,
+            held: held.get(`BAR|${w.variant}`) ?? 0,
             lowMark: marks.length ? marks.reduce((n, l) => n + (l.lowThreshold ?? 0), 0) : null,
             level: levelOfMany(w.lines),
             toPick: w.lines.reduce((n, l) => n + l.unassigned, 0),
@@ -209,11 +228,13 @@ export function tileItems(bars: BarWeight[], coins: CoinFamily[]): TileItem[] {
         }
     })
     const coinTiles = coins.flatMap((f) =>
-        f.rows.map((l): TileItem => ({
+        f.rows.map((l, i): TileItem => ({
             key: `COIN|${l.id}`,
             kind: "COIN",
             label: `${f.family} ${l.variant}`.trim(),
             qty: l.qty,
+            // Two lines of one family and variant share the figure: it is shown once, on the first.
+            held: f.rows.findIndex((x) => x.variant === l.variant) === i ? (held.get(heldKey(l)) ?? 0) : 0,
             lowMark: l.lowThreshold,
             level: levelOf(l),
             toPick: l.unassigned,

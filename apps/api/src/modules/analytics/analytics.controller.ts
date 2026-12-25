@@ -12,6 +12,7 @@ import type {
     OrdersAnalytics,
     PricingAnalytics,
     SalesAnalytics,
+    SpotHistoryAnalytics,
 } from '@goldilocks/shared-types';
 import { RequiresCapability } from '../../common/decorators/capability.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -44,6 +45,15 @@ export class AnalyticsController {
     @ApiOperation({ summary: 'Pricing tab: spot, premiums, market modes' })
     spot(@Query() { preset }: AnalyticsQueryDto): Promise<PricingAnalytics> {
         return this.analytics.pricing(preset);
+    }
+
+    @Get('spot-history')
+    @RequiresPermission('analytics.market')
+    @ApiOperation({
+        summary: 'Market tab, Max range: every stored daily close',
+    })
+    spotHistory(): Promise<SpotHistoryAnalytics> {
+        return this.analytics.spotHistory();
     }
 
     @Get('sales')
@@ -91,6 +101,15 @@ export class AnalyticsController {
     })
     ai(@Query() { preset }: AnalyticsQueryDto): Promise<ChatbotAnalytics> {
         return this.analytics.chatbot(preset);
+    }
+
+    @Get('ai-ratings')
+    @RequiresPermission('assistant.usage')
+    @ApiOperation({ summary: 'Assistant answer ratings: counts only' })
+    aiRatings(
+        @Query() { preset }: AnalyticsQueryDto,
+    ): Promise<ChatbotAnalytics['feedback']> {
+        return this.analytics.ratings(preset);
     }
 
     @Get('ops')

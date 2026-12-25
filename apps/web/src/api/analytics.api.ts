@@ -17,6 +17,7 @@ import {
     OrdersAnalytics,
     PricingAnalytics,
     SalesAnalytics,
+    SpotHistoryAnalytics,
 } from '@goldilocks/shared-types';
 
 /** The Analytics tabs. Shapes come from shared-types; the server builds them, so they are not re-validated here. */
@@ -31,6 +32,7 @@ export function useAnalyticsApi() {
         inventory: (preset: AnalyticsPreset) => get<InventoryAnalytics>('inventory', preset),
         customers: (preset: AnalyticsPreset) => get<CustomersAnalytics>('customers', preset),
         chatbot: (preset: AnalyticsPreset) => get<ChatbotAnalytics>('ai', preset),
+        ratings: (preset: AnalyticsPreset) => get<ChatbotAnalytics['feedback']>('ai-ratings', preset),
         ops: (preset: AnalyticsPreset) => get<OpsAnalytics>('ops', preset),
         money: (preset: AnalyticsPreset) => get<MoneyAnalytics>('money', preset),
         stockExtra: (preset: AnalyticsPreset) => get<StockExtraAnalytics>('stock-extra', preset),
@@ -64,4 +66,15 @@ export function useHeldCutoff() {
         onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't save the cut-off."),
     });
     return { cutoff: query.data, loading: query.isPending, save: save.mutate, saving: save.isPending };
+}
+
+/** Every stored daily close, for the Market tab's "Max" range. Loaded only once something asks for Max. */
+export function useSpotHistory(enabled: boolean) {
+    const client = useApiClient();
+    return useQuery({
+        queryKey: queryKeys.analyticsSpotHistory,
+        queryFn: () => client.get('/analytics/spot-history', z.custom<SpotHistoryAnalytics>()),
+        staleTime: 5 * 60_000,
+        enabled,
+    });
 }

@@ -18,6 +18,8 @@ export interface RowActions {
     /** Opens the line's action sheet (type a count, history, move, serials, low mark). */
     onMore: (line: LiveStockLine) => void
     onSerials: (line: LiveStockLine) => void
+    /** Pieces held for customers to show on this line's row (coins; a bar weight shows its figure in the block header). */
+    heldOn: (line: LiveStockLine) => number
 }
 
 export interface SerialActions {
@@ -42,11 +44,12 @@ export function StockRow({ line, label, actions }: { line: LiveStockLine; label:
     const isBar = line.kind === "BAR"
     const was = actions.savedQty(line)
     const editing = actions.editing && actions.canEdit
+    const held = actions.heldOn(line)
     return (
         <div className={cn("flex min-h-[48px] items-center gap-[10px] border-b py-[4px] pr-[8px] pl-[14px] last:border-b-0", was !== undefined && "bg-primary/10")}>
             <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-semibold">{label}</div>
-                {(was !== undefined || level !== "ok" || line.unassigned > 0 || line.lowThreshold !== null || line.details) && (
+                {(was !== undefined || level !== "ok" || line.unassigned > 0 || line.lowThreshold !== null || line.details || held > 0) && (
                     <div className="text-muted-foreground mt-[2px] flex flex-wrap items-center gap-[6px] text-[12px]">
                         {was !== undefined && <span className="text-primary font-semibold">was {was}</span>}
                         <LevelPill level={level} />
@@ -58,6 +61,7 @@ export function StockRow({ line, label, actions }: { line: LiveStockLine; label:
                             ) : (
                                 <span className={LOW_PILL}>{line.unassigned} sold, which ones?</span>
                             ))}
+                        {held > 0 && <span className="text-foreground font-semibold">{held} held for customers</span>}
                         {line.lowThreshold !== null && <span>low at {line.lowThreshold}</span>}
                         {line.details && <span className="truncate italic">{line.details}</span>}
                     </div>
@@ -146,13 +150,18 @@ export function StockBlock({
 }
 
 /** A bar weight: its refineries as lines, with a pill when sold bars still need their serials picked. */
-export function BarWeightBlock({ weight, actions }: { weight: BarWeight; actions: RowActions }) {
+export function BarWeightBlock({ weight, held, actions }: { weight: BarWeight; held: number; actions: RowActions }) {
     return (
         <StockBlock
             kind="Bar"
             title={`${weight.variant} bar`}
             total={weight.total}
-            note={weight.unassigned > 0 ? <span className={LOW_PILL}>{weight.unassigned} to pick</span> : undefined}
+            note={
+                <>
+                    {held > 0 && <span className="text-muted-foreground text-[12px] font-semibold whitespace-nowrap">{held} held for customers</span>}
+                    {weight.unassigned > 0 && <span className={LOW_PILL}>{weight.unassigned} to pick</span>}
+                </>
+            }
         >
             {weight.lines.map((l) => (
                 <StockRow key={l.id} line={l} label={l.refinery ? titleCase(l.refinery) : "No refinery noted"} actions={actions} />

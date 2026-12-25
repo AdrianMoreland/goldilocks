@@ -28,9 +28,9 @@ export const QUEUES: { id: OrderQueue | "all"; label: string; hot?: boolean }[] 
     { id: "pline", label: "Hedged, no P-line" },
     { id: "nopost", label: "Collected, not posted in BC", hot: true },
     { id: "tsmark", label: "Tradesheet not marked collected" },
-    { id: "bcanom", label: "BC anomalies", hot: true },
-    { id: "over", label: "P-line over-allocated", hot: true },
+    // "bcanom" and "over" are not offered: nothing fills them until BC and lot data are read for orders.
     { id: "defer", label: "Deferred" },
+    { id: "paidquote", label: "Paid, still Quote Only" },
     { id: "quote", label: "Quotes" },
 ]
 

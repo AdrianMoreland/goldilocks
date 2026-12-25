@@ -1,11 +1,16 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    ManagementFiguresQuerySchema,
+    PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
+    SaveRuleDraftSchema,
+    PublishRuleDraftSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
+    CreatePriceAlertSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
     SetOverridesRequestSchema,
@@ -15,6 +20,7 @@ import {
     AiUnansweredQuerySchema,
     MessageResponseSchema,
     RawSpotPriceSchema,
+    AcceptInviteRequestSchema,
     LoginRequestSchema,
     LoginResponseSchema,
     RefreshRequestSchema,
@@ -151,6 +157,11 @@ import { createDto } from './dto-generator';
 export class LoginRequestDto extends createDto(
     LoginRequestSchema,
     'LoginRequestDto',
+) {}
+
+export class AcceptInviteRequestDto extends createDto(
+    AcceptInviteRequestSchema,
+    'AcceptInviteRequestDto',
 ) {}
 
 export class LoginResponseDto extends createDto(
@@ -748,6 +759,11 @@ export class AnalyticsQueryDto extends createDto(
     'AnalyticsQueryDto',
 ) {}
 
+export class PriceOnDateQueryDto extends createDto(
+    PriceOnDateQuerySchema,
+    'PriceOnDateQueryDto',
+) {}
+
 export class AiUnansweredQueryDto extends createDto(
     AiUnansweredQuerySchema,
     'AiUnansweredQueryDto',
@@ -796,6 +812,16 @@ export class CompanyQuoteTemplateDto extends createDto(
 export class MessageTemplateInputDto extends createDto(
     MessageTemplateInputSchema,
     'MessageTemplateInputDto',
+) {}
+
+export class SaveRuleDraftDto extends createDto(
+    SaveRuleDraftSchema,
+    'SaveRuleDraftDto',
+) {}
+
+export class PublishRuleDraftDto extends createDto(
+    PublishRuleDraftSchema,
+    'PublishRuleDraftDto',
 ) {}
 
 export class MarkNotificationsReadDto extends createDto(
@@ -886,4 +912,14 @@ export class NotebookSearchRequestDto extends createDto(
 export class NotebookTaskUpdateDto extends createDto(
     NotebookTaskUpdateSchema,
     'NotebookTaskUpdateDto',
+) {}
+
+export class ManagementFiguresQueryDto extends createDto(
+    ManagementFiguresQuerySchema,
+    'ManagementFiguresQueryDto',
+) {}
+
+export class CreatePriceAlertDto extends createDto(
+    CreatePriceAlertSchema,
+    'CreatePriceAlertDto',
 ) {}

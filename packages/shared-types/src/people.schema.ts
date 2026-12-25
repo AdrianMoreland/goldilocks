@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { SessionBranchSchema } from './branch.schema';
-import { PERMISSION_KEYS, PermissionKeySchema, type PermissionKey, type PermissionRole } from './permissions';
+import {
+  PERMISSION_KEYS,
+  PermissionKeySchema,
+  PermissionListResponseSchema,
+  type PermissionKey,
+  type PermissionRole,
+} from './permissions';
 import { SessionUserRoleEnum } from './session.schema';
 
 /**
@@ -32,7 +38,7 @@ export const AdminUserSchema = z.object({
     PermissionOverrideSchema.extend({ reason: z.string(), createdBy: z.string(), createdAt: z.string() }),
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: z.array(PermissionKeySchema),
+  permissions: PermissionListResponseSchema,
 });
 export type AdminUser = z.infer<typeof AdminUserSchema>;
 export const AdminUserListSchema = z.array(AdminUserSchema);
@@ -59,8 +65,9 @@ export const SetOverridesRequestSchema = z.object({
 });
 export type SetOverridesRequest = z.infer<typeof SetOverridesRequestSchema>;
 
+/** Response only: unknown keys are dropped. Writes send single cells, so a dropped key is never removed by a save. */
 export const PermissionMatrixSchema = z.object(
-  Object.fromEntries(ROLES.map((r) => [r, z.array(PermissionKeySchema)])) as Record<PermissionRole, z.ZodArray<typeof PermissionKeySchema>>,
+  Object.fromEntries(ROLES.map((r) => [r, PermissionListResponseSchema])) as Record<PermissionRole, typeof PermissionListResponseSchema>,
 );
 export type PermissionMatrix = Record<PermissionRole, readonly PermissionKey[]>;
 

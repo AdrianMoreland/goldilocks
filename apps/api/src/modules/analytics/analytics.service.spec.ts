@@ -228,3 +228,68 @@ describe('quoteEpisodes', () => {
         ).toEqual([]);
     });
 });
+
+describe('AnalyticsService.ratings', () => {
+    it('returns the counts and first rating day, and nothing else', async () => {
+        const { service, prisma, redis } = setup([
+            [
+                {
+                    helpful: 9,
+                    notHelpful: 3,
+                    since: new Date('2026-12-05T10:00:00Z'),
+                },
+            ],
+        ]);
+        await expect(service.ratings('90d')).resolves.toEqual({
+            helpful: 9,
+            notHelpful: 3,
+            since: '2026-12-05',
+        });
+        // One query, of the ratings alone: no question log is read.
+        expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+        expect(redis.set).toHaveBeenCalledWith(
+            expect.stringContaining('analytics:ratings:90d:'),
+            expect.anything(),
+            300,
+        );
+    });
+
+    it('is zero with no date before the first rating', async () => {
+        const { service } = setup([[]]);
+        await expect(service.ratings('90d')).resolves.toEqual({
+            helpful: 0,
+            notHelpful: 0,
+            since: null,
+        });
+    });
+});
+
+describe('AnalyticsService.spotHistory', () => {
+    it('returns one row per day from all stored closes, gaps as null', async () => {
+        const { service, redis } = setup([
+            [
+                { day: new Date('2019-03-01'), metal: 'GOLD', close: 1100 },
+                { day: new Date('2026-12-23'), metal: 'GOLD', close: 3500 },
+                { day: new Date('2026-12-23'), metal: 'SILVER', close: 40 },
+            ],
+        ]);
+        const out = await service.spotHistory();
+        expect(out.spot).toEqual([
+            {
+                day: '2019-03-01',
+                GOLD: 1100,
+                SILVER: null,
+                PLATINUM: null,
+                PALLADIUM: null,
+            },
+            {
+                day: '2026-12-23',
+                GOLD: 3500,
+                SILVER: 40,
+                PLATINUM: null,
+                PALLADIUM: null,
+            },
+        ]);
+        expect(redis.set).toHaveBeenCalled();
+    });
+});
