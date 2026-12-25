@@ -13,6 +13,8 @@ export const queryKeys = {
     spotStatus: ['spot-status'] as const,
     marketMode: ['market-mode'] as const,
     news: ['news'] as const,
+    // Keyed by user: the brief holds their own to-dos.
+    morningBrief: (userId: string) => ['morning-brief', userId] as const,
     // Keyed by user: signing in as someone else in the same browser must never show the previous person's tabs.
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
     analyticsAll: ['analytics'] as const,

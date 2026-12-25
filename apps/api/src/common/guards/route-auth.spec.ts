@@ -25,6 +25,8 @@ import { RulesController } from '../../modules/rules/rules.controller';
 import { RulesService } from '../../modules/rules/rules.service';
 import { NewsController } from '../../modules/news/news.controller';
 import { NewsService } from '../../modules/news/news.service';
+import { MorningBriefController } from '../../modules/morning-brief/morning-brief.controller';
+import { MorningBriefService } from '../../modules/morning-brief/morning-brief.service';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -135,6 +137,7 @@ const CONTROLLERS: Type<unknown>[] = [
     MessageTemplatesController,
     RulesController,
     NewsController,
+    MorningBriefController,
     NotebookController,
     NotebookLinksController,
     AppController,
@@ -503,6 +506,10 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 },
                 { provide: SettingsService, useValue: {} },
                 { provide: NotebookService, useValue: {} },
+                {
+                    provide: MorningBriefService,
+                    useValue: { brief: jest.fn().mockResolvedValue({}) },
+                },
                 { provide: RulesService, useValue: rulesService },
                 { provide: SessionsService, useValue: {} },
                 { provide: NotificationsService, useValue: {} },
@@ -808,6 +815,18 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     ])('GET /news as %s answers %i', async (token, status) => {
         await request(app.getHttpServer() as Server)
             .get('/news')
+            .set('Authorization', `Bearer ${token}`)
+            .expect(status);
+    });
+
+    // A new page: the admin only, until Roles & permissions hands it to a role.
+    it.each([
+        ['admin', 200],
+        ['staff', 403],
+        ['uk', 403],
+    ])('GET /morning-brief as %s answers %i', async (token, status) => {
+        await request(app.getHttpServer() as Server)
+            .get('/morning-brief')
             .set('Authorization', `Bearer ${token}`)
             .expect(status);
     });

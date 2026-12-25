@@ -37,6 +37,8 @@ export const PERMISSION_KEYS = [
   'rules.publish',
   'page.assistant',
   'page.news',
+  // The morning brief (F-21). Each part of it also needs the permission of the page it comes from.
+  'page.morning-brief',
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
   'page.documents',
@@ -78,6 +80,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'rules.publish': { group: 'Rules', label: 'Publish and roll back sales rules' },
   'page.assistant': { group: 'Pages', label: 'Assistant' },
   'page.news': { group: 'Pages', label: 'Market news' },
+  'page.morning-brief': { group: 'Pages', label: 'Morning brief' },
   'page.documents': { group: 'Pages', label: 'Documents' },
   'documents.generate': { group: 'Documents', label: 'Generate customer documents (PDF)' },
   'documents.correct-invoice': { group: 'Documents', label: 'Correct an issued invoice (PDF copy)' },

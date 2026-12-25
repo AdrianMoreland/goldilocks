@@ -22,6 +22,7 @@ const ManagementFigures = lazy(() => import('@/app/analytics/management/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
 const Assistant = lazy(() => import('@/app/assistant/page'))
 const News = lazy(() => import('@/app/news/page'))
+const MorningBrief = lazy(() => import('@/app/morning-brief/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
 const OrderRequests = lazy(() => import('@/app/order-requests/page'))
 const Notebook = lazy(() => import('@/app/notebook/page'))
@@ -136,6 +137,8 @@ export const routes: RouteConfig[] = [
   },
   // Market news (F-22): every role, any branch; the API enforces the same.
   { path: "/news", element: <RequirePage page="page.news"><News /></RequirePage> },
+  // Morning brief (F-21): each part also needs its own page's permission; the API decides what is sent.
+  { path: "/morning-brief", element: <RequirePage page="page.morning-brief"><MorningBrief /></RequirePage> },
   // Analytics: each tab inside checks its own permission; the API refuses the rest.
   { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
   { path: "/analytics/management", element: <RequireAdmin><ManagementFigures /></RequireAdmin> },

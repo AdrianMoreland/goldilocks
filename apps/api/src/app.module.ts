@@ -40,6 +40,7 @@ import { RedisThrottlerStorage } from './infrastructure/redis/redis-throttler.st
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ErrorLogModule } from './modules/error-log/error-log.module';
 import { NewsModule } from './modules/news/news.module';
+import { MorningBriefModule } from './modules/morning-brief/morning-brief.module';
 import { NotebookModule } from './modules/notebook/notebook.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -147,6 +148,7 @@ function prettyStream() {
         MessageTemplatesModule,
         RulesModule,
         NewsModule,
+        MorningBriefModule,
         NotebookModule,
         RoadmapModule,
         PrismaModule,

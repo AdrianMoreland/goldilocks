@@ -20,7 +20,7 @@ describe("navGroupsFor", () => {
   it("gives an admin the Stock & orders group and a separate Admin group when asked", () => {
     const groups = navGroupsFor({ isAdmin: true, can: adminCan, grouped: true, capabilities: withWorkbook })
     expect(groups.map((group) => group.label)).toEqual(["Navigation", "Stock & orders", "Admin"])
-    expect(groups[0].items.map((item) => item.url)).toEqual(["/dashboard", "/analytics", "/order-requests", "/knowledge", "/news", "/assistant", "/rules"])
+    expect(groups[0].items.map((item) => item.url)).toEqual(["/dashboard", "/analytics", "/order-requests", "/knowledge", "/news", "/morning-brief", "/assistant", "/rules"])
     expect(groups[1].items.map((item) => item.url)).toEqual(["/inventory", "/orders", "/crm"])
     expect(groups[2].items.map((item) => item.url)).toEqual(["/admin", "/project"])
   })
@@ -46,6 +46,7 @@ describe("navGroupsFor", () => {
       "/order-requests",
       "/knowledge",
       "/news",
+      "/morning-brief",
       "/assistant",
       "/rules",
       "/stocktake",
@@ -58,7 +59,7 @@ describe("navGroupsFor", () => {
   it("shows the Rules hub only to people it has been switched on for", () => {
     expect(urls({ isAdmin: false, can: holding("MANAGER"), capabilities: withWorkbook })).not.toContain("/rules")
     expect(urls({ isAdmin: false, can: holding("MANAGER", ["page.rules"]), capabilities: withWorkbook })).toContain("/rules")
-    expect(urls({ isAdmin: true, can: adminCan, capabilities: withoutWorkbook }).slice(0, 5)).toEqual(["/order-requests", "/knowledge", "/news", "/assistant", "/rules"])
+    expect(urls({ isAdmin: true, can: adminCan, capabilities: withoutWorkbook }).slice(0, 6)).toEqual(["/order-requests", "/knowledge", "/news", "/morning-brief", "/assistant", "/rules"])
   })
 
   it("never offers the admin console or the roadmap to a non-admin, whatever they are granted", () => {

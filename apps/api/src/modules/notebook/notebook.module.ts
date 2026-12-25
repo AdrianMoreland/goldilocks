@@ -14,5 +14,6 @@ import { PermissionsModule } from '../permissions/permissions.module';
     imports: [PrismaModule, MetalsModule, ProductsModule, PermissionsModule],
     controllers: [NotebookController, NotebookLinksController],
     providers: [NotebookService, NotebookLinksService, TradeService],
+    exports: [NotebookService],
 })
 export class NotebookModule {}

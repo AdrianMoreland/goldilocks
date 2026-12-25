@@ -6642,7 +6642,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z61) => t.has(z61)),
+    match: (t) => t.has("year") && ZODIAC.some((z62) => t.has(z62)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9559,6 +9559,8 @@ var PERMISSION_KEYS = [
   "rules.publish",
   "page.assistant",
   "page.news",
+  // The morning brief (F-21). Each part of it also needs the permission of the page it comes from.
+  "page.morning-brief",
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
   "page.documents",
@@ -9595,6 +9597,7 @@ var PERMISSION_LABELS = {
   "rules.publish": { group: "Rules", label: "Publish and roll back sales rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
   "page.news": { group: "Pages", label: "Market news" },
+  "page.morning-brief": { group: "Pages", label: "Morning brief" },
   "page.documents": { group: "Pages", label: "Documents" },
   "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
   "documents.correct-invoice": { group: "Documents", label: "Correct an issued invoice (PDF copy)" },
@@ -11984,6 +11987,52 @@ var NewsListSchema = z60.object({
   /** Sources that did not answer at the last try; their earlier headlines are still listed. */
   unavailable: z60.array(z60.string())
 });
+
+// src/morning-brief.schema.ts
+import { z as z61 } from "zod";
+var MorningSpotSchema = z61.object({
+  metalType: MetalTypeEnum,
+  /** Latest stored price per troy ounce. */
+  priceEur: z61.number(),
+  asOf: z61.string(),
+  /** The close the move is measured from; null when none is stored. */
+  closeDate: z61.string().nullable(),
+  /** Null when there is no close, or the stored price is no newer than that close. */
+  change: z61.number().nullable(),
+  changePercent: z61.number().nullable()
+});
+var MorningCollectionSchema = z61.object({
+  id: z61.number(),
+  reference: z61.string(),
+  client: z61.string(),
+  product: z61.string(),
+  qty: z61.number().nullable(),
+  branchCode: z61.string().nullable(),
+  checksDone: z61.number()
+});
+var MorningSheetTaskSchema = z61.object({
+  id: z61.number(),
+  reference: z61.string(),
+  client: z61.string(),
+  sheet: z61.string(),
+  what: z61.string()
+});
+var MorningTodoSchema = z61.object({
+  id: z61.number(),
+  text: z61.string(),
+  dueAt: z61.string(),
+  contactName: z61.string().nullable()
+});
+var MorningBriefSchema = z61.object({
+  asOf: z61.string(),
+  spot: z61.array(MorningSpotSchema).nullable(),
+  news: z61.array(NewsItemSchema).nullable(),
+  /** Orders that can be handed over now. Orders carry no collection date, so none is claimed. */
+  collections: z61.object({ total: z61.number(), coming: z61.number(), rows: z61.array(MorningCollectionSchema) }).nullable(),
+  sheetTasks: z61.object({ total: z61.number(), rows: z61.array(MorningSheetTaskSchema) }).nullable(),
+  /** The person's own notebook to-dos that are due today or overdue. */
+  todos: z61.array(MorningTodoSchema).nullable()
+});
 export {
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
@@ -12313,6 +12362,11 @@ export {
   MetalFeedSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
+  MorningBriefSchema,
+  MorningCollectionSchema,
+  MorningSheetTaskSchema,
+  MorningSpotSchema,
+  MorningTodoSchema,
   NEWS_METALS,
   NEWS_THEMES,
   NEWS_THEME_LABELS,

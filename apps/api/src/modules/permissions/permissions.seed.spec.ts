@@ -45,9 +45,9 @@ const presetRows = (sql: string) =>
         ),
     ].map((m) => `${m[1]}:${m[2]}`);
 
-// Keys with no ADMIN preset row in a migration. An admin holds every key through the admin flag, and the Notebook's
-// migration creates tables only; an admin adds the key to a role in Roles & permissions.
-const UNSEEDED = new Set(['ADMIN:page.notebook']);
+// Keys with no ADMIN preset row in a migration. An admin holds every key through the admin flag; the Notebook's
+// migration creates tables only and the morning brief has none. An admin adds the key to a role in Roles & permissions.
+const UNSEEDED = new Set(['ADMIN:page.notebook', 'ADMIN:page.morning-brief']);
 
 const MERGED_KEYS = new Set([
     'analytics.market',
