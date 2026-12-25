@@ -61,6 +61,7 @@ import {
     CreateCustomerOrderRequestSchema,
     RecordStepRequestSchema,
     SaveHandoverRequestSchema,
+    SetCollectionCheckRequestSchema,
     UpdateCustomerOrderRequestSchema,
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
@@ -898,4 +899,9 @@ export class NotebookSearchRequestDto extends createDto(
 export class NotebookTaskUpdateDto extends createDto(
     NotebookTaskUpdateSchema,
     'NotebookTaskUpdateDto',
+) {}
+
+export class SetCollectionCheckRequestDto extends createDto(
+    SetCollectionCheckRequestSchema,
+    'SetCollectionCheckRequestDto',
 ) {}

@@ -833,6 +833,8 @@ model Trade {
   events OrderEvent[]
   tasks  SheetTask[]
 
+  collectionChecks CollectionCheck[]
+
   bcShipments BcShipment[]
   itemEvents  ItemEvent[]
 
@@ -1102,6 +1104,18 @@ model SheetTask {
   @@index([status])
   @@index([tradeId])
   @@map("sheet_tasks")
+}
+
+/// A bag-ready tick on the collections board. A row means ticked; unticking deletes it.
+model CollectionCheck {
+  tradeId Int
+  trade   Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  item    String
+  by      String
+  at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([tradeId, item])
+  @@map("collection_checks")
 }
 
 /// The note one person leaves for the next when they close the day.

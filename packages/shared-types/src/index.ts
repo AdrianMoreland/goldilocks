@@ -92,6 +92,7 @@ export * from './customer-orders';
 export * from './customer-orders.schema';
 export * from './orders';
 export * from './orders.schema';
+export * from './collections';
 export * from './tradesheet-import';
 export * from './tradesheet-import.schema';
 export * from './tradesheet-browse.schema';

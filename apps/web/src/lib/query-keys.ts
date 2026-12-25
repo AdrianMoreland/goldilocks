@@ -49,6 +49,7 @@ export const queryKeys = {
         detail: (id: number) => ['orders', 'detail', id] as const,
         tasks: (status: string) => ['orders', 'tasks', status] as const,
         handover: ['orders', 'handover'] as const,
+        collectionChecks: ['orders', 'collection-checks'] as const,
         all: ['orders'] as const,
     },
     stocktake: {

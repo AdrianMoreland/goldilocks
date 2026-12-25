@@ -90,6 +90,7 @@ import { ActivityController } from '../../modules/activity/activity.controller';
 import { AdminActivityController } from '../../modules/activity/activity.controller';
 import { BcAwaitingController } from '../../modules/imports/imports.controller';
 import { BcHistoryController } from '../../modules/imports/imports.controller';
+import { CollectionsController } from '../../modules/orders/collections.controller';
 import { CustomerOrdersController } from '../../modules/customer-orders/customer-orders.controller';
 import { CustomersController } from '../../modules/customer-records/customer-records.controller';
 import { DocumentsController } from '../../modules/documents/documents.controller';
@@ -144,6 +145,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AdminActivityController,
     BcAwaitingController,
     BcHistoryController,
+    CollectionsController,
     CustomerOrdersController,
     CustomersController,
     DocumentsController,
