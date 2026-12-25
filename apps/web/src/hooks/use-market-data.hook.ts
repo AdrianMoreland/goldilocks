@@ -37,7 +37,14 @@ function pricesAsOfMessage(snapshotAt?: string | null): string | null {
  */
 /** `quiet` skips the "prices as of" toast on first load, for screens that show the price time themselves (the price board). Warnings and errors still toast. */
 /** `silentErrors`: a failed load raises no toast; the screen says so itself. */
-export function useMarketData({ quiet = false, silentErrors = false }: { quiet?: boolean; silentErrors?: boolean } = {}) {
+/** `noPopups`: no toast of any kind, for a screen a customer sees; it says in its own words when prices may be old. */
+export function useMarketData({
+    quiet: quietLoad = false,
+    silentErrors: silentLoadErrors = false,
+    noPopups = false,
+}: { quiet?: boolean; silentErrors?: boolean; noPopups?: boolean } = {}) {
+    const quiet = quietLoad || noPopups;
+    const silentErrors = silentLoadErrors || noPopups;
     const { getMarketData, getSpotStatus, recalculate, refreshMarketData } = useMarketDataApi();
     const queryClient = useQueryClient();
 
@@ -102,7 +109,7 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
     // every re-render while it stays errored.
     const hasShownErrorToast = useRef(false);
     useEffect(() => {
-        if (error && !hasShownErrorToast.current) {
+        if (error && !noPopups && !hasShownErrorToast.current) {
             hasShownErrorToast.current = true;
             // An ApiError already produced its own, more specific toast (with
             // a reference) and an error-log entry - don't stack a second one.
@@ -111,7 +118,7 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
             }
         }
         if (!error) hasShownErrorToast.current = false;
-    }, [error]);
+    }, [error, noPopups]);
 
     // The backend sets this when a metal fell all the way through
     // cache → DB → the live API without finding a usable price (still
@@ -120,11 +127,11 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
     const lastWarningShown = useRef<string | null>(null);
     useEffect(() => {
         const warning = data?.priceWarning ?? null;
-        if (warning && warning !== lastWarningShown.current) {
+        if (warning && !noPopups && warning !== lastWarningShown.current) {
             toast.warning(warning);
         }
         lastWarningShown.current = warning;
-    }, [data?.priceWarning]);
+    }, [data?.priceWarning, noPopups]);
 
     // Bottom-right "prices as of" toast on initial page load - fires
     // once for the first snapshot the query resolves with. The equivalent

@@ -9,6 +9,7 @@ import { features } from '@/config/features'
 const Landing = lazy(() => import('@/app/landing/page'))
 const Dashboard = lazy(() => import('@/app/dashboard/page'))
 const Board = lazy(() => import('@/app/board/page'))
+const CustomerScreen = lazy(() => import('@/app/board/customer/page'))
 const Dashboard2 = lazy(() => import('@/app/dashboard-2/page'))
 const Admin = lazy(() => import('@/app/admin/page'))
 const Project = lazy(() => import('@/app/project/page'))
@@ -107,6 +108,11 @@ export const routes: RouteConfig[] = [
   {
     path: "/board",
     element: <RequirePage page="page.dashboard" capability="pricingWorkbook"><Board /></RequirePage>
+  },
+  // Customer screen: the board's selling prices only, for a screen a customer sees; same access as the board
+  {
+    path: "/board/customer",
+    element: <RequirePage page="page.dashboard" capability="pricingWorkbook"><CustomerScreen /></RequirePage>
   },
   // Admin console — admins only; the API enforces the same on every call it makes
   {
