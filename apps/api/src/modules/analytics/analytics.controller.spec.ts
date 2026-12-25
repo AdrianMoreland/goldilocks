@@ -21,6 +21,7 @@ describe('AnalyticsController permissions', () => {
         ['customers', 'analytics.trade'],
         ['inventory', 'analytics.stock'],
         ['ai', 'assistant.usage'],
+        ['aiRatings', 'assistant.usage'],
         ['money', 'analytics.trade'],
         ['tokens', 'assistant.usage'],
         ['getHeldCutoff', 'analytics.trade'],
