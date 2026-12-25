@@ -146,9 +146,12 @@ __export(index_exports, {
   CollectionCheckSchema: () => CollectionCheckSchema,
   ColorModeEnum: () => ColorModeEnum,
   CompanyQuoteTemplateSchema: () => CompanyQuoteTemplateSchema,
+  CompetitorNoteListSchema: () => CompetitorNoteListSchema,
+  CompetitorNoteSchema: () => CompetitorNoteSchema,
   CorrectionEditSchema: () => CorrectionEditSchema,
   CorrectionRequestSchema: () => CorrectionRequestSchema,
   CreateBranchRequestSchema: () => CreateBranchRequestSchema,
+  CreateCompetitorNoteSchema: () => CreateCompetitorNoteSchema,
   CreateCustomerOrderRequestSchema: () => CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema: () => CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema: () => CreateLiveStockLineRequestSchema,
@@ -7571,7 +7574,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z59) => t.has(z59)),
+    match: (t) => t.has("year") && ZODIAC.some((z60) => t.has(z60)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -11452,63 +11455,85 @@ var PriceOnDateQuerySchema = import_zod45.z.object({
   date: import_zod45.z.iso.date().optional()
 });
 
-// src/people.schema.ts
+// src/competitor-notes.schema.ts
 var import_zod46 = require("zod");
-var Reason2 = import_zod46.z.string().trim().min(3, "Say why, in a few words").max(300);
-var ROLES = SessionUserRoleEnum.options;
-var PermissionOverrideSchema = import_zod46.z.object({
-  key: PermissionKeySchema,
-  granted: import_zod46.z.boolean(),
-  /** ISO date-time; null means no end date. */
-  expiresAt: import_zod46.z.string().max(64).datetime().nullable()
+var CreateCompetitorNoteSchema = import_zod46.z.object({
+  competitor: import_zod46.z.string().trim().min(1).max(80),
+  product: import_zod46.z.string().trim().min(1).max(120),
+  priceEur: import_zod46.z.number().positive().max(1e7).multipleOf(0.01),
+  /** YYYY-MM-DD, the day the price was seen. Not in the future. */
+  checkedOn: import_zod46.z.iso.date().refine((d) => d <= new Date(Date.now() + 36e5).toISOString().slice(0, 10), "The date cannot be in the future")
 });
-var AdminUserSchema = import_zod46.z.object({
-  id: import_zod46.z.string(),
-  email: import_zod46.z.string(),
-  firstName: import_zod46.z.string(),
-  lastName: import_zod46.z.string(),
+var CompetitorNoteSchema = import_zod46.z.object({
+  id: import_zod46.z.number().int(),
+  competitor: import_zod46.z.string(),
+  product: import_zod46.z.string(),
+  priceEur: import_zod46.z.number(),
+  checkedOn: import_zod46.z.string(),
+  /** Who noted it; null when that account has since been removed. */
+  addedBy: import_zod46.z.string().nullable(),
+  /** The person who added a note, and admins, may remove it. */
+  canRemove: import_zod46.z.boolean()
+});
+var CompetitorNoteListSchema = import_zod46.z.array(CompetitorNoteSchema);
+
+// src/people.schema.ts
+var import_zod47 = require("zod");
+var Reason2 = import_zod47.z.string().trim().min(3, "Say why, in a few words").max(300);
+var ROLES = SessionUserRoleEnum.options;
+var PermissionOverrideSchema = import_zod47.z.object({
+  key: PermissionKeySchema,
+  granted: import_zod47.z.boolean(),
+  /** ISO date-time; null means no end date. */
+  expiresAt: import_zod47.z.string().max(64).datetime().nullable()
+});
+var AdminUserSchema = import_zod47.z.object({
+  id: import_zod47.z.string(),
+  email: import_zod47.z.string(),
+  firstName: import_zod47.z.string(),
+  lastName: import_zod47.z.string(),
   role: SessionUserRoleEnum,
-  admin: import_zod46.z.boolean(),
-  isActive: import_zod46.z.boolean(),
+  admin: import_zod47.z.boolean(),
+  isActive: import_zod47.z.boolean(),
   branch: SessionBranchSchema.nullable(),
-  lastLoginAt: import_zod46.z.string().nullable(),
-  overrides: import_zod46.z.array(
-    PermissionOverrideSchema.extend({ reason: import_zod46.z.string(), createdBy: import_zod46.z.string(), createdAt: import_zod46.z.string() })
+  lastLoginAt: import_zod47.z.string().nullable(),
+  overrides: import_zod47.z.array(
+    PermissionOverrideSchema.extend({ reason: import_zod47.z.string(), createdBy: import_zod47.z.string(), createdAt: import_zod47.z.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
   permissions: PermissionListResponseSchema
 });
-var AdminUserListSchema = import_zod46.z.array(AdminUserSchema);
-var UpdateUserRequestSchema = import_zod46.z.object({
+var AdminUserListSchema = import_zod47.z.array(AdminUserSchema);
+var UpdateUserRequestSchema = import_zod47.z.object({
   role: SessionUserRoleEnum.optional(),
-  admin: import_zod46.z.boolean().optional(),
-  isActive: import_zod46.z.boolean().optional(),
-  branchId: import_zod46.z.number().int().positive().nullable().optional(),
+  admin: import_zod47.z.boolean().optional(),
+  isActive: import_zod47.z.boolean().optional(),
+  branchId: import_zod47.z.number().int().positive().nullable().optional(),
   reason: Reason2
 }).refine((v) => v.role !== void 0 || v.admin !== void 0 || v.isActive !== void 0 || v.branchId !== void 0, {
   message: "Nothing to change"
 });
-var SetOverridesRequestSchema = import_zod46.z.object({
+var SetOverridesRequestSchema = import_zod47.z.object({
   /** The person's full set of overrides after the change (replaces what they had). */
-  overrides: import_zod46.z.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
+  overrides: import_zod47.z.array(PermissionOverrideSchema).refine((o) => new Set(o.map((x) => x.key)).size === o.length, {
     message: "One override per permission"
   }),
   reason: Reason2
 });
-var PermissionMatrixSchema = import_zod46.z.object(
+var PermissionMatrixSchema = import_zod47.z.object(
   Object.fromEntries(ROLES.map((r) => [r, PermissionListResponseSchema]))
 );
-var UpdatePermissionMatrixRequestSchema = import_zod46.z.object({
-  changes: import_zod46.z.array(import_zod46.z.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: import_zod46.z.boolean() })).min(1, "Nothing to change"),
+var UpdatePermissionMatrixRequestSchema = import_zod47.z.object({
+  changes: import_zod47.z.array(import_zod47.z.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: import_zod47.z.boolean() })).min(1, "Nothing to change"),
   reason: Reason2
 });
-var InviteUserRequestSchema = import_zod46.z.object({
-  email: import_zod46.z.string().max(254).trim().toLowerCase().email(),
-  firstName: import_zod46.z.string().max(200).min(1, "First name is required"),
-  lastName: import_zod46.z.string().max(200).min(1, "Last name is required"),
+var InviteUserRequestSchema = import_zod47.z.object({
+  email: import_zod47.z.string().max(254).trim().toLowerCase().email(),
+  firstName: import_zod47.z.string().max(200).min(1, "First name is required"),
+  lastName: import_zod47.z.string().max(200).min(1, "Last name is required"),
   role: SessionUserRoleEnum,
-  admin: import_zod46.z.boolean().default(false),
-  branchId: import_zod46.z.number().int().positive().nullable().default(null)
+  admin: import_zod47.z.boolean().default(false),
+  branchId: import_zod47.z.number().int().positive().nullable().default(null)
 });
 function diffPermissionMatrix(before, after) {
   const out = [];
@@ -11535,7 +11560,7 @@ function diffOverrides(before, after) {
 }
 
 // src/activity.schema.ts
-var import_zod47 = require("zod");
+var import_zod48 = require("zod");
 var ACTIVITY_AREAS = [
   "dashboard",
   "pricing",
@@ -11597,24 +11622,24 @@ var ACTIVITY_ACTION_LABELS = {
   "export.csv": "Exported a file"
 };
 var activityActionLabel = (key) => ACTIVITY_ACTION_LABELS[key] ?? key;
-var ActivityEventSchema = import_zod47.z.object({
-  kind: import_zod47.z.enum(["view", "action"]),
-  area: import_zod47.z.enum(ACTIVITY_AREAS),
-  action: import_zod47.z.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
-  detail: import_zod47.z.string().trim().max(120).optional(),
+var ActivityEventSchema = import_zod48.z.object({
+  kind: import_zod48.z.enum(["view", "action"]),
+  area: import_zod48.z.enum(ACTIVITY_AREAS),
+  action: import_zod48.z.string().regex(/^[a-z][a-z.-]{1,40}$/).optional(),
+  detail: import_zod48.z.string().trim().max(120).optional(),
   /** When it happened in the browser; the server keeps it only if it is within the last 15 minutes. */
-  at: import_zod47.z.string().max(64).datetime().optional()
+  at: import_zod48.z.string().max(64).datetime().optional()
 });
-var ActivityBatchSchema = import_zod47.z.object({
-  events: import_zod47.z.array(ActivityEventSchema).max(50).default([]),
+var ActivityBatchSchema = import_zod48.z.object({
+  events: import_zod48.z.array(ActivityEventSchema).max(50).default([]),
   /** Seconds of active use since the last batch (tab visible and touched); capped server-side. */
-  activeSeconds: import_zod47.z.number().int().min(0).max(600).default(0)
+  activeSeconds: import_zod48.z.number().int().min(0).max(600).default(0)
 });
 
 // src/settings.schema.ts
-var import_zod48 = require("zod");
+var import_zod49 = require("zod");
 var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed", "price_alert"];
-var NotificationKindSchema = import_zod48.z.enum(NOTIFICATION_KINDS);
+var NotificationKindSchema = import_zod49.z.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
@@ -11623,27 +11648,27 @@ var NOTIFICATION_LABELS = {
   price_alert: "A metal price crossed your alert"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
-var TradeSheetCodeSchema = import_zod48.z.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
-var UserPreferencesSchema = import_zod48.z.object({
+var TradeSheetCodeSchema = import_zod49.z.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
+var UserPreferencesSchema = import_zod49.z.object({
   /** The page-wide Simple / Detailed switch. */
-  detail: import_zod48.z.enum(["simple", "detailed"]).default("detailed"),
+  detail: import_zod49.z.enum(["simple", "detailed"]).default("detailed"),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
-  singleKeyShortcuts: import_zod48.z.boolean().default(true),
-  quote: import_zod48.z.object({
-    signOff: import_zod48.z.string().max(300).default(""),
-    defaultChannel: import_zod48.z.enum(["whatsapp", "email"]).nullable().default(null)
+  singleKeyShortcuts: import_zod49.z.boolean().default(true),
+  quote: import_zod49.z.object({
+    signOff: import_zod49.z.string().max(300).default(""),
+    defaultChannel: import_zod49.z.enum(["whatsapp", "email"]).nullable().default(null)
   }).default({ signOff: "", defaultChannel: null }),
-  board: import_zod48.z.object({
-    view: import_zod48.z.string().max(40).default("GOLD"),
-    pins: import_zod48.z.array(import_zod48.z.number().int().positive()).max(60).default([])
+  board: import_zod49.z.object({
+    view: import_zod49.z.string().max(40).default("GOLD"),
+    pins: import_zod49.z.array(import_zod49.z.number().int().positive()).max(60).default([])
   }).default({ view: "GOLD", pins: [] }),
   /** This person's own initials and branch code on copied trade sheet rows. */
-  tradeSheet: import_zod48.z.object({ initials: TradeSheetCodeSchema, branch: TradeSheetCodeSchema }).default({ initials: "", branch: "" }),
-  notifications: import_zod48.z.object({ muted: import_zod48.z.array(NotificationKindSchema).default([]) }).default({ muted: [] })
+  tradeSheet: import_zod49.z.object({ initials: TradeSheetCodeSchema, branch: TradeSheetCodeSchema }).default({ initials: "", branch: "" }),
+  notifications: import_zod49.z.object({ muted: import_zod49.z.array(NotificationKindSchema).default([]) }).default({ muted: [] })
 }).refine((v) => JSON.stringify(v).length <= USER_PREFERENCES_MAX_BYTES, { message: "Those settings are too large to save." });
-var CompanyQuoteTemplateSchema = import_zod48.z.object({
-  opening: import_zod48.z.string().trim().max(500).nullable(),
-  closingNote: import_zod48.z.string().trim().max(1e3).nullable()
+var CompanyQuoteTemplateSchema = import_zod49.z.object({
+  opening: import_zod49.z.string().trim().max(500).nullable(),
+  closingNote: import_zod49.z.string().trim().max(1e3).nullable()
 });
 var QUOTE_PLACEHOLDERS = ["name", "spot_time"];
 function renderQuoteText(template, values) {
@@ -11652,56 +11677,56 @@ function renderQuoteText(template, values) {
     (whole, key) => QUOTE_PLACEHOLDERS.includes(key) ? values[key] : whole
   );
 }
-var NotificationSchema = import_zod48.z.object({
-  id: import_zod48.z.number().int(),
+var NotificationSchema = import_zod49.z.object({
+  id: import_zod49.z.number().int(),
   kind: NotificationKindSchema,
-  title: import_zod48.z.string(),
-  body: import_zod48.z.string(),
-  link: import_zod48.z.string().nullable(),
-  createdAt: import_zod48.z.string(),
-  readAt: import_zod48.z.string().nullable()
+  title: import_zod49.z.string(),
+  body: import_zod49.z.string(),
+  link: import_zod49.z.string().nullable(),
+  createdAt: import_zod49.z.string(),
+  readAt: import_zod49.z.string().nullable()
 });
-var NotificationListSchema = import_zod48.z.object({ items: import_zod48.z.array(NotificationSchema), unread: import_zod48.z.number().int() });
+var NotificationListSchema = import_zod49.z.object({ items: import_zod49.z.array(NotificationSchema), unread: import_zod49.z.number().int() });
 function isMuted(prefs, kind) {
   return prefs.muted.includes(kind);
 }
-var SignedInSessionSchema = import_zod48.z.object({
-  id: import_zod48.z.string(),
-  device: import_zod48.z.string(),
-  ip: import_zod48.z.string().nullable(),
-  createdAt: import_zod48.z.string(),
-  lastActiveAt: import_zod48.z.string(),
-  current: import_zod48.z.boolean()
+var SignedInSessionSchema = import_zod49.z.object({
+  id: import_zod49.z.string(),
+  device: import_zod49.z.string(),
+  ip: import_zod49.z.string().nullable(),
+  createdAt: import_zod49.z.string(),
+  lastActiveAt: import_zod49.z.string(),
+  current: import_zod49.z.boolean()
 });
-var SignedInSessionListSchema = import_zod48.z.array(SignedInSessionSchema);
+var SignedInSessionListSchema = import_zod49.z.array(SignedInSessionSchema);
 function parseUserAgent(ua) {
   if (!ua) return "Unknown device";
   const browser = /Edg\//.test(ua) ? "Edge" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Browser";
   const system = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X|Macintosh/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown system";
   return `${browser} on ${system}`;
 }
-var MarkNotificationsReadSchema = import_zod48.z.object({ ids: import_zod48.z.array(import_zod48.z.number().int().positive()).max(200).optional() });
+var MarkNotificationsReadSchema = import_zod49.z.object({ ids: import_zod49.z.array(import_zod49.z.number().int().positive()).max(200).optional() });
 
 // src/price-alert.schema.ts
-var import_zod49 = require("zod");
+var import_zod50 = require("zod");
 var PRICE_ALERT_MAX_PER_PERSON = 10;
 var PRICE_ALERT_DIRECTIONS = ["above", "below"];
-var PriceAlertDirectionSchema = import_zod49.z.enum(PRICE_ALERT_DIRECTIONS);
-var PriceAlertMetalSchema = import_zod49.z.enum(["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]);
-var CreatePriceAlertSchema = import_zod49.z.object({
+var PriceAlertDirectionSchema = import_zod50.z.enum(PRICE_ALERT_DIRECTIONS);
+var PriceAlertMetalSchema = import_zod50.z.enum(["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]);
+var CreatePriceAlertSchema = import_zod50.z.object({
   metalType: PriceAlertMetalSchema,
   direction: PriceAlertDirectionSchema,
-  priceEur: import_zod49.z.number().positive().max(1e6)
+  priceEur: import_zod50.z.number().positive().max(1e6)
 });
-var PriceAlertSchema = import_zod49.z.object({
-  id: import_zod49.z.number().int(),
+var PriceAlertSchema = import_zod50.z.object({
+  id: import_zod50.z.number().int(),
   metalType: PriceAlertMetalSchema,
   direction: PriceAlertDirectionSchema,
-  priceEur: import_zod49.z.number(),
-  createdAt: import_zod49.z.string(),
-  lastNotifiedAt: import_zod49.z.string().nullable()
+  priceEur: import_zod50.z.number(),
+  createdAt: import_zod50.z.string(),
+  lastNotifiedAt: import_zod50.z.string().nullable()
 });
-var PriceAlertListSchema = import_zod49.z.array(PriceAlertSchema);
+var PriceAlertListSchema = import_zod50.z.array(PriceAlertSchema);
 
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
@@ -11719,16 +11744,16 @@ function parseViewAs(raw) {
 }
 
 // src/notebook.schema.ts
-var import_zod50 = require("zod");
+var import_zod51 = require("zod");
 var NOTEBOOK_TEXT_MAX = 2e4;
 var NOTEBOOK_TASKS_MAX = 200;
 var NOTEBOOK_PAGE_MAX = 100;
 var NOTEBOOK_RETENTION_MONTHS = 12;
 var NOTEBOOK_FOLLOW_UP_DAYS = 2;
-var id = import_zod50.z.number().int().positive().max(2147483647);
-var at = import_zod50.z.string().max(40).datetime({ offset: true });
-var NotebookNoteTypeEnum = import_zod50.z.enum(["quote", "buyback", "collect", "task", "call", "note"]);
-var NotebookStatusEnum = import_zod50.z.enum([
+var id = import_zod51.z.number().int().positive().max(2147483647);
+var at = import_zod51.z.string().max(40).datetime({ offset: true });
+var NotebookNoteTypeEnum = import_zod51.z.enum(["quote", "buyback", "collect", "task", "call", "note"]);
+var NotebookStatusEnum = import_zod51.z.enum([
   "missing",
   "ready",
   "sent",
@@ -11751,72 +11776,72 @@ var NOTEBOOK_STATUSES = {
   call: TODO_STATUSES,
   note: TODO_STATUSES
 };
-var NotebookCorrectionsSchema = import_zod50.z.record(import_zod50.z.string().max(64), import_zod50.z.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
-var NotebookContactInputSchema = import_zod50.z.object({
-  name: import_zod50.z.string().trim().max(200).nullable().optional(),
-  email: import_zod50.z.string().trim().max(254).nullable().optional(),
-  phone: import_zod50.z.string().trim().max(40).nullable().optional(),
+var NotebookCorrectionsSchema = import_zod51.z.record(import_zod51.z.string().max(64), import_zod51.z.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
+var NotebookContactInputSchema = import_zod51.z.object({
+  name: import_zod51.z.string().trim().max(200).nullable().optional(),
+  email: import_zod51.z.string().trim().max(254).nullable().optional(),
+  phone: import_zod51.z.string().trim().max(40).nullable().optional(),
   /** Only set when the person confirmed the link. */
   customerId: id.nullable().optional()
 });
-var NotebookTaskInputSchema = import_zod50.z.object({
+var NotebookTaskInputSchema = import_zod51.z.object({
   /** Given for a to-do the note already has; left out for a new one. */
   id: id.optional(),
-  text: import_zod50.z.string().max(500),
+  text: import_zod51.z.string().max(500),
   dueAt: at.nullable().optional(),
-  done: import_zod50.z.boolean().optional()
+  done: import_zod51.z.boolean().optional()
 });
 var noteFields = {
   type: NotebookNoteTypeEnum,
   status: NotebookStatusEnum,
   /** Exactly as typed. */
-  text: import_zod50.z.string().max(NOTEBOOK_TEXT_MAX),
+  text: import_zod51.z.string().max(NOTEBOOK_TEXT_MAX),
   corrections: NotebookCorrectionsSchema.nullable(),
   /** Links one of the person's own contacts (found by phone or email). */
   contactId: id,
   /** null takes the contact off the note. */
   contact: NotebookContactInputSchema.nullable(),
   /** The full list: a to-do of the note that is not in it is deleted. Left out, the to-dos are not touched. */
-  tasks: import_zod50.z.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
+  tasks: import_zod51.z.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
 };
-var NotebookNoteCreateSchema = import_zod50.z.object(noteFields).partial();
-var NotebookNoteUpdateSchema = import_zod50.z.object(noteFields).partial();
-var NotebookTaskUpdateSchema = import_zod50.z.object({
-  text: import_zod50.z.string().max(500).optional(),
+var NotebookNoteCreateSchema = import_zod51.z.object(noteFields).partial();
+var NotebookNoteUpdateSchema = import_zod51.z.object(noteFields).partial();
+var NotebookTaskUpdateSchema = import_zod51.z.object({
+  text: import_zod51.z.string().max(500).optional(),
   dueAt: at.nullable().optional(),
-  done: import_zod50.z.boolean().optional()
+  done: import_zod51.z.boolean().optional()
 });
-var NotebookSearchRequestSchema = import_zod50.z.object({
-  q: import_zod50.z.string().trim().max(200).optional(),
+var NotebookSearchRequestSchema = import_zod51.z.object({
+  q: import_zod51.z.string().trim().max(200).optional(),
   type: NotebookNoteTypeEnum.optional(),
   status: NotebookStatusEnum.optional(),
   contactId: id.optional(),
   customerId: id.optional(),
-  limit: import_zod50.z.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
-  offset: import_zod50.z.number().int().min(0).default(0)
+  limit: import_zod51.z.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
+  offset: import_zod51.z.number().int().min(0).default(0)
 });
-var spot = import_zod50.z.number().positive().max(1e6);
+var spot = import_zod51.z.number().positive().max(1e6);
 var quoteItem = TradeCartItemRequestSchema.extend({
-  quantity: import_zod50.z.coerce.number().int().min(1).max(1e4).default(1),
-  percent: import_zod50.z.coerce.number().min(0).max(1e3)
+  quantity: import_zod51.z.coerce.number().int().min(1).max(1e4).default(1),
+  percent: import_zod51.z.coerce.number().min(0).max(1e3)
 });
-var NotebookQuoteCartSchema = import_zod50.z.object({
+var NotebookQuoteCartSchema = import_zod51.z.object({
   metalType: MetalTypeEnum,
   customSpot: spot.optional(),
-  items: import_zod50.z.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
+  items: import_zod51.z.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
 });
-var NotebookQuoteCreateSchema = import_zod50.z.object({
+var NotebookQuoteCreateSchema = import_zod51.z.object({
   side: TradeTransactionTypeEnum,
-  carts: import_zod50.z.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
+  carts: import_zod51.z.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
   /** True when the price is being copied or sent now. */
-  sent: import_zod50.z.boolean().optional()
+  sent: import_zod51.z.boolean().optional()
 });
 var spotShape = { GOLD: spot, SILVER: spot, PLATINUM: spot, PALLADIUM: spot };
-var NotebookRepriceRequestSchema = import_zod50.z.object({
-  spots: import_zod50.z.object(spotShape).partial().optional()
+var NotebookRepriceRequestSchema = import_zod51.z.object({
+  spots: import_zod51.z.object(spotShape).partial().optional()
 });
-var NotebookContactLookupSchema = import_zod50.z.object({ phone: import_zod50.z.string().trim().max(40).optional(), email: import_zod50.z.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
-var NotebookCustomerLookupSchema = import_zod50.z.object({ q: import_zod50.z.string().trim().min(2).max(80) });
+var NotebookContactLookupSchema = import_zod51.z.object({ phone: import_zod51.z.string().trim().max(40).optional(), email: import_zod51.z.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
+var NotebookCustomerLookupSchema = import_zod51.z.object({ q: import_zod51.z.string().trim().min(2).max(80) });
 
 // src/notebook-parse.ts
 var IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,3})?\b/gi;
@@ -12268,10 +12293,10 @@ function parseNote(text4, options) {
 }
 
 // src/notebook-links.schema.ts
-var import_zod51 = require("zod");
-var id2 = import_zod51.z.number().int().positive().max(2147483647);
-var NotebookStockRequestSchema = import_zod51.z.object({ productIds: import_zod51.z.array(id2).min(1).max(100) });
-var NotebookHandOverSchema = import_zod51.z.object({ toUserId: import_zod51.z.string().min(1).max(64) });
+var import_zod52 = require("zod");
+var id2 = import_zod52.z.number().int().positive().max(2147483647);
+var NotebookStockRequestSchema = import_zod52.z.object({ productIds: import_zod52.z.array(id2).min(1).max(100) });
+var NotebookHandOverSchema = import_zod52.z.object({ toUserId: import_zod52.z.string().min(1).max(64) });
 var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 function readTargetPrice(text4) {
   const match = TARGET_RE.exec(text4);
@@ -12375,7 +12400,7 @@ var PRODUCT_RULE_FIELDS = {
 };
 
 // src/rules/conditions.ts
-var import_zod52 = require("zod");
+var import_zod53 = require("zod");
 var OPERATORS = {
   enum: ["eq", "neq", "in", "notIn", "isNull", "isNotNull"],
   number: ["eq", "neq", "lt", "lte", "gt", "gte", "between", "notBetween", "in", "notIn", "isNull", "isNotNull"],
@@ -12449,22 +12474,22 @@ function ruleProblem(catalogue, field2, operator, value) {
   return fits(value) ? null : `"${field2}" has no valid value`;
 }
 function conditionSchema(catalogue) {
-  const schema = import_zod52.z.lazy(
-    () => import_zod52.z.discriminatedUnion("kind", [
-      import_zod52.z.object({
-        kind: import_zod52.z.literal("rule"),
-        field: import_zod52.z.string().max(64),
-        operator: import_zod52.z.enum([...OPERATORS.number]),
-        value: import_zod52.z.unknown().optional()
+  const schema = import_zod53.z.lazy(
+    () => import_zod53.z.discriminatedUnion("kind", [
+      import_zod53.z.object({
+        kind: import_zod53.z.literal("rule"),
+        field: import_zod53.z.string().max(64),
+        operator: import_zod53.z.enum([...OPERATORS.number]),
+        value: import_zod53.z.unknown().optional()
       }).superRefine((rule, ctx) => {
         const problem = ruleProblem(catalogue, rule.field, rule.operator, rule.value);
         if (problem) ctx.addIssue({ code: "custom", message: problem });
       }),
-      import_zod52.z.object({
-        kind: import_zod52.z.literal("group"),
-        combinator: import_zod52.z.enum(["and", "or"]),
-        not: import_zod52.z.boolean().optional(),
-        children: import_zod52.z.array(schema).max(50)
+      import_zod53.z.object({
+        kind: import_zod53.z.literal("group"),
+        combinator: import_zod53.z.enum(["and", "or"]),
+        not: import_zod53.z.boolean().optional(),
+        children: import_zod53.z.array(schema).max(50)
       })
     ])
   );
@@ -12472,57 +12497,57 @@ function conditionSchema(catalogue) {
 }
 
 // src/rules/rule-set.schema.ts
-var import_zod53 = require("zod");
-var id3 = import_zod53.z.string().min(1).max(64);
-var productId = import_zod53.z.string().min(1).max(64);
-var PremiumPercentSchema = import_zod53.z.string().max(8).regex(/^\d{1,3}(\.\d{1,4})?$/).refine((value) => Number(value) <= 100, "A premium cannot be above 100%");
+var import_zod54 = require("zod");
+var id3 = import_zod54.z.string().min(1).max(64);
+var productId = import_zod54.z.string().min(1).max(64);
+var PremiumPercentSchema = import_zod54.z.string().max(8).regex(/^\d{1,3}(\.\d{1,4})?$/).refine((value) => Number(value) <= 100, "A premium cannot be above 100%");
 var period = {
-  effectiveFrom: import_zod53.z.iso.datetime({ offset: true }).optional(),
-  effectiveUntil: import_zod53.z.iso.datetime({ offset: true }).optional()
+  effectiveFrom: import_zod54.z.iso.datetime({ offset: true }).optional(),
+  effectiveUntil: import_zod54.z.iso.datetime({ offset: true }).optional()
 };
-var OfferPremiumSchema = import_zod53.z.discriminatedUnion("mode", [
-  import_zod53.z.object({ mode: import_zod53.z.literal("normal") }),
-  import_zod53.z.object({ mode: import_zod53.z.literal("match"), productId }),
-  import_zod53.z.object({ mode: import_zod53.z.literal("fixed"), percent: PremiumPercentSchema })
+var OfferPremiumSchema = import_zod54.z.discriminatedUnion("mode", [
+  import_zod54.z.object({ mode: import_zod54.z.literal("normal") }),
+  import_zod54.z.object({ mode: import_zod54.z.literal("match"), productId }),
+  import_zod54.z.object({ mode: import_zod54.z.literal("fixed"), percent: PremiumPercentSchema })
 ]);
-var RuleOfferSchema = import_zod53.z.object({
+var RuleOfferSchema = import_zod54.z.object({
   id: id3,
-  kind: import_zod53.z.enum(["offer", "swap", "mix", "push", "manager", "best-fit"]),
+  kind: import_zod54.z.enum(["offer", "swap", "mix", "push", "manager", "best-fit"]),
   productId: productId.optional(),
   otherProductId: productId.optional(),
-  quantity: import_zod53.z.number().int().min(1).max(1e4).default(1),
+  quantity: import_zod54.z.number().int().min(1).max(1e4).default(1),
   premium: OfferPremiumSchema.default({ mode: "normal" }),
   /** The offer is only for stated budgets up to this many euros. */
-  maxBudget: import_zod53.z.number().min(0).max(1e8).multipleOf(0.01).optional()
+  maxBudget: import_zod54.z.number().min(0).max(1e8).multipleOf(0.01).optional()
 });
-var OfferRuleSchema = import_zod53.z.object({
+var OfferRuleSchema = import_zod54.z.object({
   id: id3,
   when: conditionSchema(REQUEST_RULE_FIELDS),
   offerId: id3,
   ...period
 });
-var LimitRuleSchema = import_zod53.z.object({
+var LimitRuleSchema = import_zod54.z.object({
   id: id3,
   when: conditionSchema(PRODUCT_RULE_FIELDS),
   minPremiumPercent: PremiumPercentSchema,
   ...period
 });
-var perBranch = (item) => import_zod53.z.object({
+var perBranch = (item) => import_zod54.z.object({
   all: item.optional(),
   dublin: item.optional(),
   cork: item.optional(),
   barcelona: item.optional()
 });
-var RuleSetSchema = import_zod53.z.object({
-  offers: import_zod53.z.array(RuleOfferSchema).max(200),
-  offerRules: perBranch(import_zod53.z.array(OfferRuleSchema).max(100)),
+var RuleSetSchema = import_zod54.z.object({
+  offers: import_zod54.z.array(RuleOfferSchema).max(200),
+  offerRules: perBranch(import_zod54.z.array(OfferRuleSchema).max(100)),
   /** The offer id used when no rule matches. A branch without one uses the All branches fallback. */
   fallbacks: perBranch(id3),
-  limits: perBranch(import_zod53.z.array(LimitRuleSchema).max(100))
+  limits: perBranch(import_zod54.z.array(LimitRuleSchema).max(100))
 });
-var RuleVersionSchema = import_zod53.z.object({
-  version: import_zod53.z.number().int().min(1),
-  status: import_zod53.z.enum(["draft", "published", "rolled-back"]),
+var RuleVersionSchema = import_zod54.z.object({
+  version: import_zod54.z.number().int().min(1),
+  status: import_zod54.z.enum(["draft", "published", "rolled-back"]),
   effectiveFrom: period.effectiveFrom,
   rules: RuleSetSchema
 });
@@ -12619,7 +12644,7 @@ function quoteOffer(input) {
 }
 
 // src/rules/api.schema.ts
-var import_zod54 = require("zod");
+var import_zod55 = require("zod");
 function setProblems(rules) {
   const problems = [];
   const unique = (ids, what) => {
@@ -12641,37 +12666,37 @@ function setProblems(rules) {
   }
   return problems;
 }
-var SaveRuleDraftSchema = import_zod54.z.object({
-  version: import_zod54.z.number().int().min(1),
-  revision: import_zod54.z.number().int().min(0),
+var SaveRuleDraftSchema = import_zod55.z.object({
+  version: import_zod55.z.number().int().min(1),
+  revision: import_zod55.z.number().int().min(0),
   rules: RuleSetSchema.superRefine((rules, ctx) => {
     for (const message of setProblems(rules)) ctx.addIssue({ code: "custom", message });
   })
 });
-var PublishRuleDraftSchema = import_zod54.z.object({
-  version: import_zod54.z.number().int().min(1),
-  revision: import_zod54.z.number().int().min(1),
-  effectiveFrom: import_zod54.z.iso.datetime({ offset: true }).optional()
+var PublishRuleDraftSchema = import_zod55.z.object({
+  version: import_zod55.z.number().int().min(1),
+  revision: import_zod55.z.number().int().min(1),
+  effectiveFrom: import_zod55.z.iso.datetime({ offset: true }).optional()
 });
-var RuleVersionSummarySchema = import_zod54.z.object({
-  version: import_zod54.z.number().int().min(1),
+var RuleVersionSummarySchema = import_zod55.z.object({
+  version: import_zod55.z.number().int().min(1),
   status: RuleVersionSchema.shape.status,
-  revision: import_zod54.z.number().int().min(1),
-  effectiveFrom: import_zod54.z.iso.datetime().optional(),
-  updatedBy: import_zod54.z.string(),
-  updatedAt: import_zod54.z.iso.datetime(),
-  publishedBy: import_zod54.z.string().optional(),
-  publishedAt: import_zod54.z.iso.datetime().optional(),
-  rolledBackBy: import_zod54.z.string().optional(),
-  rolledBackAt: import_zod54.z.iso.datetime().optional()
+  revision: import_zod55.z.number().int().min(1),
+  effectiveFrom: import_zod55.z.iso.datetime().optional(),
+  updatedBy: import_zod55.z.string(),
+  updatedAt: import_zod55.z.iso.datetime(),
+  publishedBy: import_zod55.z.string().optional(),
+  publishedAt: import_zod55.z.iso.datetime().optional(),
+  rolledBackBy: import_zod55.z.string().optional(),
+  rolledBackAt: import_zod55.z.iso.datetime().optional()
 });
 var RuleVersionDetailSchema = RuleVersionSummarySchema.extend({ rules: RuleSetSchema });
-var RulesOverviewSchema = import_zod54.z.object({
+var RulesOverviewSchema = import_zod55.z.object({
   /** The published version in force now. */
   active: RuleVersionDetailSchema.nullable(),
   draft: RuleVersionDetailSchema.nullable(),
   /** Every version, newest first. */
-  versions: import_zod54.z.array(RuleVersionSummarySchema)
+  versions: import_zod55.z.array(RuleVersionSummarySchema)
 });
 
 // src/message-template.ts
@@ -12686,54 +12711,54 @@ function unknownPlaceholders(template) {
 }
 
 // src/message-template.schema.ts
-var import_zod55 = require("zod");
-var MessageFormatSchema = import_zod55.z.enum(["whatsapp", "email"]);
-var MessageTemplateInputSchema = import_zod55.z.object({
-  name: import_zod55.z.string().trim().min(1, "Give the template a name.").max(80),
+var import_zod56 = require("zod");
+var MessageFormatSchema = import_zod56.z.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = import_zod56.z.object({
+  name: import_zod56.z.string().trim().min(1, "Give the template a name.").max(80),
   format: MessageFormatSchema,
-  body: import_zod55.z.string().trim().min(1, "Write the message.").max(4e3)
+  body: import_zod56.z.string().trim().min(1, "Write the message.").max(4e3)
 });
 var MessageTemplateSchema = MessageTemplateInputSchema.extend({
-  id: import_zod55.z.number().int(),
-  updatedBy: import_zod55.z.string(),
-  updatedAt: import_zod55.z.iso.datetime()
+  id: import_zod56.z.number().int(),
+  updatedBy: import_zod56.z.string(),
+  updatedAt: import_zod56.z.iso.datetime()
 });
-var MessageTemplateListSchema = import_zod55.z.array(MessageTemplateSchema);
+var MessageTemplateListSchema = import_zod56.z.array(MessageTemplateSchema);
 
 // src/order-request.schema.ts
-var import_zod56 = require("zod");
+var import_zod57 = require("zod");
 var ORDER_REQUEST_MAX_LINES = 50;
 var ORDER_REQUEST_MAX_QUANTITY = 99;
 var ORDER_REQUEST_NOTES_MAX = 1e3;
-var OrderRequestPaymentMethodEnum = import_zod56.z.enum(["bank", "card", "cash"]);
-var OrderRequestLineSchema = import_zod56.z.object({
-  productId: import_zod56.z.number().int().positive().max(2147483647),
-  quantity: import_zod56.z.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+var OrderRequestPaymentMethodEnum = import_zod57.z.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = import_zod57.z.object({
+  productId: import_zod57.z.number().int().positive().max(2147483647),
+  quantity: import_zod57.z.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
 });
-var CreateOrderRequestSchema = import_zod56.z.object({
+var CreateOrderRequestSchema = import_zod57.z.object({
   /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
-  reference: import_zod56.z.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
-  name: import_zod56.z.string().trim().min(2).max(200),
-  email: import_zod56.z.string().trim().max(254).pipe(import_zod56.z.email()),
-  phone: import_zod56.z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  reference: import_zod57.z.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: import_zod57.z.string().trim().min(2).max(200),
+  email: import_zod57.z.string().trim().max(254).pipe(import_zod57.z.email()),
+  phone: import_zod57.z.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
   branch: PublicBranchEnum,
-  notes: import_zod56.z.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  notes: import_zod57.z.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
   paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
   /** Both boxes must be ticked. */
-  paymentAck: import_zod56.z.literal(true),
-  terms: import_zod56.z.literal(true),
-  lines: import_zod56.z.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+  paymentAck: import_zod57.z.literal(true),
+  terms: import_zod57.z.literal(true),
+  lines: import_zod57.z.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
 });
-var OrderRequestResponseSchema = import_zod56.z.object({
+var OrderRequestResponseSchema = import_zod57.z.object({
   /** False while saving is switched off: nothing was kept. */
-  stored: import_zod56.z.boolean(),
+  stored: import_zod57.z.boolean(),
   /** Null when nothing was stored. */
-  reference: import_zod56.z.string().nullable(),
+  reference: import_zod57.z.string().nullable(),
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
-  indicativeTotal: import_zod56.z.number().nullable()
+  indicativeTotal: import_zod57.z.number().nullable()
 });
 var ORDER_REQUEST_STATUSES = ["new", "contacted", "completed", "cancelled"];
-var OrderRequestStatusEnum = import_zod56.z.enum(ORDER_REQUEST_STATUSES);
+var OrderRequestStatusEnum = import_zod57.z.enum(ORDER_REQUEST_STATUSES);
 var ORDER_REQUEST_STATUS_LABELS = {
   new: "New",
   contacted: "Contacted",
@@ -12742,46 +12767,46 @@ var ORDER_REQUEST_STATUS_LABELS = {
 };
 var ORDER_REQUEST_STAFF_NOTE_MAX = 2e3;
 var ORDER_REQUEST_LIST_LIMIT = 500;
-var StaffOrderRequestSchema = import_zod56.z.object({
-  id: import_zod56.z.number().int(),
-  reference: import_zod56.z.string(),
-  name: import_zod56.z.string(),
-  email: import_zod56.z.string(),
-  phone: import_zod56.z.string(),
-  branch: import_zod56.z.string(),
+var StaffOrderRequestSchema = import_zod57.z.object({
+  id: import_zod57.z.number().int(),
+  reference: import_zod57.z.string(),
+  name: import_zod57.z.string(),
+  email: import_zod57.z.string(),
+  phone: import_zod57.z.string(),
+  branch: import_zod57.z.string(),
   /** The customer's own message. */
-  notes: import_zod56.z.string(),
-  paymentMethod: import_zod56.z.string(),
-  lines: import_zod56.z.array(
-    import_zod56.z.object({
-      productId: import_zod56.z.number().int(),
-      name: import_zod56.z.string(),
-      quantity: import_zod56.z.number(),
-      unitPrice: import_zod56.z.number(),
-      lineTotal: import_zod56.z.number()
+  notes: import_zod57.z.string(),
+  paymentMethod: import_zod57.z.string(),
+  lines: import_zod57.z.array(
+    import_zod57.z.object({
+      productId: import_zod57.z.number().int(),
+      name: import_zod57.z.string(),
+      quantity: import_zod57.z.number(),
+      unitPrice: import_zod57.z.number(),
+      lineTotal: import_zod57.z.number()
     })
   ),
-  indicativeTotal: import_zod56.z.number(),
-  spotAsOf: import_zod56.z.string(),
-  pricesStale: import_zod56.z.boolean(),
-  createdAt: import_zod56.z.string(),
+  indicativeTotal: import_zod57.z.number(),
+  spotAsOf: import_zod57.z.string(),
+  pricesStale: import_zod57.z.boolean(),
+  createdAt: import_zod57.z.string(),
   status: OrderRequestStatusEnum,
-  staffNote: import_zod56.z.string(),
-  updatedAt: import_zod56.z.string().nullable(),
-  updatedBy: import_zod56.z.string().nullable()
+  staffNote: import_zod57.z.string(),
+  updatedAt: import_zod57.z.string().nullable(),
+  updatedBy: import_zod57.z.string().nullable()
 });
-var StaffOrderRequestListSchema = import_zod56.z.object({
+var StaffOrderRequestListSchema = import_zod57.z.object({
   /** False while the website does not save requests, so none can arrive. */
-  savingEnabled: import_zod56.z.boolean(),
-  requests: import_zod56.z.array(StaffOrderRequestSchema)
+  savingEnabled: import_zod57.z.boolean(),
+  requests: import_zod57.z.array(StaffOrderRequestSchema)
 });
-var UpdateOrderRequestSchema = import_zod56.z.object({
+var UpdateOrderRequestSchema = import_zod57.z.object({
   status: OrderRequestStatusEnum.optional(),
-  staffNote: import_zod56.z.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
+  staffNote: import_zod57.z.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
 }).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
 
 // src/collections.ts
-var import_zod57 = require("zod");
+var import_zod58 = require("zod");
 var COLLECTION_CHECKS = ["CONTENTS", "BAGGED", "INVOICE"];
 var COLLECTION_CHECK_LABELS = {
   CONTENTS: "Contents checked against the invoice",
@@ -12802,21 +12827,21 @@ function collectionStage(order) {
       return null;
   }
 }
-var CollectionCheckItemEnum = import_zod57.z.enum(COLLECTION_CHECKS);
-var CollectionCheckSchema = import_zod57.z.object({
-  tradeId: import_zod57.z.number(),
+var CollectionCheckItemEnum = import_zod58.z.enum(COLLECTION_CHECKS);
+var CollectionCheckSchema = import_zod58.z.object({
+  tradeId: import_zod58.z.number(),
   item: CollectionCheckItemEnum,
-  by: import_zod57.z.string(),
-  at: import_zod57.z.iso.datetime()
+  by: import_zod58.z.string(),
+  at: import_zod58.z.iso.datetime()
 });
-var CollectionCheckListSchema = import_zod57.z.array(CollectionCheckSchema);
-var SetCollectionCheckRequestSchema = import_zod57.z.object({ item: CollectionCheckItemEnum, done: import_zod57.z.boolean() });
+var CollectionCheckListSchema = import_zod58.z.array(CollectionCheckSchema);
+var SetCollectionCheckRequestSchema = import_zod58.z.object({ item: CollectionCheckItemEnum, done: import_zod58.z.boolean() });
 
 // src/management-figures.schema.ts
-var import_zod58 = require("zod");
-var ManagementFiguresQuerySchema = import_zod58.z.object({
+var import_zod59 = require("zod");
+var ManagementFiguresQuerySchema = import_zod59.z.object({
   /** YYYY-MM; the current month (Dublin) when left out. */
-  month: import_zod58.z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
+  month: import_zod59.z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
 });
 var conversionRate = (f) => f.quotes > 0 ? f.converted / f.quotes : null;
 var HEADERS = [
@@ -12985,9 +13010,12 @@ function managementFiguresCsv(data) {
   CollectionCheckSchema,
   ColorModeEnum,
   CompanyQuoteTemplateSchema,
+  CompetitorNoteListSchema,
+  CompetitorNoteSchema,
   CorrectionEditSchema,
   CorrectionRequestSchema,
   CreateBranchRequestSchema,
+  CreateCompetitorNoteSchema,
   CreateCustomerOrderRequestSchema,
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,

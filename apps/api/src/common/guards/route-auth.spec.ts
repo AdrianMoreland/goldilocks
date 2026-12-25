@@ -32,6 +32,7 @@ import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
 import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
+import { CompetitorNotesController } from '../../modules/analytics/competitor-notes.controller';
 import { ManagementFiguresController } from '../../modules/analytics/management-figures.controller';
 import { ManagementFiguresService } from '../../modules/analytics/management-figures.service';
 import { PriceHistoryController } from '../../modules/analytics/price-history.controller';
@@ -139,6 +140,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AnalyticsController,
     ManagementFiguresController,
     PriceHistoryController,
+    CompetitorNotesController,
     MarketEventsController,
     AuthController,
     BranchesController,

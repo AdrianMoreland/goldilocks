@@ -132,6 +132,7 @@ export * from './holdings';
 export * from './invoice-correction';
 export * from './analytics.schema';
 export * from './price-history.schema';
+export * from './competitor-notes.schema';
 export * from './people.schema';
 export * from './activity.schema';
 export * from './settings.schema';

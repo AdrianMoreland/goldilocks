@@ -4,6 +4,8 @@ import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { MarketDataModule } from '../market-data/market-data.module';
 import { AnalyticsController } from './analytics.controller';
+import { CompetitorNotesController } from './competitor-notes.controller';
+import { CompetitorNotesService } from './competitor-notes.service';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { AnalyticsService } from './analytics.service';
 import { HeldCutoffService } from './held-cutoff.service';
@@ -25,6 +27,7 @@ import { ManagementFiguresService } from './management-figures.service';
     ],
     controllers: [
         AnalyticsController,
+        CompetitorNotesController,
         ManagementFiguresController,
         PriceHistoryController,
         MarketEventsController,
@@ -35,6 +38,7 @@ import { ManagementFiguresService } from './management-figures.service';
         HeldCutoffService,
         ManagementFiguresService,
         PriceHistoryService,
+        CompetitorNotesService,
         MarketEventsService,
     ],
 })
