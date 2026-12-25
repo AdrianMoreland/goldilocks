@@ -370,32 +370,6 @@ model RoadmapDocument {
   @@map("roadmap_document")
 }
 
-/// The text the app and main last agreed on, with main's changes taken in (docs/ROADMAP-SYNC-PULL-DESIGN.md).
-/// One row, id = 1. Slice 3 compares the app against it to find the app's own edits.
-model RoadmapSyncState {
-  id           Int      @id
-  baseCommit   String
-  baseMarkdown String
-  syncedAt     DateTime @db.Timestamptz(6)
-  syncedBy     String
-
-  @@map("roadmap_sync_state")
-}
-
-/// The app's roadmap text as it was just before a sync replaced or changed it. Append-only: nothing in the API
-/// updates or deletes a row. Read one back with `pnpm --filter api roadmap:snapshot`.
-model RoadmapSnapshot {
-  id        Int      @id @default(autoincrement())
-  markdown  String
-  version   Int
-  reason    String
-  createdBy String
-  createdAt DateTime @default(now()) @db.Timestamptz(6)
-
-  @@index([createdAt(sort: Desc)])
-  @@map("roadmap_snapshot")
-}
-
 /// Ideas captured as GitHub issues labelled `roadmap` (phone shortcut, the "Idea or task" form), copied here to triage.
 /// `status` is new, promoted (became a roadmap task) or dismissed. Rows are never deleted.
 model RoadmapInbox {
