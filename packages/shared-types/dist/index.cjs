@@ -412,7 +412,7 @@ __export(index_exports, {
   PaymentRowSchema: () => PaymentRowSchema,
   PerMetalChoiceSchema: () => PerMetalChoiceSchema,
   PermissionKeySchema: () => PermissionKeySchema,
-  PermissionListSchema: () => PermissionListSchema,
+  PermissionListResponseSchema: () => PermissionListResponseSchema,
   PermissionMatrixSchema: () => PermissionMatrixSchema,
   PermissionOverrideSchema: () => PermissionOverrideSchema,
   PhysicalRegisterSchema: () => PhysicalRegisterSchema,
@@ -10450,7 +10450,7 @@ function effectivePermissions(subject, presets, overrides, now) {
   }
   return [...held].filter((k) => KNOWN.has(k)).sort();
 }
-var PermissionListSchema = import_zod37.z.array(PermissionKeySchema);
+var PermissionListResponseSchema = import_zod37.z.array(import_zod37.z.string()).transform((keys) => keys.filter((k) => KNOWN.has(k)));
 
 // src/brand.ts
 var BRAND = {
@@ -11372,7 +11372,7 @@ var AdminUserSchema = import_zod44.z.object({
     PermissionOverrideSchema.extend({ reason: import_zod44.z.string(), createdBy: import_zod44.z.string(), createdAt: import_zod44.z.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: import_zod44.z.array(PermissionKeySchema)
+  permissions: PermissionListResponseSchema
 });
 var AdminUserListSchema = import_zod44.z.array(AdminUserSchema);
 var UpdateUserRequestSchema = import_zod44.z.object({
@@ -11392,7 +11392,7 @@ var SetOverridesRequestSchema = import_zod44.z.object({
   reason: Reason2
 });
 var PermissionMatrixSchema = import_zod44.z.object(
-  Object.fromEntries(ROLES.map((r) => [r, import_zod44.z.array(PermissionKeySchema)]))
+  Object.fromEntries(ROLES.map((r) => [r, PermissionListResponseSchema]))
 );
 var UpdatePermissionMatrixRequestSchema = import_zod44.z.object({
   changes: import_zod44.z.array(import_zod44.z.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: import_zod44.z.boolean() })).min(1, "Nothing to change"),
@@ -13013,7 +13013,7 @@ var UpdateOrderRequestSchema = import_zod53.z.object({
   PaymentRowSchema,
   PerMetalChoiceSchema,
   PermissionKeySchema,
-  PermissionListSchema,
+  PermissionListResponseSchema,
   PermissionMatrixSchema,
   PermissionOverrideSchema,
   PhysicalRegisterSchema,
