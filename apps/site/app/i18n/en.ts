@@ -206,6 +206,7 @@ export const en = {
       add: "Add a product",
       choose: "Choose a product",
       empty: "No pieces added yet.",
+      remove: (name: string) => `Remove ${name} from the list`,
       total: "Metal value at today's spot price",
       note: "This is the value of the metal only. It is not an offer to buy: a buyback price can be above or below it. Call us for a quote.",
     },

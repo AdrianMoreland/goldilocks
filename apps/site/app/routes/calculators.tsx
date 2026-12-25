@@ -1,5 +1,4 @@
 import { useId, useState } from "react";
-import { parseSpotInput } from "@goldilocks/shared-types";
 
 import { BudgetStrip } from "../components/budget-strip";
 import { QuantityStepper } from "../components/quantity-stepper";
@@ -7,7 +6,7 @@ import { RefreshPricesButton } from "../components/refresh-prices-button";
 import { StoreLayout } from "../components/store-layout";
 import { PRICE_NOTICE } from "../config/order-notices";
 import { en } from "../i18n/en";
-import { convertWeight, portfolioValue, WEIGHT_UNITS, type WeightUnit } from "../lib/calculators";
+import { convertWeight, parseWeight, portfolioValue, WEIGHT_UNITS, type WeightUnit } from "../lib/calculators";
 import { addLine, removeLine, setLineQuantity, type CartLine } from "../lib/cart";
 import { useCatalog, type Catalog } from "../lib/catalog";
 import { formatEuroCents } from "../lib/format";
@@ -38,7 +37,7 @@ export default function Calculators() {
           </div>
         )}
 
-        <BudgetStrip products={catalog.products} spot={catalog.spot} onAdded={setNotice} defaultOpen />
+        <BudgetStrip products={catalog.products} spot={catalog.spot} onAdded={setNotice} loading={catalog.loading} defaultOpen />
         <p role="status" className="sr-only">
           {notice}
         </p>
@@ -57,6 +56,8 @@ function PortfolioSection({ catalog }: { catalog: Catalog }) {
   const [lines, setLines] = useState<CartLine[]>([]);
   const { lines: valued, total } = portfolioValue(lines, catalog.products, catalog.spot);
   const text = en.calculators.portfolio;
+  // Until prices arrive the products are placeholders from the sample, whose ids need not match the live ones.
+  const waiting = catalog.loading || catalog.spot.length === 0;
 
   return (
     <section aria-labelledby={`${id}-title`} className="bg-card flex flex-col gap-4 rounded-lg border p-4 sm:p-5">
@@ -74,13 +75,14 @@ function PortfolioSection({ catalog }: { catalog: Catalog }) {
         <select
           id={`${id}-add`}
           value=""
-          className={fieldClass}
+          disabled={waiting}
+          className={`${fieldClass} disabled:opacity-60`}
           onChange={(e) => {
             const product = catalog.products.find((p) => p.id === e.target.value);
             if (product) setLines((current) => addLine(current, product, 1));
           }}
         >
-          <option value="">{text.choose}</option>
+          <option value="">{waiting ? en.ticker.loading : text.choose}</option>
           {[...catalog.products]
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((p) => (
@@ -102,6 +104,7 @@ function PortfolioSection({ catalog }: { catalog: Catalog }) {
                 value={line.quantity}
                 min={0}
                 label={en.product.quantityOf(line.name)}
+                removeLabel={text.remove(line.name)}
                 onChange={(quantity) => setLines((current) => (quantity < 1 ? removeLine(current, line.productId) : setLineQuantity(current, line.productId, quantity)))}
               />
               <span className="ml-auto w-28 text-right text-sm font-semibold tabular-nums">{value === null ? en.none : formatEuroCents(value)}</span>
@@ -125,7 +128,7 @@ function ConverterSection() {
   const id = useId();
   const [amount, setAmount] = useState("1");
   const [from, setFrom] = useState<WeightUnit>("oz");
-  const parsed = parseSpotInput(amount);
+  const parsed = parseWeight(amount);
   const text = en.calculators.converter;
 
   return (
@@ -162,7 +165,7 @@ function ConverterSection() {
         {WEIGHT_UNITS.filter((unit) => unit !== from).map((unit) => (
           <div key={unit} className="bg-background rounded-md border px-4 py-3">
             <dt className="text-muted-foreground text-xs">{text.units[unit]}</dt>
-            <dd className="text-xl font-bold tabular-nums">{parsed === null ? en.none : weightFormat.format(convertWeight(Number(parsed), from, unit))}</dd>
+            <dd className="text-xl font-bold tabular-nums">{parsed === null ? en.none : weightFormat.format(convertWeight(parsed, from, unit))}</dd>
           </div>
         ))}
       </dl>

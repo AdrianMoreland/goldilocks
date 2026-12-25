@@ -43,4 +43,15 @@ export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 
 const GRAMS_PER_UNIT: Record<WeightUnit, number> = { g: 1, kg: 1000, oz: GRAMS_PER_TROY_OUNCE };
 
+/**
+ * A typed weight: digits with an optional dot or comma decimal, nothing else, so "1/4" or "1e3" is never read as
+ * another number. "1,000" is refused too: it could mean one or a thousand. Null when it is not a positive number.
+ */
+export function parseWeight(raw: string): number | null {
+  const text = raw.trim();
+  if (!/^(\d+([.,]\d*)?|[.,]\d+)$/.test(text) || /^[1-9]\d{0,2},\d{3}$/.test(text)) return null;
+  const value = Number(text.replace(",", "."));
+  return value > 0 ? value : null;
+}
+
 export const convertWeight = (value: number, from: WeightUnit, to: WeightUnit): number => (value * GRAMS_PER_UNIT[from]) / GRAMS_PER_UNIT[to];
