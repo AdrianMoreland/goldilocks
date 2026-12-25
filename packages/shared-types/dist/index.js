@@ -2618,10 +2618,10 @@ function renderBullets(block, previous, kind, out) {
 function buildBlocks(markdown, kind) {
   const blocks = parseBlocks(markdown);
   const out = [];
-  let plain2 = [];
+  let plain3 = [];
   const flush = () => {
-    if (plain2.length > 0) out.push({ type: "markdown", variant: "plain", markdown: plain2.join("\n\n") });
-    plain2 = [];
+    if (plain3.length > 0) out.push({ type: "markdown", variant: "plain", markdown: plain3.join("\n\n") });
+    plain3 = [];
   };
   blocks.forEach((block, index) => {
     if (block.type === "paragraph") {
@@ -2630,10 +2630,10 @@ function buildBlocks(markdown, kind) {
         flush();
         out.push({ type: "rightwrong", right: pair[1] ?? "", wrong: pair[2] ?? "" });
       } else {
-        plain2.push(block.markdown);
+        plain3.push(block.markdown);
       }
     } else if (block.type === "other") {
-      plain2.push(block.markdown);
+      plain3.push(block.markdown);
     } else {
       const previous = blocks[index - 1];
       const sink = [];
@@ -2641,7 +2641,7 @@ function buildBlocks(markdown, kind) {
       else renderBullets(block, previous, kind, sink);
       const only = sink[0];
       if (sink.length === 1 && only?.type === "markdown" && only.variant === "plain") {
-        plain2.push(only.markdown);
+        plain3.push(only.markdown);
       } else {
         flush();
         out.push(...sink);
@@ -8999,34 +8999,63 @@ function heldStock(lines, orders) {
 }
 
 // src/order-stock.ts
+var plain = (variant) => variant.toLowerCase().replace(/\b(gold|silver|coins?)\b/g, " ").replace(/\s+/g, " ").trim();
+var namedRefinery = (text4) => refineryInText(text4) ?? (/\b(fortuna|rosa)\b/i.test(text4) ? refineryInText("PAMP") : null);
+var sameVariant = (product, family, variant) => product.kind === "BAR" ? variant.toLowerCase() === product.variant.toLowerCase() : family.toLowerCase() === product.family.toLowerCase() && plain(variant) !== "" && plain(variant) === plain(product.variant);
+function heldAs(product, refinery, metal, item) {
+  if (item.metal && item.metal !== metal) return "other";
+  if (/combi|bonded/i.test(item.product)) return "other";
+  const held = readProduct(item.product);
+  if (!held) return "unknown";
+  if (held.kind === "BAR") {
+    if (product.kind !== "BAR" || !sameVariant(product, "", held.variant)) return "other";
+    if (!item.metal) return "unknown";
+    if (!refinery) return "same";
+    const theirs = namedRefinery(item.product);
+    return theirs === null ? "unknown" : theirs === refinery ? "same" : "other";
+  }
+  if (product.kind !== "COIN" || held.family !== product.family) return "other";
+  if (held.weight && product.weight && held.weight !== product.weight) return "other";
+  if (/proof/i.test(held.variant) !== /proof/i.test(product.variant)) return "other";
+  return item.metal && sameVariant(product, held.family, held.variant) ? "same" : "unknown";
+}
 function orderStock({ order, branches, lines, held }) {
   const { metal, product: text4, branchCode } = order;
   if (metal !== "GOLD" && metal !== "SILVER" || /bonded|combi/i.test(text4)) return null;
   const branch = branches.find((b) => b.code === branchCode);
   const product = readProduct(text4);
   if (!branch || !product) return null;
+  const refinery = product.kind === "BAR" ? namedRefinery(text4) : null;
   const at2 = (code) => {
-    const here = lines.filter((l) => l.branchCode === code && l.metal === metal);
-    const candidates = here.map((l, i) => ({ lineId: i, kind: l.kind, family: l.family, variant: l.variant, refinery: l.refinery, qty: l.qty, lastManualOn: null }));
-    let found = matchLines2(product, candidates);
-    if (/pamp/i.test(text4)) found = found.filter((l) => /pamp/i.test(l.refinery));
-    const first = found[0];
-    if (!first || new Set(found.map(heldKey)).size !== 1) return null;
-    return { key: heldKey(first), counted: found.reduce((s, l) => s + l.qty, 0), here };
+    let found = lines.filter((l) => l.branchCode === code && l.metal === metal && l.kind === product.kind && sameVariant(product, l.family, l.variant));
+    if (refinery) {
+      if (found.some((l) => !l.refinery && l.qty > 0)) return null;
+      found = found.filter((l) => refineryInText(l.refinery) === refinery);
+    }
+    return found.length ? found.reduce((s, l) => s + l.qty, 0) : null;
   };
-  const own = at2(branch.code);
-  if (!own) return null;
-  const orders = held.filter((h) => h.locationCode === branch.code && (h.metal === metal || h.metal === null));
+  const counted = at2(branch.code);
+  if (counted === null) return null;
+  let same2 = 0;
+  let unknown = 0;
+  for (const item of held) {
+    if (item.locationCode !== branch.code) continue;
+    const as = heldAs(product, refinery, metal, item);
+    if (as === "same") same2 += item.quantity;
+    else if (as === "unknown") unknown += item.quantity;
+  }
   return {
     branch: branch.name,
-    counted: own.counted,
-    held: heldStock(own.here, orders).lines.find((h) => heldKey(h) === own.key)?.quantity ?? 0,
-    elsewhere: branches.filter((b) => b.code !== branch.code).map((b) => ({ branch: b.name || LIVE_BRANCH_NAMES[b.code] || b.code, counted: at2(b.code)?.counted ?? 0 })).filter((b) => b.counted > 0).sort((a, b) => b.counted - a.counted || a.branch.localeCompare(b.branch))
+    counted,
+    held: same2,
+    heldUnmatched: unknown,
+    elsewhere: branches.filter((b) => b.code !== branch.code).map((b) => ({ branch: b.name || LIVE_BRANCH_NAMES[b.code] || b.code, counted: at2(b.code) ?? 0 })).filter((b) => b.counted > 0).sort((a, b) => b.counted - a.counted || a.branch.localeCompare(b.branch))
   };
 }
 function orderStockAdvice(s, qty) {
   const counted = `${s.counted > 0 ? s.counted : "none"} counted in ${s.branch}`;
-  const held = s.held > 0 ? `, ${s.held} held for customers` : "";
+  const matched = s.held > 0 ? `, ${s.held} held for customers` : "";
+  const held = s.heldUnmatched > 0 ? `${matched}, ${s.heldUnmatched} ${s.held > 0 ? "more held" : "held for customers"} not matched to a product` : matched;
   if (qty === null) return `Stock: ${counted}${held}. Allocate it, or order the whole order`;
   if (s.counted >= qty) return `In stock: ${counted}${held}. Allocate it`;
   const elsewhere = s.elsewhere.length ? ` (${s.elsewhere.map((e) => `${e.counted} in ${e.branch}`).join(", ")})` : "";
@@ -10066,7 +10095,7 @@ var RecapLotCandidateSchema = z40.object({
   /** Refiner or mint of the bars; empty when not known. */
   refinery: z40.string()
 });
-function plain(n) {
+function plain2(n) {
   return n.toFixed(DP).replace(/\.?0+$/, "");
 }
 var inOunces = (line) => line.qty >= 100 && /total ounces/i.test(`${line.itemName} ${line.printedName ?? ""} ${line.description ?? ""}`);
@@ -10082,7 +10111,7 @@ function splitOver(total, sizes, scale) {
   if (total === null) return sizes.map(() => null);
   const each = shares(total, sizes.reduce((a, n) => a + n, 0), scale);
   let at2 = 0;
-  return sizes.map((n) => plain(each.slice(at2, at2 += n).reduce((a, v) => a + Math.round(Number(v) * scale), 0) / scale));
+  return sizes.map((n) => plain2(each.slice(at2, at2 += n).reduce((a, v) => a + Math.round(Number(v) * scale), 0) / scale));
 }
 function draftRecapLots(lines) {
   const lots = [];
@@ -10097,13 +10126,13 @@ function draftRecapLots(lines) {
     const loose = inOunces(line);
     let fineOz = null;
     const coinOz = type === "bar" ? null : namedFineOz({ ...line, itemName, metal });
-    if (loose && purityPermille) fineOz = plain(line.qty * (purityPermille / 1e3));
-    else if (coinOz !== null) fineOz = plain(line.qty * coinOz);
+    if (loose && purityPermille) fineOz = plain2(line.qty * (purityPermille / 1e3));
+    else if (coinOz !== null) fineOz = plain2(line.qty * coinOz);
     else if (weight && purityPermille) {
       const oz = weight.unit === "oz" ? weight.value : weight.value / GRAMS_PER_TROY_OUNCE;
-      fineOz = plain(line.qty * oz * (purityPermille / 1e3));
+      fineOz = plain2(line.qty * oz * (purityPermille / 1e3));
     }
-    const cost = line.cost === null ? null : plain(line.cost);
+    const cost = line.cost === null ? null : plain2(line.cost);
     let bars = barsOf(line, type !== "coin", line.qty);
     const count2 = loose ? Math.max(1, bars.length) : line.qty;
     if (Number.isInteger(count2) && bars.length > count2 && type !== "coin") {
@@ -10161,7 +10190,7 @@ function recapRowCount(line) {
 function shares(total, n, scale) {
   const units = Math.round(Number(total) * scale);
   const base = Math.floor(units / n);
-  return Array.from({ length: n }, (_, i) => plain((base + (i < units - base * n ? 1 : 0)) / scale));
+  return Array.from({ length: n }, (_, i) => plain2((base + (i < units - base * n ? 1 : 0)) / scale));
 }
 function recapRows(lines) {
   return lines.flatMap((line) => {

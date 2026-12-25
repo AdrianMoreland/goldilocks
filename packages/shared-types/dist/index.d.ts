@@ -9375,6 +9375,8 @@ interface OrderStock {
     counted: number;
     /** Pieces held for customers at that branch. Shown beside the count, never taken off it. */
     held: number;
+    /** Pieces held at that branch that may or may not be these goods: said, so no held figure reads as the whole. */
+    heldUnmatched: number;
     /** Other stock locations that have some, largest first. */
     elsewhere: {
         branch: string;
@@ -9411,7 +9413,8 @@ interface OrderStockInput {
 }
 /**
  * Null when live stock cannot answer for sure: platinum and palladium (one mixed sheet), bonded or CombiBar products,
- * a name that cannot be read or fits more than one kind of line, a branch with no stock loaded, or no line for it.
+ * a name that cannot be read, a branch with no stock loaded, or no line for exactly these goods (a proof is not an
+ * ordinary coin, one refinery's bar is not another's).
  */
 declare function orderStock({ order, branches, lines, held }: OrderStockInput): OrderStock | null;
 /** The suggestion in words, for a paid order nobody has allocated or ordered yet. */

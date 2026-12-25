@@ -188,10 +188,6 @@ export class OrdersService {
         }));
         const paid = paidQuotes(trades.map(toQuoteCheckRow));
         for (const { row } of all) flagPaidQuote(row, paid);
-        await addStockAdvice(
-            this.prisma,
-            all.map(({ row }) => row),
-        );
         const open = all.filter(({ d }) => isOpenOrder(d, null));
         const counts: Record<string, number> = { all: open.length };
         for (const { row } of all)
@@ -213,6 +209,7 @@ export class OrdersService {
                         .includes(needle),
             )
             .slice(0, MAX_ROWS);
+        await addStockAdvice(this.prisma, rows);
 
         const openTasks = await this.prisma.sheetTask.count({
             where: { status: 'OPEN' },
