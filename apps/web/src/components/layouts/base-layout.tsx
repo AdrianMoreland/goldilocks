@@ -88,6 +88,9 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
       headerActions?.()
     )
 
+  // With the assistant beside it, the page has to be able to get narrower, or the panel is pushed off the screen.
+  const insetClassName = cn(fillViewport && "overflow-hidden", preview.v12 && "min-w-0") || undefined
+
   return (
     <>
       {features.redesign && (
@@ -117,7 +120,7 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
               />
             )}
             <ThemeEditorDock />
-            <SidebarInset className={fillViewport ? "overflow-hidden" : undefined}>
+            <SidebarInset className={insetClassName}>
               <SiteHeader title={title} description={features.redesign ? description : undefined} showLogo={showLogo} actions={actions()} showSidebarTrigger={hasSidebar} showSearch={features.commandPalette} />
               {content}
               {!fillViewport && <SiteFooter/>}
@@ -127,7 +130,7 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
         ) : (
             <>
               <ThemeEditorDock />
-              <SidebarInset className={fillViewport ? "overflow-hidden" : undefined}>
+              <SidebarInset className={insetClassName}>
                 <SiteHeader title={title} description={features.redesign ? description : undefined} showLogo={showLogo} actions={actions()} showSidebarTrigger={hasSidebar} showSearch={features.commandPalette} />
                 {content}
                 {!fillViewport && <SiteFooter />}

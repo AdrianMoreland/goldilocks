@@ -110,6 +110,8 @@ describe("shared tools, preview.v12 off", () => {
         expect(screen.queryByRole("button", { name: "Notebook" })).toBeNull()
         expect(screen.queryByRole("button", { name: SEARCH })).toBeNull()
         expect(screen.queryByRole("complementary", { name: "Assistant", hidden: true })).toBeNull()
+        expect(document.querySelector('[data-slot="sidebar-inset"]')!.className).not.toContain("min-w-0")
+        expect(document.querySelector("header")!.className).not.toContain("min-h-(--header-height)")
     })
 
     it("keeps the Knowledge Center's own button and panel, once each", () => {
@@ -145,6 +147,13 @@ describe("shared tools, preview.v12 on", () => {
         fireEvent.click(screen.getByRole("button", { name: SEARCH }))
         expect(opened).toHaveBeenCalled()
         window.removeEventListener(OPEN_SEARCH_EVENT, opened)
+    })
+
+    // Sizes are only real in a browser; these hold the rules that keep the panel and the buttons on screen.
+    it("lets the page narrow beside the panel, and the header grow when its buttons do not fit", () => {
+        app()
+        expect(document.querySelector('[data-slot="sidebar-inset"]')!.className).toContain("min-w-0")
+        expect(document.querySelector("header")!.className).toContain("min-h-(--header-height)")
     })
 
     it.each([
