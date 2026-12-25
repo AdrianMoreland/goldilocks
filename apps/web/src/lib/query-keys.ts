@@ -35,6 +35,9 @@ export const queryKeys = {
         correction: (invoiceNo: string) => ['documents', 'correction', invoiceNo] as const,
         followUps: ['documents', 'bc-follow-ups'] as const,
     },
+    orderRequests: {
+        list: ['order-requests', 'list'] as const,
+    },
     tradesheets: {
         all: ['tradesheets'] as const,
         sales: (q: string, metal: string, offset: number) => ['tradesheets', 'sales', q, metal, offset] as const,
