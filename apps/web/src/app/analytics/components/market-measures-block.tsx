@@ -9,7 +9,7 @@ import { METAL_COLOR } from "./colors"
 import { fmt, titleCase } from "../format"
 import { thinForChart, type SpotRow } from "../market-metrics"
 import {
-    biggestFall, changeSince, correlation, correlationWords, drawdownSeries, highSince, monthsBefore, movingAverage, PERIODS, recordedCloses, rsi, rsiWords,
+    biggestFall, changeSince, closeDates, correlation, correlationWords, drawdownSeries, highSince, monthsBefore, movingAverage, PERIODS, recordedCloses, rsi, rsiWords,
     seasonality, tenDayVolatility, yearHigh, type Close,
 } from "../market-measures"
 
@@ -31,11 +31,12 @@ export function MarketMeasures() {
     if (history.isError) return <Empty>The full price history couldn&apos;t be loaded.</Empty>
     if (!history.data) return <TabSkeleton />
     if (series.length === 0) return <Empty>No price history yet.</Empty>
-    const asOf = series.map((s) => s.closes.at(-1)!.day).sort().at(-1)!
+    const { latest, behind } = closeDates(series)
     return (
         <div className="space-y-4">
             <p className="text-muted-foreground text-xs">
-                In euro per ounce, from the stored daily closes up to {dateLabel(asOf)}. These describe past prices only and don&apos;t change with the date range above.
+                In euro per ounce, from the stored daily closes up to {dateLabel(latest)}.
+                {behind.map((s) => ` ${titleCase(s.metal)}'s closes end earlier, on ${dateLabel(s.last)}, and its figures run to that date.`).join("")} These describe past prices only and don&apos;t change with the date range above.
             </p>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <ChangesCard series={series} />

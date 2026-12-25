@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-    biggestFall, changeSince, correlation, correlationWords, daysBefore, drawdownSeries, highSince, monthsBefore, movingAverage, recordedCloses, rsi, rsiWords,
+    biggestFall, changeSince, closeDates, correlation, correlationWords, daysBefore, drawdownSeries, highSince, monthsBefore, movingAverage, recordedCloses, rsi, rsiWords,
     seasonality, tenDayVolatility, yearHigh,
 } from "./market-measures"
 
@@ -100,14 +100,31 @@ describe("seasonality", () => {
             { day: "2025-12-31", close: 200 }, { day: "2026-01-30", close: 180 },
             { day: "2026-02-10", close: 500 },
         ]
-        const s = seasonality(closes)
+        const s = seasonality(closes, "2026-02-11")
         expect(s[0]).toMatchObject({ years: 2, rose: 1 })
         expect(s[0].average).toBeCloseTo(0)
         expect(s[1]).toEqual({ month: 1, average: null, rose: 0, years: 0 })
     })
     it("ignores a month recorded only at its start", () => {
-        const s = seasonality([{ day: "2025-12-31", close: 100 }, { day: "2026-01-05", close: 90 }, { day: "2026-02-27", close: 95 }, { day: "2026-03-02", close: 95 }])
+        const s = seasonality([{ day: "2025-12-31", close: 100 }, { day: "2026-01-05", close: 90 }, { day: "2026-02-27", close: 95 }, { day: "2026-03-02", close: 95 }], "2026-03-03")
         expect(s.every((m) => m.years === 0)).toBe(true)
+    })
+})
+
+describe("seasonality at the turn of a month", () => {
+    const closes = [{ day: "2025-11-28", close: 100 }, { day: "2025-12-31", close: 110 }]
+    it("counts the month just ended, not the one still running", () => {
+        expect(seasonality(closes, "2026-01-01")[11]).toMatchObject({ years: 1, rose: 1 })
+        expect(seasonality(closes, "2025-12-31")[11].years).toBe(0)
+    })
+})
+
+describe("closeDates", () => {
+    it("names the series that stop before the latest close", () => {
+        const gold = { metal: "GOLD", closes: days([1, 2, 3]) }
+        const palladium = { metal: "PALLADIUM", closes: days([1, 2]) }
+        expect(closeDates([palladium, gold])).toMatchObject({ latest: "2026-01-03", behind: [{ metal: "PALLADIUM", last: "2026-01-02" }] })
+        expect(closeDates([gold]).behind).toEqual([])
     })
 })
 
@@ -124,6 +141,7 @@ describe("correlation", () => {
         expect(correlation(spot, "GOLD", "SILVER")).toBeNull()
     })
     it("describes the figure", () => {
-        expect([0.9, 0.5, 0.2, 0, -0.5].map(correlationWords)).toEqual(["closely together", "often together", "loosely together", "no clear link", "in opposite directions"])
+        expect([0.9, 0.5, 0.11, 0.1].map(correlationWords)).toEqual(["closely together", "often together", "loosely together", "no clear link"])
+        expect([-0.9, -0.5, -0.11, -0.1].map(correlationWords)).toEqual(["closely in opposite directions", "often in opposite directions", "loosely in opposite directions", "no clear link"])
     })
 })

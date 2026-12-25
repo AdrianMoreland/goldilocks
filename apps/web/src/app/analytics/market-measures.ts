@@ -21,6 +21,13 @@ export function daysBefore(day: string, days: number): string {
     return isoDay(time(day) - days * DAY_MS)
 }
 
+/** The latest close date of any series, and the series whose closes stop before it. Each series needs one close. */
+export function closeDates<T extends { closes: Close[] }>(series: T[]): { latest: string; behind: (T & { last: string })[] } {
+    const ends = series.map((s) => ({ ...s, last: s.closes[s.closes.length - 1].day }))
+    const latest = ends.reduce((a, s) => (s.last > a ? s.last : a), "")
+    return { latest, behind: ends.filter((s) => s.last < latest) }
+}
+
 /** The same day of the month `months` earlier, or that month's last day where it is shorter. */
 export function monthsBefore(day: string, months: number): string {
     const [y, m, d] = day.split("-").map(Number)
@@ -153,12 +160,12 @@ export type MonthSeason = { month: number; average: number | null; rose: number;
 
 /**
  * For each calendar month: the average change from the previous month's last close to that month's, and in how many of
- * the stored years the price rose. The month of the latest close is left out as it is not over.
+ * the stored years the price rose. The month `today` is in is left out as it is not over.
  */
-export function seasonality(closes: Close[]): MonthSeason[] {
+export function seasonality(closes: Close[], today = isoDay(Date.now())): MonthSeason[] {
     const ends = new Map<string, Close>()
     for (const c of closes) ends.set(c.day.slice(0, 7), c)
-    const current = closes.at(-1)?.day.slice(0, 7)
+    const current = today.slice(0, 7)
     const complete = (key: string) => {
         const end = ends.get(key)
         return end && key !== current && Number(end.day.slice(8)) >= MONTH_END_FROM ? end : null
@@ -211,9 +218,8 @@ export function correlation(spot: SpotRow[], a: AnalyticsMetal, b: AnalyticsMeta
 
 export function correlationWords(r: number): string {
     const v = Math.round(r * 100) / 100
-    if (v >= 0.7) return "closely together"
-    if (v >= 0.4) return "often together"
-    if (v > 0.1) return "loosely together"
-    if (v >= -0.1) return "no clear link"
-    return "in opposite directions"
+    const size = Math.abs(v)
+    if (size <= 0.1) return "no clear link"
+    const strength = size >= 0.7 ? "closely" : size >= 0.4 ? "often" : "loosely"
+    return `${strength} ${v > 0 ? "together" : "in opposite directions"}`
 }
