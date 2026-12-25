@@ -3,6 +3,7 @@ import {
     AnalyticsQuerySchema,
     ManagementFiguresQuerySchema,
     PriceOnDateQuerySchema,
+    MarketEventInputSchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
     SaveRuleDraftSchema,
@@ -11,6 +12,7 @@ import {
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
     CreatePriceAlertSchema,
+    CreateCompetitorNoteSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
     SetOverridesRequestSchema,
@@ -65,6 +67,7 @@ import {
     CreateCustomerOrderRequestSchema,
     RecordStepRequestSchema,
     SaveHandoverRequestSchema,
+    SetCollectionCheckRequestSchema,
     UpdateCustomerOrderRequestSchema,
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
@@ -127,6 +130,7 @@ import {
     ProductSchema,
     SpotPriceSchema,
     UpdateProductFullDtoSchema,
+    UpdateShopDescriptionSchema,
     TradeBootstrapResponseSchema,
     TradeCartRequestSchema,
     TradeCartResponseSchema,
@@ -246,6 +250,11 @@ export class ProductResponseDto extends createDto(
 export class UpdateProductDto extends createDto(
     UpdateProductFullDtoSchema,
     'UpdateProductDto',
+) {}
+
+export class UpdateShopDescriptionDto extends createDto(
+    UpdateShopDescriptionSchema,
+    'UpdateShopDescriptionDto',
 ) {}
 
 export class UpdateStockRequestDto extends createDto(
@@ -764,6 +773,11 @@ export class PriceOnDateQueryDto extends createDto(
     'PriceOnDateQueryDto',
 ) {}
 
+export class MarketEventInputDto extends createDto(
+    MarketEventInputSchema,
+    'MarketEventInputDto',
+) {}
+
 export class AiUnansweredQueryDto extends createDto(
     AiUnansweredQuerySchema,
     'AiUnansweredQueryDto',
@@ -922,4 +936,14 @@ export class ManagementFiguresQueryDto extends createDto(
 export class CreatePriceAlertDto extends createDto(
     CreatePriceAlertSchema,
     'CreatePriceAlertDto',
+) {}
+
+export class CreateCompetitorNoteDto extends createDto(
+    CreateCompetitorNoteSchema,
+    'CreateCompetitorNoteDto',
+) {}
+
+export class SetCollectionCheckRequestDto extends createDto(
+    SetCollectionCheckRequestSchema,
+    'SetCollectionCheckRequestDto',
 ) {}

@@ -82,3 +82,25 @@ describe("feed status", () => {
         expect(result.current.feedStatus).toBe("offline")
     })
 })
+
+describe("customerFacing", () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        vi.clearAllMocks()
+        api.getMarketData.mockResolvedValue({ ...times, spotPrices: [], historicSpot: [], products: [], priceWarning: "No price for gold" })
+        api.getSpotStatus.mockRejectedValue(new Error("down"))
+    })
+    afterEach(() => {
+        cleanup()
+        vi.useRealTimers()
+    })
+
+    it("raises no toast for a price warning or a lost feed", async () => {
+        const client = new QueryClient()
+        const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        const { result } = renderHook(() => useMarketData({ customerFacing: true }), { wrapper })
+        await wait(20_000)
+        expect(result.current.feedStatus).toBe("offline")
+        for (const call of [toast, toast.error, toast.warning]) expect(call).not.toHaveBeenCalled()
+    })
+})

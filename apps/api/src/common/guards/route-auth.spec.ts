@@ -34,10 +34,13 @@ import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
 import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
+import { CompetitorNotesController } from '../../modules/analytics/competitor-notes.controller';
 import { ManagementFiguresController } from '../../modules/analytics/management-figures.controller';
 import { ManagementFiguresService } from '../../modules/analytics/management-figures.service';
 import { PriceHistoryController } from '../../modules/analytics/price-history.controller';
 import { PriceHistoryService } from '../../modules/analytics/price-history.service';
+import { MarketEventsController } from '../../modules/analytics/market-events.controller';
+import { MarketEventsService } from '../../modules/analytics/market-events.service';
 import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
 import {
     DEFAULT_ROLE_PERMISSIONS,
@@ -97,6 +100,7 @@ import { ActivityController } from '../../modules/activity/activity.controller';
 import { AdminActivityController } from '../../modules/activity/activity.controller';
 import { BcAwaitingController } from '../../modules/imports/imports.controller';
 import { BcHistoryController } from '../../modules/imports/imports.controller';
+import { CollectionsController } from '../../modules/orders/collections.controller';
 import { CustomerOrdersController } from '../../modules/customer-orders/customer-orders.controller';
 import { CustomersController } from '../../modules/customer-records/customer-records.controller';
 import { DocumentsController } from '../../modules/documents/documents.controller';
@@ -112,6 +116,7 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { PublicPriceHistoryController } from '../../modules/public-catalog/public-price-history.controller';
 import { OrderRequestsStaffController } from '../../modules/order-requests/order-requests-staff.controller';
 import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
 import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
@@ -138,6 +143,8 @@ const CONTROLLERS: Type<unknown>[] = [
     AnalyticsController,
     ManagementFiguresController,
     PriceHistoryController,
+    CompetitorNotesController,
+    MarketEventsController,
     AuthController,
     BranchesController,
     ErrorLogController,
@@ -159,6 +166,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AdminActivityController,
     BcAwaitingController,
     BcHistoryController,
+    CollectionsController,
     CustomerOrdersController,
     CustomersController,
     DocumentsController,
@@ -172,6 +180,7 @@ const CONTROLLERS: Type<unknown>[] = [
     LiveStockController,
     OrdersController,
     PublicCatalogController,
+    PublicPriceHistoryController,
     OrderRequestsController,
     OrderRequestsStaffController,
     ReviewController,
@@ -198,6 +207,8 @@ const PUBLIC_ROUTES = new Set([
     // The public shop reads prices without an account; both routes are rate-limited and return only indicative prices.
     'GET /public/catalog',
     'POST /public/catalog/refresh',
+    // Past market closes per metal for the shop: read-only, rate-limited, date and price only.
+    'GET /public/price-history',
     // A website order request: rate-limited, and stores nothing unless ORDER_REQUESTS_ENABLED is "true".
     'POST /public/order-requests',
 ]);
@@ -375,6 +386,11 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             .fn()
             .mockImplementation((body: unknown) => Promise.resolve(body)),
     };
+    const marketEvents = {
+        list: jest.fn().mockResolvedValue([]),
+        create: jest.fn().mockResolvedValue({ id: 1 }),
+        remove: jest.fn().mockResolvedValue(undefined),
+    };
     const intradaySpot = {
         today: jest.fn().mockResolvedValue({
             since: '2026-12-01T00:00:00.000Z',
@@ -382,7 +398,10 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             points: [],
         }),
     };
-    const productsService = { updateStock: jest.fn().mockResolvedValue({}) };
+    const productsService = {
+        updateStock: jest.fn().mockResolvedValue({}),
+        updateShopDescription: jest.fn().mockResolvedValue({}),
+    };
     const tradeService = { getBootstrap: jest.fn().mockResolvedValue({}) };
     const rulesService = {
         overview: jest.fn().mockResolvedValue({}),
@@ -446,6 +465,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
                 { provide: PriceHistoryService, useValue: {} },
+                { provide: MarketEventsService, useValue: marketEvents },
                 { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: ManagementFiguresService, useValue: figures },
@@ -527,6 +547,29 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     const protectedRoutes = listRoutes().filter(
         (r) => !PUBLIC_ROUTES.has(r.key),
     );
+
+    it('keeps market events to people who can see the Market tab', async () => {
+        const event = { date: '2027-01-27', title: 'Fed rate decision' };
+        const add = { method: 'POST', url: '/analytics/market-events' };
+        const remove = { method: 'DELETE', url: '/analytics/market-events/1' };
+
+        // 'market' holds the tab key without the Analytics page itself.
+        for (const token of ['staff', 'uk', 'market']) {
+            await send({ method: 'GET', url: add.url }, token).expect(403);
+            await send(add, token).send(event).expect(403);
+            await send(remove, token).expect(403);
+        }
+        expect(marketEvents.create).not.toHaveBeenCalled();
+        expect(marketEvents.remove).not.toHaveBeenCalled();
+
+        await send(add, 'admin').send(event).expect(201);
+        expect(marketEvents.create).toHaveBeenCalledWith(
+            { ...event, note: '' },
+            'boss@example.com',
+        );
+        await send(add, 'admin').send({ date: 'soon' }).expect(400);
+        await send(remove, 'admin').expect(204);
+    });
 
     it('discovers the routes it is meant to guard', () => {
         expect(listRoutes().length).toBeGreaterThan(30);
@@ -1136,6 +1179,45 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             expect(productsService.updateStock).toHaveBeenCalledWith(
                 1,
                 7,
+                'boss@example.com',
+            );
+        });
+    });
+
+    describe('shop text', () => {
+        const route = {
+            method: 'PATCH',
+            url: '/products/admin/products/1/shop-description',
+        };
+
+        it('is refused to anonymous and non-admin callers', async () => {
+            await send(route).send({ shopDescription: 'x' }).expect(401);
+            await send(route, 'staff')
+                .send({ shopDescription: 'x' })
+                .expect(403);
+            expect(
+                productsService.updateShopDescription,
+            ).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            {},
+            { shopDescription: 5 },
+            { shopDescription: 'x'.repeat(2001) },
+        ])('rejects body %#', async (body) => {
+            await send(route, 'admin').send(body).expect(400);
+            expect(
+                productsService.updateShopDescription,
+            ).not.toHaveBeenCalled();
+        });
+
+        it('passes the trimmed text on for an admin', async () => {
+            await send(route, 'admin')
+                .send({ shopDescription: '  A bar.  ' })
+                .expect(200);
+            expect(productsService.updateShopDescription).toHaveBeenCalledWith(
+                1,
+                { shopDescription: 'A bar.' },
                 'boss@example.com',
             );
         });

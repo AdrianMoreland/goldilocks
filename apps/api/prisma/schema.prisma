@@ -36,6 +36,7 @@ model User {
   preference          UserPreference?
   notifications       Notification[]
   priceAlerts         PriceAlert[]
+  competitorNotes     CompetitorNote[]
   activity            UserActivity[]
   activeHours         UserActiveHour[]
   notebookNotes       NotebookNote[]
@@ -65,6 +66,8 @@ model Product {
   /// the dashboard then infers it from the name.
   category      ProductCategory?
   description   String?
+  /// Text for the public shop's product page. Published on the no-login catalogue; `description` is not.
+  shopDescription String?
   createdAt     DateTime         @default(now()) @db.Timestamptz(6)
   updatedAt     DateTime         @updatedAt @db.Timestamptz(6)
   /// Soft delete — set instead of removing the row, so a deleted product
@@ -834,6 +837,8 @@ model Trade {
   events OrderEvent[]
   tasks  SheetTask[]
 
+  collectionChecks CollectionCheck[]
+
   bcShipments BcShipment[]
   itemEvents  ItemEvent[]
 
@@ -1103,6 +1108,18 @@ model SheetTask {
   @@index([status])
   @@index([tradeId])
   @@map("sheet_tasks")
+}
+
+/// A bag-ready tick on the collections board. A row means ticked; unticking deletes it.
+model CollectionCheck {
+  tradeId Int
+  trade   Trade    @relation(fields: [tradeId], references: [id], onDelete: Cascade)
+  item    String
+  by      String
+  at      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([tradeId, item])
+  @@map("collection_checks")
 }
 
 /// The note one person leaves for the next when they close the day.
@@ -1958,6 +1975,23 @@ model PriceAlert {
   @@map("price_alerts")
 }
 
+/// A competitor's price for a product, noted by hand (F-10). Reference only; nothing is priced from it.
+model CompetitorNote {
+  id          Int      @id @default(autoincrement())
+  competitor  String
+  product     String
+  priceEur    Decimal  @db.Decimal(18, 2)
+  /// The day the price was seen.
+  checkedOn   DateTime @db.Date
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([checkedOn])
+  @@index([createdById])
+  @@map("competitor_notes")
+}
+
 /// One page view or action by a signed-in person (Admin Console, Activity tab). Pages and actions only: never what
 /// someone typed or customer details; `detail` is a short label the app builds. Kept 13 months (ActivityRetentionService).
 model UserActivity {
@@ -2234,6 +2268,19 @@ model OrderRequest {
   updatedBy       String?
 
   @@map("order_requests")
+}
+
+/// A market event typed in by staff (a rate decision, a data release), listed on the Analytics Market tab.
+model MarketEvent {
+  id        Int      @id @default(autoincrement())
+  date      DateTime @db.Date
+  title     String
+  note      String   @default("")
+  createdBy String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([date])
+  @@map("market_events")
 }
 
 /// The sales rules of the Rules hub (F-53). One row, key "sales": the content lives in its versions.
