@@ -7,7 +7,7 @@ import { Label } from "@goldilocks/ui/label";
 
 import { ProductImage } from "../components/product-image";
 import { StoreLayout } from "../components/store-layout";
-import { BRANCHES, getBranch } from "../config/company";
+import { BRANCHES, COMPANY, getBranch } from "../config/company";
 import { PAYMENT_OPTIONS, PRICE_NOTICE, withCashFee } from "../config/order-notices";
 import { en } from "../i18n/en";
 import { priceCart, useCart, useCartBranch } from "../lib/cart";
@@ -15,7 +15,7 @@ import { useCatalog } from "../lib/catalog";
 import { readinessForAll, soonestBranch, type BranchReadiness, type ReadyLine } from "../lib/collection";
 import { formatShortDate, isOpen, nextOpening } from "../lib/dates";
 import { formatDublinDateTime, formatEuro } from "../lib/format";
-import { PAYMENT_METHODS, saveOrderRequest, STEP_FIELDS, stepErrors, validateDetails, type CheckoutDetails, type CheckoutStep, type FieldErrors } from "../lib/order-request";
+import { PAYMENT_METHODS, saveOrderRequest, sendOrderRequest, STEP_FIELDS, stepErrors, validateDetails, type CheckoutDetails, type CheckoutStep, type FieldErrors, type SendOutcome } from "../lib/order-request";
 import { generateReference } from "../lib/reference";
 import type { StoreProduct } from "../lib/store-types";
 
@@ -162,6 +162,35 @@ function Step({ step, index, state, summary, onEdit, headingRef, children }: Ste
   );
 }
 
+/** Said when the server did not confirm it kept the request: what happened, and how to reach the branch. */
+function SendProblem({ outcome, reference, branchName }: { outcome: Exclude<SendOutcome, "stored">; reference: string; branchName: string }) {
+  const link = "text-gold-text font-semibold underline underline-offset-4";
+  const copy = en.checkout.sendProblem;
+  return (
+    <div role="alert" className="bg-warning text-warning-text rounded-md border border-current/25 px-4 py-3 text-sm">
+      <p className="font-semibold">{outcome === "not-sent" ? copy.notSent : copy.unconfirmed}</p>
+      <p className="mt-1">{outcome === "not-sent" ? copy.notSentBody(branchName) : copy.unconfirmedBody(branchName, reference)}</p>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <li>
+          <a className={link} href={`tel:${COMPANY.phone.tel}`}>
+            {copy.call(COMPANY.phone.display)}
+          </a>
+        </li>
+        <li>
+          <a className={link} href={`mailto:${COMPANY.email}`}>
+            {COMPANY.email}
+          </a>
+        </li>
+        <li>
+          <a className={link} href={COMPANY.whatsapp.href} target="_blank" rel="noopener">
+            {en.confirmation.whatsapp(COMPANY.whatsapp.display)}
+          </a>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 export default function Checkout() {
   const catalog = useCatalog();
   const cart = useCart();
@@ -186,6 +215,13 @@ export default function Checkout() {
     const preferred = cartBranch ?? soonestBranch(options);
     if (preferred) setForm((f) => ({ ...f, branch: preferred }));
   }, [cartBranch, options, form.branch]);
+
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState<{ outcome: Exclude<SendOutcome, "stored">; reference: string; branchName: string } | null>(null);
+  /** Set when the server stored the request but this browser could not keep a copy for the confirmation page. */
+  const [sentReference, setSentReference] = useState<string | null>(null);
+  // One reference for every try from this page, so a retry cannot be kept twice.
+  const attempt = useRef<{ reference: string; maybeKept: boolean } | null>(null);
 
   const headings = useRef<Partial<Record<CheckoutStep, HTMLHeadingElement | null>>>({});
   const moved = useRef(false);
@@ -216,7 +252,7 @@ export default function Checkout() {
     go(next);
   };
 
-  const send = (event: React.FormEvent) => {
+  const send = async (event: React.FormEvent) => {
     event.preventDefault();
     const result = validateDetails(form);
     if (!result.ok) {
@@ -225,12 +261,15 @@ export default function Checkout() {
       if (first && first !== open) go(first);
       return;
     }
-    if (priced.total === null) return;
+    if (priced.total === null || sending) return;
     const at = new Date();
     const target = getBranch(result.data.branch)!;
     const readyBy = readinessForAll(products, at).find((o) => o.branch.code === target.code)?.readyBy ?? null;
-    saveOrderRequest({
-      reference: generateReference(at),
+    attempt.current ??= { reference: generateReference(at), maybeKept: false };
+    const { reference } = attempt.current;
+    const { name, email, phone, branch: branchCode, notes, paymentMethod, paymentAck, terms } = result.data;
+    const record = {
+      reference,
       createdAt: at.toISOString(),
       spotAsOf: catalog.asOf,
       customer: { name: result.data.name, email: result.data.email, phone: result.data.phone, notes: result.data.notes },
@@ -240,10 +279,37 @@ export default function Checkout() {
       lines: priced.lines.map((l) => ({ name: l.line.name, quantity: l.line.quantity, unitPrice: l.unitPrice ?? 0, lineTotal: l.lineTotal ?? 0 })),
       indicativeTotal: priced.total,
       placedWhileClosed: !isOpen(at, target.hours),
-    });
+    };
+    setProblem(null);
+    setSending(true);
+    let outcome = await sendOrderRequest({ reference, name, email, phone, branch: branchCode, notes, paymentMethod, paymentAck, terms, lines: priced.lines.map((l) => ({ productId: Number(l.line.productId), quantity: l.line.quantity })) });
+    setSending(false);
+    // Once a try went unanswered, a later refusal cannot say the request never arrived.
+    if (outcome === "not-sent" && attempt.current.maybeKept) outcome = "unconfirmed";
+    if (outcome !== "stored") {
+      attempt.current.maybeKept = outcome === "unconfirmed";
+      setProblem({ outcome, reference, branchName: target.name });
+      return;
+    }
+    const saved = saveOrderRequest(record);
     cart.clear();
-    void navigate("/checkout/confirmation");
+    if (saved) void navigate("/checkout/confirmation");
+    else setSentReference(reference);
   };
+
+  if (sentReference) {
+    return (
+      <StoreLayout>
+        <div className="mx-auto max-w-3xl px-6 py-16 text-center" role="status">
+          <h1 className="text-3xl">{en.confirmation.sent(sentReference)}</h1>
+          <p className="text-muted-foreground mt-4">{en.confirmation.referenceHint}</p>
+          <Button asChild className="mt-6">
+            <Link to="/buy">{en.cart.backToStore}</Link>
+          </Button>
+        </div>
+      </StoreLayout>
+    );
+  }
 
   if (cart.lines.length === 0) {
     return (
@@ -427,8 +493,9 @@ export default function Checkout() {
                     {en.checkout.fixErrors}
                   </p>
                 )}
-                <Button type="submit" size="lg" className="w-full sm:w-fit" disabled={!canSend}>
-                  {en.checkout.place}
+                {problem && <SendProblem {...problem} />}
+                <Button type="submit" size="lg" className="w-full sm:w-fit" disabled={!canSend || sending}>
+                  {sending ? en.checkout.sending : en.checkout.place}
                 </Button>
               </div>
             </Step>

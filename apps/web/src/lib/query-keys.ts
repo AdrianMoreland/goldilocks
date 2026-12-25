@@ -43,6 +43,7 @@ export const queryKeys = {
         sales: (q: string, metal: string, offset: number) => ['tradesheets', 'sales', q, metal, offset] as const,
         lots: (view: string, q: string, metal: string, offset: number) => ['tradesheets', 'lots', view, q, metal, offset] as const,
         lot: (id: number) => ['tradesheets', 'lot', id] as const,
+        plines: (saleId: number) => ['tradesheets', 'plines', saleId] as const,
     },
     customerOrders: {
         list: ['customer-orders', 'list'] as const,
@@ -123,6 +124,10 @@ export const queryKeys = {
         inactiveProducts: ['admin', 'inactive-products'] as const,
         errorLog: ['admin', 'error-log'] as const,
         overview: ['admin', 'overview'] as const,
+        health: ['admin', 'health'] as const,
+        healthChecks: ['admin', 'health', 'checks'] as const,
+        healthFetches: (result: string, trigger: string, period: string, limit: number) => ['admin', 'health', 'fetches', result, trigger, period, limit] as const,
+        healthSettings: ['admin', 'health', 'settings'] as const,
         logs: (level: string, q: string) => ['admin', 'logs', level, q] as const,
         audit: ['admin', 'audit'] as const,
         endpoints: ['admin', 'endpoints'] as const,

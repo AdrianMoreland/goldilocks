@@ -14,6 +14,8 @@ import { AdminOverviewService } from './admin-overview.service';
 import { AppLogsService } from './app-logs.service';
 import { ApiCatalogueService } from './api-catalogue.service';
 import { DbBrowserService } from './db-browser.service';
+import { DbColumnsService } from './db-columns.service';
+import { DbRowWriterService } from './db-row-writer.service';
 import { SystemHealthService } from './system-health.service';
 
 @Module({
@@ -33,6 +35,8 @@ import { SystemHealthService } from './system-health.service';
         ApiCatalogueService,
         AppLogsService,
         DbBrowserService,
+        DbColumnsService,
+        DbRowWriterService,
         SystemHealthService,
         HealthDataService,
     ],
