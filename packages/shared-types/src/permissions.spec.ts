@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_ROLE_PERMISSIONS, PERMISSION_KEYS, PERMISSION_LABELS, effectivePermissions } from './permissions';
+import { PermissionMatrixSchema, SetOverridesRequestSchema, UpdatePermissionMatrixRequestSchema } from './people.schema';
+import {
+  DEFAULT_ROLE_PERMISSIONS,
+  PERMISSION_KEYS,
+  PERMISSION_LABELS,
+  PermissionListResponseSchema,
+  effectivePermissions,
+} from './permissions';
 
 const NOW = new Date('2026-11-21T12:00:00Z');
 
@@ -65,8 +72,8 @@ describe('page defaults', () => {
   });
 
   it('keeps what managers and everyone already had', () => {
-    expect(pages('MANAGER')).toEqual(['page.customer-orders', 'page.dashboard', 'page.knowledge', 'page.stocktake']);
-    expect(pages('SALES')).toEqual(['page.dashboard', 'page.knowledge']);
+    expect(pages('MANAGER')).toEqual(['page.customer-orders', 'page.dashboard', 'page.knowledge', 'page.news', 'page.order-requests', 'page.stocktake']);
+    expect(pages('SALES')).toEqual(['page.dashboard', 'page.knowledge', 'page.news', 'page.order-requests']);
   });
 });
 
@@ -155,5 +162,29 @@ describe('analytics key merge', () => {
   // Owner's decision: the four merged keys are admin-only until an admin hands them to a role.
   it.each(['MANAGER', 'SALES', 'ACCOUNTING', 'AUDITOR'] as const)('gives %s none of the merged keys', (role) => {
     expect(DEFAULT_ROLE_PERMISSIONS[role].filter(MERGED)).toEqual([]);
+  });
+});
+
+describe('permission keys this build does not know', () => {
+  const sent = ['page.orders', 'page.not-yet-known'];
+
+  it('are dropped from responses, keeping the known ones', () => {
+    expect(PermissionListResponseSchema.parse(sent)).toEqual(['page.orders']);
+    const matrix = PermissionMatrixSchema.parse({ ADMIN: sent, MANAGER: sent, SALES: [], ACCOUNTING: [], AUDITOR: [] });
+    expect(matrix.MANAGER).toEqual(['page.orders']);
+  });
+
+  it('do not excuse a malformed response', () => {
+    for (const bad of ['page.orders', { keys: sent }, null, undefined, [1]]) {
+      expect(PermissionListResponseSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+
+  it('are still refused in writes', () => {
+    const key = 'page.not-yet-known';
+    const overrides = [{ key, granted: true, expiresAt: null }];
+    expect(SetOverridesRequestSchema.safeParse({ overrides, reason: 'why' }).success).toBe(false);
+    const changes = [{ role: 'SALES', key, granted: true }];
+    expect(UpdatePermissionMatrixRequestSchema.safeParse({ changes, reason: 'why' }).success).toBe(false);
   });
 });

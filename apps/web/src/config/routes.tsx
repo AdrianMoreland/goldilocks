@@ -9,6 +9,7 @@ import { features } from '@/config/features'
 const Landing = lazy(() => import('@/app/landing/page'))
 const Dashboard = lazy(() => import('@/app/dashboard/page'))
 const Board = lazy(() => import('@/app/board/page'))
+const CustomerScreen = lazy(() => import('@/app/board/customer/page'))
 const Dashboard2 = lazy(() => import('@/app/dashboard-2/page'))
 const Admin = lazy(() => import('@/app/admin/page'))
 const Project = lazy(() => import('@/app/project/page'))
@@ -17,9 +18,12 @@ const Stocktake = lazy(() => import('@/app/stocktake/page'))
 const StocktakeDetail = lazy(() => import('@/app/stocktake/detail/page'))
 const Inventory = lazy(() => import('@/app/inventory/page'))
 const Analytics = lazy(() => import('@/app/analytics/page'))
+const ManagementFigures = lazy(() => import('@/app/analytics/management/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
 const Assistant = lazy(() => import('@/app/assistant/page'))
+const News = lazy(() => import('@/app/news/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
+const OrderRequests = lazy(() => import('@/app/order-requests/page'))
 const Notebook = lazy(() => import('@/app/notebook/page'))
 const CrmCustomers = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomersTab })))
 const CrmCustomerOrders = lazy(() => import('@/app/crm/pages').then((m) => ({ default: m.CrmCustomerOrdersTab })))
@@ -107,6 +111,11 @@ export const routes: RouteConfig[] = [
     path: "/board",
     element: <RequirePage page="page.dashboard" capability="pricingWorkbook"><Board /></RequirePage>
   },
+  // Customer screen: the board's selling prices only, for a screen a customer sees; same access as the board
+  {
+    path: "/board/customer",
+    element: <RequirePage page="page.dashboard" capability="pricingWorkbook"><CustomerScreen /></RequirePage>
+  },
   // Admin console — admins only; the API enforces the same on every call it makes
   {
     path: "/admin",
@@ -125,8 +134,11 @@ export const routes: RouteConfig[] = [
       ? <RequireAdmin><Navigate to="/project" replace /></RequireAdmin>
       : <RequireAdmin><Project2 /></RequireAdmin>
   },
+  // Market news (F-22): every role, any branch; the API enforces the same.
+  { path: "/news", element: <RequirePage page="page.news"><News /></RequirePage> },
   // Analytics: each tab inside checks its own permission; the API refuses the rest.
   { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
+  { path: "/analytics/management", element: <RequireAdmin><ManagementFigures /></RequireAdmin> },
   // Assistant: Chat for anyone holding the page; its Usage tab needs assistant.usage as well.
   // The page needs its page permission and an assistant branch; what can be asked inside follows useAssistantAccess().
   { path: "/assistant", element: <RequirePage page="page.assistant" capability="assistant"><Assistant /></RequirePage> },
@@ -142,6 +154,8 @@ export const routes: RouteConfig[] = [
         { path: "/orders", element: <RequirePage page="page.orders"><Orders /></RequirePage> },
       ]
     : []),
+  // Website order requests (F-32); the API enforces the same permission on every call
+  { path: "/order-requests", element: <RequirePage page="page.order-requests"><OrderRequests /></RequirePage> },
   // Month-end stocktake: admins and managers; the API enforces the same on every call
   {
     path: "/stocktake",

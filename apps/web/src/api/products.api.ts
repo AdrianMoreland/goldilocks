@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { useApiClient } from '@/api/api-client';
-import { RawProductSchema, type CreateProductDto, type MetalType, type ProductCategory } from '@goldilocks/shared-types';
+import { RawProductSchema, type CreateProductDto, type MetalType, type ProductCategory, type UpdateShopDescription } from '@goldilocks/shared-types';
 
 /** Every stored product field an admin can change. All optional - send only what changed. */
 export interface UpdateProductBody {
@@ -35,6 +35,10 @@ export function useProductsApi() {
     return {
         updateProduct: (id: number, body: UpdateProductBody) =>
             client.patch(`/products/admin/products/${id}`, body, UpdateProductResponseSchema),
+        /** Every shown product as stored, for the shop text editor. */
+        getStoredProducts: () => client.get('/products/products', z.array(RawProductSchema)),
+        updateShopDescription: (id: number, body: UpdateShopDescription) =>
+            client.patch(`/products/admin/products/${id}/shop-description`, body, UpdateProductResponseSchema),
         createProduct: (body: CreateProductDto) =>
             client.post('/products/admin/products', body, UpdateProductResponseSchema),
         /** Soft delete - hidden everywhere, restorable via restoreProduct. */

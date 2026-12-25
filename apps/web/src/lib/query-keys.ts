@@ -3,6 +3,8 @@ import type { MeltCategoryKey, ProfitAnalysisRequest, TradeCartRequest } from '@
 export const queryKeys = {
     // Spot prices + products + historic data, fetched as one consistent snapshot from GET /market-data.
     marketData: {
+        /** The customer screen's copy: server prices only, never a dashboard recalculation. */
+        customer: ['market-data', 'customer'] as const,
         all: ['market-data'] as const,
         // Today's points since Dublin midnight, behind the chart's 1D range.
         intraday: ['market-data', 'intraday'] as const,
@@ -10,6 +12,7 @@ export const queryKeys = {
     // GET /market-data/spot-status: the light 2-minute poll behind the price status.
     spotStatus: ['spot-status'] as const,
     marketMode: ['market-mode'] as const,
+    news: ['news'] as const,
     // Keyed by user: signing in as someone else in the same browser must never show the previous person's tabs.
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
     analyticsAll: ['analytics'] as const,
@@ -35,11 +38,15 @@ export const queryKeys = {
         correction: (invoiceNo: string) => ['documents', 'correction', invoiceNo] as const,
         followUps: ['documents', 'bc-follow-ups'] as const,
     },
+    orderRequests: {
+        list: ['order-requests', 'list'] as const,
+    },
     tradesheets: {
         all: ['tradesheets'] as const,
         sales: (q: string, metal: string, offset: number) => ['tradesheets', 'sales', q, metal, offset] as const,
         lots: (view: string, q: string, metal: string, offset: number) => ['tradesheets', 'lots', view, q, metal, offset] as const,
         lot: (id: number) => ['tradesheets', 'lot', id] as const,
+        plines: (saleId: number) => ['tradesheets', 'plines', saleId] as const,
     },
     customerOrders: {
         list: ['customer-orders', 'list'] as const,
@@ -50,6 +57,7 @@ export const queryKeys = {
         detail: (id: number) => ['orders', 'detail', id] as const,
         tasks: (status: string) => ['orders', 'tasks', status] as const,
         handover: ['orders', 'handover'] as const,
+        collectionChecks: ['orders', 'collection-checks'] as const,
         all: ['orders'] as const,
     },
     stocktake: {
@@ -118,8 +126,13 @@ export const queryKeys = {
         fetchLog: ['admin', 'fetch-log'] as const,
         deletedProducts: ['admin', 'deleted-products'] as const,
         inactiveProducts: ['admin', 'inactive-products'] as const,
+        shopText: ['admin', 'shop-text'] as const,
         errorLog: ['admin', 'error-log'] as const,
         overview: ['admin', 'overview'] as const,
+        health: ['admin', 'health'] as const,
+        healthChecks: ['admin', 'health', 'checks'] as const,
+        healthFetches: (result: string, trigger: string, period: string, limit: number) => ['admin', 'health', 'fetches', result, trigger, period, limit] as const,
+        healthSettings: ['admin', 'health', 'settings'] as const,
         logs: (level: string, q: string) => ['admin', 'logs', level, q] as const,
         audit: ['admin', 'audit'] as const,
         endpoints: ['admin', 'endpoints'] as const,

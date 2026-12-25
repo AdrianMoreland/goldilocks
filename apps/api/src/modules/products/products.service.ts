@@ -4,7 +4,10 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
-import { RawProduct } from '@goldilocks/shared-types';
+import {
+    RawProduct,
+    type UpdateShopDescription,
+} from '@goldilocks/shared-types';
 import { CreateProductDto, UpdateProductDto } from '../../common/dto/dtos';
 import { ProductsProvider } from './products.provider';
 
@@ -95,6 +98,24 @@ export class ProductsService {
                 category,
                 description,
             },
+            actor,
+            expectedUpdatedAt,
+        );
+    }
+
+    /** The text the public shop shows for a product; an empty one is stored as null. */
+    async updateShopDescription(
+        id: number,
+        { shopDescription, expectedUpdatedAt }: UpdateShopDescription,
+        actor: string,
+    ) {
+        const existing = await this.productsProvider.getById(id);
+        if (!existing) {
+            throw new NotFoundException('Product not found');
+        }
+        return this.productsProvider.updateShopDescription(
+            id,
+            shopDescription || null,
             actor,
             expectedUpdatedAt,
         );

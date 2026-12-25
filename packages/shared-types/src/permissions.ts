@@ -24,13 +24,19 @@ export const PERMISSION_KEYS = [
   'page.knowledge',
   'page.stocktake',
   'page.customer-orders',
+  // Website order requests, with the customer's contact details (F-32).
+  'page.order-requests',
   'page.orders',
   'page.import',
   'page.customers',
   'page.invoices',
   'page.tradesheets',
   'page.rules',
+  // The sales rules behind the Rules hub (F-53): saving a draft, and publishing or rolling back a version.
+  'rules.edit',
+  'rules.publish',
   'page.assistant',
+  'page.news',
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
   'page.documents',
@@ -61,13 +67,17 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'page.knowledge': { group: 'Pages', label: 'SOP library' },
   'page.stocktake': { group: 'Pages', label: 'Stocktake' },
   'page.customer-orders': { group: 'Pages', label: 'Customer orders' },
+  'page.order-requests': { group: 'Pages', label: 'Order requests' },
   'page.orders': { group: 'Pages', label: 'Orders' },
   'page.import': { group: 'Pages', label: 'Import' },
   'page.customers': { group: 'Pages', label: 'Customers' },
   'page.invoices': { group: 'Pages', label: 'Invoices' },
   'page.tradesheets': { group: 'Pages', label: 'Trade sheets' },
   'page.rules': { group: 'Pages', label: 'Rules' },
+  'rules.edit': { group: 'Rules', label: 'Edit sales rules (save a draft)' },
+  'rules.publish': { group: 'Rules', label: 'Publish and roll back sales rules' },
   'page.assistant': { group: 'Pages', label: 'Assistant' },
+  'page.news': { group: 'Pages', label: 'Market news' },
   'page.documents': { group: 'Pages', label: 'Documents' },
   'documents.generate': { group: 'Documents', label: 'Generate customer documents (PDF)' },
   'documents.correct-invoice': { group: 'Documents', label: 'Correct an issued invoice (PDF copy)' },
@@ -82,7 +92,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
 export const ADMIN_ONLY_PAGES = ['Admin console', 'Project (roadmap)'] as const;
 
 /** Pages every signed-in role has always had. */
-const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge'];
+const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge', 'page.news'];
 
 /**
  * Every staff role may ask the assistant about procedures (they can already read the SOPs and live prices); drafting
@@ -91,14 +101,17 @@ const EVERYONE_PAGES: PermissionKey[] = ['page.dashboard', 'page.knowledge'];
 const ASSISTANT_ASK: PermissionKey[] = ['assistant.use'];
 const ASSISTANT_DRAFT: PermissionKey[] = ['assistant.use', 'assistant.draft'];
 
+/** Managers and admins edit and publish the sales rules (owner decision 2026-11-19). */
+const RULES_WRITE: PermissionKey[] = ['rules.edit', 'rules.publish'];
+
 /** The starting presets, seeded once by the migration. Admins change them later in Roles & permissions. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<PermissionRole, readonly PermissionKey[]> = {
   ADMIN: PERMISSION_KEYS,
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, 'page.stocktake', 'page.customer-orders'],
-  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, ...RULES_WRITE, 'page.stocktake', 'page.customer-orders', 'page.order-requests'],
+  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, 'page.order-requests'],
   ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
   AUDITOR: ['admin.audit', ...EVERYONE_PAGES, ...ASSISTANT_ASK],
 };
@@ -139,4 +152,10 @@ export function effectivePermissions(
   return [...held].filter((k): k is PermissionKey => KNOWN.has(k)).sort();
 }
 
-export const PermissionListSchema = z.array(PermissionKeySchema);
+/**
+ * For reading responses only, never requests. The API releases before the web app, so an older build can be sent a key
+ * it does not know yet: that key is dropped (it grants nothing) instead of failing the whole response.
+ */
+export const PermissionListResponseSchema = z
+  .array(z.string())
+  .transform((keys) => keys.filter((k): k is PermissionKey => KNOWN.has(k)));

@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  Inbox,
   ClipboardCheck,
   Workflow,
   Boxes,
@@ -8,6 +9,7 @@ import {
   ListChecks,
   KanbanSquare,
   LayoutDashboard,
+  Newspaper,
   ShieldCheck,
   Sparkles,
   type LucideIcon,
@@ -77,11 +79,25 @@ const navGroups: NavGroup[] = [
         keywords: ["charts", "reports", "profit", "margin", "sales", "trends"],
       },
       {
+        title: "Order requests",
+        url: "/order-requests",
+        icon: Inbox,
+        page: "page.order-requests",
+        keywords: ["website orders", "online orders", "enquiries", "requests", "queue"],
+      },
+      {
         title: "SOP",
         url: "/knowledge",
         icon: BookOpen,
         page: "page.knowledge",
         keywords: ["procedures", "sop", "help", "how to"],
+      },
+      {
+        title: "News",
+        url: "/news",
+        icon: Newspaper,
+        page: "page.news",
+        keywords: ["market news", "headlines", "gold", "silver"],
       },
       {
         title: "Assistant",
