@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@goldilocks/ui/sheet";
 
 import { en } from "../i18n/en";
@@ -20,7 +21,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function Cell({ label, children }: { label: string; children: React.ReactNode }) {
+export function Cell({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="bg-card min-w-0 px-3 py-2">
       <dt className="text-muted-foreground text-xs">{label}</dt>
@@ -122,6 +123,10 @@ export function ProductDetailsSheet({ product, catalog, now = null, onClose, onS
               </div>
 
               <BuyControl product={product} />
+
+              <Link to={`/product/${product.slug}`} className="text-gold-text w-fit text-sm font-medium underline underline-offset-4">
+                {en.productPage.open}
+              </Link>
 
               {similar.length > 0 && (
                 <section aria-labelledby="similar-title">

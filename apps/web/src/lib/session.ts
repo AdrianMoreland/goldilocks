@@ -117,7 +117,7 @@ async function renew(): Promise<boolean> {
 
 /** The auth endpoints answer 401 for bad credentials; renewing the session would only mask that. */
 function isAuthEndpoint(url: string): boolean {
-    return /\/auth\/(login|refresh)(\?|$)/.test(url)
+    return /\/auth\/(login|refresh|accept-invite)(\?|$)/.test(url)
 }
 
 /**

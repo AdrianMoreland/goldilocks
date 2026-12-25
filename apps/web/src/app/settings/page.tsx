@@ -21,6 +21,7 @@ import { useAuth } from "@/contexts/auth-context"
 import { useThemeEditorDock } from "@/contexts/docks-context"
 import { useThemePreference } from "@/contexts/theme-preference-context"
 import { useTheme } from "@/hooks/use-theme"
+import { MessageTemplates } from "./message-templates"
 import { readDensity, saveDensity, type Density } from "@/lib/density"
 import { queryKeys } from "@/lib/query-keys"
 import { useMyPermissions } from "@/api/permissions.api"
@@ -28,6 +29,7 @@ import { useMyPermissions } from "@/api/permissions.api"
 const SECTIONS = [
     { id: "profile", label: "Profile & preferences" },
     { id: "quoting", label: "Quoting defaults" },
+    { id: "templates", label: "Message templates", adminOnly: true },
     { id: "shortcuts", label: "Keyboard shortcuts" },
     { id: "branch", label: "My branch & board" },
     { id: "notifications", label: "Notifications" },
@@ -62,6 +64,11 @@ export default function SettingsPage() {
                 <div className="min-w-0 space-y-4">
                     <ProfileSection />
                     <QuotingSection />
+                    {isAdmin && (
+                        <Section id="templates" title="Message templates" description="Saved wording for customer messages. Copy buttons do not use these yet. For admins.">
+                            <MessageTemplates />
+                        </Section>
+                    )}
                     <ShortcutsSection />
                     <BranchSection />
                     {notified && <NotificationsSection />}

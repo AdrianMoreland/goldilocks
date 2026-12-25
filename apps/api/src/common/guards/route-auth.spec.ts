@@ -20,6 +20,7 @@ import { PermissionGuard } from './permission.guard';
 import { PeopleController } from '../../modules/people/people.controller';
 import { SettingsController } from '../../modules/settings/settings.controller';
 import { SettingsService } from '../../modules/settings/settings.service';
+import { MessageTemplatesController } from '../../modules/message-templates/message-templates.controller';
 import { NotebookController } from '../../modules/notebook/notebook.controller';
 import { NotebookLinksController } from '../../modules/notebook/notebook-links.controller';
 import { NotebookService } from '../../modules/notebook/notebook.service';
@@ -29,6 +30,8 @@ import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
 import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
+import { PriceHistoryController } from '../../modules/analytics/price-history.controller';
+import { PriceHistoryService } from '../../modules/analytics/price-history.service';
 import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
 import {
     DEFAULT_ROLE_PERMISSIONS,
@@ -116,12 +119,14 @@ import { PriceAlertsService } from '../../modules/price-alerts/price-alerts.serv
 
 const CONTROLLERS: Type<unknown>[] = [
     PriceAlertsController,
+    MessageTemplatesController,
     NotebookController,
     NotebookLinksController,
     AppController,
     AdminController,
     HealthCheckController,
     AnalyticsController,
+    PriceHistoryController,
     AuthController,
     BranchesController,
     ErrorLogController,
@@ -172,6 +177,8 @@ const PUBLIC_ROUTES = new Set([
     'POST /auth/login',
     // Called after the access token has expired; the refresh token in the body is the credential.
     'POST /auth/refresh',
+    // An invited person has no password yet; the token from the invite email is the credential. Rate-limited.
+    'POST /auth/accept-invite',
     // The phone shortcut and the laptop tool cannot sign in. Each handler refuses any call without its own shared token (ROADMAP_INTAKE_TOKEN, ROADMAP_DRAIN_TOKEN; see roadmap-queue-token.controller.ts).
     'POST /roadmap/queue/intake',
     'GET /roadmap/queue/pending',
@@ -394,6 +401,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: QuestionLogService, useValue: {} },
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
+                { provide: PriceHistoryService, useValue: {} },
                 { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },

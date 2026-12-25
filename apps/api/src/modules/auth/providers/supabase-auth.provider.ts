@@ -1,4 +1,5 @@
 import {
+    BadRequestException,
     ConflictException,
     Injectable,
     InternalServerErrorException,
@@ -9,12 +10,13 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service';
 import { SupabaseService } from '../../../infrastructure/supabase/supabase.service';
-import type {
-    AuthIdentity,
-    AuthProviderPort,
-    AuthSession,
-    AuthSessionsPort,
-    ProviderSession,
+import {
+    INVITE_LINK_INVALID,
+    type AuthIdentity,
+    type AuthProviderPort,
+    type AuthSession,
+    type AuthSessionsPort,
+    type ProviderSession,
 } from '../auth-provider.port';
 
 /**
@@ -198,6 +200,32 @@ export class SupabaseAuthProvider
             );
             throw new InternalServerErrorException(
                 'Could not create the account.',
+            );
+        }
+    }
+
+    async verifyInvite(token: string): Promise<AuthIdentity> {
+        const user = await this.supabase.getUserFromToken(token);
+        if (!user?.email || !user.invited_at) {
+            throw new UnauthorizedException(INVITE_LINK_INVALID);
+        }
+        return { id: user.id, email: user.email };
+    }
+
+    async setPassword(id: string, password: string): Promise<void> {
+        try {
+            await this.supabase.adminSetPassword(id, password);
+        } catch (error) {
+            const { status, code } = errorDetails(error);
+            if (status === 422 || code === 'weak_password') {
+                throw new BadRequestException('Choose a stronger password.');
+            }
+            // Status and code only: nothing from this request may reach the log.
+            this.logger.error(
+                `Supabase password update failed (status ${status ?? 'none'}, code ${code ?? 'none'})`,
+            );
+            throw new ServiceUnavailableException(
+                'Sign-in is temporarily unavailable. Please try again shortly.',
             );
         }
     }

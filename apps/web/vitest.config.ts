@@ -7,7 +7,9 @@ export default defineConfig({
         alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
     test: {
+        // A test that needs a DOM starts with `// @vitest-environment jsdom`.
         environment: "node",
+        setupFiles: ["./src/test/setup.ts"],
         include: ["src/**/*.spec.{ts,tsx}", "worker/**/*.spec.ts"],
     },
 })

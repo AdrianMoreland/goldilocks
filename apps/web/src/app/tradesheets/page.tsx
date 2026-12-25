@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState, type DragEvent } from "react"
-import { useMutation } from "@tanstack/react-query"
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { FileSpreadsheet, Upload } from "lucide-react"
 import {
@@ -23,6 +24,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { queryKeys } from "@/lib/query-keys"
+import { LotPanel, LotsView, SalesView } from "./browse"
 import { cn } from "@/lib/utils"
 
 const KIND_LABELS: Record<NonNullable<TabPlan["kind"]>, string> = {
@@ -51,6 +55,13 @@ const STATE_LABELS: Record<string, string> = {
 
 const ROWS_SHOWN = 100
 
+const VIEWS = [
+    { id: "import", label: "Import" },
+    { id: "sales", label: "Sales" },
+    { id: "lots", label: "Purchase lots" },
+    { id: "review", label: "To review" },
+] as const
+
 /**
  * Drop a monthly trade sheet (.xlsx exported from Google Sheets) and see what it would add, change or flag
  * before anything is saved. The sheets stay the source: reimporting a month updates its rows by reference.
@@ -60,6 +71,21 @@ function Shell({ embedded, children }: { embedded?: boolean; children: React.Rea
 }
 
 export default function TradesheetsPage({ embedded = false }: { embedded?: boolean }) {
+    // The open tab and lot live in the address, so Back closes a lot and a link can point at one.
+    const [params, setParams] = useSearchParams()
+    const view = VIEWS.find((v) => v.id === params.get("view"))?.id ?? "import"
+    const lotId = Number(params.get("lot")) || null
+    const location = useLocation()
+    const navigate = useNavigate()
+    const openLot = (id: number | null) => {
+        // Closing a lot opened here goes back, so Back does not reopen it. A linked lot is replaced instead.
+        if (id === null && (location.state as { lotOpened?: boolean } | null)?.lotOpened) return void navigate(-1)
+        const next = new URLSearchParams(params)
+        if (id === null) next.delete("lot")
+        else next.set("lot", String(id))
+        setParams(next, id === null ? { replace: true } : { state: { lotOpened: true } })
+    }
+    const queryClient = useQueryClient()
     const api = useTradesheetImportApi()
     const orders = useOrdersApi()
     const input = useRef<HTMLInputElement>(null)
@@ -83,6 +109,7 @@ export default function TradesheetsPage({ embedded = false }: { embedded?: boole
         onSuccess: (result) => {
             setDone(result)
             toast.success("Import saved")
+            void queryClient.invalidateQueries({ queryKey: queryKeys.tradesheets.all })
             // Sheet tasks the new trades show as done close themselves. Best effort: the import is already saved.
             if (features.redesign)
                 orders
@@ -154,7 +181,29 @@ export default function TradesheetsPage({ embedded = false }: { embedded?: boole
 
     return (
         <Shell embedded={embedded}>
-            <div className="mx-auto w-full max-w-6xl space-y-4 p-4 md:p-6">
+            <Tabs
+                value={view}
+                onValueChange={(v) => setParams(v === "import" ? {} : { view: v }, { replace: true })}
+                className="mx-auto w-full max-w-6xl p-4 md:p-6"
+            >
+                <TabsList className="h-auto max-w-full flex-wrap justify-start">
+                    {VIEWS.map((v) => (
+                        <TabsTrigger key={v.id} value={v.id}>
+                            {v.label}
+                        </TabsTrigger>
+                    ))}
+                </TabsList>
+                <TabsContent value="sales" className="pt-2">
+                    <SalesView onOpenLot={openLot} />
+                </TabsContent>
+                <TabsContent value="lots" className="pt-2">
+                    <LotsView onOpenLot={openLot} />
+                </TabsContent>
+                <TabsContent value="review" className="pt-2">
+                    <LotsView review onOpenLot={openLot} />
+                </TabsContent>
+                {/* Kept mounted so a chosen file and its preview survive a look at another tab. */}
+                <TabsContent value="import" forceMount className="space-y-4 pt-2 data-[state=inactive]:hidden">
                 {features.redesign && (
                     <ol className="flex flex-wrap gap-2 text-sm" aria-label="Steps">
                         {["Choose the file", "Check the preview", "Save"].map((label, index) => {
@@ -276,7 +325,9 @@ export default function TradesheetsPage({ embedded = false }: { embedded?: boole
                         ))}
                     </>
                 )}
-            </div>
+                </TabsContent>
+                <LotPanel id={lotId} onClose={() => openLot(null)} />
+            </Tabs>
         </Shell>
     )
 }

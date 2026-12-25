@@ -55,6 +55,46 @@ describe('TradeService.calculateCart VAT', () => {
     });
 });
 
+describe('TradeService.calculateCart customSpot', () => {
+    const price = (customSpot?: number) =>
+        new TradeService(
+            {
+                getLatest: jest.fn().mockResolvedValue({ priceEur: 50 }),
+            } as never,
+            {
+                findByIds: jest.fn().mockResolvedValue([
+                    {
+                        id: 1,
+                        sku: 'X',
+                        name: '100 oz Silver Bonded Bar',
+                        metalType: 'SILVER',
+                        weight: GRAMS_PER_TROY_OUNCE * 100,
+                        vatRate: 0,
+                    },
+                ]),
+            } as never,
+        ).calculateCart({
+            metalType: 'SILVER',
+            transactionType: 'buying',
+            customSpot,
+            items: [{ productId: 1, percent: 10, quantity: 2 }],
+        });
+
+    it('prices the cart at the typed spot instead of the live one', async () => {
+        const cart = await price(60);
+        expect(cart.spot).toBe(60);
+        // 100 oz at 60/oz = 6000, +10% premium
+        expect(cart.lines[0].unitPrice).toBe(6600);
+        expect(cart.totalPrice).toBe(13200);
+    });
+
+    it('uses the live spot when none is typed', async () => {
+        const cart = await price();
+        expect(cart.spot).toBe(50);
+        expect(cart.lines[0].unitPrice).toBe(5500);
+    });
+});
+
 describe('TradeService.calculateMelt rounding', () => {
     it('rounds the payout down, as it is money we pay out', async () => {
         const service = new TradeService(

@@ -22,8 +22,9 @@ import { MetalsProvider } from '../metals/metals.provider';
 import { PermissionsService } from '../permissions/permissions.service';
 import { dropUnusedContacts } from './notebook-contact';
 import { SHEET_CLOSED_KEY, type NotebookAuthor } from './notebook.service';
+import { DAY_MS } from '../../common/utils/durations';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
-const DAY_MS = 86_400_000;
 const OPEN_ORDERS = 20;
 const NOTES_CHECKED = 500;
 /** Quotes older than this are not checked against the trade sheet again. */
@@ -115,7 +116,7 @@ export class NotebookLinksService {
                 type: { in: ['quote', 'collect', 'call', 'note'] },
                 status: { notIn: ['won', 'done', 'collected'] },
                 createdAt: {
-                    gte: new Date(now.getTime() - MATCH_BACK_DAYS * DAY_MS),
+                    gte: dayWindowStart(MATCH_BACK_DAYS, now),
                 },
             },
             select: {
@@ -337,9 +338,7 @@ export class NotebookLinksService {
                     some: {
                         side: 'buying',
                         createdAt: {
-                            gte: new Date(
-                                now.getTime() - MATCH_BACK_DAYS * DAY_MS,
-                            ),
+                            gte: dayWindowStart(MATCH_BACK_DAYS, now),
                         },
                     },
                 },

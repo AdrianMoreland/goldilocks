@@ -22,6 +22,11 @@ const CELL_VALUE: Record<ExportableColumnId, (p: DisplayProduct) => string> = {
     priceSellVatExcl: (p) => formatPrice(p.priceSellVatExcl),
 }
 
+/** One cell as the copy and the CSV export write it. */
+export function cellValue(product: DisplayProduct, id: ExportableColumnId): string {
+    return CELL_VALUE[id](product)
+}
+
 /** Narrows an arbitrary column-id list (e.g. a table's current visible-column order) down to the ones this module knows how to export, in that same order. */
 export function toExportableColumnIds(columnIds: string[]): ExportableColumnId[] {
     return columnIds.filter((id): id is ExportableColumnId => EXPORTABLE_COLUMN_IDS.includes(id as ExportableColumnId))

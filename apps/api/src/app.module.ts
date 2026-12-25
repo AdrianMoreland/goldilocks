@@ -48,10 +48,12 @@ import { PermissionsModule } from './modules/permissions/permissions.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { PeopleModule } from './modules/people/people.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { MessageTemplatesModule } from './modules/message-templates/message-templates.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { MINUTE_MS } from './common/utils/durations';
 
 // pino-pretty is a dev-only dependency, so it is loaded only outside production.
 function prettyStream() {
@@ -68,7 +70,7 @@ function prettyStream() {
             imports: [RedisModule],
             inject: [RedisService],
             useFactory: (redis: RedisService) => ({
-                throttlers: [{ ttl: 60_000, limit: 300 }],
+                throttlers: [{ ttl: MINUTE_MS, limit: 300 }],
                 storage: new RedisThrottlerStorage(redis),
             }),
         }),
@@ -140,6 +142,7 @@ function prettyStream() {
         AnalyticsModule,
         PeopleModule,
         SettingsModule,
+        MessageTemplatesModule,
         NotebookModule,
         RoadmapModule,
         PrismaModule,

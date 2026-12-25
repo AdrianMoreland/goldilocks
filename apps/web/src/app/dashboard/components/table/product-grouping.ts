@@ -4,6 +4,8 @@ export type ProductGroup = "bar" | "coin" | "bonded"
 
 export type DisplayProduct = Product & {
     productType: ProductGroup
+    /** Starred by the signed-in person: listed first inside its section. */
+    favourite?: boolean
 }
 
 const METAL_WORDS: Record<MetalType, string> = {
