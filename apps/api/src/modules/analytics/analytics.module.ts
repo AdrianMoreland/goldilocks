@@ -12,6 +12,8 @@ import { MarketEventsService } from './market-events.service';
 import { PriceHistoryController } from './price-history.controller';
 import { PriceHistoryService } from './price-history.service';
 import { PriceSnapshotService } from './price-snapshot.service';
+import { ManagementFiguresController } from './management-figures.controller';
+import { ManagementFiguresService } from './management-figures.service';
 
 @Module({
     imports: [
@@ -23,6 +25,7 @@ import { PriceSnapshotService } from './price-snapshot.service';
     ],
     controllers: [
         AnalyticsController,
+        ManagementFiguresController,
         PriceHistoryController,
         MarketEventsController,
     ],
@@ -30,6 +33,7 @@ import { PriceSnapshotService } from './price-snapshot.service';
         AnalyticsService,
         PriceSnapshotService,
         HeldCutoffService,
+        ManagementFiguresService,
         PriceHistoryService,
         MarketEventsService,
     ],

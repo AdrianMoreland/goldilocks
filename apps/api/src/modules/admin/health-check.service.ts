@@ -11,6 +11,7 @@ import type {
     HealthFetchHistoryQuery,
     HealthHistoryQuery,
     HealthSnapshot,
+    MetalFeed,
     PriceQuota,
     SettingEntry,
 } from '@goldilocks/shared-types';
@@ -23,6 +24,13 @@ const DB_SLOW_MS = 1000;
 // A failed call with a good one this recent is a blip; without one it is an outage.
 const VENDOR_RECENT_SUCCESS_MS = 24 * 60 * 60 * 1000;
 const DIAGNOSTICS_ROWS = 500;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const METALS: MetalFeed['metal'][] = [
+    'GOLD',
+    'SILVER',
+    'PLATINUM',
+    'PALLADIUM',
+];
 
 /** Settings safe to show as they are. Anything not named in one of these two lists is never read. */
 const PLAIN_SETTINGS = [
@@ -112,9 +120,10 @@ export class HealthCheckService {
     }
 
     async snapshot(): Promise<HealthSnapshot> {
-        const [probe, priceQuota] = await Promise.all([
+        const [probe, priceQuota, metals] = await Promise.all([
             this.probe(),
             this.quota().catch(() => null),
+            this.metals().catch(() => null),
         ]);
         const uptime = process.uptime();
         return {
@@ -128,6 +137,7 @@ export class HealthCheckService {
             vendorLastSuccessAt: probe.lastSuccessAt,
             dependencies: probe.dependencies,
             priceQuota,
+            metals,
         };
     }
 
@@ -230,6 +240,40 @@ export class HealthCheckService {
             used,
             limit: Number.isInteger(limit) && limit > 0 ? limit : null,
         };
+    }
+
+    /** From stored rows only: asking the market-data service could fall through to a paid call. */
+    private async metals(): Promise<MetalFeed[]> {
+        const [latest, attempts] = await Promise.all([
+            Promise.all(
+                METALS.map((metalType) =>
+                    this.prisma.metalSpotPrice.findFirst({
+                        where: { metalType },
+                        orderBy: { timestamp: 'desc' },
+                        select: {
+                            timestamp: true,
+                            createdAt: true,
+                            source: true,
+                        },
+                    }),
+                ),
+            ),
+            this.prisma.fetchAttempt.findMany({
+                where: {
+                    attemptedAt: { gte: new Date(Date.now() - DAY_MS) },
+                },
+                select: { metalsResolved: true },
+            }),
+        ]);
+        return METALS.map((metal, i) => ({
+            metal,
+            priceAt: latest[i]?.timestamp.toISOString() ?? null,
+            receivedAt: latest[i]?.createdAt.toISOString() ?? null,
+            source: latest[i]?.source ?? null,
+            failures24h: attempts.filter(
+                (a) => !a.metalsResolved.includes(metal),
+            ).length,
+        }));
     }
 
     private async probe() {

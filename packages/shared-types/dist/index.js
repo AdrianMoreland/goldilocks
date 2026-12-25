@@ -2913,6 +2913,16 @@ var PriceQuotaSchema = z19.object({
   /** The plan's monthly allowance, or null when it has not been configured. */
   limit: z19.number().int().nullable()
 });
+var MetalFeedSchema = z19.object({
+  metal: MetalTypeEnum,
+  /** When the vendor struck the price; null when none is stored. */
+  priceAt: z19.iso.datetime().nullable(),
+  /** When we stored it. */
+  receivedAt: z19.iso.datetime().nullable(),
+  source: z19.string().nullable(),
+  /** Vendor calls in the last 24 hours that brought no usable rate for this metal. */
+  failures24h: z19.number().int()
+});
 var HealthSnapshotSchema = z19.object({
   checkedAt: z19.iso.datetime(),
   commitSha: z19.string().nullable(),
@@ -2923,7 +2933,9 @@ var HealthSnapshotSchema = z19.object({
   vendorLastSuccessAt: z19.iso.datetime().nullable(),
   dependencies: z19.array(HealthCheckResultSchema),
   /** Null when the database can't be read. */
-  priceQuota: PriceQuotaSchema.nullable()
+  priceQuota: PriceQuotaSchema.nullable(),
+  /** Null when the database can't be read. */
+  metals: z19.array(MetalFeedSchema).nullable()
 });
 var dateRange = {
   from: z19.iso.datetime().optional(),
@@ -6587,7 +6599,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z55) => t.has(z55)),
+    match: (t) => t.has("year") && ZODIAC.some((z56) => t.has(z56)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9500,7 +9512,7 @@ function effectivePermissions(subject, presets, overrides, now) {
   }
   return [...held].filter((k) => KNOWN.has(k)).sort();
 }
-var PermissionListSchema = z38.array(PermissionKeySchema);
+var PermissionListResponseSchema = z38.array(z38.string()).transform((keys) => keys.filter((k) => KNOWN.has(k)));
 
 // src/brand.ts
 var BRAND = {
@@ -10422,7 +10434,7 @@ var AdminUserSchema = z45.object({
     PermissionOverrideSchema.extend({ reason: z45.string(), createdBy: z45.string(), createdAt: z45.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: z45.array(PermissionKeySchema)
+  permissions: PermissionListResponseSchema
 });
 var AdminUserListSchema = z45.array(AdminUserSchema);
 var UpdateUserRequestSchema = z45.object({
@@ -10442,7 +10454,7 @@ var SetOverridesRequestSchema = z45.object({
   reason: Reason2
 });
 var PermissionMatrixSchema = z45.object(
-  Object.fromEntries(ROLES.map((r) => [r, z45.array(PermissionKeySchema)]))
+  Object.fromEntries(ROLES.map((r) => [r, PermissionListResponseSchema]))
 );
 var UpdatePermissionMatrixRequestSchema = z45.object({
   changes: z45.array(z45.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: z45.boolean() })).min(1, "Nothing to change"),
@@ -11669,6 +11681,52 @@ var UpdateOrderRequestSchema = z54.object({
   status: OrderRequestStatusEnum.optional(),
   staffNote: z54.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
 }).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
+
+// src/management-figures.schema.ts
+import { z as z55 } from "zod";
+var ManagementFiguresQuerySchema = z55.object({
+  /** YYYY-MM; the current month (Dublin) when left out. */
+  month: z55.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
+});
+var conversionRate = (f) => f.quotes > 0 ? f.converted / f.quotes : null;
+var HEADERS = [
+  "Month",
+  "Group",
+  "Name",
+  "Paid trades",
+  "Pieces",
+  "Sales EUR",
+  "Profit EUR",
+  "Margin %",
+  "Quotes",
+  "Converted",
+  "Still open",
+  "Conversion %"
+];
+function managementFiguresCsv(data) {
+  const cents = (n) => Math.round(n * 100) / 100;
+  const pct2 = (n) => n === null ? "" : Math.round(n * 1e3) / 10;
+  const row = (group2, f) => [
+    data.month,
+    group2,
+    f.label,
+    f.trades,
+    f.pieces,
+    cents(f.sales),
+    cents(f.profit),
+    pct2(f.margin),
+    f.quotes,
+    f.converted,
+    f.open,
+    pct2(conversionRate(f))
+  ];
+  return toCsv(HEADERS, [
+    row("Total", data.total),
+    ...data.byBranch.map((f) => row("Branch", f)),
+    ...data.byProduct.map((f) => row("Product", f)),
+    ...data.byPerson.map((f) => row("Person", f))
+  ]);
+}
 export {
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
@@ -11970,6 +12028,7 @@ export {
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
   MESSAGE_PLACEHOLDERS,
+  ManagementFiguresQuerySchema,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
   MarketDataResponseSchema,
@@ -11986,6 +12045,7 @@ export {
   MessageTemplateInputSchema,
   MessageTemplateListSchema,
   MessageTemplateSchema,
+  MetalFeedSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,
@@ -12065,7 +12125,7 @@ export {
   PaymentRowSchema,
   PerMetalChoiceSchema,
   PermissionKeySchema,
-  PermissionListSchema,
+  PermissionListResponseSchema,
   PermissionMatrixSchema,
   PermissionOverrideSchema,
   PhysicalRegisterSchema,
@@ -12340,6 +12400,7 @@ export {
   computeTransactionPrice,
   computeVariance,
   conditionSchema,
+  conversionRate,
   coreRef,
   countTasks,
   createErrorReference,
@@ -12409,6 +12470,7 @@ export {
   listedRefinery,
   liveRefinery,
   liveSerialKey,
+  managementFiguresCsv,
   mapBcHistory,
   mapBcReport,
   mapOutsideCode,
