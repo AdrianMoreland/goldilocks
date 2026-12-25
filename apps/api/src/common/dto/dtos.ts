@@ -1,6 +1,7 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    ManagementFiguresQuerySchema,
     PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
@@ -899,6 +900,11 @@ export class NotebookSearchRequestDto extends createDto(
 export class NotebookTaskUpdateDto extends createDto(
     NotebookTaskUpdateSchema,
     'NotebookTaskUpdateDto',
+) {}
+
+export class ManagementFiguresQueryDto extends createDto(
+    ManagementFiguresQuerySchema,
+    'ManagementFiguresQueryDto',
 ) {}
 
 export class CreatePriceAlertDto extends createDto(

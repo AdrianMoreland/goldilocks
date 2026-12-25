@@ -320,6 +320,7 @@ __export(index_exports, {
   MAX_RECAP_ROWS: () => MAX_RECAP_ROWS,
   MELT_CATEGORIES: () => MELT_CATEGORIES,
   MESSAGE_PLACEHOLDERS: () => MESSAGE_PLACEHOLDERS,
+  ManagementFiguresQuerySchema: () => ManagementFiguresQuerySchema,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
   MarkNotificationsReadSchema: () => MarkNotificationsReadSchema,
   MarketDataResponseSchema: () => MarketDataResponseSchema,
@@ -688,6 +689,7 @@ __export(index_exports, {
   computeTransactionPrice: () => computeTransactionPrice,
   computeVariance: () => computeVariance,
   conditionSchema: () => conditionSchema,
+  conversionRate: () => conversionRate,
   coreRef: () => coreRef,
   countTasks: () => countTasks,
   createErrorReference: () => createErrorReference,
@@ -757,6 +759,7 @@ __export(index_exports, {
   listedRefinery: () => listedRefinery,
   liveRefinery: () => liveRefinery,
   liveSerialKey: () => liveSerialKey,
+  managementFiguresCsv: () => managementFiguresCsv,
   mapBcHistory: () => mapBcHistory,
   mapBcReport: () => mapBcReport,
   mapOutsideCode: () => mapOutsideCode,
@@ -7484,7 +7487,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z54) => t.has(z54)),
+    match: (t) => t.has("year") && ZODIAC.some((z55) => t.has(z55)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -12566,6 +12569,52 @@ var UpdateOrderRequestSchema = import_zod53.z.object({
   status: OrderRequestStatusEnum.optional(),
   staffNote: import_zod53.z.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
 }).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
+
+// src/management-figures.schema.ts
+var import_zod54 = require("zod");
+var ManagementFiguresQuerySchema = import_zod54.z.object({
+  /** YYYY-MM; the current month (Dublin) when left out. */
+  month: import_zod54.z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
+});
+var conversionRate = (f) => f.quotes > 0 ? f.converted / f.quotes : null;
+var HEADERS = [
+  "Month",
+  "Group",
+  "Name",
+  "Paid trades",
+  "Pieces",
+  "Sales EUR",
+  "Profit EUR",
+  "Margin %",
+  "Quotes",
+  "Converted",
+  "Still open",
+  "Conversion %"
+];
+function managementFiguresCsv(data) {
+  const cents = (n) => Math.round(n * 100) / 100;
+  const pct2 = (n) => n === null ? "" : Math.round(n * 1e3) / 10;
+  const row = (group2, f) => [
+    data.month,
+    group2,
+    f.label,
+    f.trades,
+    f.pieces,
+    cents(f.sales),
+    cents(f.profit),
+    pct2(f.margin),
+    f.quotes,
+    f.converted,
+    f.open,
+    pct2(conversionRate(f))
+  ];
+  return toCsv(HEADERS, [
+    row("Total", data.total),
+    ...data.byBranch.map((f) => row("Branch", f)),
+    ...data.byProduct.map((f) => row("Product", f)),
+    ...data.byPerson.map((f) => row("Person", f))
+  ]);
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -12868,6 +12917,7 @@ var UpdateOrderRequestSchema = import_zod53.z.object({
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
   MESSAGE_PLACEHOLDERS,
+  ManagementFiguresQuerySchema,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
   MarketDataResponseSchema,
@@ -13236,6 +13286,7 @@ var UpdateOrderRequestSchema = import_zod53.z.object({
   computeTransactionPrice,
   computeVariance,
   conditionSchema,
+  conversionRate,
   coreRef,
   countTasks,
   createErrorReference,
@@ -13305,6 +13356,7 @@ var UpdateOrderRequestSchema = import_zod53.z.object({
   listedRefinery,
   liveRefinery,
   liveSerialKey,
+  managementFiguresCsv,
   mapBcHistory,
   mapBcReport,
   mapOutsideCode,
