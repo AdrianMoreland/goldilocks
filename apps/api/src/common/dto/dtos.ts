@@ -5,6 +5,8 @@ import {
     PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
+    SaveRuleDraftSchema,
+    PublishRuleDraftSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
@@ -63,6 +65,7 @@ import {
     CreateCustomerOrderRequestSchema,
     RecordStepRequestSchema,
     SaveHandoverRequestSchema,
+    SetCollectionCheckRequestSchema,
     UpdateCustomerOrderRequestSchema,
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
@@ -818,6 +821,16 @@ export class MessageTemplateInputDto extends createDto(
     'MessageTemplateInputDto',
 ) {}
 
+export class SaveRuleDraftDto extends createDto(
+    SaveRuleDraftSchema,
+    'SaveRuleDraftDto',
+) {}
+
+export class PublishRuleDraftDto extends createDto(
+    PublishRuleDraftSchema,
+    'PublishRuleDraftDto',
+) {}
+
 export class MarkNotificationsReadDto extends createDto(
     MarkNotificationsReadSchema,
     'MarkNotificationsReadDto',
@@ -916,4 +929,9 @@ export class ManagementFiguresQueryDto extends createDto(
 export class CreatePriceAlertDto extends createDto(
     CreatePriceAlertSchema,
     'CreatePriceAlertDto',
+) {}
+
+export class SetCollectionCheckRequestDto extends createDto(
+    SetCollectionCheckRequestSchema,
+    'SetCollectionCheckRequestDto',
 ) {}
