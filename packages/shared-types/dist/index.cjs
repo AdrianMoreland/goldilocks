@@ -540,6 +540,7 @@ __export(index_exports, {
   SAFE_STATUSES: () => SAFE_STATUSES,
   SALE_FIELDS: () => SALE_FIELDS,
   SHEETS: () => SHEETS,
+  SHOP_DESCRIPTION_MAX: () => SHOP_DESCRIPTION_MAX,
   SOP_SCOPE_BY_REGION: () => SOP_SCOPE_BY_REGION,
   SPOT_FETCH_INTERVAL_MS: () => SPOT_FETCH_INTERVAL_MS,
   SPOT_LATE_AFTER_MS: () => SPOT_LATE_AFTER_MS,
@@ -639,6 +640,7 @@ __export(index_exports, {
   UpdateOrderRequestSchema: () => UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema: () => UpdatePermissionMatrixRequestSchema,
   UpdateProductFullDtoSchema: () => UpdateProductFullDtoSchema,
+  UpdateShopDescriptionSchema: () => UpdateShopDescriptionSchema,
   UpdateStockRequestSchema: () => UpdateStockRequestSchema,
   UpdateStocktakeLineRequestSchema: () => UpdateStocktakeLineRequestSchema,
   UpdateStocktakeRequestSchema: () => UpdateStocktakeRequestSchema,
@@ -1021,6 +1023,8 @@ var RawProductSchema = import_zod2.z.object({
   isActive: import_zod2.z.boolean(),
   category: ProductCategoryEnum.nullable().optional(),
   description: import_zod2.z.string().nullable().optional(),
+  /** Staff-written text shown on the public shop's product page. Never the admin `description`. */
+  shopDescription: import_zod2.z.string().nullable().optional(),
   createdAt: isoDateString,
   updatedAt: isoDateString
 });
@@ -1048,6 +1052,12 @@ var UpdateProductFullDtoSchema = ProductSchema.omit({ id: true, createdAt: true,
   // The `updatedAt` the edit form was opened with. When given and the product has changed since, the
   // API refuses the save (409) instead of silently overwriting another admin's change. Optional so
   // callers that do not send it behave as before.
+  expectedUpdatedAt: import_zod2.z.iso.datetime().optional()
+});
+var SHOP_DESCRIPTION_MAX = 2e3;
+var UpdateShopDescriptionSchema = import_zod2.z.object({
+  shopDescription: import_zod2.z.string().trim().max(SHOP_DESCRIPTION_MAX),
+  /** As on a product edit: the save is refused (409) if the product changed since this was read. */
   expectedUpdatedAt: import_zod2.z.iso.datetime().optional()
 });
 var UpdateStockRequestSchema = import_zod2.z.object({
@@ -1608,7 +1618,9 @@ var PublicProductSchema = import_zod8.z.object({
   /** The branches holding it are at or under their low-stock threshold. */
   lowStock: import_zod8.z.boolean(),
   sellPrice: import_zod8.z.number().nullable(),
-  pricePerGram: import_zod8.z.number().nullable()
+  pricePerGram: import_zod8.z.number().nullable(),
+  /** Staff-written shop text; left out when none is set. */
+  shopDescription: import_zod8.z.string().optional()
 });
 var publicCatalogSchema = import_zod8.z.object({
   asOf: import_zod8.z.iso.datetime(),
@@ -13347,6 +13359,7 @@ function managementFiguresCsv(data) {
   SAFE_STATUSES,
   SALE_FIELDS,
   SHEETS,
+  SHOP_DESCRIPTION_MAX,
   SOP_SCOPE_BY_REGION,
   SPOT_FETCH_INTERVAL_MS,
   SPOT_LATE_AFTER_MS,
@@ -13446,6 +13459,7 @@ function managementFiguresCsv(data) {
   UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema,
   UpdateProductFullDtoSchema,
+  UpdateShopDescriptionSchema,
   UpdateStockRequestSchema,
   UpdateStocktakeLineRequestSchema,
   UpdateStocktakeRequestSchema,

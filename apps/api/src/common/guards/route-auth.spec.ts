@@ -384,7 +384,10 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             points: [],
         }),
     };
-    const productsService = { updateStock: jest.fn().mockResolvedValue({}) };
+    const productsService = {
+        updateStock: jest.fn().mockResolvedValue({}),
+        updateShopDescription: jest.fn().mockResolvedValue({}),
+    };
     const tradeService = { getBootstrap: jest.fn().mockResolvedValue({}) };
     const rulesService = {
         overview: jest.fn().mockResolvedValue({}),
@@ -1121,6 +1124,45 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
             expect(productsService.updateStock).toHaveBeenCalledWith(
                 1,
                 7,
+                'boss@example.com',
+            );
+        });
+    });
+
+    describe('shop text', () => {
+        const route = {
+            method: 'PATCH',
+            url: '/products/admin/products/1/shop-description',
+        };
+
+        it('is refused to anonymous and non-admin callers', async () => {
+            await send(route).send({ shopDescription: 'x' }).expect(401);
+            await send(route, 'staff')
+                .send({ shopDescription: 'x' })
+                .expect(403);
+            expect(
+                productsService.updateShopDescription,
+            ).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            {},
+            { shopDescription: 5 },
+            { shopDescription: 'x'.repeat(2001) },
+        ])('rejects body %#', async (body) => {
+            await send(route, 'admin').send(body).expect(400);
+            expect(
+                productsService.updateShopDescription,
+            ).not.toHaveBeenCalled();
+        });
+
+        it('passes the trimmed text on for an admin', async () => {
+            await send(route, 'admin')
+                .send({ shopDescription: '  A bar.  ' })
+                .expect(200);
+            expect(productsService.updateShopDescription).toHaveBeenCalledWith(
+                1,
+                { shopDescription: 'A bar.' },
                 'boss@example.com',
             );
         });

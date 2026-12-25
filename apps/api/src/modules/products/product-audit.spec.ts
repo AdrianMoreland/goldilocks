@@ -46,4 +46,13 @@ describe('describeProductChange', () => {
             ),
         ).toBe('description Bar → (none)');
     });
+
+    it('records a change of the shop text', () => {
+        expect(
+            describeProductChange(base, {
+                ...base,
+                shopDescription: 'A bar.',
+            }),
+        ).toBe('shopDescription (none) → A bar.');
+    });
 });
