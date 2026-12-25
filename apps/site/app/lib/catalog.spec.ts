@@ -23,6 +23,11 @@ describe("toCatalog", () => {
     expect(catalog.products.map((p) => p.sellPrice)).toEqual(raw.products.map((p) => p.sellPrice));
   });
 
+  it("carries the shop text of a product that has one", () => {
+    const products = [{ ...raw.products[0]!, shopDescription: "A bar." }, raw.products[1]!];
+    expect(toCatalog({ ...raw, products }).products.map((p) => p.shopDescription)).toEqual(["A bar.", undefined]);
+  });
+
   it("falls back to no image for a slug without one", () => {
     expect(toCatalog(raw).products.every((p) => p.imageUrl === undefined || p.imageUrl.endsWith(".webp"))).toBe(true);
   });

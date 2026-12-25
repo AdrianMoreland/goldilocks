@@ -48,6 +48,9 @@ function setup() {
             findUnique: jest.fn(),
         },
         handover: { findFirst: jest.fn() },
+        liveStockBranch: { findMany: jest.fn().mockResolvedValue([]) },
+        liveStockLine: { findMany: jest.fn().mockResolvedValue([]) },
+        customerOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const orders = new OrdersService(
@@ -150,6 +153,58 @@ describe('OrdersService', () => {
         >[];
         prisma.trade.findUnique.mockResolvedValue(rows[1]);
         expect((await orders.get(2)).nextAction.code).toBe('CHECK_QUOTE');
+    });
+
+    it('says what live stock shows for an undecided paid order, in the list and on the order, writing nothing', async () => {
+        const { prisma, orders } = setup();
+        const line = (branchCode: string, qty: number) => ({
+            branchCode,
+            metal: 'GOLD',
+            kind: 'COIN',
+            family: 'Krugerrand',
+            variant: '1oz',
+            refinery: '',
+            qty,
+        });
+        prisma.liveStockBranch.findMany.mockResolvedValue([
+            { code: 'DU', name: 'Dublin' },
+            { code: 'CO', name: 'Cork' },
+        ]);
+        prisma.liveStockLine.findMany.mockResolvedValue([
+            line('DU', 2),
+            line('CO', 6),
+        ]);
+        prisma.customerOrderItem.findMany.mockResolvedValue([
+            {
+                locationCode: 'DU',
+                metal: 'GOLD',
+                product: '1oz Krugerrand',
+                quantity: 1,
+            },
+        ]);
+        const label =
+            'Not enough stock: 2 counted in Dublin, 1 held for customers, 5 needed. Order the whole order (6 in Cork)';
+        prisma.trade.findMany.mockResolvedValue([trade()]);
+        prisma.trade.findUnique.mockResolvedValue(trade());
+
+        const listed = (await orders.list({})).rows[0];
+        expect(listed.nextAction).toEqual({
+            code: 'ALLOCATE_OR_ORDER',
+            label,
+            who: 'broker',
+            step: 'ALLOCATED',
+        });
+        expect((await orders.get(1)).nextAction.label).toBe(label);
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('does not read live stock when no order is waiting on that decision', async () => {
+        const { prisma, orders } = setup();
+        prisma.trade.findMany.mockResolvedValue([
+            trade({ cptyKind: 'LOT_REF', cptyRaw: 'DU-GP20261028' }),
+        ]);
+        await orders.list({});
+        expect(prisma.liveStockLine.findMany).not.toHaveBeenCalled();
     });
 
     it('records a step as an event plus the sheet tasks, in one transaction, with an audit entry', async () => {

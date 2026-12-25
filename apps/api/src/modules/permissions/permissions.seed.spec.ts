@@ -33,6 +33,7 @@ const addedKeys = () =>
 
 const ASSISTANT_ACCESS = '20261218210000_assistant_access_permissions';
 const DOCUMENTS_ACCESS = '20261220210000_documents_permissions';
+const RULES_ACCESS = '20261224170000_rules';
 const ORDER_REQUEST_QUEUE = '20261224170000_order_request_queue';
 
 /** Rows a plain preset migration inserts: `('ROLE'::"UserRole", 'key', CURRENT_TIMESTAMP)`. */
@@ -79,6 +80,7 @@ describe('role preset seed', () => {
             // Added after the merge, so the rewrite above does not apply to them.
             .concat(presetRows(migration(ASSISTANT_ACCESS)))
             .concat(presetRows(migration(DOCUMENTS_ACCESS)))
+            .concat(presetRows(migration(RULES_ACCESS)))
             .concat(presetRows(migration(ORDER_REQUEST_QUEUE)));
         const expected = Object.entries(DEFAULT_ROLE_PERMISSIONS)
             .flatMap(([role, keys]) => keys.map((k) => `${role}:${k}`))
@@ -106,6 +108,19 @@ describe('role preset seed', () => {
         // Nothing is taken away from anyone.
         expect(sql.replace(/^--.*$/gm, '')).not.toMatch(
             /\b(DELETE|UPDATE|DROP|ALTER)\b/i,
+        );
+    });
+
+    it('seeds the sales rule keys for ADMIN and MANAGER only (F-53)', () => {
+        const sql = migration(RULES_ACCESS);
+        expect(presetRows(sql).sort()).toEqual([
+            'ADMIN:rules.edit',
+            'ADMIN:rules.publish',
+            'MANAGER:rules.edit',
+            'MANAGER:rules.publish',
+        ]);
+        expect(sql.replace(/^--.*$/gm, '')).not.toMatch(
+            /\b(DELETE|DROP)\b\s+(FROM|TABLE|COLUMN)/i,
         );
     });
 

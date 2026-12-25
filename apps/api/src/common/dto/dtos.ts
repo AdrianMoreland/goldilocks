@@ -1,13 +1,18 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    ManagementFiguresQuerySchema,
     PriceOnDateQuerySchema,
+    MarketEventInputSchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
+    SaveRuleDraftSchema,
+    PublishRuleDraftSchema,
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
     CreatePriceAlertSchema,
+    CreateCompetitorNoteSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
     SetOverridesRequestSchema,
@@ -62,6 +67,7 @@ import {
     CreateCustomerOrderRequestSchema,
     RecordStepRequestSchema,
     SaveHandoverRequestSchema,
+    SetCollectionCheckRequestSchema,
     UpdateCustomerOrderRequestSchema,
     AddEvidenceRequestSchema,
     ImportCustomerOrdersRequestSchema,
@@ -124,6 +130,7 @@ import {
     ProductSchema,
     SpotPriceSchema,
     UpdateProductFullDtoSchema,
+    UpdateShopDescriptionSchema,
     TradeBootstrapResponseSchema,
     TradeCartRequestSchema,
     TradeCartResponseSchema,
@@ -243,6 +250,11 @@ export class ProductResponseDto extends createDto(
 export class UpdateProductDto extends createDto(
     UpdateProductFullDtoSchema,
     'UpdateProductDto',
+) {}
+
+export class UpdateShopDescriptionDto extends createDto(
+    UpdateShopDescriptionSchema,
+    'UpdateShopDescriptionDto',
 ) {}
 
 export class UpdateStockRequestDto extends createDto(
@@ -761,6 +773,11 @@ export class PriceOnDateQueryDto extends createDto(
     'PriceOnDateQueryDto',
 ) {}
 
+export class MarketEventInputDto extends createDto(
+    MarketEventInputSchema,
+    'MarketEventInputDto',
+) {}
+
 export class AiUnansweredQueryDto extends createDto(
     AiUnansweredQuerySchema,
     'AiUnansweredQueryDto',
@@ -809,6 +826,16 @@ export class CompanyQuoteTemplateDto extends createDto(
 export class MessageTemplateInputDto extends createDto(
     MessageTemplateInputSchema,
     'MessageTemplateInputDto',
+) {}
+
+export class SaveRuleDraftDto extends createDto(
+    SaveRuleDraftSchema,
+    'SaveRuleDraftDto',
+) {}
+
+export class PublishRuleDraftDto extends createDto(
+    PublishRuleDraftSchema,
+    'PublishRuleDraftDto',
 ) {}
 
 export class MarkNotificationsReadDto extends createDto(
@@ -901,7 +928,22 @@ export class NotebookTaskUpdateDto extends createDto(
     'NotebookTaskUpdateDto',
 ) {}
 
+export class ManagementFiguresQueryDto extends createDto(
+    ManagementFiguresQuerySchema,
+    'ManagementFiguresQueryDto',
+) {}
+
 export class CreatePriceAlertDto extends createDto(
     CreatePriceAlertSchema,
     'CreatePriceAlertDto',
+) {}
+
+export class CreateCompetitorNoteDto extends createDto(
+    CreateCompetitorNoteSchema,
+    'CreateCompetitorNoteDto',
+) {}
+
+export class SetCollectionCheckRequestDto extends createDto(
+    SetCollectionCheckRequestSchema,
+    'SetCollectionCheckRequestDto',
 ) {}

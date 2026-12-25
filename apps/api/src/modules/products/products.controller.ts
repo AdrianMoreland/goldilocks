@@ -29,6 +29,7 @@ import {
     CreateProductDto,
     ProductResponseDto,
     UpdateProductDto,
+    UpdateShopDescriptionDto,
     UpdateStockRequestDto,
 } from '../../common/dto/dtos';
 import { RawProduct } from '@goldilocks/shared-types';
@@ -109,6 +110,19 @@ export class ProductsController {
             body.stock_quantity,
             req.user.email,
         );
+    }
+
+    @Patch('admin/products/:id/shop-description')
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles('admin')
+    @ApiBearerAuth()
+    @ApiOperation({ summary: 'Set the text the public shop shows (admin)' })
+    async updateShopDescription(
+        @Param('id', ParseIntPipe) id: number,
+        @Body() body: UpdateShopDescriptionDto,
+        @Req() req: RequestWithUser,
+    ) {
+        return this.service.updateShopDescription(id, body, req.user.email);
     }
 
     @Get('admin/products/inactive')

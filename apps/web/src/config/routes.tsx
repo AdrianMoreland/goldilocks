@@ -18,6 +18,7 @@ const Stocktake = lazy(() => import('@/app/stocktake/page'))
 const StocktakeDetail = lazy(() => import('@/app/stocktake/detail/page'))
 const Inventory = lazy(() => import('@/app/inventory/page'))
 const Analytics = lazy(() => import('@/app/analytics/page'))
+const ManagementFigures = lazy(() => import('@/app/analytics/management/page'))
 const Settings = lazy(() => import('@/app/settings/page'))
 const Assistant = lazy(() => import('@/app/assistant/page'))
 const Orders = lazy(() => import('@/app/orders/page'))
@@ -134,6 +135,7 @@ export const routes: RouteConfig[] = [
   },
   // Analytics: each tab inside checks its own permission; the API refuses the rest.
   { path: "/analytics", element: <RequirePage page="page.analytics" capability="pricingWorkbook"><Analytics /></RequirePage> },
+  { path: "/analytics/management", element: <RequireAdmin><ManagementFigures /></RequireAdmin> },
   // Assistant: Chat for anyone holding the page; its Usage tab needs assistant.usage as well.
   // The page needs its page permission and an assistant branch; what can be asked inside follows useAssistantAccess().
   { path: "/assistant", element: <RequirePage page="page.assistant" capability="assistant"><Assistant /></RequirePage> },

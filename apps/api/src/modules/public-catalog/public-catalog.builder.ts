@@ -14,6 +14,7 @@ import {
 import { LiveStockService } from '../live-stock/live-stock.service';
 import { IntradaySpotService } from '../market-data/intraday-spot.service';
 import { MarketDataService } from '../market-data/market-data.service';
+import { ProductsService } from '../products/products.service';
 
 const METAL_ORDER: MetalType[] = ['GOLD', 'SILVER', 'PLATINUM', 'PALLADIUM'];
 
@@ -31,14 +32,20 @@ export class PublicCatalogBuilder {
         private readonly marketData: MarketDataService,
         private readonly liveStock: LiveStockService,
         private readonly intraday: IntradaySpotService,
+        private readonly productsService: ProductsService,
     ) {}
 
     async build(now: Date = new Date()): Promise<PublicCatalog> {
-        const [quote, levels, history] = await Promise.all([
+        const [quote, levels, history, stored] = await Promise.all([
             this.marketData.getPublicQuote(),
             this.liveStock.productLevels(),
             this.intraday.lastDay(now),
+            // Pricing does not carry the shop text, so it is read from the stored products.
+            this.productsService.getRawProducts(),
         ]);
+        const shopText = new Map(
+            stored.map((p) => [p.id, p.shopDescription || undefined]),
+        );
         const levelOf = new Map(levels.map((l) => [l.productId, l]));
 
         const freshness = spotFreshness({
@@ -100,6 +107,7 @@ export class PublicCatalogBuilder {
                         sellPrice !== null && p.weight > 0
                             ? round2(sellPrice / p.weight)
                             : null,
+                    shopDescription: shopText.get(p.id),
                 };
             });
 
