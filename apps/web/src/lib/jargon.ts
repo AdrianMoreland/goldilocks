@@ -1,4 +1,4 @@
-import { KB_TERMS, kbArticlePath, type KbTerm } from "@goldilocks/shared-types"
+import { CARD_FEE_PERCENT, KB_TERMS, kbArticlePath, type KbTerm } from "@goldilocks/shared-types"
 
 /**
  * The words the desk uses, each in one sentence with one example. All the wording of the "?" help is here. Figures and
@@ -26,8 +26,8 @@ export const JARGON = {
         target: linkOf("buy-price"),
     },
     Price: {
-        meaning: "What the customer pays us: spot value plus the premium, with VAT added where it applies.",
-        example: "Silver is sold with 23% VAT; investment gold is VAT-exempt.",
+        meaning: `What the customer pays us: spot value plus the premium, with VAT where it applies. Card or cash adds a ${CARD_FEE_PERCENT}% fee.`,
+        example: "Silver is sold with 23% VAT, except bonded silver while it stays in the warehouse; investment gold is VAT-exempt.",
         target: linkOf("sell-price"),
     },
     Buyback: {
@@ -57,7 +57,7 @@ export const JARGON = {
     },
     Freeze: {
         meaning: "Holds a spot price still, so live updates stop moving your quote.",
-        example: "Type your own spot in a tool and that tool keeps it until you press Reset.",
+        example: "Type your own spot in a tool and that tool keeps it until you press Reset or the page reloads.",
         target: undefined,
     },
 } satisfies Record<string, { meaning: string; example: string; target: Target | undefined }>

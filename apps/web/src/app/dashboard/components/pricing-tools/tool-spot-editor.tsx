@@ -89,7 +89,7 @@ export function ToolSpotEditor({ tool, metal, slider = true, id, label = "Spot p
             <p className="text-muted-foreground text-[11px]">
                 {detached ? (
                     <>
-                        <WithJargon word="Freeze">
+                        <WithJargon word="Freeze" roomy>
                             <span className="inline-flex items-center gap-1 font-bold text-[var(--tab-accent-text)]">
                                 <Snowflake className="size-3" aria-hidden /> Frozen
                             </span>

@@ -1,15 +1,27 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
+import { sopScopeFor } from "@goldilocks/shared-types"
 import { CircleHelp } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { preview } from "@/config/features"
+import { useAuth } from "@/contexts/auth-context"
 import { useKnowledgeLibrary } from "@/hooks/use-knowledge.hook"
+import { cn } from "@/lib/utils"
 import { JARGON, JARGON_WORDS, jargonPath, type JargonWord } from "@/lib/jargon"
 
 /** A "?" may sit inside something clickable, such as a sortable heading: using it must not reach that. */
 const keepClick = (event: MouseEvent) => event.stopPropagation()
 const keepKeys = (event: KeyboardEvent) => {
     if (event.key === "Enter" || event.key === " ") event.stopPropagation()
+}
+
+/**
+ * The wording states Irish rules (euro, Irish VAT, how Ireland pays), so only Irish users get it: the same region rule
+ * as the assistant's procedures, where no branch and admins count as Ireland.
+ */
+function useIrishUser() {
+    const { user } = useAuth()
+    return sopScopeFor({ branchRegion: user?.branch?.region ?? null, admin: user?.admin === true }).region === "IE"
 }
 
 /** The link is only offered for a procedure this person may read. */
@@ -24,9 +36,8 @@ function ProcedureLink({ word }: { word: JargonWord }) {
     )
 }
 
-/** A "?" that opens on click, tap, Enter or Space and closes with Esc. Nothing at all unless the card is switched on. */
-export function JargonHelp({ word }: { word: JargonWord }) {
-    if (!preview.v07) return null
+/** A "?" that opens on click, tap, Enter or Space and closes with Esc. */
+function HelpButton({ word, className }: { word: JargonWord; className?: string }) {
     const { meaning, example } = JARGON[word]
     return (
         <Popover>
@@ -37,7 +48,10 @@ export function JargonHelp({ word }: { word: JargonWord }) {
                     aria-label={`What does ${word} mean?`}
                     onClick={keepClick}
                     onKeyDown={keepKeys}
-                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -my-[4px] inline-flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] max-[900px]:-my-[14px] max-[900px]:size-[44px]"
+                    className={cn(
+                        "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 -my-[4px] inline-flex size-[24px] shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] max-[900px]:-my-[14px] max-[900px]:size-[44px]",
+                        className,
+                    )}
                 >
                     <CircleHelp className="size-[14px]" aria-hidden />
                 </button>
@@ -52,20 +66,32 @@ export function JargonHelp({ word }: { word: JargonWord }) {
     )
 }
 
-/** Puts the "?" after a label. Switched off, the label is left exactly as it was. */
-export function WithJargon({ word, children }: { word: JargonWord; children: ReactNode }) {
-    if (!preview.v07) return <>{children}</>
+/** A label sits just above its field, so on phones the target grows upwards only and never covers what is below. */
+const ABOVE_THE_LINE = "max-[900px]:-mt-[28px] max-[900px]:mb-0 max-[900px]:items-end max-[900px]:pb-px"
+
+/** With a control above as well, the target takes its full height on phones instead of overlapping anything. */
+const OWN_ROOM = "max-[900px]:my-0"
+
+type Labelling = { word: JargonWord; roomy?: boolean; children: ReactNode }
+
+function Labelled({ word, roomy, children }: Labelling) {
+    if (!useIrishUser()) return <>{children}</>
     return (
         <span className="inline-flex items-center gap-1">
             {children}
-            <JargonHelp word={word} />
+            <HelpButton word={word} className={roomy ? OWN_ROOM : ABOVE_THE_LINE} />
         </span>
     )
 }
 
-/** Every word in one place, for the Knowledge home page. */
-export function JargonList() {
-    if (!preview.v07) return null
+/** Puts the "?" after a label. Switched off, the label is left exactly as it was. */
+export function WithJargon({ children, ...rest }: Labelling) {
+    if (!preview.v07) return <>{children}</>
+    return <Labelled {...rest}>{children}</Labelled>
+}
+
+function WordList() {
+    if (!useIrishUser()) return null
     return (
         <section aria-labelledby="desk-words" className="flex flex-col gap-3">
             <h3 id="desk-words" className="type-h4">
@@ -73,11 +99,17 @@ export function JargonList() {
             </h3>
             <ul className="flex flex-wrap gap-2 max-[900px]:gap-3">
                 {JARGON_WORDS.map((word) => (
-                    <li key={word} className="bg-card flex min-h-[32px] items-center rounded-full border py-1 pr-1 pl-3 text-sm max-[900px]:min-h-[46px]">
-                        <WithJargon word={word}>{word}</WithJargon>
+                    <li key={word} className="bg-card flex min-h-[32px] items-center gap-1 rounded-full border py-1 pr-1 pl-3 text-sm max-[900px]:min-h-[46px]">
+                        {word}
+                        <HelpButton word={word} />
                     </li>
                 ))}
             </ul>
         </section>
     )
+}
+
+/** Every word in one place, for the Knowledge home page. */
+export function JargonList() {
+    return preview.v07 ? <WordList /> : null
 }

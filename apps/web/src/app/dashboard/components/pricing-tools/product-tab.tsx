@@ -138,7 +138,7 @@ export function ProductTab() {
                 <Disclosure title="Margin & VAT" summary={`Spread ${formatPercent(marginPercent)}`}>
                     <div className="grid grid-cols-2 gap-3">
                         <MiniStat label="Spread %" value={formatPercent(marginPercent)} />
-                        <MiniStat label={<WithJargon word="Spread">Spread (price − buyback)</WithJargon>} value={formatPrice(marginEuro)} />
+                        <MiniStat label={<WithJargon word="Spread" roomy>Spread (price − buyback)</WithJargon>} value={formatPrice(marginEuro)} />
                         <MiniStat label="€/gram (price)" value={formatEuro(pricePerGramSell)} />
                         <MiniStat label="€/gram (buyback)" value={formatEuro(pricePerGramBuy)} />
                         <MiniStat label="VAT rate" value={formatPercent(live.vatRate * 100)} />
