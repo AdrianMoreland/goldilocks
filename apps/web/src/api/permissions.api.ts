@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PermissionListSchema, type PermissionKey } from '@goldilocks/shared-types';
+import { PermissionListResponseSchema, type PermissionKey } from '@goldilocks/shared-types';
 import { useApiClient } from '@/api/api-client';
 import { useAuth } from '@/contexts/auth-context';
 import { queryKeys } from '@/lib/query-keys';
@@ -11,7 +11,7 @@ export function useMyPermissions() {
     const { isAuthenticated, user } = useAuth();
     const query = useQuery({
         queryKey: queryKeys.permissions.me(user?.id ?? ''),
-        queryFn: () => client.get('/permissions/me', PermissionListSchema),
+        queryFn: () => client.get('/permissions/me', PermissionListResponseSchema),
         enabled: isAuthenticated,
         staleTime: 60_000,
     });

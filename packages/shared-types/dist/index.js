@@ -9483,7 +9483,7 @@ function effectivePermissions(subject, presets, overrides, now) {
   }
   return [...held].filter((k) => KNOWN.has(k)).sort();
 }
-var PermissionListSchema = z37.array(PermissionKeySchema);
+var PermissionListResponseSchema = z37.array(z37.string()).transform((keys) => keys.filter((k) => KNOWN.has(k)));
 
 // src/brand.ts
 var BRAND = {
@@ -10405,7 +10405,7 @@ var AdminUserSchema = z44.object({
     PermissionOverrideSchema.extend({ reason: z44.string(), createdBy: z44.string(), createdAt: z44.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: z44.array(PermissionKeySchema)
+  permissions: PermissionListResponseSchema
 });
 var AdminUserListSchema = z44.array(AdminUserSchema);
 var UpdateUserRequestSchema = z44.object({
@@ -10425,7 +10425,7 @@ var SetOverridesRequestSchema = z44.object({
   reason: Reason2
 });
 var PermissionMatrixSchema = z44.object(
-  Object.fromEntries(ROLES.map((r) => [r, z44.array(PermissionKeySchema)]))
+  Object.fromEntries(ROLES.map((r) => [r, PermissionListResponseSchema]))
 );
 var UpdatePermissionMatrixRequestSchema = z44.object({
   changes: z44.array(z44.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: z44.boolean() })).min(1, "Nothing to change"),
@@ -12045,7 +12045,7 @@ export {
   PaymentRowSchema,
   PerMetalChoiceSchema,
   PermissionKeySchema,
-  PermissionListSchema,
+  PermissionListResponseSchema,
   PermissionMatrixSchema,
   PermissionOverrideSchema,
   PhysicalRegisterSchema,
