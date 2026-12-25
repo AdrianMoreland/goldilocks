@@ -87,7 +87,7 @@ export function PriceHistory({ metal }: { metal: Metal }) {
             aria-label={en.priceHistory.chartLabel(name, formatDay(points[0]!.date), formatDay(points.at(-1)!.date))}
             onPointerMove={onPointer}
             onPointerDown={onPointer}
-            onPointerLeave={() => setActive(null)}
+            onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
             onKeyDown={onKey}
             className="border-border relative mt-1 h-48 touch-pan-y border-y md:h-64"
           >

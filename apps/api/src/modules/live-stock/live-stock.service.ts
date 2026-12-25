@@ -25,6 +25,8 @@ import {
     type SetLiveStockBarStatusRequest,
     type TransferLiveStockRequest,
     productStockLevels,
+    HELD_ORDER_STATUSES,
+    heldStock,
     type ProductStockLevel,
 } from '@goldilocks/shared-types';
 import type { Prisma } from '../../../prisma/generated/client';
@@ -204,10 +206,20 @@ export class LiveStockService {
             })),
             updatedAt: l.updatedAt.toISOString(),
         }));
+        // Product, metal and quantity only: the board never carries who the pieces are held for.
+        const orders = await this.prisma.customerOrderItem.findMany({
+            where: {
+                locationCode: query.branch,
+                status: { in: [...HELD_ORDER_STATUSES] },
+                OR: [{ metal: query.metal }, { metal: null }],
+            },
+            select: { metal: true, product: true, quantity: true },
+        });
         return {
             branch: this.toBranch(branch, user),
             metal: query.metal,
             lines,
+            held: heldStock(lines, orders),
         };
     }
 

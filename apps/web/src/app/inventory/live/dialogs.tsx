@@ -64,6 +64,40 @@ export function EditCountDialog({ line, onClose, onSave }: { line: LiveStockLine
     )
 }
 
+/** Set or clear a line's low mark. Starts empty when none is set: the number is always the person's own. */
+export function LowMarkDialog({ line, onClose, onSave }: { line: LiveStockLine; onClose: () => void; onSave: (lowThreshold: number | null) => void }) {
+    const [value, setValue] = useState(line.lowThreshold === null ? "" : String(line.lowThreshold))
+    const valid = value !== "" && Number(value) !== line.lowThreshold
+    const save = (next: number | null) => {
+        onSave(next)
+        onClose()
+    }
+    return (
+        <Dialog open onOpenChange={(o) => !o && onClose()}>
+            <DialogContent onOpenAutoFocus={keepKeyboardClosedOnTouch}>
+                <DialogHeader>
+                    <DialogTitle>{lineName(line)}</DialogTitle>
+                    <DialogDescription>Show as low when the count is at or under this number. {line.qty} in stock now.</DialogDescription>
+                </DialogHeader>
+                <Input aria-label="Low mark" inputMode="numeric" maxLength={5} placeholder="Not set" className="h-14 text-center text-3xl tabular-nums" value={value} onChange={(e) => setValue(digits(e.target.value))} />
+                <DialogFooter>
+                    {line.lowThreshold !== null && (
+                        <Button variant="ghost" onClick={() => save(null)}>
+                            Clear mark
+                        </Button>
+                    )}
+                    <Button variant="outline" onClick={onClose}>
+                        Cancel
+                    </Button>
+                    <Button disabled={!valid} onClick={() => save(Number(value))}>
+                        Save low mark
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
+
 export interface NewLine {
     kind: "COIN" | "BAR"
     family: string
