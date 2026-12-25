@@ -48,9 +48,16 @@ export function SettingsTab() {
     // until Save, so a half-typed number never reaches a customer.
     const [draft, setDraft] = useState<Draft>({})
     const shown = (group: MetalGroup, field: keyof GroupAdjustment) => draft[group]?.[field] ?? shared.adjustments[group][field]
-    const edit = (group: MetalGroup, field: keyof GroupAdjustment, value: number) =>
+    const edit = (group: MetalGroup, field: keyof GroupAdjustment, value: number) => {
         // Six decimals is what the server keeps; this also drops the float noise of dividing by 100.
-        setDraft((prev) => ({ ...prev, [group]: { ...prev[group], [field]: Math.round(value * 1e6) / 1e6 } }))
+        const next = Math.round(value * 1e6) / 1e6
+        setDraft((prev) => {
+            const fields = { ...prev[group], [field]: next }
+            // Typed back to the saved figure: nothing to save, and the field follows the server again.
+            if (next === shared.adjustments[group][field]) delete fields[field]
+            return { ...prev, [group]: fields }
+        })
+    }
     const dirty = GROUPS.some((group) =>
         Object.entries(draft[group] ?? {}).some(([field, value]) => value !== shared.adjustments[group][field as keyof GroupAdjustment]),
     )
@@ -190,7 +197,7 @@ export function SettingsTab() {
                 {isAdmin && dirty && (
                     <div className="bg-background sticky bottom-0 flex flex-col gap-2 border-t py-2">
                         {!valid && (
-                            <p role="alert" className="text-destructive text-xs">Each percentage must be between 0 and 100.</p>
+                            <p role="alert" className="text-destructive text-xs">Enter a percentage from 0 to 100 in every field.</p>
                         )}
                         <div className="flex gap-2">
                             <Button
@@ -231,6 +238,8 @@ function PercentField({
                 min={0}
                 max={100}
                 scale={100}
+                // An emptied field is not 0%: it holds Save back until a figure is typed.
+                emptyValue={Number.NaN}
                 value={value}
                 readOnly={readOnly}
                 onValueChange={onChange}

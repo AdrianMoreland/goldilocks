@@ -6,7 +6,7 @@ interface NumberFieldOptions {
   /** The committed number; `null`/`undefined` shows an empty field (nothing entered yet). */
   value: number | null | undefined
   onValueChange: (value: number) => void
-  /** What the rest of the app is told while the field is empty. */
+  /** What the rest of the app is told while the field is empty. `NaN` reports "not a number", so a form can refuse it. */
   emptyValue?: number
   /** Shown value = stored value × scale, e.g. 100 to edit a 0.23 rate as 23 (%). */
   scale?: number
@@ -50,7 +50,7 @@ export function useNumberField({ value, onValueChange, emptyValue = 0, scale = 1
       const raw = e.target.value
       setText(raw)
       const parsed = raw.trim() === "" ? emptyValue * scale : Number(raw)
-      if (Number.isFinite(parsed)) onValueChange(parsed / scale)
+      if (raw.trim() === "" || Number.isFinite(parsed)) onValueChange(parsed / scale)
     },
     onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
       setText(format(value))

@@ -33,7 +33,7 @@ function settings() {
             <PricingSettingsProvider>{children}</PricingSettingsProvider>
         </QueryClientProvider>
     )
-    return renderHook(usePricingSettings, { wrapper })
+    return { client, ...renderHook(usePricingSettings, { wrapper }) }
 }
 
 const mode = (on: Partial<Record<"weekend" | "volatile" | "shortage", boolean>>) =>
@@ -61,6 +61,21 @@ describe("shared mode percentages", () => {
                 expect([result.current.getAdjustmentDelta(metal, "buy") || 0, result.current.getAdjustmentDelta(metal, "sell")]).toEqual([buy, sell])
             }
         })
+    })
+
+    it("stays ready on the standard figures while a failed fetch is retried", async () => {
+        mode({})
+        api.getAdjustments.mockRejectedValue(new Error("offline"))
+        const { result, client } = settings()
+        await waitFor(() => expect(result.current.adjustmentsUnavailable).toBe(true))
+
+        // The next poll, still unanswered.
+        api.getAdjustments.mockReturnValue(new Promise(() => {}))
+        void client.refetchQueries()
+        await waitFor(() => expect(client.isFetching()).toBeGreaterThan(0))
+
+        expect(result.current.adjustmentsReady).toBe(true)
+        expect(result.current.adjustmentsUnavailable).toBe(true)
     })
 
     it("prices with what an admin saved for everyone", async () => {

@@ -105,8 +105,10 @@ export function PricingSettingsProvider({ children }: { children: React.ReactNod
     })
     const shared = adjustmentsQuery.data
     const adjustments = shared?.groups ?? DEFAULT_ADJUSTMENTS
-    const adjustmentsReady = !adjustmentsQuery.isPending
-    const adjustmentsUnavailable = !shared && adjustmentsQuery.isError
+    // `isFetched` stays true while a failed query retries; `isPending` and `isError` flip back on every poll, which
+    // would stop the Notebook pricing each time.
+    const adjustmentsReady = adjustmentsQuery.isFetched
+    const adjustmentsUnavailable = !shared && adjustmentsQuery.isFetched
 
     const { mutate: mutateAdjustments, isPending: savingAdjustments } = useMutation({
         mutationFn: api.setAdjustments,
