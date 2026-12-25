@@ -59,7 +59,7 @@ describe("customer screen", () => {
     it("has no links to other pages and asks the price hook for no pop-ups", () => {
         show()
         expect(screen.queryAllByRole("link")).toEqual([])
-        expect(market.use).toHaveBeenCalledWith({ noPopups: true })
+        expect(market.use).toHaveBeenCalledWith({ customerFacing: true })
     })
 
     it("says nothing about age while prices are current", () => {

@@ -14,7 +14,7 @@ import { priceNotice } from "./price-notice"
  * other pages, and no pop-ups: what a customer needs to know about old prices is written on the page.
  */
 export default function CustomerScreenPage() {
-    const { products, spotPrices, freshness, feedStatus, degradedMetals, snapshotAt, loading, error } = useMarketData({ noPopups: true })
+    const { products, spotPrices, freshness, feedStatus, degradedMetals, snapshotAt, loading, error } = useMarketData({ customerFacing: true })
     const [stored, setView] = useUserPreference<string>("customer-screen-view", "GOLD")
     const now = useNow(1000)
     useWakeLock()

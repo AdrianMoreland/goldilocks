@@ -83,7 +83,7 @@ describe("feed status", () => {
     })
 })
 
-describe("noPopups", () => {
+describe("customerFacing", () => {
     beforeEach(() => {
         vi.useFakeTimers()
         vi.clearAllMocks()
@@ -98,7 +98,7 @@ describe("noPopups", () => {
     it("raises no toast for a price warning or a lost feed", async () => {
         const client = new QueryClient()
         const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
-        const { result } = renderHook(() => useMarketData({ noPopups: true }), { wrapper })
+        const { result } = renderHook(() => useMarketData({ customerFacing: true }), { wrapper })
         await wait(20_000)
         expect(result.current.feedStatus).toBe("offline")
         for (const call of [toast, toast.error, toast.warning]) expect(call).not.toHaveBeenCalled()

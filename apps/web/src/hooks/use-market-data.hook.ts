@@ -37,20 +37,25 @@ function pricesAsOfMessage(snapshotAt?: string | null): string | null {
  */
 /** `quiet` skips the "prices as of" toast on first load, for screens that show the price time themselves (the price board). Warnings and errors still toast. */
 /** `silentErrors`: a failed load raises no toast; the screen says so itself. */
-/** `noPopups`: no toast of any kind, for a screen a customer sees; it says in its own words when prices may be old. */
+/**
+ * `customerFacing`: for a screen a customer sees. No toast of any kind (it says in its own words when prices may be
+ * old), and its own cache entry, so a price re-worked from a typed or frozen spot on the dashboard never shows there.
+ */
 export function useMarketData({
     quiet: quietLoad = false,
     silentErrors: silentLoadErrors = false,
-    noPopups = false,
-}: { quiet?: boolean; silentErrors?: boolean; noPopups?: boolean } = {}) {
-    const quiet = quietLoad || noPopups;
-    const silentErrors = silentLoadErrors || noPopups;
+    customerFacing = false,
+}: { quiet?: boolean; silentErrors?: boolean; customerFacing?: boolean } = {}) {
+    const quiet = quietLoad || customerFacing;
+    const silentErrors = silentLoadErrors || customerFacing;
     const { getMarketData, getSpotStatus, recalculate, refreshMarketData } = useMarketDataApi();
     const queryClient = useQueryClient();
+    // Recalculations write to `all` only; the customer entry is nested under it, so product changes still refresh both.
+    const dataKey = customerFacing ? queryKeys.marketData.customer : queryKeys.marketData.all;
 
     const query = useQuery<MarketDataResponse>({
-        queryKey: queryKeys.marketData.all,
-        queryFn: () => getMarketData({ quiet: silentErrors }),
+        queryKey: dataKey,
+        queryFn: () => getMarketData({ quiet: silentErrors, silentShape: customerFacing }),
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
@@ -64,7 +69,7 @@ export function useMarketData({
     // A failed check keeps trying with a longer wait each time, until one gets through.
     const { data: status, failureCount } = useQuery({
         queryKey: queryKeys.spotStatus,
-        queryFn: getSpotStatus,
+        queryFn: () => getSpotStatus({ silentShape: customerFacing }),
         enabled: data !== undefined,
         retry: true,
         retryDelay: statusRetryDelay,
@@ -74,11 +79,11 @@ export function useMarketData({
     useEffect(() => {
         if (!status || !data) return;
         if (status.snapshotAt !== data.snapshotAt) {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all, exact: true });
+            void queryClient.invalidateQueries({ queryKey: dataKey, exact: true });
             return;
         }
         if (status.lastFetchAt !== data.lastFetchAt || status.autoRefreshPaused !== data.autoRefreshPaused) {
-            queryClient.setQueryData<MarketDataResponse>(queryKeys.marketData.all, (old) =>
+            queryClient.setQueryData<MarketDataResponse>(dataKey, (old) =>
                 old ? { ...old, lastFetchAt: status.lastFetchAt, autoRefreshPaused: status.autoRefreshPaused } : old,
             );
         }
@@ -109,7 +114,7 @@ export function useMarketData({
     // every re-render while it stays errored.
     const hasShownErrorToast = useRef(false);
     useEffect(() => {
-        if (error && !noPopups && !hasShownErrorToast.current) {
+        if (error && !customerFacing && !hasShownErrorToast.current) {
             hasShownErrorToast.current = true;
             // An ApiError already produced its own, more specific toast (with
             // a reference) and an error-log entry - don't stack a second one.
@@ -118,7 +123,7 @@ export function useMarketData({
             }
         }
         if (!error) hasShownErrorToast.current = false;
-    }, [error, noPopups]);
+    }, [error, customerFacing]);
 
     // The backend sets this when a metal fell all the way through
     // cache → DB → the live API without finding a usable price (still
@@ -127,11 +132,11 @@ export function useMarketData({
     const lastWarningShown = useRef<string | null>(null);
     useEffect(() => {
         const warning = data?.priceWarning ?? null;
-        if (warning && !noPopups && warning !== lastWarningShown.current) {
+        if (warning && !customerFacing && warning !== lastWarningShown.current) {
             toast.warning(warning);
         }
         lastWarningShown.current = warning;
-    }, [data?.priceWarning, noPopups]);
+    }, [data?.priceWarning, customerFacing]);
 
     // Bottom-right "prices as of" toast on initial page load - fires
     // once for the first snapshot the query resolves with. The equivalent
