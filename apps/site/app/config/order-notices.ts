@@ -4,6 +4,9 @@ export const CASH_HANDLING_FEE_PERCENT = 2;
 
 export const PRICE_NOTICE = "Prices are indicative and not locked until funds are received.";
 
+// To be confirmed before launch: the cut-off is from the roadmap (F-32) and is not in any SOP yet.
+export const ORDER_CUT_OFF = "Paid before 2pm on a working day: we hedge or order your metal the same day.";
+
 export const PAYMENT_OPTIONS = {
   afterQuote: "You pay after you receive our confirmed quote.",
   bankTransfer:

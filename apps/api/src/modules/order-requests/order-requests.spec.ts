@@ -39,7 +39,7 @@ const catalogue = {
 
 function setup(setting: string | undefined) {
     const prisma = { orderRequest: { create: jest.fn() } };
-    const catalog = { getCatalog: jest.fn().mockResolvedValue(catalogue) };
+    const catalog = { refresh: jest.fn().mockResolvedValue(catalogue) };
     const config = { get: jest.fn().mockReturnValue(setting) };
     const service = new OrderRequestsService(
         prisma as unknown as PrismaService,
@@ -60,7 +60,7 @@ describe('OrderRequestsService', () => {
                 indicativeTotal: null,
             });
             expect(prisma.orderRequest.create).not.toHaveBeenCalled();
-            expect(catalog.getCatalog).not.toHaveBeenCalled();
+            expect(catalog.refresh).not.toHaveBeenCalled();
         },
     );
 
@@ -94,6 +94,15 @@ describe('OrderRequestsService', () => {
                 pricesStale: false,
             },
         });
+    });
+
+    it('refuses a request while prices are still delayed after the refresh', async () => {
+        const { service, prisma, catalog } = setup('true');
+        catalog.refresh.mockResolvedValue({ ...catalogue, stale: true });
+        await expect(service.create(body)).rejects.toThrow(
+            'Prices are delayed',
+        );
+        expect(prisma.orderRequest.create).not.toHaveBeenCalled();
     });
 
     it.each([2, 99])(
