@@ -6587,7 +6587,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z54) => t.has(z54)),
+    match: (t) => t.has("year") && ZODIAC.some((z55) => t.has(z55)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -9427,6 +9427,8 @@ var PERMISSION_KEYS = [
   "page.knowledge",
   "page.stocktake",
   "page.customer-orders",
+  // Website order requests, with the customer's contact details (F-32).
+  "page.order-requests",
   "page.orders",
   "page.import",
   "page.customers",
@@ -9459,6 +9461,7 @@ var PERMISSION_LABELS = {
   "page.knowledge": { group: "Pages", label: "SOP library" },
   "page.stocktake": { group: "Pages", label: "Stocktake" },
   "page.customer-orders": { group: "Pages", label: "Customer orders" },
+  "page.order-requests": { group: "Pages", label: "Order requests" },
   "page.orders": { group: "Pages", label: "Orders" },
   "page.import": { group: "Pages", label: "Import" },
   "page.customers": { group: "Pages", label: "Customers" },
@@ -9481,8 +9484,8 @@ var DEFAULT_ROLE_PERMISSIONS = {
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders"],
-  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.stocktake", "page.customer-orders", "page.order-requests"],
+  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, "page.order-requests"],
   ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
   AUDITOR: ["admin.audit", ...EVERYONE_PAGES, ...ASSISTANT_ASK]
 };
@@ -10556,13 +10559,14 @@ var ActivityBatchSchema = z46.object({
 
 // src/settings.schema.ts
 import { z as z47 } from "zod";
-var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed"];
+var NOTIFICATION_KINDS = ["feed_down", "order_step", "import_review", "permission_changed", "price_alert"];
 var NotificationKindSchema = z47.enum(NOTIFICATION_KINDS);
 var NOTIFICATION_LABELS = {
   feed_down: "Price feed failing or prices stale",
   order_step: "An order reached a new step",
   import_review: "An import finished or items wait for review",
-  permission_changed: "Someone\u2019s role or permissions changed"
+  permission_changed: "Someone\u2019s role or permissions changed",
+  price_alert: "A metal price crossed your alert"
 };
 var USER_PREFERENCES_MAX_BYTES = 8e3;
 var TradeSheetCodeSchema = z47.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, "Use letters and numbers only.").default("");
@@ -10624,6 +10628,27 @@ function parseUserAgent(ua) {
 }
 var MarkNotificationsReadSchema = z47.object({ ids: z47.array(z47.number().int().positive()).max(200).optional() });
 
+// src/price-alert.schema.ts
+import { z as z48 } from "zod";
+var PRICE_ALERT_MAX_PER_PERSON = 10;
+var PRICE_ALERT_DIRECTIONS = ["above", "below"];
+var PriceAlertDirectionSchema = z48.enum(PRICE_ALERT_DIRECTIONS);
+var PriceAlertMetalSchema = z48.enum(["GOLD", "SILVER", "PLATINUM", "PALLADIUM"]);
+var CreatePriceAlertSchema = z48.object({
+  metalType: PriceAlertMetalSchema,
+  direction: PriceAlertDirectionSchema,
+  priceEur: z48.number().positive().max(1e6)
+});
+var PriceAlertSchema = z48.object({
+  id: z48.number().int(),
+  metalType: PriceAlertMetalSchema,
+  direction: PriceAlertDirectionSchema,
+  priceEur: z48.number(),
+  createdAt: z48.string(),
+  lastNotifiedAt: z48.string().nullable()
+});
+var PriceAlertListSchema = z48.array(PriceAlertSchema);
+
 // src/view-as.ts
 var VIEW_AS_HEADER = "x-view-as";
 var VIEW_AS_OPTIONS = [
@@ -10640,16 +10665,16 @@ function parseViewAs(raw) {
 }
 
 // src/notebook.schema.ts
-import { z as z48 } from "zod";
+import { z as z49 } from "zod";
 var NOTEBOOK_TEXT_MAX = 2e4;
 var NOTEBOOK_TASKS_MAX = 200;
 var NOTEBOOK_PAGE_MAX = 100;
 var NOTEBOOK_RETENTION_MONTHS = 12;
 var NOTEBOOK_FOLLOW_UP_DAYS = 2;
-var id = z48.number().int().positive().max(2147483647);
-var at = z48.string().max(40).datetime({ offset: true });
-var NotebookNoteTypeEnum = z48.enum(["quote", "buyback", "collect", "task", "call", "note"]);
-var NotebookStatusEnum = z48.enum([
+var id = z49.number().int().positive().max(2147483647);
+var at = z49.string().max(40).datetime({ offset: true });
+var NotebookNoteTypeEnum = z49.enum(["quote", "buyback", "collect", "task", "call", "note"]);
+var NotebookStatusEnum = z49.enum([
   "missing",
   "ready",
   "sent",
@@ -10672,72 +10697,72 @@ var NOTEBOOK_STATUSES = {
   call: TODO_STATUSES,
   note: TODO_STATUSES
 };
-var NotebookCorrectionsSchema = z48.record(z48.string().max(64), z48.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
-var NotebookContactInputSchema = z48.object({
-  name: z48.string().trim().max(200).nullable().optional(),
-  email: z48.string().trim().max(254).nullable().optional(),
-  phone: z48.string().trim().max(40).nullable().optional(),
+var NotebookCorrectionsSchema = z49.record(z49.string().max(64), z49.string().max(500).nullable()).refine((r) => Object.keys(r).length <= 200, "Too many corrections");
+var NotebookContactInputSchema = z49.object({
+  name: z49.string().trim().max(200).nullable().optional(),
+  email: z49.string().trim().max(254).nullable().optional(),
+  phone: z49.string().trim().max(40).nullable().optional(),
   /** Only set when the person confirmed the link. */
   customerId: id.nullable().optional()
 });
-var NotebookTaskInputSchema = z48.object({
+var NotebookTaskInputSchema = z49.object({
   /** Given for a to-do the note already has; left out for a new one. */
   id: id.optional(),
-  text: z48.string().max(500),
+  text: z49.string().max(500),
   dueAt: at.nullable().optional(),
-  done: z48.boolean().optional()
+  done: z49.boolean().optional()
 });
 var noteFields = {
   type: NotebookNoteTypeEnum,
   status: NotebookStatusEnum,
   /** Exactly as typed. */
-  text: z48.string().max(NOTEBOOK_TEXT_MAX),
+  text: z49.string().max(NOTEBOOK_TEXT_MAX),
   corrections: NotebookCorrectionsSchema.nullable(),
   /** Links one of the person's own contacts (found by phone or email). */
   contactId: id,
   /** null takes the contact off the note. */
   contact: NotebookContactInputSchema.nullable(),
   /** The full list: a to-do of the note that is not in it is deleted. Left out, the to-dos are not touched. */
-  tasks: z48.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
+  tasks: z49.array(NotebookTaskInputSchema).max(NOTEBOOK_TASKS_MAX)
 };
-var NotebookNoteCreateSchema = z48.object(noteFields).partial();
-var NotebookNoteUpdateSchema = z48.object(noteFields).partial();
-var NotebookTaskUpdateSchema = z48.object({
-  text: z48.string().max(500).optional(),
+var NotebookNoteCreateSchema = z49.object(noteFields).partial();
+var NotebookNoteUpdateSchema = z49.object(noteFields).partial();
+var NotebookTaskUpdateSchema = z49.object({
+  text: z49.string().max(500).optional(),
   dueAt: at.nullable().optional(),
-  done: z48.boolean().optional()
+  done: z49.boolean().optional()
 });
-var NotebookSearchRequestSchema = z48.object({
-  q: z48.string().trim().max(200).optional(),
+var NotebookSearchRequestSchema = z49.object({
+  q: z49.string().trim().max(200).optional(),
   type: NotebookNoteTypeEnum.optional(),
   status: NotebookStatusEnum.optional(),
   contactId: id.optional(),
   customerId: id.optional(),
-  limit: z48.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
-  offset: z48.number().int().min(0).default(0)
+  limit: z49.number().int().min(1).max(NOTEBOOK_PAGE_MAX).default(50),
+  offset: z49.number().int().min(0).default(0)
 });
-var spot = z48.number().positive().max(1e6);
+var spot = z49.number().positive().max(1e6);
 var quoteItem = TradeCartItemRequestSchema.extend({
-  quantity: z48.coerce.number().int().min(1).max(1e4).default(1),
-  percent: z48.coerce.number().min(0).max(1e3)
+  quantity: z49.coerce.number().int().min(1).max(1e4).default(1),
+  percent: z49.coerce.number().min(0).max(1e3)
 });
-var NotebookQuoteCartSchema = z48.object({
+var NotebookQuoteCartSchema = z49.object({
   metalType: MetalTypeEnum,
   customSpot: spot.optional(),
-  items: z48.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
+  items: z49.array(quoteItem).min(1).max(TRADE_CART_MAX_ITEMS)
 });
-var NotebookQuoteCreateSchema = z48.object({
+var NotebookQuoteCreateSchema = z49.object({
   side: TradeTransactionTypeEnum,
-  carts: z48.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
+  carts: z49.array(NotebookQuoteCartSchema).min(1).max(4).refine((c) => new Set(c.map((x) => x.metalType)).size === c.length, "One cart per metal"),
   /** True when the price is being copied or sent now. */
-  sent: z48.boolean().optional()
+  sent: z49.boolean().optional()
 });
 var spotShape = { GOLD: spot, SILVER: spot, PLATINUM: spot, PALLADIUM: spot };
-var NotebookRepriceRequestSchema = z48.object({
-  spots: z48.object(spotShape).partial().optional()
+var NotebookRepriceRequestSchema = z49.object({
+  spots: z49.object(spotShape).partial().optional()
 });
-var NotebookContactLookupSchema = z48.object({ phone: z48.string().trim().max(40).optional(), email: z48.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
-var NotebookCustomerLookupSchema = z48.object({ q: z48.string().trim().min(2).max(80) });
+var NotebookContactLookupSchema = z49.object({ phone: z49.string().trim().max(40).optional(), email: z49.string().trim().max(254).optional() }).refine((v) => !!v.phone || !!v.email, "A phone number or an email is needed");
+var NotebookCustomerLookupSchema = z49.object({ q: z49.string().trim().min(2).max(80) });
 
 // src/notebook-parse.ts
 var IBAN_RE = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?[A-Z0-9]{1,3})?\b/gi;
@@ -11189,10 +11214,10 @@ function parseNote(text4, options) {
 }
 
 // src/notebook-links.schema.ts
-import { z as z49 } from "zod";
-var id2 = z49.number().int().positive().max(2147483647);
-var NotebookStockRequestSchema = z49.object({ productIds: z49.array(id2).min(1).max(100) });
-var NotebookHandOverSchema = z49.object({ toUserId: z49.string().min(1).max(64) });
+import { z as z50 } from "zod";
+var id2 = z50.number().int().positive().max(2147483647);
+var NotebookStockRequestSchema = z50.object({ productIds: z50.array(id2).min(1).max(100) });
+var NotebookHandOverSchema = z50.object({ toUserId: z50.string().min(1).max(64) });
 var TARGET_RE = /\b(?:if|when|once)\s+(?:the\s+)?(?:(it|gold|silver|platinum|palladium)\s+)?(?:(?:spot|price)\s+)?(?:(drops?|falls?|dips?|rises?|climbs?|goes|gets|is)\s+)?(?:(below|under|above|over|to)\s+)?(?:(?:€|eur)\s*)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(k(?![a-z\d]))?(?!\d|k|%|[.,]\d)/i;
 function readTargetPrice(text4) {
   const match = TARGET_RE.exec(text4);
@@ -11296,7 +11321,7 @@ var PRODUCT_RULE_FIELDS = {
 };
 
 // src/rules/conditions.ts
-import { z as z50 } from "zod";
+import { z as z51 } from "zod";
 var OPERATORS = {
   enum: ["eq", "neq", "in", "notIn", "isNull", "isNotNull"],
   number: ["eq", "neq", "lt", "lte", "gt", "gte", "between", "notBetween", "in", "notIn", "isNull", "isNotNull"],
@@ -11370,22 +11395,22 @@ function ruleProblem(catalogue, field2, operator, value) {
   return fits(value) ? null : `"${field2}" has no valid value`;
 }
 function conditionSchema(catalogue) {
-  const schema = z50.lazy(
-    () => z50.discriminatedUnion("kind", [
-      z50.object({
-        kind: z50.literal("rule"),
-        field: z50.string().max(64),
-        operator: z50.enum([...OPERATORS.number]),
-        value: z50.unknown().optional()
+  const schema = z51.lazy(
+    () => z51.discriminatedUnion("kind", [
+      z51.object({
+        kind: z51.literal("rule"),
+        field: z51.string().max(64),
+        operator: z51.enum([...OPERATORS.number]),
+        value: z51.unknown().optional()
       }).superRefine((rule, ctx) => {
         const problem = ruleProblem(catalogue, rule.field, rule.operator, rule.value);
         if (problem) ctx.addIssue({ code: "custom", message: problem });
       }),
-      z50.object({
-        kind: z50.literal("group"),
-        combinator: z50.enum(["and", "or"]),
-        not: z50.boolean().optional(),
-        children: z50.array(schema).max(50)
+      z51.object({
+        kind: z51.literal("group"),
+        combinator: z51.enum(["and", "or"]),
+        not: z51.boolean().optional(),
+        children: z51.array(schema).max(50)
       })
     ])
   );
@@ -11393,57 +11418,57 @@ function conditionSchema(catalogue) {
 }
 
 // src/rules/rule-set.schema.ts
-import { z as z51 } from "zod";
-var id3 = z51.string().min(1).max(64);
-var productId = z51.string().min(1).max(64);
-var PremiumPercentSchema = z51.string().max(8).regex(/^\d{1,3}(\.\d{1,4})?$/).refine((value) => Number(value) <= 100, "A premium cannot be above 100%");
+import { z as z52 } from "zod";
+var id3 = z52.string().min(1).max(64);
+var productId = z52.string().min(1).max(64);
+var PremiumPercentSchema = z52.string().max(8).regex(/^\d{1,3}(\.\d{1,4})?$/).refine((value) => Number(value) <= 100, "A premium cannot be above 100%");
 var period = {
-  effectiveFrom: z51.iso.datetime({ offset: true }).optional(),
-  effectiveUntil: z51.iso.datetime({ offset: true }).optional()
+  effectiveFrom: z52.iso.datetime({ offset: true }).optional(),
+  effectiveUntil: z52.iso.datetime({ offset: true }).optional()
 };
-var OfferPremiumSchema = z51.discriminatedUnion("mode", [
-  z51.object({ mode: z51.literal("normal") }),
-  z51.object({ mode: z51.literal("match"), productId }),
-  z51.object({ mode: z51.literal("fixed"), percent: PremiumPercentSchema })
+var OfferPremiumSchema = z52.discriminatedUnion("mode", [
+  z52.object({ mode: z52.literal("normal") }),
+  z52.object({ mode: z52.literal("match"), productId }),
+  z52.object({ mode: z52.literal("fixed"), percent: PremiumPercentSchema })
 ]);
-var RuleOfferSchema = z51.object({
+var RuleOfferSchema = z52.object({
   id: id3,
-  kind: z51.enum(["offer", "swap", "mix", "push", "manager", "best-fit"]),
+  kind: z52.enum(["offer", "swap", "mix", "push", "manager", "best-fit"]),
   productId: productId.optional(),
   otherProductId: productId.optional(),
-  quantity: z51.number().int().min(1).max(1e4).default(1),
+  quantity: z52.number().int().min(1).max(1e4).default(1),
   premium: OfferPremiumSchema.default({ mode: "normal" }),
   /** The offer is only for stated budgets up to this many euros. */
-  maxBudget: z51.number().min(0).optional()
+  maxBudget: z52.number().min(0).optional()
 });
-var OfferRuleSchema = z51.object({
+var OfferRuleSchema = z52.object({
   id: id3,
   when: conditionSchema(REQUEST_RULE_FIELDS),
   offerId: id3,
   ...period
 });
-var LimitRuleSchema = z51.object({
+var LimitRuleSchema = z52.object({
   id: id3,
   when: conditionSchema(PRODUCT_RULE_FIELDS),
   minPremiumPercent: PremiumPercentSchema,
   ...period
 });
-var perBranch = (item) => z51.object({
+var perBranch = (item) => z52.object({
   all: item.optional(),
   dublin: item.optional(),
   cork: item.optional(),
   barcelona: item.optional()
 });
-var RuleSetSchema = z51.object({
-  offers: z51.array(RuleOfferSchema).max(200),
-  offerRules: perBranch(z51.array(OfferRuleSchema).max(100)),
+var RuleSetSchema = z52.object({
+  offers: z52.array(RuleOfferSchema).max(200),
+  offerRules: perBranch(z52.array(OfferRuleSchema).max(100)),
   /** The offer id used when no rule matches. A branch without one uses the All branches fallback. */
   fallbacks: perBranch(id3),
-  limits: perBranch(z51.array(LimitRuleSchema).max(100))
+  limits: perBranch(z52.array(LimitRuleSchema).max(100))
 });
-var RuleVersionSchema = z51.object({
-  version: z51.number().int().min(1),
-  status: z51.enum(["draft", "published", "rolled-back"]),
+var RuleVersionSchema = z52.object({
+  version: z52.number().int().min(1),
+  status: z52.enum(["draft", "published", "rolled-back"]),
   effectiveFrom: period.effectiveFrom,
   rules: RuleSetSchema
 });
@@ -11551,52 +11576,99 @@ function unknownPlaceholders(template) {
 }
 
 // src/message-template.schema.ts
-import { z as z52 } from "zod";
-var MessageFormatSchema = z52.enum(["whatsapp", "email"]);
-var MessageTemplateInputSchema = z52.object({
-  name: z52.string().trim().min(1, "Give the template a name.").max(80),
+import { z as z53 } from "zod";
+var MessageFormatSchema = z53.enum(["whatsapp", "email"]);
+var MessageTemplateInputSchema = z53.object({
+  name: z53.string().trim().min(1, "Give the template a name.").max(80),
   format: MessageFormatSchema,
-  body: z52.string().trim().min(1, "Write the message.").max(4e3)
+  body: z53.string().trim().min(1, "Write the message.").max(4e3)
 });
 var MessageTemplateSchema = MessageTemplateInputSchema.extend({
-  id: z52.number().int(),
-  updatedBy: z52.string(),
-  updatedAt: z52.iso.datetime()
+  id: z53.number().int(),
+  updatedBy: z53.string(),
+  updatedAt: z53.iso.datetime()
 });
-var MessageTemplateListSchema = z52.array(MessageTemplateSchema);
+var MessageTemplateListSchema = z53.array(MessageTemplateSchema);
 
 // src/order-request.schema.ts
-import { z as z53 } from "zod";
+import { z as z54 } from "zod";
 var ORDER_REQUEST_MAX_LINES = 50;
 var ORDER_REQUEST_MAX_QUANTITY = 99;
 var ORDER_REQUEST_NOTES_MAX = 1e3;
-var OrderRequestPaymentMethodEnum = z53.enum(["bank", "card", "cash"]);
-var OrderRequestLineSchema = z53.object({
-  productId: z53.number().int().positive().max(2147483647),
-  quantity: z53.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
+var OrderRequestPaymentMethodEnum = z54.enum(["bank", "card", "cash"]);
+var OrderRequestLineSchema = z54.object({
+  productId: z54.number().int().positive().max(2147483647),
+  quantity: z54.number().int().min(1).max(ORDER_REQUEST_MAX_QUANTITY)
 });
-var CreateOrderRequestSchema = z53.object({
+var CreateOrderRequestSchema = z54.object({
   /** The shop's `MG-YYMMDD-XXXX` reference, the one the customer is shown. */
-  reference: z53.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
-  name: z53.string().trim().min(2).max(200),
-  email: z53.string().trim().max(254).pipe(z53.email()),
-  phone: z53.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
+  reference: z54.string().regex(/^MG-\d{6}-[A-Z2-9]{4}$/),
+  name: z54.string().trim().min(2).max(200),
+  email: z54.string().trim().max(254).pipe(z54.email()),
+  phone: z54.string().trim().regex(/^\+?[\d\s()-]{7,20}$/),
   branch: PublicBranchEnum,
-  notes: z53.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
+  notes: z54.string().trim().max(ORDER_REQUEST_NOTES_MAX).default(""),
   paymentMethod: OrderRequestPaymentMethodEnum.default("bank"),
   /** Both boxes must be ticked. */
-  paymentAck: z53.literal(true),
-  terms: z53.literal(true),
-  lines: z53.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
+  paymentAck: z54.literal(true),
+  terms: z54.literal(true),
+  lines: z54.array(OrderRequestLineSchema).min(1).max(ORDER_REQUEST_MAX_LINES).refine((lines) => new Set(lines.map((l) => l.productId)).size === lines.length, "Each product may appear once")
 });
-var OrderRequestResponseSchema = z53.object({
+var OrderRequestResponseSchema = z54.object({
   /** False while saving is switched off: nothing was kept. */
-  stored: z53.boolean(),
+  stored: z54.boolean(),
   /** Null when nothing was stored. */
-  reference: z53.string().nullable(),
+  reference: z54.string().nullable(),
   /** The goods total as the server priced it, without any payment fee. Null when nothing was stored. */
-  indicativeTotal: z53.number().nullable()
+  indicativeTotal: z54.number().nullable()
 });
+var ORDER_REQUEST_STATUSES = ["new", "contacted", "completed", "cancelled"];
+var OrderRequestStatusEnum = z54.enum(ORDER_REQUEST_STATUSES);
+var ORDER_REQUEST_STATUS_LABELS = {
+  new: "New",
+  contacted: "Contacted",
+  completed: "Completed",
+  cancelled: "Cancelled"
+};
+var ORDER_REQUEST_STAFF_NOTE_MAX = 2e3;
+var ORDER_REQUEST_LIST_LIMIT = 500;
+var StaffOrderRequestSchema = z54.object({
+  id: z54.number().int(),
+  reference: z54.string(),
+  name: z54.string(),
+  email: z54.string(),
+  phone: z54.string(),
+  branch: z54.string(),
+  /** The customer's own message. */
+  notes: z54.string(),
+  paymentMethod: z54.string(),
+  lines: z54.array(
+    z54.object({
+      productId: z54.number().int(),
+      name: z54.string(),
+      quantity: z54.number(),
+      unitPrice: z54.number(),
+      lineTotal: z54.number()
+    })
+  ),
+  indicativeTotal: z54.number(),
+  spotAsOf: z54.string(),
+  pricesStale: z54.boolean(),
+  createdAt: z54.string(),
+  status: OrderRequestStatusEnum,
+  staffNote: z54.string(),
+  updatedAt: z54.string().nullable(),
+  updatedBy: z54.string().nullable()
+});
+var StaffOrderRequestListSchema = z54.object({
+  /** False while the website does not save requests, so none can arrive. */
+  savingEnabled: z54.boolean(),
+  requests: z54.array(StaffOrderRequestSchema)
+});
+var UpdateOrderRequestSchema = z54.object({
+  status: OrderRequestStatusEnum.optional(),
+  staffNote: z54.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
+}).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
 export {
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
@@ -11726,6 +11798,7 @@ export {
   CreateDiscrepancyRequestSchema,
   CreateLiveStockLineRequestSchema,
   CreateOrderRequestSchema,
+  CreatePriceAlertSchema,
   CreateProductDtoSchema,
   CreateSalesProductRequestSchema,
   CreateSpotPriceDtoSchema,
@@ -11950,9 +12023,13 @@ export {
   OPTIONAL_COLUMNS,
   ORDER_LIFECYCLE,
   ORDER_LIFECYCLE_LABELS,
+  ORDER_REQUEST_LIST_LIMIT,
   ORDER_REQUEST_MAX_LINES,
   ORDER_REQUEST_MAX_QUANTITY,
   ORDER_REQUEST_NOTES_MAX,
+  ORDER_REQUEST_STAFF_NOTE_MAX,
+  ORDER_REQUEST_STATUSES,
+  ORDER_REQUEST_STATUS_LABELS,
   ORDER_STEPS,
   OfferPremiumSchema,
   OfferRuleSchema,
@@ -11965,6 +12042,7 @@ export {
   OrderRequestLineSchema,
   OrderRequestPaymentMethodEnum,
   OrderRequestResponseSchema,
+  OrderRequestStatusEnum,
   OrderRowSchema,
   OrderSourceEnum,
   OrderStepEnum,
@@ -11976,6 +12054,8 @@ export {
   PORTFOLIO_MAX_BUDGET,
   PORTFOLIO_MAX_QTY,
   PORTFOLIO_SMALL_INVESTOR_LIMIT,
+  PRICE_ALERT_DIRECTIONS,
+  PRICE_ALERT_MAX_PER_PERSON,
   PRODUCT_FAMILIES,
   PRODUCT_NORM_EXAMPLES,
   PRODUCT_RULE_FIELDS,
@@ -11999,6 +12079,9 @@ export {
   PortfolioProductTypeFilterEnum,
   PortfolioStrategyResultSchema,
   PremiumPercentSchema,
+  PriceAlertDirectionSchema,
+  PriceAlertListSchema,
+  PriceAlertSchema,
   PriceOnDateQuerySchema,
   PriceQuotaSchema,
   PricingProductOptionListSchema,
@@ -12139,6 +12222,8 @@ export {
   SpotPriceMapSchema,
   SpotPriceSchema,
   SpotStatusResponseSchema,
+  StaffOrderRequestListSchema,
+  StaffOrderRequestSchema,
   StockLevelStateSchema,
   StockMetalEnum,
   StockMetalSchema,
@@ -12188,6 +12273,7 @@ export {
   UpdateDiscrepancyRequestSchema,
   UpdateKbDocumentRequestSchema,
   UpdateMarketModeRequestSchema,
+  UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema,
   UpdateProductFullDtoSchema,
   UpdateStockRequestSchema,
