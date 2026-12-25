@@ -31,6 +31,8 @@ export const PublicProductSchema = z.object({
   lowStock: z.boolean(),
   sellPrice: z.number().nullable(),
   pricePerGram: z.number().nullable(),
+  /** Staff-written shop text; left out when none is set. */
+  shopDescription: z.string().optional(),
 });
 
 /**

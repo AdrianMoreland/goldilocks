@@ -98,6 +98,32 @@ export function sizeSiblings(product: StoreProduct, products: StoreProduct[]): S
   return siblings.length > 1 ? siblings : [];
 }
 
+export interface BiggerBar {
+  bar: StoreProduct;
+  /** How many of the small bars it replaces. */
+  count: number;
+  /** Euro saved, from the two prices as served. */
+  saving: number;
+}
+
+/**
+ * The larger bar (same metal, mint and fineness, the same total weight as `count` of these) that saves the most, or
+ * null. An in-stock line is only offered an in-stock bar. Coins are left out: their sizes are not interchangeable.
+ */
+export function biggerBarSwap(product: StoreProduct, quantity: number, products: StoreProduct[]): BiggerBar | null {
+  if (product.type !== "bar" || !product.mint || product.sellPrice === null || product.availability === "unavailable") return null;
+  let best: BiggerBar | null = null;
+  for (const bar of products) {
+    if (bar.type !== "bar" || bar.metal !== product.metal || bar.mint !== product.mint || bar.purity !== product.purity || bar.sellPrice === null) continue;
+    if (bar.availability === "unavailable" || (product.availability === "in-stock" && bar.availability !== "in-stock")) continue;
+    const count = Math.round(bar.weightGrams / product.weightGrams);
+    if (count < 2 || count > quantity || !sameWeight(count * product.weightGrams, bar.weightGrams)) continue;
+    const saving = Math.round((count * product.sellPrice - bar.sellPrice) * 100) / 100;
+    if (saving > 0 && (!best || saving > best.saving)) best = { bar, count, saving };
+  }
+  return best;
+}
+
 /** "1 oz", "1/2 oz", "100 g": the label of a weight button. */
 export function weightLabel(grams: number): string {
   const oz = grams / GRAMS_PER_OUNCE;
