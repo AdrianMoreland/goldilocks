@@ -10,6 +10,7 @@ import { AdminOverviewService } from './admin-overview.service';
 import { ApiCatalogueService } from './api-catalogue.service';
 import { AppLogsService } from './app-logs.service';
 import { DbBrowserService } from './db-browser.service';
+import { DbRowWriterService } from './db-row-writer.service';
 
 // Stands in for the real JWT check: who is calling comes from a test header. RolesGuard is the real one.
 const fakeAuth = {
@@ -30,14 +31,19 @@ const fakeAuth = {
 
 describe('DELETE /admin/db/tables/:table/rows', () => {
     let app: INestApplication;
-    const db = { remove: jest.fn().mockResolvedValue(undefined) };
+    const db = {
+        insert: jest.fn().mockResolvedValue({ id: 1 }),
+        update: jest.fn().mockResolvedValue({ id: 1 }),
+        remove: jest.fn().mockResolvedValue(undefined),
+    };
     const server = () => app.getHttpServer() as Server;
 
     beforeAll(async () => {
         const moduleRef = await Test.createTestingModule({
             controllers: [AdminController],
             providers: [
-                { provide: DbBrowserService, useValue: db },
+                { provide: DbBrowserService, useValue: {} },
+                { provide: DbRowWriterService, useValue: db },
                 { provide: AdminOverviewService, useValue: {} },
                 { provide: AppLogsService, useValue: {} },
                 { provide: AuditLogService, useValue: {} },
@@ -56,7 +62,7 @@ describe('DELETE /admin/db/tables/:table/rows', () => {
         await app.close();
     });
 
-    beforeEach(() => db.remove.mockClear());
+    beforeEach(() => jest.clearAllMocks());
 
     it('takes the row key from the query string, with no request body', async () => {
         await request(server())
@@ -108,6 +114,31 @@ describe('DELETE /admin/db/tables/:table/rows', () => {
             .expect(400);
 
         expect(db.remove).not.toHaveBeenCalled();
+    });
+
+    it('sends an insert and an update to the writer, under the signed-in email', async () => {
+        await request(server())
+            .post('/admin/db/tables/products/rows')
+            .set('x-test-admin', 'yes')
+            .send({ values: { sku: 'S' } })
+            .expect(201, { row: { id: 1 } });
+        await request(server())
+            .patch('/admin/db/tables/products/rows')
+            .set('x-test-admin', 'yes')
+            .send({ key: { id: 1 }, values: { sku: 'T' } })
+            .expect(200, { row: { id: 1 } });
+
+        expect(db.insert).toHaveBeenCalledWith(
+            'products',
+            { sku: 'S' },
+            'boss@example.com',
+        );
+        expect(db.update).toHaveBeenCalledWith(
+            'products',
+            { id: 1 },
+            { sku: 'T' },
+            'boss@example.com',
+        );
     });
 
     it('is still admin-only', async () => {

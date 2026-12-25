@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { LiveStockLine } from "@goldilocks/shared-types"
-import { applyFilter, branchGrid, draftChanges, gaugeOf, groupBars, groupCoins, levelOf, levelOfMany, stepDraft, summarise, tileItems, withDraft } from "./live-stock-model"
+import { applyFilter, branchGrid, draftChanges, gaugeOf, groupBars, groupCoins, heldCounts, levelOf, levelOfMany, stepDraft, summarise, tileItems, withDraft } from "./live-stock-model"
 
 const line = (o: Partial<LiveStockLine>): LiveStockLine => ({
     id: 1, branchCode: "DU", metal: "GOLD", kind: "COIN", family: "Krugerrand", variant: "1oz", refinery: "",
@@ -184,5 +184,22 @@ describe("gaugeOf", () => {
     it("without a low mark fills by count with no mark", () => {
         expect(gaugeOf(5, null)).toEqual({ fill: 100, mark: null })
         expect(gaugeOf(0, null)).toEqual({ fill: 0, mark: null })
+    })
+})
+
+describe("held for customers", () => {
+    const coin = { id: 9, kind: "COIN", family: "Maple", variant: "1oz", refinery: "", qty: 0, lowThreshold: null, unassigned: 0, bars: [] } as unknown as LiveStockLine
+    const held = heldCounts({ lines: [{ kind: "COIN", family: "Maple", variant: "1oz", quantity: 3 }], unmatched: 0 })
+
+    it("keeps an empty line listed while pieces are held, and never changes its count", () => {
+        const coins = groupCoins([coin], { showAll: false, query: "", held })
+        expect(coins[0]?.rows).toHaveLength(1)
+        expect(tileItems([], coins, held)[0]).toMatchObject({ qty: 0, held: 3, level: "zero" })
+        expect(groupCoins([coin], { showAll: false, query: "" })).toEqual([])
+    })
+
+    it("shows the figure in the all-branches grid at the branch that holds it", () => {
+        const grid = branchGrid([{ code: "DU", lines: [coin], held: { lines: [{ kind: "COIN", family: "Maple", variant: "1oz", quantity: 3 }], unmatched: 0 } }])
+        expect(grid[0]?.rows[0]?.cells.DU).toMatchObject({ qty: 0, held: 3 })
     })
 })
