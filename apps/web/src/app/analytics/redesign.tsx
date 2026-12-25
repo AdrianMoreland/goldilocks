@@ -19,6 +19,7 @@ import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
 import { MarketMetrics } from "./components/market-metrics-block"
 import { PriceAlerts } from "./components/price-alerts"
+import { MarketMeasures } from "./components/market-measures-block"
 import { PriceLookup } from "./components/price-lookup"
 import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
@@ -169,6 +170,8 @@ function Market({ range }: { range: Range }) {
             <PriceAlerts />
             <SectionTitle>Market metrics</SectionTitle>
             <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
+            <SectionTitle>Market measures</SectionTitle>
+            <MarketMeasures />
             <PriceLookup />
             <ChartCard title="Market modes" description="Company-wide switches, set in Admin">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
