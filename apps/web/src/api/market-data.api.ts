@@ -15,13 +15,13 @@ export function useMarketDataApi() {
     const client = useApiClient();
 
     return {
-        getMarketData: (options?: { quiet?: boolean }) => client.get('/market-data', MarketDataResponseSchema, options),
+        getMarketData: (options?: { quiet?: boolean; silentShape?: boolean }) => client.get('/market-data', MarketDataResponseSchema, options),
 
         /** Today's points since midnight (Dublin): the chart's 1D range. */
         getIntraday: () => client.get('/market-data/intraday', IntradaySpotResponseSchema),
 
         /** Light poll: price times and auto-refresh state only. Quiet: the feed indicator shows a failure. */
-        getSpotStatus: () => client.get('/market-data/spot-status', SpotStatusResponseSchema, { quiet: true }),
+        getSpotStatus: (options?: { silentShape?: boolean }) => client.get('/market-data/spot-status', SpotStatusResponseSchema, { ...options, quiet: true }),
 
         recalculate: (overrides: SpotOverrideRequest) =>
             client.post('/market-data/recalculate', overrides, ProductArraySchema),

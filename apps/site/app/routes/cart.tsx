@@ -1,13 +1,15 @@
 import { Link } from "react-router";
 import { Button } from "@goldilocks/ui/button";
 
+import { BiggerBarHint } from "../components/bigger-bar-hint";
+import { CheckoutPaused } from "../components/checkout-paused";
 import { EmptyCart } from "../components/empty-cart";
 import { ProductImage } from "../components/product-image";
 import { QuantityStepper } from "../components/quantity-stepper";
 import { StoreLayout } from "../components/store-layout";
 import { en } from "../i18n/en";
 import { stockLabel } from "../lib/availability";
-import { priceCart } from "../lib/cart";
+import { canCheckOut, priceCart } from "../lib/cart";
 import { useCart } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
 import { formatEuro } from "../lib/format";
@@ -20,7 +22,7 @@ export default function Cart() {
   const catalog = useCatalog();
   const cart = useCart();
   const priced = priceCart(cart.lines, catalog.products);
-  const blocked = priced.total === null;
+  const blocked = !canCheckOut(priced, catalog.state);
 
   return (
     <StoreLayout>
@@ -52,6 +54,7 @@ export default function Cart() {
                     <Button type="button" variant="link" size="sm" className="text-muted-foreground hover:text-foreground h-auto px-0 py-0.5 text-xs" aria-label={en.cart.remove(line.name)} onClick={() => cart.remove(line.productId)}>
                       {en.cart.removeButton}
                     </Button>
+                    {!blocked && <BiggerBarHint line={line} product={product} products={catalog.products} />}
                   </div>
                   <QuantityStepper value={line.quantity} onChange={(q) => cart.setQuantity(line.productId, q)} label={en.product.quantityOf(line.name)} />
                   <p className="w-24 text-right font-bold tabular-nums">{lineTotal !== null ? formatEuro(lineTotal) : en.none}</p>
@@ -65,11 +68,7 @@ export default function Cart() {
                 <p className="text-price-text text-2xl font-semibold tabular-nums">{priced.total !== null ? formatEuro(priced.total) : en.none}</p>
               </div>
               <p className="text-muted-foreground mt-3 text-sm">{en.cart.notice}</p>
-              {blocked && (
-                <p role="status" className="bg-warning text-warning-text mt-3 rounded-md border px-3 py-2 text-sm">
-                  {catalog.state === "stale" ? en.cart.stale : en.cart.lineUnavailable}
-                </p>
-              )}
+              {blocked && <CheckoutPaused catalog={catalog} className="bg-warning text-warning-text mt-3 rounded-md border px-3 py-2 text-sm" />}
               <Button asChild={!blocked} className="mt-5 w-full" disabled={blocked}>
                 {blocked ? <span>{en.drawer.continue}</span> : <Link to="/checkout">{en.drawer.continue}</Link>}
               </Button>

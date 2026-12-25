@@ -39,6 +39,7 @@ import { RedisService } from './infrastructure/redis/redis.service';
 import { RedisThrottlerStorage } from './infrastructure/redis/redis-throttler.storage';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { ErrorLogModule } from './modules/error-log/error-log.module';
+import { NewsModule } from './modules/news/news.module';
 import { NotebookModule } from './modules/notebook/notebook.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -49,6 +50,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { PeopleModule } from './modules/people/people.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { MessageTemplatesModule } from './modules/message-templates/message-templates.module';
+import { RulesModule } from './modules/rules/rules.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
@@ -143,6 +145,8 @@ function prettyStream() {
         PeopleModule,
         SettingsModule,
         MessageTemplatesModule,
+        RulesModule,
+        NewsModule,
         NotebookModule,
         RoadmapModule,
         PrismaModule,
