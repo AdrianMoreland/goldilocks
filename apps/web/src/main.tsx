@@ -28,7 +28,7 @@ window.addEventListener('vite:preloadError', (event) => {
 })
 
 // Anything that escapes React (event handlers, timers, unawaited promises)
-// goes to the error log too. ApiErrors are skipped: useApi already logged
+// goes to the error log too. ApiErrors are skipped: the HTTP client already logged
 // them and showed a toast.
 function isAlreadyLogged(value: unknown): boolean {
     return typeof value === 'object' && value !== null && (value as { logged?: boolean }).logged === true

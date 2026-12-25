@@ -7,7 +7,7 @@ import { VIEW_AS_HEADER } from "@goldilocks/shared-types"
 import { server } from "@/test/server"
 import { flushClientErrors, recordClientError } from "@/lib/error-log"
 import { tokenStore, viewAsStore } from "@/lib/session"
-import { ApiError } from "@/api/http-client"
+import { ApiError, request } from "@/api/http-client"
 import { useApiClient } from "./api-client"
 import { API_URL } from "./base"
 import { useDocumentsApi } from "./documents.api"
@@ -158,6 +158,28 @@ describe("errors", () => {
         ]) {
             await fail(call())
         }
+
+        expect(toast.error).not.toHaveBeenCalled()
+        expect(recordClientError).not.toHaveBeenCalled()
+    })
+})
+
+describe("cancelling", () => {
+    it("forwards the signal to fetch", async () => {
+        capture()
+        const fetchSpy = vi.spyOn(globalThis, "fetch")
+        const { signal } = new AbortController()
+
+        await request("/things", { signal })
+
+        expect(fetchSpy.mock.calls[0][1]?.signal).toBe(signal)
+    })
+
+    it("passes an abort through as it is, with no toast and no error-log entry", async () => {
+        const aborted = new DOMException("The operation was aborted.", "AbortError")
+        vi.spyOn(globalThis, "fetch").mockRejectedValue(aborted)
+
+        await expect(request("/things")).rejects.toBe(aborted)
 
         expect(toast.error).not.toHaveBeenCalled()
         expect(recordClientError).not.toHaveBeenCalled()
