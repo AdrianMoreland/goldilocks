@@ -29,6 +29,7 @@ export const queryKeys = {
         sessions: (userId: string) => ['settings', 'sessions', userId] as const,
     },
     notifications: (userId: string) => ['notifications', userId] as const,
+    priceAlerts: (userId: string) => ['price-alerts', userId] as const,
     documents: {
         list: ['documents', 'list'] as const,
         correction: (invoiceNo: string) => ['documents', 'correction', invoiceNo] as const,
