@@ -30,6 +30,8 @@ import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
 import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
+import { PriceHistoryController } from '../../modules/analytics/price-history.controller';
+import { PriceHistoryService } from '../../modules/analytics/price-history.service';
 import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
 import {
     DEFAULT_ROLE_PERMISSIONS,
@@ -50,6 +52,7 @@ import { ApiCatalogueService } from '../../modules/admin/api-catalogue.service';
 import { AuditLogService } from '../../modules/audit-log/audit-log.service';
 import { AppLogsService } from '../../modules/admin/app-logs.service';
 import { DbBrowserService } from '../../modules/admin/db-browser.service';
+import { DbRowWriterService } from '../../modules/admin/db-row-writer.service';
 import { RequestMetricsService } from '../../modules/request-metrics/request-metrics.service';
 import { AppService } from '../../app.service';
 import { AuthController } from '../../modules/auth/auth.controller';
@@ -103,6 +106,7 @@ import { ItemTraceController } from '../../modules/imports/imports.controller';
 import { LiveStockController } from '../../modules/live-stock/live-stock.controller';
 import { OrdersController } from '../../modules/orders/orders.controller';
 import { PublicCatalogController } from '../../modules/public-catalog/public-catalog.controller';
+import { OrderRequestsStaffController } from '../../modules/order-requests/order-requests-staff.controller';
 import { OrderRequestsController } from '../../modules/order-requests/order-requests.controller';
 import { OrderRequestsService } from '../../modules/order-requests/order-requests.service';
 import { ReviewController } from '../../modules/review/review.controller';
@@ -112,7 +116,11 @@ import { StocktakeController } from '../../modules/stocktake/stocktake.controlle
 import { StocktakePhysicalController } from '../../modules/stocktake/stocktake-physical.controller';
 import { TradesheetImportController } from '../../modules/tradesheet-import/tradesheet-import.controller';
 
+import { PriceAlertsController } from '../../modules/price-alerts/price-alerts.controller';
+import { PriceAlertsService } from '../../modules/price-alerts/price-alerts.service';
+
 const CONTROLLERS: Type<unknown>[] = [
+    PriceAlertsController,
     MessageTemplatesController,
     NotebookController,
     NotebookLinksController,
@@ -120,6 +128,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AdminController,
     HealthCheckController,
     AnalyticsController,
+    PriceHistoryController,
     AuthController,
     BranchesController,
     ErrorLogController,
@@ -155,6 +164,7 @@ const CONTROLLERS: Type<unknown>[] = [
     OrdersController,
     PublicCatalogController,
     OrderRequestsController,
+    OrderRequestsStaffController,
     ReviewController,
     SheetApplyController,
     SheetTasksController,
@@ -170,6 +180,8 @@ const PUBLIC_ROUTES = new Set([
     'POST /auth/login',
     // Called after the access token has expired; the refresh token in the body is the credential.
     'POST /auth/refresh',
+    // An invited person has no password yet; the token from the invite email is the credential. Rate-limited.
+    'POST /auth/accept-invite',
     // The phone shortcut and the laptop tool cannot sign in. Each handler refuses any call without its own shared token (ROADMAP_INTAKE_TOKEN, ROADMAP_DRAIN_TOKEN; see roadmap-queue-token.controller.ts).
     'POST /roadmap/queue/intake',
     'GET /roadmap/queue/pending',
@@ -380,6 +392,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: AuditLogService, useValue: {} },
                 { provide: AppLogsService, useValue: {} },
                 { provide: DbBrowserService, useValue: {} },
+                { provide: DbRowWriterService, useValue: {} },
                 {
                     provide: RequestMetricsService,
                     useValue: { recordLogin: jest.fn() },
@@ -392,6 +405,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: QuestionLogService, useValue: {} },
                 { provide: ReplyStyleService, useValue: {} },
                 { provide: AnalyticsService, useValue: {} },
+                { provide: PriceHistoryService, useValue: {} },
                 { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
                 { provide: IntradaySpotService, useValue: intradaySpot },
@@ -422,6 +436,10 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                     },
                 },
                 { provide: PeopleService, useValue: {} },
+                {
+                    provide: PriceAlertsService,
+                    useValue: { list: jest.fn().mockResolvedValue([]) },
+                },
                 { provide: SettingsService, useValue: {} },
                 { provide: NotebookService, useValue: {} },
                 { provide: SessionsService, useValue: {} },
@@ -986,6 +1004,35 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 7,
                 'boss@example.com',
             );
+        });
+    });
+
+    describe('price alerts', () => {
+        const list = { method: 'GET', url: '/price-alerts' };
+
+        it('needs the analytics page and the market key', async () => {
+            await send(list, 'staff').expect(403);
+            await send(list, 'market').expect(403);
+            await send(list, 'admin').expect(200);
+        });
+
+        it('answers 401 to a caller with no token', async () => {
+            await request(app.getHttpServer() as Server)
+                .get('/price-alerts')
+                .expect(401);
+        });
+
+        it('rejects a price that is not above zero', async () => {
+            await send({ method: 'POST', url: '/price-alerts' }, 'admin')
+                .send({ metalType: 'GOLD', direction: 'above', priceEur: 0 })
+                .expect(400);
+        });
+
+        it('rejects an id that is not a number', async () => {
+            await send(
+                { method: 'DELETE', url: '/price-alerts/abc' },
+                'admin',
+            ).expect(400);
         });
     });
 

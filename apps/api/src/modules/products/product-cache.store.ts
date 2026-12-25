@@ -4,9 +4,10 @@ import { RedisService } from '../../infrastructure/redis/redis.service';
 import { RawProduct } from '@goldilocks/shared-types';
 import { toRawProduct } from '../../common/utils/prisma-mappers';
 import { CacheAsideStore } from '../../common/cache/cache-aside-store.base';
+import { MINUTE_SECONDS } from '../../common/utils/durations';
 
 export const PRODUCTS_CACHE_KEY = 'products:all';
-const PRODUCTS_CACHE_TTL_SECONDS = 300;
+const PRODUCTS_CACHE_TTL_SECONDS = 5 * MINUTE_SECONDS;
 
 @Injectable()
 export class ProductCacheStore extends CacheAsideStore<'all', RawProduct[]> {
