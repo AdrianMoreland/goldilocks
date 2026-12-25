@@ -14,6 +14,8 @@ const waiting = (r: OrderRow) => {
     if (r.lifecycle === "ORDERED") return "With the supplier"
     return r.source === "NEEDS_ORDER" ? "Paid, needs ordering" : "Paid, not yet allocated"
 }
+/** How far back the order list looks. Mirrors WINDOW_DAYS in the API's orders.service.ts. */
+const WINDOW_DAYS = 120
 const NEARNESS: Partial<Record<OrderRow["lifecycle"], number>> = { ARRIVED: 0, ORDERED: 1, PAID: 2 }
 const oldestFirst = (a: OrderRow, b: OrderRow) => (a.date ?? "").localeCompare(b.date ?? "") || a.id - b.id
 const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IE", { day: "numeric", month: "short" }) : "no date")
@@ -22,7 +24,7 @@ const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleD
  * What can be handed over now, with the bag-ready checklist, and what is on the way. Orders have no collection date,
  * so the oldest sale comes first. Ticks are shared by everyone who can see orders.
  */
-export function CollectionsBoard({ rows, loading, onOpen }: { rows: OrderRow[]; loading: boolean; onOpen: (r: OrderRow) => void }) {
+export function CollectionsBoard({ rows, loading, failed, onOpen }: { rows: OrderRow[]; loading: boolean; failed: boolean; onOpen: (r: OrderRow) => void }) {
     const api = useOrdersApi()
     const qc = useQueryClient()
     const checks = useQuery({ queryKey: queryKeys.orders.collectionChecks, queryFn: api.collectionChecks, refetchInterval: 60_000 })
@@ -33,6 +35,8 @@ export function CollectionsBoard({ rows, loading, onOpen }: { rows: OrderRow[]; 
     })
 
     if (loading) return <Skeleton className="h-64 w-full" />
+    // Never read a failed load as "nothing is waiting".
+    if (failed && rows.length === 0) return <p role="alert" className="bg-card text-destructive rounded-xl border p-6 text-center text-sm">The collections could not be loaded. This does not mean nothing is waiting.</p>
 
     const ticked = new Map((checks.data ?? []).map((c) => [`${c.tradeId}:${c.item}`, c]))
     const isBagReady = (r: OrderRow) => COLLECTION_CHECKS.every((item) => ticked.has(`${r.id}:${item}`))
@@ -41,12 +45,16 @@ export function CollectionsBoard({ rows, loading, onOpen }: { rows: OrderRow[]; 
 
     return (
         <div className="space-y-4">
-            {rows.length >= 500 && <p className="text-muted-foreground text-xs">Only the newest 500 open orders are shown. Older ones are in the Orders tab.</p>}
+            {failed && <p role="alert" className="text-destructive text-xs">The orders could not be refreshed, so this list may be out of date.</p>}
+            <p className="text-muted-foreground text-xs">
+                Covers orders sold in the last {WINDOW_DAYS} days, or with a sheet update still open. Older uncollected orders are not listed here.
+                {rows.length >= 500 && " Only the newest 500 open orders are included; in the Orders tab, search or pick a queue to find the others."}
+            </p>
             <section aria-label="Ready to collect" className="space-y-2">
                 <h2 className="text-sm font-semibold">
                     Ready to collect <span className="text-muted-foreground font-normal tabular-nums">· {ready.length}{checks.data ? ` · ${ready.filter(isBagReady).length} bag ready` : ""}</span>
                 </h2>
-                {checks.isError && <p role="alert" className="text-destructive text-xs">The checklist could not be loaded, so it cannot be ticked. The list of orders is still correct.</p>}
+                {checks.isError && <p role="alert" className="text-destructive text-xs">{checks.data ? "The checklist could not be refreshed, so ticks may be out of date and cannot be changed for now." : "The checklist could not be loaded, so it cannot be ticked."}</p>}
                 {ready.length === 0 && <p className="bg-card text-muted-foreground rounded-xl border p-4 text-center text-xs">Nothing is waiting to be collected.</p>}
                 <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                     {ready.map((r) => (
@@ -58,7 +66,7 @@ export function CollectionsBoard({ rows, loading, onOpen }: { rows: OrderRow[]; 
                                     const c = ticked.get(`${r.id}:${item}`)
                                     return (
                                         <label key={item} className="flex min-h-8 items-center gap-2">
-                                            <Checkbox checked={!!c} disabled={!checks.data || (set.isPending && set.variables.id === r.id)} onCheckedChange={(v) => set.mutate({ id: r.id, item, done: v === true })} />
+                                            <Checkbox checked={!!c} disabled={!checks.data || checks.isError || (set.isPending && set.variables.id === r.id)} onCheckedChange={(v) => set.mutate({ id: r.id, item, done: v === true })} />
                                             <span title={c ? `Ticked by ${c.by}` : undefined}>{COLLECTION_CHECK_LABELS[item]}</span>
                                         </label>
                                     )

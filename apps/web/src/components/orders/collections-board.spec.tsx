@@ -15,7 +15,8 @@ const row = (over: Partial<OrderRow>): OrderRow => ({
 })
 const rows = [row({}), row({ id: 2, client: "Waiting Customer", lifecycle: "ORDERED" }), row({ id: 3, client: "Gone Customer", lifecycle: "COLLECTED" })]
 const tick = (item: CollectionCheck["item"]): CollectionCheck => ({ tradeId: 1, item, by: "a@b.ie", at: "2026-12-24T09:00:00.000Z" })
-const show = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CollectionsBoard rows={rows} loading={false} onOpen={() => {}} /></QueryClientProvider>)
+const show = ({ orders = rows, failed = false, client = new QueryClient({ defaultOptions: { queries: { retry: false } } }) } = {}) =>
+    render(<QueryClientProvider client={client}><CollectionsBoard rows={orders} loading={false} failed={failed} onOpen={() => {}} /></QueryClientProvider>)
 
 describe("CollectionsBoard", () => {
     it("separates what is ready from what is coming and leaves collected orders out", async () => {
@@ -43,6 +44,30 @@ describe("CollectionsBoard", () => {
         api.collectionChecks.mockRejectedValue(new Error("down"))
         show()
         expect(await screen.findByRole("alert")).toBeInTheDocument()
+        for (const box of screen.getAllByRole("checkbox")) expect(box).toBeDisabled()
+    })
+
+    it("does not call a failed load an empty list", () => {
+        api.collectionChecks.mockResolvedValue([])
+        show({ orders: [], failed: true })
+        expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded")
+        expect(screen.queryByText("Nothing is waiting to be collected.")).not.toBeInTheDocument()
+    })
+
+    it("warns that older rows may be stale, and states how far back it looks", () => {
+        api.collectionChecks.mockResolvedValue([])
+        show({ failed: true })
+        expect(screen.getByRole("alert")).toHaveTextContent("may be out of date")
+        expect(screen.getByText(/last 120 days/)).toBeInTheDocument()
+    })
+
+    it("stops ticking when the checklist fails to refresh", async () => {
+        api.collectionChecks.mockResolvedValueOnce([tick("BAGGED")]).mockRejectedValue(new Error("down"))
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        show({ client })
+        await vi.waitFor(() => expect(screen.getByRole("checkbox", { name: "Bag is in the customer safe" })).toBeEnabled())
+        await client.refetchQueries()
+        expect(await screen.findByRole("alert")).toHaveTextContent("could not be refreshed")
         for (const box of screen.getAllByRole("checkbox")) expect(box).toBeDisabled()
     })
 })

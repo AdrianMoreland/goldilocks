@@ -203,7 +203,7 @@ export default function OrdersPage() {
                                 setStep(r.nextAction.step)
                             } else toast.message(`This order goes to ${nextLifecycle(r) ? ORDER_LIFECYCLE_LABELS[nextLifecycle(r)!] : "no further stage"} next. It cannot jump to ${ORDER_LIFECYCLE_LABELS[target]}.`)
                         }} onView={openRow} />}
-                        {tab === "collections" && <CollectionsBoard rows={all.data?.rows ?? []} loading={all.isLoading} onOpen={(r) => {
+                        {tab === "collections" && <CollectionsBoard rows={all.data?.rows ?? []} loading={all.isLoading} failed={all.isError} onOpen={(r) => {
                             openRow(r)
                             // Wide screens show the order beside the table, not in a drawer.
                             if (wide) { setQueue("all"); setTab("orders") }
