@@ -32,7 +32,7 @@ export const RuleOfferSchema = z.object({
   quantity: z.number().int().min(1).max(10000).default(1),
   premium: OfferPremiumSchema.default({ mode: 'normal' }),
   /** The offer is only for stated budgets up to this many euros. */
-  maxBudget: z.number().min(0).optional(),
+  maxBudget: z.number().min(0).max(100_000_000).multipleOf(0.01).optional(),
 });
 
 export const OfferRuleSchema = z.object({

@@ -20,8 +20,10 @@ import { CompetitorNotes } from "./components/competitor-notes"
 import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "./components/charts"
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
 import { MarketMetrics } from "./components/market-metrics-block"
+import { AnswerRatings } from "./components/answer-ratings"
 import { PriceAlerts } from "./components/price-alerts"
 import { PriceLookup } from "./components/price-lookup"
+import { MarketEvents } from "./components/market-events"
 import { RangeSelect, type Range } from "./components/range"
 import { FlipButton } from "./components/flip"
 import { BLUE, METAL_COLOR, SINGLE } from "./components/colors"
@@ -94,6 +96,7 @@ export function AnalyticsRedesign() {
                         {active.id === "market" && <Market range={range} />}
                         {active.id === "trade" && <Trade range={range} />}
                         {active.id === "stock" && <Stock range={range} />}
+                        <AnswerRatings preset={range.preset} />
                     </>
                 )}
             </div>
@@ -184,6 +187,7 @@ function Market({ range }: { range: Range }) {
             <PriceAlerts />
             <SectionTitle>Market metrics</SectionTitle>
             <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
+            <MarketEvents />
             <PriceLookup />
             <CompetitorNotes />
             <ChartCard title="Market modes" description="Company-wide switches, set in Admin">

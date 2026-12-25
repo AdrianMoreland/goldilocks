@@ -32,6 +32,7 @@ export function useAnalyticsApi() {
         inventory: (preset: AnalyticsPreset) => get<InventoryAnalytics>('inventory', preset),
         customers: (preset: AnalyticsPreset) => get<CustomersAnalytics>('customers', preset),
         chatbot: (preset: AnalyticsPreset) => get<ChatbotAnalytics>('ai', preset),
+        ratings: (preset: AnalyticsPreset) => get<ChatbotAnalytics['feedback']>('ai-ratings', preset),
         ops: (preset: AnalyticsPreset) => get<OpsAnalytics>('ops', preset),
         money: (preset: AnalyticsPreset) => get<MoneyAnalytics>('money', preset),
         stockExtra: (preset: AnalyticsPreset) => get<StockExtraAnalytics>('stock-extra', preset),

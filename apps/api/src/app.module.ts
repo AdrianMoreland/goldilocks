@@ -49,6 +49,7 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { PeopleModule } from './modules/people/people.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { MessageTemplatesModule } from './modules/message-templates/message-templates.module';
+import { RulesModule } from './modules/rules/rules.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
@@ -143,6 +144,7 @@ function prettyStream() {
         PeopleModule,
         SettingsModule,
         MessageTemplatesModule,
+        RulesModule,
         NotebookModule,
         RoadmapModule,
         PrismaModule,
