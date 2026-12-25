@@ -52,6 +52,7 @@ import { ApiCatalogueService } from '../../modules/admin/api-catalogue.service';
 import { AuditLogService } from '../../modules/audit-log/audit-log.service';
 import { AppLogsService } from '../../modules/admin/app-logs.service';
 import { DbBrowserService } from '../../modules/admin/db-browser.service';
+import { DbRowWriterService } from '../../modules/admin/db-row-writer.service';
 import { RequestMetricsService } from '../../modules/request-metrics/request-metrics.service';
 import { AppService } from '../../app.service';
 import { AuthController } from '../../modules/auth/auth.controller';
@@ -393,6 +394,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: AuditLogService, useValue: {} },
                 { provide: AppLogsService, useValue: {} },
                 { provide: DbBrowserService, useValue: {} },
+                { provide: DbRowWriterService, useValue: {} },
                 {
                     provide: RequestMetricsService,
                     useValue: { recordLogin: jest.fn() },
