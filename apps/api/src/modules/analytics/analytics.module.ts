@@ -12,6 +12,8 @@ import { HeldCutoffService } from './held-cutoff.service';
 import { PriceHistoryController } from './price-history.controller';
 import { PriceHistoryService } from './price-history.service';
 import { PriceSnapshotService } from './price-snapshot.service';
+import { ManagementFiguresController } from './management-figures.controller';
+import { ManagementFiguresService } from './management-figures.service';
 
 @Module({
     imports: [
@@ -24,12 +26,14 @@ import { PriceSnapshotService } from './price-snapshot.service';
     controllers: [
         AnalyticsController,
         CompetitorNotesController,
+        ManagementFiguresController,
         PriceHistoryController,
     ],
     providers: [
         AnalyticsService,
         PriceSnapshotService,
         HeldCutoffService,
+        ManagementFiguresService,
         PriceHistoryService,
         CompetitorNotesService,
     ],
