@@ -1,6 +1,6 @@
 // src/hooks/use-market-data.hook.ts
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { onlineManager, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { ApiError } from '@/api/http-client';
 import { useMarketDataApi, type SpotOverrideRequest } from '@/api/market-data.api';
@@ -12,6 +12,17 @@ import { spotFreshness } from '@goldilocks/shared-types';
 
 /** How often the dashboard checks for a newer price snapshot. */
 const SPOT_STATUS_POLL_MS = 2 * 60 * 1000;
+
+/** Failed checks in a row after which the feed reads as offline rather than retrying. */
+const OFFLINE_AFTER_FAILURES = 3;
+
+/** Whether the screen is hearing from the price service; how old the prices are is `freshness`, not this. */
+export type FeedStatus = 'live' | 'retrying' | 'offline';
+
+/** Wait before the next try after a failed check: 5s, 10s, 20s, 40s, 80s, then the normal poll interval. */
+export function statusRetryDelay(failedAttempts: number): number {
+    return Math.min(5_000 * 2 ** failedAttempts, SPOT_STATUS_POLL_MS);
+}
 
 /** "Prices as of 17:55 (12 min ago)" - the market time of the prices, never the time we fetched them. */
 function pricesAsOfMessage(snapshotAt?: string | null): string | null {
@@ -26,13 +37,25 @@ function pricesAsOfMessage(snapshotAt?: string | null): string | null {
  */
 /** `quiet` skips the "prices as of" toast on first load, for screens that show the price time themselves (the price board). Warnings and errors still toast. */
 /** `silentErrors`: a failed load raises no toast; the screen says so itself. */
-export function useMarketData({ quiet = false, silentErrors = false }: { quiet?: boolean; silentErrors?: boolean } = {}) {
+/**
+ * `customerFacing`: for a screen a customer sees. No toast of any kind (it says in its own words when prices may be
+ * old), and its own cache entry, so a price re-worked from a typed or frozen spot on the dashboard never shows there.
+ */
+export function useMarketData({
+    quiet: quietLoad = false,
+    silentErrors: silentLoadErrors = false,
+    customerFacing = false,
+}: { quiet?: boolean; silentErrors?: boolean; customerFacing?: boolean } = {}) {
+    const quiet = quietLoad || customerFacing;
+    const silentErrors = silentLoadErrors || customerFacing;
     const { getMarketData, getSpotStatus, recalculate, refreshMarketData } = useMarketDataApi();
     const queryClient = useQueryClient();
+    // Recalculations write to `all` only; the customer entry is nested under it, so product changes still refresh both.
+    const dataKey = customerFacing ? queryKeys.marketData.customer : queryKeys.marketData.all;
 
     const query = useQuery<MarketDataResponse>({
-        queryKey: queryKeys.marketData.all,
-        queryFn: () => getMarketData({ quiet: silentErrors }),
+        queryKey: dataKey,
+        queryFn: () => getMarketData({ quiet: silentErrors, silentShape: customerFacing }),
         staleTime: 5 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
@@ -43,26 +66,46 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
     // and never calls the vendor while auto-refresh is paused). A new market
     // snapshot refetches the full data so the table reprices; otherwise only
     // the fetch time and pause state are patched in.
-    const { data: status } = useQuery({
+    // A failed check keeps trying with a longer wait each time, until one gets through.
+    const { data: status, failureCount } = useQuery({
         queryKey: queryKeys.spotStatus,
-        queryFn: getSpotStatus,
+        queryFn: () => getSpotStatus({ silentShape: customerFacing }),
         enabled: data !== undefined,
+        retry: true,
+        retryDelay: statusRetryDelay,
         refetchInterval: SPOT_STATUS_POLL_MS,
         refetchOnWindowFocus: true,
     });
     useEffect(() => {
         if (!status || !data) return;
         if (status.snapshotAt !== data.snapshotAt) {
-            void queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all, exact: true });
+            void queryClient.invalidateQueries({ queryKey: dataKey, exact: true });
             return;
         }
         if (status.lastFetchAt !== data.lastFetchAt || status.autoRefreshPaused !== data.autoRefreshPaused) {
-            queryClient.setQueryData<MarketDataResponse>(queryKeys.marketData.all, (old) =>
+            queryClient.setQueryData<MarketDataResponse>(dataKey, (old) =>
                 old ? { ...old, lastFetchAt: status.lastFetchAt, autoRefreshPaused: status.autoRefreshPaused } : old,
             );
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [status]);
+
+    const online = useSyncExternalStore(
+        (onChange) => onlineManager.subscribe(onChange),
+        () => onlineManager.isOnline(),
+    );
+    let feedStatus: FeedStatus = 'live';
+    if (!online || (!data && error) || failureCount >= OFFLINE_AFTER_FAILURES) feedStatus = 'offline';
+    else if (failureCount > 0) feedStatus = 'retrying';
+
+    // Screens without the indicator (the price board) still hear that the checks stopped getting through.
+    // One id, so several users of this hook show one toast.
+    const feedLost = failureCount >= OFFLINE_AFTER_FAILURES;
+    useEffect(() => {
+        if (silentErrors) return;
+        if (feedLost) toast.error("Can't reach the price service - prices on screen may be out of date.", { id: 'price-feed-offline' });
+        else toast.dismiss('price-feed-offline');
+    }, [feedLost, silentErrors]);
 
     // Fetch FAILURE (the request itself errored) is a different kind of
     // problem than stale-but-successful data (see isStale below) - surfaced
@@ -71,7 +114,7 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
     // every re-render while it stays errored.
     const hasShownErrorToast = useRef(false);
     useEffect(() => {
-        if (error && !hasShownErrorToast.current) {
+        if (error && !customerFacing && !hasShownErrorToast.current) {
             hasShownErrorToast.current = true;
             // An ApiError already produced its own, more specific toast (with
             // a reference) and an error-log entry - don't stack a second one.
@@ -80,7 +123,7 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
             }
         }
         if (!error) hasShownErrorToast.current = false;
-    }, [error]);
+    }, [error, customerFacing]);
 
     // The backend sets this when a metal fell all the way through
     // cache → DB → the live API without finding a usable price (still
@@ -89,11 +132,11 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
     const lastWarningShown = useRef<string | null>(null);
     useEffect(() => {
         const warning = data?.priceWarning ?? null;
-        if (warning && warning !== lastWarningShown.current) {
+        if (warning && !customerFacing && warning !== lastWarningShown.current) {
             toast.warning(warning);
         }
         lastWarningShown.current = warning;
-    }, [data?.priceWarning]);
+    }, [data?.priceWarning, customerFacing]);
 
     // Bottom-right "prices as of" toast on initial page load - fires
     // once for the first snapshot the query resolves with. The equivalent
@@ -151,6 +194,8 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
                 queryKeys.marketData.all,
                 marketData,
             );
+            // The service answered, so check again now rather than after the current wait.
+            void queryClient.invalidateQueries({ queryKey: queryKeys.spotStatus });
 
             // The HTTP call succeeding just means the backend responded -
             // it can still mean "the live fetch failed and this is the
@@ -186,6 +231,7 @@ export function useMarketData({ quiet = false, silentErrors = false }: { quiet?:
         lastFetchAt: data?.lastFetchAt ?? null,
         autoRefreshPaused: data?.autoRefreshPaused ?? false,
         freshness,
+        feedStatus,
         degradedMetals: data?.degradedMetals ?? [],
 
         loading: isLoading || isFetching,
@@ -210,7 +256,8 @@ export function useRetryMetalSpot() {
         mutationFn: (metal: MetalType) => retryMetal(metal),
         onSuccess: async (_spot, metal) => {
             await queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all, exact: true });
-            await queryClient.invalidateQueries({ queryKey: queryKeys.spotStatus });
+            // Not awaited: while the status check is failing it keeps retrying, so this would never settle.
+            void queryClient.invalidateQueries({ queryKey: queryKeys.spotStatus });
             toast.success(`${metal.charAt(0)}${metal.slice(1).toLowerCase()} price fetched`);
         },
         onError: (_error, metal) => {

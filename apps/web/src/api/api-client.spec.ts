@@ -114,6 +114,18 @@ describe("errors", () => {
         expect(toast.error).toHaveBeenCalledWith("The server sent data the app didn't expect.", expect.anything())
     })
 
+    it("logs an unexpected shape without a toast when the screen asked for no pop-up", async () => {
+        capture(() => HttpResponse.json({ id: "one" }))
+        const client = useApiClient()
+
+        await fail(client.get("/things", Item, { silentShape: true }))
+        expect(toast.error).not.toHaveBeenCalled()
+        expect(recordClientError).toHaveBeenCalledOnce()
+
+        await fail(client.get("/things", Item, { quiet: true }))
+        expect(toast.error).toHaveBeenCalledOnce()
+    })
+
     it("toasts a refusal with the server's message, joining a list", async () => {
         capture(() => HttpResponse.json({ message: ["a is missing", "b is wrong"] }, { status: 400 }))
         const error = await fail(useApiClient().post("/things", {}, Item))

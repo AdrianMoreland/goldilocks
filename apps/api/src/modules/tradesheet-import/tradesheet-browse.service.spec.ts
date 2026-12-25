@@ -45,7 +45,11 @@ const LOTS = [
 
 describe('TradesheetBrowseService', () => {
     const prisma = {
-        trade: { count: jest.fn(), findMany: jest.fn() },
+        trade: {
+            count: jest.fn(),
+            findMany: jest.fn(),
+            findUnique: jest.fn(),
+        },
         purchaseLot: { findMany: jest.fn(), findUnique: jest.fn() },
     };
     let service: TradesheetBrowseService;
@@ -113,6 +117,7 @@ describe('TradesheetBrowseService', () => {
                 cptyRaw: 'DU-GP20261001',
                 lotKey: 'DUGP20261001',
                 missingFromImport: false,
+                deferredTo: [],
                 lot: {
                     id: 2,
                     reference: 'DU-GP20261001',
@@ -158,5 +163,152 @@ describe('TradesheetBrowseService', () => {
             TradesheetSalesQuerySchema.safeParse({ limit: 500 }).success,
         ).toBe(false);
         expect(TradesheetLotsQuerySchema.parse({}).view).toBe('ALL');
+    });
+
+    describe('plines', () => {
+        const sale = (over: Record<string, unknown> = {}) => ({
+            id: 9,
+            reference: 'DU-G20261002',
+            metal: 'GOLD',
+            branchCode: 'DU',
+            client: 'Buyer',
+            date: new Date('2026-10-05T00:00:00.000Z'),
+            qty: 2,
+            productText: '1oz bar',
+            state: 'HEDGED',
+            cptyRaw: 'HEDGED',
+            lotKey: null,
+            missingFromImport: false,
+            deferredTo: [],
+            lot: null,
+            productKey: '1oz bar',
+            productId: 4,
+            ...over,
+        });
+        const candidate = (over: Record<string, unknown>) =>
+            lot({ productKey: '1oz bar', ...over });
+
+        it('suggests lots with items left, best fit first', async () => {
+            prisma.trade.findUnique.mockResolvedValue(sale());
+            prisma.purchaseLot.findMany.mockResolvedValue([
+                // Only one left: not enough for two.
+                candidate({ id: 1, allocatedQty: 4, commentSoldQty: 4 }),
+                // Received after the sale.
+                candidate({ id: 2, received: new Date('2026-10-09') }),
+                // Same product, worded differently.
+                candidate({ id: 3, productKey: 'one ounce bar' }),
+                // Sheet comment and sales disagree.
+                candidate({ id: 4, commentSoldQty: 4 }),
+                // Another branch.
+                candidate({ id: 5, branchCode: 'CO' }),
+                candidate({ id: 6 }),
+                candidate({ id: 7, received: new Date('2026-10-01') }),
+                // Nothing left.
+                candidate({ id: 8, allocatedQty: 5, commentSoldQty: 5 }),
+            ]);
+
+            const res = await service.plines(9);
+
+            expect(res.rows.map((p) => p.lot.id)).toEqual([
+                7, 6, 5, 3, 2, 4, 1,
+            ]);
+            expect(res.total).toBe(7);
+            expect(res.rows[0]).toMatchObject({
+                covers: true,
+                soldComment: '4 sold',
+            });
+            const comments = new Map(
+                res.rows.map((p) => [p.lot.id, p.soldComment]),
+            );
+            expect(comments.get(4)).toBeNull();
+            expect(comments.get(1)).toBeNull();
+            expect(prisma.purchaseLot.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        metal: 'GOLD',
+                        missingFromImport: false,
+                        occurrence: 1,
+                        qty: { not: null },
+                        OR: [{ productKey: '1oz bar' }, { productId: 4 }],
+                    },
+                }),
+            );
+        });
+
+        it('never offers a comment that would erase what is written in the lot', async () => {
+            prisma.trade.findUnique.mockResolvedValue(sale());
+            const noSales = { allocatedQty: 0, commentSoldQty: null };
+            prisma.purchaseLot.findMany.mockResolvedValue([
+                candidate({ id: 1, ...noSales, commentsRaw: '1 damaged' }),
+                candidate({ id: 2, commentsRaw: '2 sold, 1 damaged' }),
+                candidate({ id: 3, ...noSales, commentsRaw: null }),
+            ]);
+
+            const res = await service.plines(9);
+
+            expect(
+                res.rows.map((p) => [p.lot.id, p.checkComment, p.soldComment]),
+            ).toEqual([
+                [3, false, '2 sold'],
+                [1, true, null],
+                [2, true, null],
+            ]);
+        });
+
+        it('says when a sale was carried to another row', async () => {
+            prisma.trade.findUnique.mockResolvedValue(
+                sale({ state: 'DEFERRED', deferredTo: ['DU-G20261101'] }),
+            );
+            prisma.purchaseLot.findMany.mockResolvedValue([]);
+
+            const res = await service.plines(9);
+
+            expect(res.sale.carriedOver).toBe(true);
+        });
+
+        it('cannot tell whether a lot covers a sale with no quantity', async () => {
+            prisma.trade.findUnique.mockResolvedValue(sale({ qty: null }));
+            prisma.purchaseLot.findMany.mockResolvedValue([
+                candidate({ id: 1 }),
+            ]);
+
+            const res = await service.plines(9);
+
+            expect(res.rows[0]).toMatchObject({
+                covers: null,
+                soldComment: null,
+            });
+        });
+
+        it('looks for nothing when the product was never read or the sale has a lot', async () => {
+            prisma.trade.findUnique.mockResolvedValue(
+                sale({ productKey: null, productId: null }),
+            );
+            await expect(service.plines(9)).resolves.toMatchObject({
+                productKnown: false,
+                rows: [],
+            });
+
+            prisma.trade.findUnique.mockResolvedValue(
+                sale({
+                    lot: {
+                        id: 2,
+                        reference: 'DU-GP20261001',
+                        qty: 5,
+                        allocatedQty: 2,
+                    },
+                }),
+            );
+            await expect(service.plines(9)).resolves.toMatchObject({
+                total: 0,
+            });
+            expect(prisma.purchaseLot.findMany).not.toHaveBeenCalled();
+        });
+
+        it('404s for a sale that does not exist', async () => {
+            prisma.trade.findUnique.mockResolvedValue(null);
+
+            await expect(service.plines(99)).rejects.toThrow(NotFoundException);
+        });
     });
 });

@@ -9,7 +9,7 @@ import { recordClientError } from '@/lib/error-log';
  * other) - recorded and sent to the error log with the exact Zod issues,
  * instead of surfacing as a confusing crash further down.
  */
-function parseResponse<TSchema extends z.ZodTypeAny>(schema: TSchema, result: unknown, method: string, url: string): z.infer<TSchema> {
+function parseResponse<TSchema extends z.ZodTypeAny>(schema: TSchema, result: unknown, method: string, url: string, silent = false): z.infer<TSchema> {
     const parsed = schema.safeParse(result);
     if (parsed.success) return parsed.data;
 
@@ -24,12 +24,13 @@ function parseResponse<TSchema extends z.ZodTypeAny>(schema: TSchema, result: un
         method,
         path: url,
     });
-    toast.error("The server sent data the app didn't expect.", { description: `Ref ${reference} - details in Admin panel → Error log.` });
+    if (!silent) toast.error("The server sent data the app didn't expect.", { description: `Ref ${reference} - details in Admin panel → Error log.` });
     throw new ApiError('Unexpected response shape', null, reference);
 }
 
 /** `quiet`: no toast and no error-log entry when the request fails. */
-type Quiet = { quiet?: boolean };
+/** `silentShape`: no toast for an unexpected response shape either (it is still logged); for a screen a customer sees. */
+type Quiet = { quiet?: boolean; silentShape?: boolean };
 
 async function get<TSchema extends z.ZodTypeAny>(
     url: string,
@@ -37,7 +38,7 @@ async function get<TSchema extends z.ZodTypeAny>(
     quiet?: Quiet,
 ): Promise<z.infer<TSchema>> {
     const result = await request(url, undefined, quiet);
-    return parseResponse(schema, result, 'GET', url);
+    return parseResponse(schema, result, 'GET', url, quiet?.silentShape);
 }
 
 async function post<TSchema extends z.ZodTypeAny>(
