@@ -19,16 +19,21 @@ import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { RedisService } from '../../infrastructure/redis/redis.service';
 import { dublinToday } from '../analytics/analytics.service';
 import { fillHeat } from '../analytics/analytics.shape';
+import {
+    MINUTE_MS,
+    DAY_MS,
+    MINUTE_SECONDS,
+} from '../../common/utils/durations';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
 const TZ = 'Europe/Dublin';
-const DAY_MS = 86_400_000;
 /** Raw activity is kept 13 months (about 396 days), then deleted nightly. */
 export const ACTIVITY_RETENTION_DAYS = 396;
 /** Browser clocks drift: an event dated more than this far back (or in the future) is stamped "now". */
-const MAX_EVENT_AGE_MS = 15 * 60_000;
+const MAX_EVENT_AGE_MS = 15 * MINUTE_MS;
 /** A gap longer than this between two events starts a new session. */
 const SESSION_GAP = '30 minutes';
-const CACHE_TTL_SECONDS = 60;
+const CACHE_TTL_SECONDS = MINUTE_SECONDS;
 const FEED_LIMIT = 100;
 
 export interface ActivityViewer {
@@ -158,9 +163,7 @@ export class ActivityService {
     @Cron('45 4 * * *')
     async purge(now = new Date()): Promise<void> {
         try {
-            const cutoff = new Date(
-                now.getTime() - ACTIVITY_RETENTION_DAYS * DAY_MS,
-            );
+            const cutoff = dayWindowStart(ACTIVITY_RETENTION_DAYS, now);
             const [events, hours] = await Promise.all([
                 this.prisma.userActivity.deleteMany({
                     where: { at: { lt: cutoff } },
@@ -482,7 +485,7 @@ export class ActivityService {
         const aiOn = perDay(cur.ai, (r) => r.reduce((a, x) => a + n(x.n), 0));
         const top = rows.filter((p) => p.activeMinutes > 0).slice(0, 5);
         const minutesOf = perDay(cur.minutes, (r) => r);
-        const weekAgo = Date.now() - 7 * DAY_MS;
+        const weekAgo = dayWindowStart(7).getTime();
 
         return {
             period,

@@ -24,6 +24,8 @@ export const PERMISSION_KEYS = [
   'page.knowledge',
   'page.stocktake',
   'page.customer-orders',
+  // Website order requests, with the customer's contact details (F-32).
+  'page.order-requests',
   'page.orders',
   'page.import',
   'page.customers',
@@ -64,6 +66,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, { group: string; label: st
   'page.knowledge': { group: 'Pages', label: 'SOP library' },
   'page.stocktake': { group: 'Pages', label: 'Stocktake' },
   'page.customer-orders': { group: 'Pages', label: 'Customer orders' },
+  'page.order-requests': { group: 'Pages', label: 'Order requests' },
   'page.orders': { group: 'Pages', label: 'Orders' },
   'page.import': { group: 'Pages', label: 'Import' },
   'page.customers': { group: 'Pages', label: 'Customers' },
@@ -105,8 +108,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<PermissionRole, readonly Permissio
   // Everything built but not yet released (inventory, analytics market/trade/stock, assistant usage, orders, import,
   // customers, invoices, trade sheets, rules, stock levels) starts admin-only: an admin turns it on for a role in
   // Roles & permissions.
-  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, ...RULES_WRITE, 'page.stocktake', 'page.customer-orders'],
-  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT],
+  MANAGER: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, ...RULES_WRITE, 'page.stocktake', 'page.customer-orders', 'page.order-requests'],
+  SALES: [...EVERYONE_PAGES, ...ASSISTANT_DRAFT, 'page.order-requests'],
   ACCOUNTING: [...EVERYONE_PAGES, ...ASSISTANT_ASK],
   AUDITOR: ['admin.audit', ...EVERYONE_PAGES, ...ASSISTANT_ASK],
 };

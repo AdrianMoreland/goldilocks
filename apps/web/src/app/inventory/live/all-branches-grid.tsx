@@ -46,15 +46,17 @@ export function AllBranchesGrid({ groups, branches, onOpen }: { groups: GridGrou
                                         const c = r.cells[b.code]
                                         const qty = c?.qty ?? 0
                                         const level = c?.level ?? "zero"
+                                        const held = c?.held ?? 0
                                         return (
                                             <td key={b.code} className={cn("border-b border-l p-0 text-center", LEVEL_CELL[level])}>
                                                 <button
                                                     type="button"
                                                     onClick={() => onOpen(b.code)}
-                                                    aria-label={`${r.label} at ${b.name}: ${qty}${level === "low" ? ", low" : ""}. Open ${b.name}`}
+                                                    aria-label={`${r.label} at ${b.name}: ${qty}${held > 0 ? `, ${held} held for customers` : ""}${level === "low" ? ", low" : ""}. Open ${b.name}`}
                                                     className="hover:bg-foreground/5 h-[44px] w-full min-w-[64px] px-[8px]"
                                                 >
                                                     {qty}
+                                                    {held > 0 && <span className="text-muted-foreground block text-[11px] leading-tight whitespace-nowrap">{held} held</span>}
                                                 </button>
                                             </td>
                                         )
@@ -94,6 +96,7 @@ function LineCard({ row, branches, onOpen }: { row: GridRow; branches: { code: s
                     const c = row.cells[b.code]
                     const qty = c?.qty ?? 0
                     const level = c?.level ?? "zero"
+                    const held = c?.held ?? 0
                     // Without a mark per cell here, the bar shows the branch's share of the line's total.
                     const { fill } = gaugeOf(qty, null)
                     const share = row.total ? (qty / row.total) * 100 : 0
@@ -102,11 +105,12 @@ function LineCard({ row, branches, onOpen }: { row: GridRow; branches: { code: s
                             key={b.code}
                             type="button"
                             onClick={() => onOpen(b.code)}
-                            aria-label={`${row.label} at ${b.name}: ${qty}${level === "low" ? ", low" : ""}. Open ${b.name}`}
+                            aria-label={`${row.label} at ${b.name}: ${qty}${held > 0 ? `, ${held} held for customers` : ""}${level === "low" ? ", low" : ""}. Open ${b.name}`}
                             className={cn("hover:bg-muted/60 min-h-[48px] rounded-lg px-[8px] py-[6px] text-left", LEVEL_CELL[level])}
                         >
                             <span className="text-muted-foreground block truncate text-[11px] font-medium">{b.name}</span>
                             <b className="block text-[15px] tabular-nums">{qty}</b>
+                            {held > 0 && <span className="text-muted-foreground block text-[11px]">{held} held</span>}
                             <span aria-hidden className="bg-muted mt-[3px] block h-[4px] overflow-hidden rounded-full">
                                 <span className={cn("block h-full rounded-full", LEVEL_BAR[level])} style={{ width: `${fill ? Math.max(8, share) : 0}%` }} />
                             </span>

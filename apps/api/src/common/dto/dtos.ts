@@ -1,6 +1,7 @@
 import {
     ActivityBatchSchema,
     AnalyticsQuerySchema,
+    PriceOnDateQuerySchema,
     CompanyQuoteTemplateSchema,
     MessageTemplateInputSchema,
     SaveRuleDraftSchema,
@@ -8,6 +9,7 @@ import {
     HeldCutoffSchema,
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
+    CreatePriceAlertSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
     SetOverridesRequestSchema,
@@ -756,6 +758,11 @@ export class AnalyticsQueryDto extends createDto(
     'AnalyticsQueryDto',
 ) {}
 
+export class PriceOnDateQueryDto extends createDto(
+    PriceOnDateQuerySchema,
+    'PriceOnDateQueryDto',
+) {}
+
 export class AiUnansweredQueryDto extends createDto(
     AiUnansweredQuerySchema,
     'AiUnansweredQueryDto',
@@ -904,4 +911,9 @@ export class NotebookSearchRequestDto extends createDto(
 export class NotebookTaskUpdateDto extends createDto(
     NotebookTaskUpdateSchema,
     'NotebookTaskUpdateDto',
+) {}
+
+export class CreatePriceAlertDto extends createDto(
+    CreatePriceAlertSchema,
+    'CreatePriceAlertDto',
 ) {}

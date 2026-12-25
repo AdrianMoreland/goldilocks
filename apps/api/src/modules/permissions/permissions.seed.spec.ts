@@ -34,6 +34,7 @@ const addedKeys = () =>
 const ASSISTANT_ACCESS = '20261218210000_assistant_access_permissions';
 const DOCUMENTS_ACCESS = '20261220210000_documents_permissions';
 const RULES_ACCESS = '20261224170000_rules';
+const ORDER_REQUEST_QUEUE = '20261224170000_order_request_queue';
 
 /** Rows a plain preset migration inserts: `('ROLE'::"UserRole", 'key', CURRENT_TIMESTAMP)`. */
 const presetRows = (sql: string) =>
@@ -79,7 +80,8 @@ describe('role preset seed', () => {
             // Added after the merge, so the rewrite above does not apply to them.
             .concat(presetRows(migration(ASSISTANT_ACCESS)))
             .concat(presetRows(migration(DOCUMENTS_ACCESS)))
-            .concat(presetRows(migration(RULES_ACCESS)));
+            .concat(presetRows(migration(RULES_ACCESS)))
+            .concat(presetRows(migration(ORDER_REQUEST_QUEUE)));
         const expected = Object.entries(DEFAULT_ROLE_PERMISSIONS)
             .flatMap(([role, keys]) => keys.map((k) => `${role}:${k}`))
             .filter((row) => !UNSEEDED.has(row))

@@ -2,8 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { NOTEBOOK_RETENTION_MONTHS } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { dayWindowStart } from '../../common/utils/date.utils';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const BATCH = 1000;
 const MAX_BATCHES = 50;
 
@@ -47,7 +47,7 @@ export class RetentionService {
         const healthDays = days('RETENTION_HEALTH_CHECKS_DAYS', 30);
         const notifDays = days('RETENTION_NOTIFICATIONS_DAYS', 90);
         const auditDays = days('RETENTION_AUDIT_LOG_DAYS', 0);
-        const cutoff = (d: number) => new Date(now.getTime() - d * DAY_MS);
+        const cutoff = (d: number) => dayWindowStart(d, now);
 
         if (fetchDays > 0) {
             jobs.push([
