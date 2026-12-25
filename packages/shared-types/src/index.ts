@@ -149,3 +149,4 @@ export * from './order-request.schema';
 export * from './collections';
 export * from './management-figures.schema';
 export * from './news.schema';
+export * from './morning-brief.schema';

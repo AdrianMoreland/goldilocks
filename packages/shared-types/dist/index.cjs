@@ -348,6 +348,11 @@ __export(index_exports, {
   MetalFeedSchema: () => MetalFeedSchema,
   MetalSymbolSchema: () => MetalSymbolSchema,
   MetalTypeEnum: () => MetalTypeEnum,
+  MorningBriefSchema: () => MorningBriefSchema,
+  MorningCollectionSchema: () => MorningCollectionSchema,
+  MorningSheetTaskSchema: () => MorningSheetTaskSchema,
+  MorningSpotSchema: () => MorningSpotSchema,
+  MorningTodoSchema: () => MorningTodoSchema,
   NEWS_METALS: () => NEWS_METALS,
   NEWS_THEMES: () => NEWS_THEMES,
   NEWS_THEME_LABELS: () => NEWS_THEME_LABELS,
@@ -7583,7 +7588,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z61) => t.has(z61)),
+    match: (t) => t.has("year") && ZODIAC.some((z62) => t.has(z62)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -10500,6 +10505,8 @@ var PERMISSION_KEYS = [
   "rules.publish",
   "page.assistant",
   "page.news",
+  // The morning brief (F-21). Each part of it also needs the permission of the page it comes from.
+  "page.morning-brief",
   // Customer documents (F-57). Seeing the tab, making a document, and correcting an issued invoice are three separate
   // grants. The documents routes return only what a document needs, so these never open the customer or invoice lists.
   "page.documents",
@@ -10536,6 +10543,7 @@ var PERMISSION_LABELS = {
   "rules.publish": { group: "Rules", label: "Publish and roll back sales rules" },
   "page.assistant": { group: "Pages", label: "Assistant" },
   "page.news": { group: "Pages", label: "Market news" },
+  "page.morning-brief": { group: "Pages", label: "Morning brief" },
   "page.documents": { group: "Pages", label: "Documents" },
   "documents.generate": { group: "Documents", label: "Generate customer documents (PDF)" },
   "documents.correct-invoice": { group: "Documents", label: "Correct an issued invoice (PDF copy)" },
@@ -12925,6 +12933,52 @@ var NewsListSchema = import_zod60.z.object({
   /** Sources that did not answer at the last try; their earlier headlines are still listed. */
   unavailable: import_zod60.z.array(import_zod60.z.string())
 });
+
+// src/morning-brief.schema.ts
+var import_zod61 = require("zod");
+var MorningSpotSchema = import_zod61.z.object({
+  metalType: MetalTypeEnum,
+  /** Latest stored price per troy ounce. */
+  priceEur: import_zod61.z.number(),
+  asOf: import_zod61.z.string(),
+  /** The close the move is measured from; null when none is stored. */
+  closeDate: import_zod61.z.string().nullable(),
+  /** Null when there is no close, or the stored price is no newer than that close. */
+  change: import_zod61.z.number().nullable(),
+  changePercent: import_zod61.z.number().nullable()
+});
+var MorningCollectionSchema = import_zod61.z.object({
+  id: import_zod61.z.number(),
+  reference: import_zod61.z.string(),
+  client: import_zod61.z.string(),
+  product: import_zod61.z.string(),
+  qty: import_zod61.z.number().nullable(),
+  branchCode: import_zod61.z.string().nullable(),
+  checksDone: import_zod61.z.number()
+});
+var MorningSheetTaskSchema = import_zod61.z.object({
+  id: import_zod61.z.number(),
+  reference: import_zod61.z.string(),
+  client: import_zod61.z.string(),
+  sheet: import_zod61.z.string(),
+  what: import_zod61.z.string()
+});
+var MorningTodoSchema = import_zod61.z.object({
+  id: import_zod61.z.number(),
+  text: import_zod61.z.string(),
+  dueAt: import_zod61.z.string(),
+  contactName: import_zod61.z.string().nullable()
+});
+var MorningBriefSchema = import_zod61.z.object({
+  asOf: import_zod61.z.string(),
+  spot: import_zod61.z.array(MorningSpotSchema).nullable(),
+  news: import_zod61.z.array(NewsItemSchema).nullable(),
+  /** Orders that can be handed over now. Orders carry no collection date, so none is claimed. */
+  collections: import_zod61.z.object({ total: import_zod61.z.number(), coming: import_zod61.z.number(), rows: import_zod61.z.array(MorningCollectionSchema) }).nullable(),
+  sheetTasks: import_zod61.z.object({ total: import_zod61.z.number(), rows: import_zod61.z.array(MorningSheetTaskSchema) }).nullable(),
+  /** The person's own notebook to-dos that are due today or overdue. */
+  todos: import_zod61.z.array(MorningTodoSchema).nullable()
+});
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -13255,6 +13309,11 @@ var NewsListSchema = import_zod60.z.object({
   MetalFeedSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
+  MorningBriefSchema,
+  MorningCollectionSchema,
+  MorningSheetTaskSchema,
+  MorningSpotSchema,
+  MorningTodoSchema,
   NEWS_METALS,
   NEWS_THEMES,
   NEWS_THEME_LABELS,

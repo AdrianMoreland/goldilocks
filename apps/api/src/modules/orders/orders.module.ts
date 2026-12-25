@@ -21,5 +21,6 @@ import { AuditLogModule } from '../audit-log/audit-log.module';
         CollectionsController,
     ],
     providers: [OrdersService, SheetTasksService, CollectionsService],
+    exports: [OrdersService, SheetTasksService, CollectionsService],
 })
 export class OrdersModule {}

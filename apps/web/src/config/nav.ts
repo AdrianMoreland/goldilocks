@@ -12,6 +12,7 @@ import {
   Newspaper,
   ShieldCheck,
   Sparkles,
+  Sunrise,
   type LucideIcon,
 } from "lucide-react"
 import type { Capabilities, PermissionKey } from "@goldilocks/shared-types"
@@ -98,6 +99,13 @@ const navGroups: NavGroup[] = [
         icon: Newspaper,
         page: "page.news",
         keywords: ["market news", "headlines", "gold", "silver"],
+      },
+      {
+        title: "Morning brief",
+        url: "/morning-brief",
+        icon: Sunrise,
+        page: "page.morning-brief",
+        keywords: ["today", "brief", "collections", "tasks", "overnight"],
       },
       {
         title: "Assistant",
