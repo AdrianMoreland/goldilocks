@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { PriceAlertsService } from '../price-alerts/price-alerts.service';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import {
     RawSpotPrice,
@@ -97,6 +98,7 @@ export class MetalsProvider {
         private readonly cascadeMetrics: CascadeMetricsService,
         private readonly fetchAttempts: FetchAttemptService,
         private readonly schedule: PriceRefreshSchedule,
+        @Optional() private readonly priceAlerts?: PriceAlertsService,
     ) {}
 
     /** Whether the price cron is running; while it is paused nothing but an explicit Refresh or Retry calls the vendor. */
@@ -292,6 +294,8 @@ export class MetalsProvider {
         }));
 
         await this.storeInDb(records);
+        // Not awaited: price alerts must not slow or fail a refresh (check never throws).
+        void this.priceAlerts?.check(records);
 
         const dtos = records.map((record) => this.toDto(record, 'live'));
         await Promise.all(
