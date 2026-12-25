@@ -3,6 +3,8 @@ import type { MeltCategoryKey, ProfitAnalysisRequest, TradeCartRequest } from '@
 export const queryKeys = {
     // Spot prices + products + historic data, fetched as one consistent snapshot from GET /market-data.
     marketData: {
+        /** The customer screen's copy: server prices only, never a dashboard recalculation. */
+        customer: ['market-data', 'customer'] as const,
         all: ['market-data'] as const,
         // Today's points since Dublin midnight, behind the chart's 1D range.
         intraday: ['market-data', 'intraday'] as const,
