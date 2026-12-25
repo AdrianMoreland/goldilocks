@@ -3,6 +3,7 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '../../../prisma/generated/client';
 import type {
     CompetitorNote,
     CreateCompetitorNote,
@@ -18,18 +19,15 @@ export interface NoteViewer {
 }
 
 const withAuthor = {
-    createdBy: { select: { name: true, email: true } },
-} as const;
+    createdBy: { select: { firstName: true, lastName: true, email: true } },
+} satisfies Prisma.CompetitorNoteInclude;
 
-interface NoteRow {
-    id: number;
-    competitor: string;
-    product: string;
-    priceEur: unknown;
-    checkedOn: Date;
-    createdById: string | null;
-    createdBy: { name: string | null; email: string } | null;
-}
+type NoteRow = Prisma.CompetitorNoteGetPayload<{ include: typeof withAuthor }>;
+
+const authorName = (author: NoteRow['createdBy']): string | null =>
+    author
+        ? `${author.firstName} ${author.lastName}`.trim() || author.email
+        : null;
 
 const toDto = (row: NoteRow, viewer: NoteViewer): CompetitorNote => ({
     id: row.id,
@@ -37,7 +35,7 @@ const toDto = (row: NoteRow, viewer: NoteViewer): CompetitorNote => ({
     product: row.product,
     priceEur: Number(row.priceEur),
     checkedOn: row.checkedOn.toISOString().slice(0, 10),
-    addedBy: row.createdBy?.name || row.createdBy?.email || null,
+    addedBy: authorName(row.createdBy),
     canRemove: viewer.admin || row.createdById === viewer.id,
 });
 
