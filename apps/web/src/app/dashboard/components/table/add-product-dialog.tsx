@@ -5,7 +5,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogD
 import { Button } from "@/components/ui/button"
 import { useProductsApi } from "@/api/products.api"
 import { queryKeys } from "@/lib/query-keys"
-import { EMPTY_PRODUCT_FORM, ProductFormFields, toProductBody, validateProductForm } from "./product-form"
+import { EMPTY_PRODUCT_FORM, ProductFormFields, productFormErrors, toProductBody } from "./product-form"
+import { DiscardPrompt, useDiscardGuard } from "./unsaved-changes"
 
 interface AddProductDialogProps {
     open: boolean
@@ -18,19 +19,22 @@ export function AddProductDialog({ open, onOpenChange }: AddProductDialogProps) 
     const queryClient = useQueryClient()
 
     const [form, setForm] = React.useState(EMPTY_PRODUCT_FORM)
-    const [error, setError] = React.useState<string | null>(null)
+    const [attempted, setAttempted] = React.useState(false)
     const [saving, setSaving] = React.useState(false)
 
     React.useEffect(() => {
         if (!open) return
         setForm(EMPTY_PRODUCT_FORM)
-        setError(null)
+        setAttempted(false)
     }, [open])
 
+    const dirty = JSON.stringify(form) !== JSON.stringify(EMPTY_PRODUCT_FORM)
+    const guard = useDiscardGuard(open && dirty && !saving, onOpenChange)
+    const invalid = Object.keys(productFormErrors(form)).length > 0
+
     const handleSave = async () => {
-        const problem = validateProductForm(form)
-        if (problem) {
-            setError(problem)
+        if (invalid) {
+            setAttempted(true)
             return
         }
 
@@ -49,8 +53,8 @@ export function AddProductDialog({ open, onOpenChange }: AddProductDialogProps) 
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md">
+        <Dialog open={open} onOpenChange={guard.onOpenChange}>
+            <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Add product</DialogTitle>
                     <DialogDescription>Create a new product in the catalogue.</DialogDescription>
@@ -59,21 +63,23 @@ export function AddProductDialog({ open, onOpenChange }: AddProductDialogProps) 
                 <ProductFormFields
                     idPrefix="add-product"
                     form={form}
-                    onChange={(next) => {
-                        setForm(next)
-                        setError(null)
-                    }}
+                    onChange={setForm}
+                    showAllErrors={attempted}
                 />
-                {error && <p className="text-destructive text-sm">{error}</p>}
+                {attempted && invalid && <p className="text-destructive text-sm">Fix the fields marked above.</p>}
 
-                <DialogFooter>
-                    <Button type="button" variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
-                        Cancel
-                    </Button>
-                    <Button type="button" className="cursor-pointer" disabled={saving} onClick={handleSave}>
-                        {saving ? "Adding…" : "Add product"}
-                    </Button>
-                </DialogFooter>
+                {guard.asking ? (
+                    <DiscardPrompt onKeep={guard.keep} onDiscard={guard.discard} />
+                ) : (
+                    <DialogFooter>
+                        <Button type="button" variant="outline" className="cursor-pointer" onClick={() => guard.onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <Button type="button" className="cursor-pointer" disabled={saving} onClick={handleSave}>
+                            {saving ? "Adding…" : "Add product"}
+                        </Button>
+                    </DialogFooter>
+                )}
             </DialogContent>
         </Dialog>
     )

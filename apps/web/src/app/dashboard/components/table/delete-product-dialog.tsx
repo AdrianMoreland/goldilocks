@@ -19,16 +19,32 @@ export function DeleteProductDialog({ product, open, onOpenChange }: DeleteProdu
     const queryClient = useQueryClient()
     const [deleting, setDeleting] = React.useState(false)
 
+    const refresh = () =>
+        Promise.all([
+            queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.admin.deletedProducts }),
+        ])
+
+    // Runs from the toast, after this dialog and the product's row are gone.
+    const handleUndo = async () => {
+        try {
+            await api.restoreProduct(product.id)
+            await refresh()
+            toast.success(`${product.name} restored`)
+        } catch {
+            // useApi already shows an error toast on failure
+        }
+    }
+
     const handleDelete = async () => {
         setDeleting(true)
         try {
             await api.deleteProduct(product.id)
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: queryKeys.marketData.all }),
-                queryClient.invalidateQueries({ queryKey: queryKeys.admin.deletedProducts }),
-            ])
+            await refresh()
             toast.success(`${product.name} deleted`, {
-                description: "You can restore it from Admin panel → Deleted products.",
+                description: "Undo here, or restore it later from Admin panel → Deleted products.",
+                duration: 10_000,
+                action: { label: "Undo", onClick: () => void handleUndo() },
             })
             onOpenChange(false)
         } catch {

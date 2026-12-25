@@ -82,15 +82,31 @@ export function toProductBody(form: ProductFormValues) {
     }
 }
 
-/** Returns the first problem with the form, or null when it can be saved. */
-export function validateProductForm(form: ProductFormValues): string | null {
-    if (!form.name.trim()) return "Enter a product name."
-    if (!form.sku.trim()) return "Enter a SKU."
-    if (!form.category) return "Choose whether this is a bar or a coin."
-    if (!(form.weight > 0)) return "Weight must be more than 0 g."
-    if (form.stock < 0) return "Stock can't be negative."
-    if (form.vatRate < 0 || form.vatRate > 100) return "VAT must be between 0 and 100%."
-    return null
+export type ProductFormErrors = Partial<Record<keyof ProductFormValues, string>>
+
+/** Every problem that stops a save, by field. An empty object means the form can be saved. */
+export function productFormErrors(form: ProductFormValues): ProductFormErrors {
+    const errors: ProductFormErrors = {}
+    if (!form.name.trim()) errors.name = "Enter a product name."
+    if (!form.sku.trim()) errors.sku = "Enter a SKU."
+    if (!form.category) errors.category = "Choose whether this is a bar or a coin."
+    if (!(form.weight > 0)) errors.weight = "Weight must be more than 0 g."
+    if (form.stock < 0) errors.stock = "Stock can't be negative."
+    if (form.vatRate < 0 || form.vatRate > 100) errors.vatRate = "VAT must be between 0 and 100%."
+    return errors
+}
+
+/** Ties an input to its message, for screen readers and the red outline. */
+const invalidProps = (id: string, error: string | undefined) =>
+    error ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {}
+
+function FieldError({ id, error }: { id: string; error: string | undefined }) {
+    if (!error) return null
+    return (
+        <p id={`${id}-error`} role="alert" className="text-destructive text-xs">
+            {error}
+        </p>
+    )
 }
 
 /**
@@ -103,12 +119,14 @@ function NumberField({
     label,
     value,
     step,
+    error,
     onChange,
 }: {
     id: string
     label: string
     value: number
     step: string
+    error?: string
     onChange: (value: number) => void
 }) {
     const [draft, setDraft] = React.useState(String(value))
@@ -130,7 +148,9 @@ function NumberField({
                 }}
                 onBlur={() => setDraft(String(value))}
                 className="tabular-nums"
+                {...invalidProps(id, error)}
             />
+            <FieldError id={id} error={error} />
         </div>
     )
 }
@@ -139,22 +159,33 @@ export function ProductFormFields({
     form,
     onChange,
     idPrefix,
+    showAllErrors = false,
 }: {
     form: ProductFormValues
     onChange: (next: ProductFormValues) => void
     idPrefix: string
+    /** Set once a save was tried; until then only the fields already changed show their message. */
+    showAllErrors?: boolean
 }) {
-    const set = <K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) => onChange({ ...form, [key]: value })
+    const [touched, setTouched] = React.useState<ReadonlySet<keyof ProductFormValues>>(() => new Set())
+    const set = <K extends keyof ProductFormValues>(key: K, value: ProductFormValues[K]) => {
+        setTouched((prev) => new Set(prev).add(key))
+        onChange({ ...form, [key]: value })
+    }
+    const errors = productFormErrors(form)
+    const errorFor = (key: keyof ProductFormValues) => (showAllErrors || touched.has(key) ? errors[key] : undefined)
 
     return (
         <div className="grid grid-cols-2 gap-3 py-2">
             <div className="col-span-2 flex flex-col gap-1">
                 <Label htmlFor={`${idPrefix}-name`} className="text-xs">Name</Label>
-                <Input id={`${idPrefix}-name`} value={form.name} onChange={(e) => set("name", e.target.value)} />
+                <Input id={`${idPrefix}-name`} value={form.name} onChange={(e) => set("name", e.target.value)} {...invalidProps(`${idPrefix}-name`, errorFor("name"))} />
+                <FieldError id={`${idPrefix}-name`} error={errorFor("name")} />
             </div>
             <div className="flex flex-col gap-1">
                 <Label htmlFor={`${idPrefix}-sku`} className="text-xs">SKU</Label>
-                <Input id={`${idPrefix}-sku`} value={form.sku} onChange={(e) => set("sku", e.target.value)} />
+                <Input id={`${idPrefix}-sku`} value={form.sku} onChange={(e) => set("sku", e.target.value)} {...invalidProps(`${idPrefix}-sku`, errorFor("sku"))} />
+                <FieldError id={`${idPrefix}-sku`} error={errorFor("sku")} />
             </div>
             <div className="col-span-2 flex flex-col gap-1">
                 <Label id={`${idPrefix}-category-label`} className="text-xs">Type</Label>
@@ -172,6 +203,7 @@ export function ProductFormFields({
                         </Button>
                     ))}
                 </div>
+                <FieldError id={`${idPrefix}-category`} error={errorFor("category")} />
             </div>
             <div className="flex flex-col gap-1">
                 <Label htmlFor={`${idPrefix}-metal`} className="text-xs">Metal</Label>
@@ -186,11 +218,11 @@ export function ProductFormFields({
                     </SelectContent>
                 </Select>
             </div>
-            <NumberField id={`${idPrefix}-weight`} label="Weight (g)" step="0.01" value={form.weight} onChange={(v) => set("weight", v)} />
-            <NumberField id={`${idPrefix}-stock`} label="Stock" step="1" value={form.stock} onChange={(v) => set("stock", v)} />
+            <NumberField id={`${idPrefix}-weight`} label="Weight (g)" step="0.01" value={form.weight} error={errorFor("weight")} onChange={(v) => set("weight", v)} />
+            <NumberField id={`${idPrefix}-stock`} label="Stock" step="1" value={form.stock} error={errorFor("stock")} onChange={(v) => set("stock", v)} />
             <NumberField id={`${idPrefix}-premium`} label="Premium % (Price)" step="0.01" value={form.premium} onChange={(v) => set("premium", v)} />
             <NumberField id={`${idPrefix}-discount`} label="Discount % (Buyback)" step="0.01" value={form.discount} onChange={(v) => set("discount", v)} />
-            <NumberField id={`${idPrefix}-vat`} label="VAT %" step="0.01" value={form.vatRate} onChange={(v) => set("vatRate", v)} />
+            <NumberField id={`${idPrefix}-vat`} label="VAT %" step="0.01" value={form.vatRate} error={errorFor("vatRate")} onChange={(v) => set("vatRate", v)} />
             <div className="col-span-2 flex flex-col gap-1">
                 <Label htmlFor={`${idPrefix}-description`} className="text-xs">Description</Label>
                 <Input id={`${idPrefix}-description`} value={form.description} onChange={(e) => set("description", e.target.value)} />

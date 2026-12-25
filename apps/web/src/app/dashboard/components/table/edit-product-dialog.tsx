@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { useProductsApi } from "@/api/products.api"
 import { queryKeys } from "@/lib/query-keys"
 import type { Product } from "@goldilocks/shared-types"
-import { ProductFormFields, productToForm, toProductBody, validateProductForm, type ProductFormValues } from "./product-form"
+import { ProductFormFields, productFormErrors, productToForm, toProductBody, type ProductFormValues } from "./product-form"
+import { DiscardPrompt, useDiscardGuard } from "./unsaved-changes"
 
 interface EditProductDialogProps {
     /** A single real product — never a merged "avg of N mints" display row. */
@@ -21,19 +22,22 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
     const queryClient = useQueryClient()
 
     const [form, setForm] = React.useState<ProductFormValues>(() => productToForm(product))
-    const [error, setError] = React.useState<string | null>(null)
+    const [attempted, setAttempted] = React.useState(false)
     const [saving, setSaving] = React.useState(false)
 
     React.useEffect(() => {
         if (!open) return
         setForm(productToForm(product))
-        setError(null)
+        setAttempted(false)
     }, [open, product])
 
+    const dirty = JSON.stringify(form) !== JSON.stringify(productToForm(product))
+    const guard = useDiscardGuard(open && dirty && !saving, onOpenChange)
+    const invalid = Object.keys(productFormErrors(form)).length > 0
+
     const handleSave = async () => {
-        const problem = validateProductForm(form)
-        if (problem) {
-            setError(problem)
+        if (invalid) {
+            setAttempted(true)
             return
         }
 
@@ -51,8 +55,8 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md">
+        <Dialog open={open} onOpenChange={guard.onOpenChange}>
+            <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Edit product</DialogTitle>
                     <DialogDescription>{product.name} · {product.sku}</DialogDescription>
@@ -61,21 +65,23 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
                 <ProductFormFields
                     idPrefix={`edit-product-${product.id}`}
                     form={form}
-                    onChange={(next) => {
-                        setForm(next)
-                        setError(null)
-                    }}
+                    onChange={setForm}
+                    showAllErrors={attempted}
                 />
-                {error && <p className="text-destructive text-sm">{error}</p>}
+                {attempted && invalid && <p className="text-destructive text-sm">Fix the fields marked above.</p>}
 
-                <DialogFooter>
-                    <Button type="button" variant="outline" className="cursor-pointer" onClick={() => onOpenChange(false)}>
-                        Cancel
-                    </Button>
-                    <Button type="button" className="cursor-pointer" disabled={saving} onClick={handleSave}>
-                        {saving ? "Saving…" : "Save changes"}
-                    </Button>
-                </DialogFooter>
+                {guard.asking ? (
+                    <DiscardPrompt onKeep={guard.keep} onDiscard={guard.discard} />
+                ) : (
+                    <DialogFooter>
+                        <Button type="button" variant="outline" className="cursor-pointer" onClick={() => guard.onOpenChange(false)}>
+                            Cancel
+                        </Button>
+                        <Button type="button" className="cursor-pointer" disabled={saving} onClick={handleSave}>
+                            {saving ? "Saving…" : "Save changes"}
+                        </Button>
+                    </DialogFooter>
+                )}
             </DialogContent>
         </Dialog>
     )
