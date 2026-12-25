@@ -5,12 +5,13 @@ import { Checkbox } from "@goldilocks/ui/checkbox";
 import { Input } from "@goldilocks/ui/input";
 import { Label } from "@goldilocks/ui/label";
 
+import { CheckoutPaused } from "../components/checkout-paused";
 import { ProductImage } from "../components/product-image";
 import { StoreLayout } from "../components/store-layout";
 import { BRANCHES, COMPANY, getBranch } from "../config/company";
-import { PAYMENT_OPTIONS, PRICE_NOTICE, withCashFee } from "../config/order-notices";
+import { ORDER_CUT_OFF, PAYMENT_OPTIONS, PRICE_NOTICE, withCashFee } from "../config/order-notices";
 import { en } from "../i18n/en";
-import { priceCart, useCart, useCartBranch } from "../lib/cart";
+import { canCheckOut, priceCart, useCart, useCartBranch } from "../lib/cart";
 import { useCatalog } from "../lib/catalog";
 import { readinessForAll, soonestBranch, type BranchReadiness, type ReadyLine } from "../lib/collection";
 import { formatShortDate, isOpen, nextOpening } from "../lib/dates";
@@ -235,7 +236,7 @@ export default function Checkout() {
   const chosen = options.find((o) => o.branch.code === form.branch);
   const closedFor = branch ?? BRANCHES[0]!;
   const closed = now !== null && !isOpen(now, closedFor.hours);
-  const canSend = priced.total !== null;
+  const canSend = canCheckOut(priced, catalog.state);
 
   const go = (step: CheckoutStep) => {
     moved.current = true;
@@ -261,7 +262,7 @@ export default function Checkout() {
       if (first && first !== open) go(first);
       return;
     }
-    if (priced.total === null || sending) return;
+    if (priced.total === null || !canSend || sending) return;
     const at = new Date();
     const target = getBranch(result.data.branch)!;
     const readyBy = readinessForAll(products, at).find((o) => o.branch.code === target.code)?.readyBy ?? null;
@@ -401,6 +402,7 @@ export default function Checkout() {
             <Step {...stepProps("payment")} summary={paymentLine}>
               <div className="flex flex-col gap-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground">{en.checkout.payIntro}</p>
+                <p className="text-muted-foreground">{ORDER_CUT_OFF}</p>
                 <fieldset>
                   <legend className="mb-2 font-semibold">{en.checkout.payMethods}</legend>
                   <div className="grid gap-3 md:grid-cols-3">
@@ -524,11 +526,7 @@ export default function Checkout() {
             <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
               {PRICE_NOTICE} {PAYMENT_OPTIONS.cashFee}
             </p>
-            {!canSend && (
-              <p role="status" className="bg-warning text-warning-text mt-3 rounded-md border px-3 py-2 text-sm">
-                {catalog.state === "stale" ? en.cart.stale : en.cart.lineUnavailable}
-              </p>
-            )}
+            {!canSend && <CheckoutPaused catalog={catalog} className="bg-warning text-warning-text mt-3 rounded-md border px-3 py-2 text-sm" />}
             <Button asChild variant="link" className="text-gold-text mt-2 h-auto w-full px-0 underline decoration-1 underline-offset-4">
               <Link to="/cart">{en.checkout.backToCart}</Link>
             </Button>

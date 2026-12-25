@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useParams } from "react-router";
 
 import { BuyControl } from "../components/buy-control";
+import { PriceHistory } from "../components/price-history";
 import { Cell } from "../components/product-details-sheet";
 import { ProductImage } from "../components/product-image";
 import { RefreshPricesButton } from "../components/refresh-prices-button";
@@ -94,6 +95,8 @@ export default function ProductPage() {
 
               <BuyControl product={product} />
 
+              {product.shopDescription && <p className="text-sm leading-relaxed break-words whitespace-pre-line">{product.shopDescription}</p>}
+
               <dl className="bg-border grid grid-cols-2 gap-px overflow-hidden rounded-md border">
                 <Cell label={en.product.metal}>{en.filters.metals[product.metal]}</Cell>
                 <Cell label={en.product.type}>{en.product.typeTag[product.type]}</Cell>
@@ -110,6 +113,8 @@ export default function ProductPage() {
             </div>
           </article>
         )}
+
+        {product && <PriceHistory metal={product.metal} />}
       </div>
     </StoreLayout>
   );

@@ -13,6 +13,7 @@ const TRACKED = [
     'isActive',
     'category',
     'description',
+    'shopDescription',
 ] as const satisfies readonly (keyof RawProduct)[];
 
 function show(value: string | number | boolean | null | undefined): string {

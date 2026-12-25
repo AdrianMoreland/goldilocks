@@ -136,6 +136,21 @@ export class ProductsProvider {
         return this.change(id, actor, 'restored', { deletedAt: null });
     }
 
+    async updateShopDescription(
+        id: number,
+        shopDescription: string | null,
+        actor: string,
+        expectedUpdatedAt?: string,
+    ): Promise<RawProduct> {
+        return this.change(
+            id,
+            actor,
+            'edited',
+            { shopDescription },
+            expectedUpdatedAt,
+        );
+    }
+
     async updateStock(
         id: number,
         stock: number,

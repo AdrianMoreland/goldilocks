@@ -11,6 +11,7 @@ import { Download, Receipt, Users } from "lucide-react"
 import { CrossLinks, INVENTORY_LINK } from "@/app/crm/crm-shell"
 import { CloseDayDialog } from "@/components/orders/close-day-dialog"
 import { OrderPanel } from "@/components/orders/order-panel"
+import { CollectionsBoard } from "@/components/orders/collections-board"
 import { LifecycleLabel, MiniProgress, QueueChips, StepDialog, TaskRow } from "@/components/orders/orders-ui"
 import { Button } from "@/components/ui/button"
 import { CountTabs } from "@/components/ui/count-tabs"
@@ -20,7 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
 
-type Tab = "orders" | "board" | "tasks" | "suppliers"
+type Tab = "orders" | "board" | "tasks" | "suppliers" | "collections"
 const BOARD: OrderLifecycle[] = ["PAID", "ORDERED", "ARRIVED", "ALLOCATED", "MATCHED", "COLLECTED"]
 const eur = (n: number | null) => (n === null ? "" : `€${Math.round(n).toLocaleString("en-IE")}`)
 
@@ -45,7 +46,7 @@ export default function OrdersPage() {
     const list = useQuery({ queryKey: queryKeys.orders.list(queue, dq), queryFn: () => api.list({ queue, q: dq }), refetchInterval: 180_000, staleTime: 30_000 })
     const tasks = useQuery({ queryKey: queryKeys.orders.tasks("OPEN"), queryFn: () => api.tasks("OPEN"), enabled: tab === "tasks" || closeOpen })
     const handover = useQuery({ queryKey: queryKeys.orders.handover, queryFn: api.handover })
-    const all = useQuery({ queryKey: queryKeys.orders.list("all", ""), queryFn: () => api.list({ queue: "all" }), enabled: tab === "board" || tab === "suppliers" })
+    const all = useQuery({ queryKey: queryKeys.orders.list("all", ""), queryFn: () => api.list({ queue: "all" }), enabled: tab === "board" || tab === "suppliers" || tab === "collections" })
 
     const rows = useMemo(() => list.data?.rows ?? [], [list.data])
     const counts = list.data?.counts ?? {}
@@ -158,6 +159,7 @@ export default function OrdersPage() {
                     items={[
                         { value: "orders", label: "Orders" },
                         { value: "board", label: "Board" },
+                        { value: "collections", label: "Collections" },
                         { value: "tasks", label: "Sheet updates", count: openTasks },
                         { value: "suppliers", label: "Supplier orders" },
                     ]}
@@ -201,6 +203,11 @@ export default function OrdersPage() {
                                 setStep(r.nextAction.step)
                             } else toast.message(`This order goes to ${nextLifecycle(r) ? ORDER_LIFECYCLE_LABELS[nextLifecycle(r)!] : "no further stage"} next. It cannot jump to ${ORDER_LIFECYCLE_LABELS[target]}.`)
                         }} onView={openRow} />}
+                        {tab === "collections" && <CollectionsBoard rows={all.data?.rows ?? []} loading={all.isLoading} failed={all.isError} onOpen={(r) => {
+                            openRow(r)
+                            // Wide screens show the order beside the table, not in a drawer.
+                            if (wide) { setQueue("all"); setTab("orders") }
+                        }} />}
                         {tab === "tasks" && (
                             <section className="bg-card rounded-xl border px-4 py-2">
                                 <div className="flex flex-wrap items-center justify-between gap-2 py-2">
