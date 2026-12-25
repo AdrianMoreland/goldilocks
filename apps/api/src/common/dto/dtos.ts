@@ -8,6 +8,7 @@ import {
     ReplyStyleSchema,
     MarkNotificationsReadSchema,
     CreatePriceAlertSchema,
+    CreateCompetitorNoteSchema,
     UserPreferencesSchema,
     InviteUserRequestSchema,
     SetOverridesRequestSchema,
@@ -904,4 +905,9 @@ export class NotebookTaskUpdateDto extends createDto(
 export class CreatePriceAlertDto extends createDto(
     CreatePriceAlertSchema,
     'CreatePriceAlertDto',
+) {}
+
+export class CreateCompetitorNoteDto extends createDto(
+    CreateCompetitorNoteSchema,
+    'CreateCompetitorNoteDto',
 ) {}

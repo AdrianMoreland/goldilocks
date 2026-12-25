@@ -36,6 +36,7 @@ model User {
   preference          UserPreference?
   notifications       Notification[]
   priceAlerts         PriceAlert[]
+  competitorNotes     CompetitorNote[]
   activity            UserActivity[]
   activeHours         UserActiveHour[]
   notebookNotes       NotebookNote[]
@@ -1956,6 +1957,23 @@ model PriceAlert {
   @@index([userId])
   @@index([metalType])
   @@map("price_alerts")
+}
+
+/// A competitor's price for a product, noted by hand (F-10). Reference only; nothing is priced from it.
+model CompetitorNote {
+  id          Int      @id @default(autoincrement())
+  competitor  String
+  product     String
+  priceEur    Decimal  @db.Decimal(18, 2)
+  /// The day the price was seen.
+  checkedOn   DateTime @db.Date
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([checkedOn])
+  @@index([createdById])
+  @@map("competitor_notes")
 }
 
 /// One page view or action by a signed-in person (Admin Console, Activity tab). Pages and actions only: never what

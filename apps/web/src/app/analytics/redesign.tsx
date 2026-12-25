@@ -15,6 +15,7 @@ import { useHeldCutoff } from "@/api/analytics.api"
 import type { MetalType } from "@/lib/types"
 import { SpotChart } from "./components/spot-chart"
 import { ChartCard, Empty, KpiRow, TabSkeleton } from "./components/kit"
+import { CompetitorNotes } from "./components/competitor-notes"
 import { CalendarHeatmap, Columns, Donut, RankedBars, TimeLine, TreeMap } from "./components/charts"
 import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type SankeyLink, type SankeyNode } from "./components/redesign-charts"
 import { MarketMetrics } from "./components/market-metrics-block"
@@ -170,6 +171,7 @@ function Market({ range }: { range: Range }) {
             <SectionTitle>Market metrics</SectionTitle>
             <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
             <PriceLookup />
+            <CompetitorNotes />
             <ChartCard title="Market modes" description="Company-wide switches, set in Admin">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     {(["weekend", "volatile", "shortage"] as const).map((m) => (
