@@ -62,6 +62,8 @@ export const OrderDetailSchema = OrderRowSchema.extend({
   tasks: z.array(SheetTaskSchema),
   allowedSteps: z.array(OrderStepEnum),
   notes: z.string().nullable(),
+  /** The tradesheet shows this sale paid in cash, at or over the cash procedure threshold. A note only. */
+  largeCash: z.boolean(),
 });
 export type OrderDetail = z.infer<typeof OrderDetailSchema>;
 

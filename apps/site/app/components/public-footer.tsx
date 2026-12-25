@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 
 import { COMPANY } from "../config/company";
+import { en } from "../i18n/en";
 import { Logo } from "./public-header";
 
 const COLUMNS = [
@@ -12,6 +13,7 @@ const COLUMNS = [
       { to: "/sell-gold/", label: "Sell" },
       { to: "/vat-free-silver/", label: "VAT-free silver" },
       { to: "/prices/", label: "Live prices" },
+      { to: "/calculators/", label: en.calculators.link },
     ],
   },
   {

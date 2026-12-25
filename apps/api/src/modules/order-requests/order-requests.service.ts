@@ -27,8 +27,13 @@ export class OrderRequestsService {
         if (!this.savingEnabled)
             return { stored: false, reference: null, indicativeTotal: null };
 
-        // The shop's own catalogue: the prices the customer was shown, from the pricing engine.
-        const { products, asOf, stale } = await this.catalog.getCatalog();
+        // The shop's own catalogue: the prices the customer was shown, from the pricing engine. Old prices get the
+        // shop's on-demand refresh first (at most one feed call every 10 minutes); still old means no order.
+        const { products, asOf, stale } = await this.catalog.refresh();
+        if (stale)
+            throw new BadRequestException(
+                'Prices are delayed, so a request cannot be taken right now.',
+            );
         const byId = new Map(products.map((p) => [p.id, p]));
         const lines = request.lines.map(({ productId, quantity }) => {
             const product = byId.get(productId);

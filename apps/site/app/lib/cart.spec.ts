@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { addLine, cartItemCount, cartStore, CART_STORAGE_KEY, parseStoredCart, priceCart, removeLine, setLineQuantity } from "./cart";
+import { addLine, canCheckOut, cartItemCount, cartStore, CART_STORAGE_KEY, parseStoredCart, priceCart, removeLine, setLineQuantity } from "./cart";
 import type { StoreProduct } from "./store-types";
 
 const product = (id: string, sellPrice: number | null, availability: StoreProduct["availability"] = "in-stock"): StoreProduct => ({
@@ -117,5 +117,13 @@ describe("priceCart rounding", () => {
     const priced = priceCart(lines, [product("1", 0.1), product("2", 0.2)]);
     expect(priced.lines.map((l) => l.lineTotal)).toEqual([0.3, 0.2]);
     expect(priced.total).toBe(0.5);
+  });
+});
+
+describe("canCheckOut", () => {
+  it("needs a price on every line and prices that are not delayed", () => {
+    expect(canCheckOut({ total: 100 }, "live")).toBe(true);
+    expect(canCheckOut({ total: 100 }, "stale")).toBe(false);
+    expect(canCheckOut({ total: null }, "live")).toBe(false);
   });
 });
