@@ -14,6 +14,7 @@ export const queryKeys = {
     permissions: { all: ['permissions'] as const, me: (userId: string) => ['permissions', 'me', userId] as const },
     analyticsAll: ['analytics'] as const,
     analyticsHeldCutoff: ['analytics', 'held-cutoff'] as const,
+    analyticsSpotHistory: ['analytics', 'spot-history'] as const,
     analytics: (userId: string, tab: string, preset: string) => ['analytics', userId, tab, preset] as const,
     people: { list: ['people', 'list'] as const, matrix: ['people', 'matrix'] as const },
     // Keyed by viewer: a private account is visible only to its owner.

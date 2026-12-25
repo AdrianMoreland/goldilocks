@@ -8,6 +8,7 @@ import {
     type AiUnansweredStatus,
 } from '@goldilocks/shared-types';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
+import { DAY_MS } from '../../common/utils/durations';
 
 export interface QuestionLogEntry {
     userId: string;
@@ -186,7 +187,7 @@ export class QuestionLogService {
     }
 }
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 
 /** Midnight UTC on the Monday of the ISO week containing `date`. */
 function isoWeekStart(date: Date): Date {

@@ -1,7 +1,7 @@
 import { trackAction } from "@/lib/activity"
 import * as React from "react"
 import type { Table as TanstackTable } from "@tanstack/react-table"
-import { Check, ChevronDown, Copy, Plus } from "lucide-react"
+import { Check, ChevronDown, Copy, Plus, Star } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -72,7 +72,10 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                         className="flex min-h-[56px] w-full cursor-pointer items-center gap-3 px-1 py-2 text-left"
                                     >
                                         <span className="min-w-0 flex-1">
-                                            <span className="block truncate text-base font-semibold">{p.name}</span>
+                                            <span className="flex items-center gap-1.5 text-base font-semibold">
+                                                {p.favourite && <Star aria-label="Favourite" className="fill-primary text-primary-text size-3.5 shrink-0" />}
+                                                <span className="truncate">{p.name}</span>
+                                            </span>
                                             <span className="text-muted-foreground block text-xs tabular-nums">
                                                 {formatGrams(p.weight)}
                                                 {selected && " · in quote"}
@@ -111,6 +114,16 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                                 <Button type="button" variant="outline" className="h-[44px] cursor-pointer gap-1.5" onClick={() => copyPrice(p, side)}>
                                                     <Copy className="size-4" />
                                                     Copy {side === "price" ? "Price" : "Buyback"}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    aria-pressed={!!p.favourite}
+                                                    className="col-span-2 h-[44px] cursor-pointer gap-1.5"
+                                                    onClick={() => table.options.meta?.toggleFavourite?.(p.id)}
+                                                >
+                                                    <Star className={cn("size-4", p.favourite && "fill-primary text-primary-text")} />
+                                                    {p.favourite ? "Remove from favourites" : "Add to favourites"}
                                                 </Button>
                                             </div>
                                         </div>

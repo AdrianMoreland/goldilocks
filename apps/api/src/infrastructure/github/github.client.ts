@@ -8,9 +8,10 @@ import type {
     OpenPullRequest,
     WriteFileOnBranch,
 } from './github.port';
+import { SECOND_MS } from '../../common/utils/durations';
 
 const API = 'https://api.github.com';
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 10 * SECOND_MS;
 const DEFAULT_REPO = 'AdrianMoreland/goldilocks';
 const REPO_PATTERN = /^[\w.-]+\/[\w.-]+$/;
 

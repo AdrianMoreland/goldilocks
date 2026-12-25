@@ -1,37 +1,11 @@
-import {
-    ArgumentsHost,
-    Catch,
-    ExceptionFilter,
-    HttpException,
-    HttpStatus,
-} from '@nestjs/common';
+import { ArgumentsHost, Catch, ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
-import {
-    PrismaClientInitializationError,
-    PrismaClientKnownRequestError,
-    PrismaClientRustPanicError,
-    PrismaClientUnknownRequestError,
-    PrismaClientValidationError,
-} from '../../../prisma/generated/internal/prismaNamespace';
 import type { RequestWithUser } from '../guards/jwt-auth.guard';
 import {
     ErrorLogService,
     type RecordErrorInput,
 } from '../../modules/error-log/error-log.service';
-
-// Prisma codes that mean "can't reach / can't talk to the database" rather
-// than "this query was wrong" - answered as 503 so the client can say so.
-const CONNECTIVITY_CODES = new Set([
-    'P1001',
-    'P1002',
-    'P1008',
-    'P1017',
-    'P2024',
-]);
-
-function truncate(value: string, max = 2000): string {
-    return value.length > max ? `${value.slice(0, max)}…` : value;
-}
+import { mapException } from './exception-mappers';
 
 /**
  * The single app-wide exception filter. Replaces the old Prisma-only filter
@@ -42,6 +16,7 @@ function truncate(value: string, max = 2000): string {
  *    Prisma code and stack, and the response carries a short `reference`
  *    that the web app shows in its toast, so staff can quote it and admins
  *    can find the exact entry in the Admin panel's Error log.
+ * Which answer each exception gets is decided in exception-mappers.ts.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -70,121 +45,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
             userAgent: request.headers['user-agent'] ?? null,
         };
 
-        const send = (status: number, body: Record<string, unknown>) => {
-            if (!response.headersSent)
-                response.status(status).json({ statusCode: status, ...body });
-        };
-
-        if (exception instanceof HttpException) {
-            const status = exception.getStatus();
-            const body = exception.getResponse();
-            if (status < 500) {
-                send(
-                    status,
-                    typeof body === 'string'
-                        ? { message: body }
-                        : (body as Record<string, unknown>),
-                );
-                return;
-            }
-            const reference = await this.errorLog.record({
-                ...context,
-                kind: 'http',
+        const { status, body, record } = mapException(exception);
+        const reference = record
+            ? await this.errorLog.record({ ...context, ...record })
+            : undefined;
+        if (!response.headersSent) {
+            response.status(status).json({
                 statusCode: status,
-                message: exception.message,
-                detail:
-                    typeof body === 'string'
-                        ? body
-                        : truncate(JSON.stringify(body)),
-                error: exception,
+                ...body,
+                ...(record ? { reference } : {}),
             });
-            send(status, { message: exception.message, reference });
-            return;
         }
-
-        if (exception instanceof PrismaClientKnownRequestError) {
-            if (exception.code === 'P2002') {
-                const target = Array.isArray(exception.meta?.target)
-                    ? exception.meta.target.join(', ')
-                    : 'field';
-                send(HttpStatus.CONFLICT, {
-                    message: `A record with this ${target} already exists.`,
-                });
-                return;
-            }
-            if (exception.code === 'P2025') {
-                send(HttpStatus.NOT_FOUND, { message: 'Record not found.' });
-                return;
-            }
-            const unavailable = CONNECTIVITY_CODES.has(exception.code);
-            const status = unavailable
-                ? HttpStatus.SERVICE_UNAVAILABLE
-                : HttpStatus.INTERNAL_SERVER_ERROR;
-            const message = unavailable
-                ? 'The database is unreachable right now.'
-                : 'The database rejected the request.';
-            const reference = await this.errorLog.record({
-                ...context,
-                kind: 'database',
-                statusCode: status,
-                code: exception.code,
-                message,
-                detail: truncate(
-                    `${exception.message}${exception.meta ? `\nmeta: ${JSON.stringify(exception.meta)}` : ''}`,
-                ),
-                error: exception,
-            });
-            send(status, { message, reference });
-            return;
-        }
-
-        if (
-            exception instanceof PrismaClientInitializationError ||
-            exception instanceof PrismaClientUnknownRequestError ||
-            exception instanceof PrismaClientRustPanicError ||
-            exception instanceof PrismaClientValidationError
-        ) {
-            const unavailable =
-                exception instanceof PrismaClientInitializationError;
-            const status = unavailable
-                ? HttpStatus.SERVICE_UNAVAILABLE
-                : HttpStatus.INTERNAL_SERVER_ERROR;
-            const message = unavailable
-                ? 'The database is unreachable right now.'
-                : 'The database request failed.';
-            const reference = await this.errorLog.record({
-                ...context,
-                kind: 'database',
-                statusCode: status,
-                code:
-                    'errorCode' in exception
-                        ? (exception.errorCode ?? null)
-                        : null,
-                message,
-                detail: truncate(exception.message),
-                error: exception,
-            });
-            send(status, { message, reference });
-            return;
-        }
-
-        const reference = await this.errorLog.record({
-            ...context,
-            kind: 'crash',
-            statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-            message:
-                exception instanceof Error
-                    ? exception.message
-                    : 'Unexpected server error',
-            detail:
-                exception instanceof Error
-                    ? exception.name
-                    : truncate(String(exception)),
-            error: exception,
-        });
-        send(HttpStatus.INTERNAL_SERVER_ERROR, {
-            message: 'Something went wrong on the server.',
-            reference,
-        });
     }
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ChevronDown, FileSpreadsheet, LayoutGrid, List, Pencil, Plus, Search, Upload } from "lucide-react"
-import { LIVE_BRANCH_NAMES, sortBranchCodes, type LiveMetal, type LiveStockLine } from "@goldilocks/shared-types"
+import { heldKey, LIVE_BRANCH_NAMES, sortBranchCodes, type LiveMetal, type LiveStockLine } from "@goldilocks/shared-types"
 import { useAuth } from "@/contexts/auth-context"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { Button } from "@/components/ui/button"
@@ -9,8 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { AllBranchesGrid } from "./all-branches-grid"
 import { BaselineDialog } from "./baseline-dialog"
-import { AddLineDialog, EditCountDialog, HistoryDialog, TransferDialog } from "./dialogs"
-import { applyFilter, branchGrid, draftChanges, groupBars, groupCoins, lineName, stepDraft, summarise, tileItems, withDraft, type BoardSummary, type CountDraft, type DraftChange, type StockFilter } from "./live-stock-model"
+import { AddLineDialog, EditCountDialog, HistoryDialog, LowMarkDialog, TransferDialog } from "./dialogs"
+import { applyFilter, branchGrid, draftChanges, groupBars, groupCoins, heldCounts, lineName, stepDraft, summarise, tileItems, withDraft, type BoardSummary, type CountDraft, type DraftChange, type StockFilter } from "./live-stock-model"
 import { BranchSheet, LineActionsSheet, SerialsSheet, TileSheet, type BranchChoice } from "./sheets"
 import { StockTiles } from "./stock-tiles"
 import { LOW_PILL } from "./level-style"
@@ -23,7 +23,7 @@ const METALS: { value: LiveMetal; label: string; dot: string }[] = [
     { value: "SILVER", label: "Silver", dot: "bg-[#8B95A1]" },
 ]
 
-type LineDialog = { kind: "edit" | "history" | "transfer" | "more" | "serials"; line: LiveStockLine }
+type LineDialog = { kind: "edit" | "history" | "transfer" | "more" | "serials" | "lowmark"; line: LiveStockLine }
 type Dialog = LineDialog | { kind: "add" } | { kind: "baseline" } | { kind: "branch" } | { kind: "tile"; key: string } | null
 type View = "branch" | "all"
 /** How one branch is shown: tiles with a level bar each, or the list of blocks with every line. */
@@ -83,9 +83,11 @@ export function LiveStockTab() {
     const summary = useMemo(() => summarise(lines), [lines])
     const filtered = useMemo(() => applyFilter(lines, filter), [lines, filter])
     const searching = query.trim() !== ""
-    const coins = useMemo(() => groupCoins(filtered, { showAll, query }), [filtered, showAll, query])
-    const bars = useMemo(() => groupBars(filtered, { showAll, query }), [filtered, showAll, query])
-    const tiles = useMemo(() => tileItems(filter === "coins" || filter === "proof" ? [] : bars, filter === "bars" ? [] : coins), [bars, coins, filter])
+    const held = useMemo(() => heldCounts(board.data?.held), [board.data])
+    const unmatchedHeld = board.data?.held?.unmatched ?? 0
+    const coins = useMemo(() => groupCoins(filtered, { showAll, query, held }), [filtered, showAll, query, held])
+    const bars = useMemo(() => groupBars(filtered, { showAll, query, held }), [filtered, showAll, query, held])
+    const tiles = useMemo(() => tileItems(filter === "coins" || filter === "proof" ? [] : bars, filter === "bars" ? [] : coins, held), [bars, coins, filter, held])
 
     // Cheap to rebuild (a few hundred lines at most), so no memo keyed on every board.
     const boardData = boards.map((q) => q.data)
@@ -95,7 +97,7 @@ export function LiveStockTab() {
     })
     const grid = branchGrid(list.flatMap((b, i) => {
         const d = boardData[i]
-        return d ? [{ code: b.code, lines: d.lines }] : []
+        return d ? [{ code: b.code, lines: d.lines, held: d.held }] : []
     }))
 
     // Dialogs keep the line they opened on; show its newest numbers after each change.
@@ -115,6 +117,12 @@ export function LiveStockTab() {
         onEdit: (line) => setDialog({ kind: "edit", line }),
         onMore: (line) => setDialog({ kind: "more", line }),
         onSerials: (line) => setDialog({ kind: "serials", line }),
+        // Coins only, and once per family and variant (the first listed line); bar weights show theirs on the block.
+        heldOn: (line) => {
+            if (line.kind !== "COIN") return 0
+            const first = coins.find((f) => f.family === line.family)?.rows.find((r) => r.variant === line.variant)
+            return first?.id === line.id ? (held.get(heldKey(line)) ?? 0) : 0
+        },
     }
     const serialActions: SerialActions = {
         canEdit,
@@ -299,6 +307,12 @@ export function LiveStockTab() {
                                 </div>
                             </div>
 
+                            {unmatchedHeld > 0 && (
+                                <p className="text-muted-foreground text-[13px]">
+                                    {unmatchedHeld} more held for customers could not be matched to a line here. Check the customer safe.
+                                </p>
+                            )}
+
                             {board.isLoading ? (
                                 <Skeleton className="h-64 w-full" />
                             ) : nothing ? (
@@ -316,7 +330,7 @@ export function LiveStockTab() {
                                 <StockTiles items={tiles} onOpen={(item) => setDialog({ kind: "tile", key: item.key })} />
                             ) : (
                                 <div className="columns-1 gap-[14px] @min-[640px]/main:columns-2 @min-[1000px]/main:columns-3">
-                                    {showBars && bars.map((w) => <BarWeightBlock key={w.variant} weight={w} actions={actions} />)}
+                                    {showBars && bars.map((w) => <BarWeightBlock key={w.variant} weight={w} held={held.get(`BAR|${w.variant}`) ?? 0} actions={actions} />)}
                                     {showCoins &&
                                         coins.map((f) => (
                                             <StockBlock key={f.family} kind="Coin" title={f.family} total={f.total}>
@@ -363,6 +377,7 @@ export function LiveStockTab() {
                     onHistory={() => setDialog({ kind: "history", line: dialog.line })}
                     onTransfer={() => setDialog({ kind: "transfer", line: dialog.line })}
                     onSerials={() => setDialog({ kind: "serials", line: dialog.line })}
+                    onLowMark={() => setDialog({ kind: "lowmark", line: dialog.line })}
                 />
             )}
             {dialog?.kind === "serials" && <SerialsSheet line={fresh(dialog.line)} actions={serialActions} onClose={() => setDialog(null)} />}
@@ -372,6 +387,9 @@ export function LiveStockTab() {
                     onClose={() => setDialog(null)}
                     onSave={(qty, reason, note) => m.adjust.mutate({ lineId: dialog.line.id, body: { qty, reason, note: note || undefined }, label: lineName(dialog.line) })}
                 />
+            )}
+            {dialog?.kind === "lowmark" && (
+                <LowMarkDialog line={fresh(dialog.line)} onClose={() => setDialog(null)} onSave={(lowThreshold) => m.setThreshold.mutate({ lineId: dialog.line.id, lowThreshold })} />
             )}
             {dialog?.kind === "history" && <HistoryDialog line={fresh(dialog.line)} canEdit={canEdit} onClose={() => setDialog(null)} onUndo={(id) => m.undo.mutate(id)} />}
             {dialog?.kind === "transfer" && (
