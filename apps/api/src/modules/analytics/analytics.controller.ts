@@ -103,6 +103,15 @@ export class AnalyticsController {
         return this.analytics.chatbot(preset);
     }
 
+    @Get('ai-ratings')
+    @RequiresPermission('assistant.usage')
+    @ApiOperation({ summary: 'Assistant answer ratings: counts only' })
+    aiRatings(
+        @Query() { preset }: AnalyticsQueryDto,
+    ): Promise<ChatbotAnalytics['feedback']> {
+        return this.analytics.ratings(preset);
+    }
+
     @Get('ops')
     @Roles('admin')
     @ApiOperation({ summary: 'Price feed and imports (admin)' })

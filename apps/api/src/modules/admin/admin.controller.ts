@@ -38,6 +38,7 @@ import { AdminOverviewService } from './admin-overview.service';
 import { ApiCatalogueService } from './api-catalogue.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { DbBrowserService } from './db-browser.service';
+import { DbRowWriterService } from './db-row-writer.service';
 
 /** The admin console API. Class-level guards: every route here needs an admin, and a new route can't forget it. */
 @ApiTags('admin')
@@ -52,6 +53,7 @@ export class AdminController {
         private readonly logs: AuditLogService,
         private readonly catalogue: ApiCatalogueService,
         private readonly db: DbBrowserService,
+        private readonly dbWriter: DbRowWriterService,
     ) {}
 
     @Get('overview')
@@ -118,7 +120,7 @@ export class AdminController {
         @Req() req: RequestWithUser,
     ) {
         return {
-            row: await this.db.insert(table, body.values, req.user.email),
+            row: await this.dbWriter.insert(table, body.values, req.user.email),
         };
     }
 
@@ -132,7 +134,7 @@ export class AdminController {
         @Req() req: RequestWithUser,
     ) {
         return {
-            row: await this.db.update(
+            row: await this.dbWriter.update(
                 table,
                 body.key,
                 body.values,
@@ -152,7 +154,7 @@ export class AdminController {
         @Query() { key }: DbDeleteQueryDto,
         @Req() req: RequestWithUser,
     ) {
-        await this.db.remove(table, key, req.user.email);
+        await this.dbWriter.remove(table, key, req.user.email);
         return { message: 'Row deleted' };
     }
 }

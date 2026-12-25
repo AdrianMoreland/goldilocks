@@ -90,6 +90,7 @@ type Tab =
     | 'inventory'
     | 'customers'
     | 'chatbot'
+    | 'ratings'
     | 'ops'
     | 'money'
     | 'stockx'
@@ -664,6 +665,35 @@ export class AnalyticsService {
         });
     }
 
+    /** The rating counts alone, for the Analytics page: no question text, cost or usage leaves with them. */
+    ratings(preset: AnalyticsPreset): Promise<ChatbotAnalytics['feedback']> {
+        return this.cached('ratings', preset, ({ current }) =>
+            this.feedbackCounts(current),
+        );
+    }
+
+    /** Thumbs up and down given in the range, and the day of the first rating ever. */
+    private async feedbackCounts({
+        from,
+        to,
+    }: {
+        from: string;
+        to: string;
+    }): Promise<ChatbotAnalytics['feedback']> {
+        const [fb] = await this.prisma.$queryRaw<
+            { helpful: number; notHelpful: number; since: Date | null }[]
+        >`
+            SELECT count(*) FILTER (WHERE helpful)::int AS helpful, count(*) FILTER (WHERE NOT helpful)::int AS "notHelpful",
+                   (SELECT min("createdAt") FROM ai_feedback) AS since
+            FROM ai_feedback
+            WHERE ("createdAt" AT TIME ZONE ${TZ})::date BETWEEN ${from}::date AND ${to}::date`;
+        return {
+            helpful: fb?.helpful ?? 0,
+            notHelpful: fb?.notHelpful ?? 0,
+            since: fb?.since ? fb.since.toISOString().slice(0, 10) : null,
+        };
+    }
+
     chatbot(preset: AnalyticsPreset): Promise<ChatbotAnalytics> {
         return this.cached('chatbot', preset, async (period) => {
             const { current, previous } = period;
@@ -688,7 +718,7 @@ export class AnalyticsService {
                 byMode,
                 latency,
                 hours,
-                [fb],
+                feedback,
                 recent,
             ] = await Promise.all([
                 totals(current.from, current.to),
@@ -717,17 +747,7 @@ export class AnalyticsService {
                     FROM ai_question_logs
                     WHERE ("createdAt" AT TIME ZONE ${TZ})::date BETWEEN ${current.from}::date AND ${current.to}::date
                     GROUP BY 1, 2`,
-                this.prisma.$queryRaw<
-                    {
-                        helpful: number;
-                        notHelpful: number;
-                        since: Date | null;
-                    }[]
-                >`
-                    SELECT count(*) FILTER (WHERE helpful)::int AS helpful, count(*) FILTER (WHERE NOT helpful)::int AS "notHelpful",
-                           (SELECT min("createdAt") FROM ai_feedback) AS since
-                    FROM ai_feedback
-                    WHERE ("createdAt" AT TIME ZONE ${TZ})::date BETWEEN ${current.from}::date AND ${current.to}::date`,
+                this.feedbackCounts(current),
                 this.prisma.aiQuestionLog.findMany({
                     orderBy: { createdAt: 'desc' },
                     take: 8,
@@ -741,7 +761,7 @@ export class AnalyticsService {
                 }),
             ]);
             const notes: AnalyticsNote[] = [];
-            if (!fb?.since) {
+            if (!feedback.since) {
                 notes.push({
                     chart: 'feedback',
                     text: 'Needs backend: thumbs up or down are counted from the day the buttons go live.',
@@ -789,13 +809,7 @@ export class AnalyticsService {
                 byMode,
                 latencyByMode: latency,
                 hours: fillHeat(hours),
-                feedback: {
-                    helpful: fb?.helpful ?? 0,
-                    notHelpful: fb?.notHelpful ?? 0,
-                    since: fb?.since
-                        ? fb.since.toISOString().slice(0, 10)
-                        : null,
-                },
+                feedback,
                 recent: recent.map((r) => ({
                     at: r.createdAt.toISOString(),
                     // Reply requests carry a customer's message: show only its length.

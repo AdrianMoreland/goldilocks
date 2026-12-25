@@ -150,4 +150,10 @@ export function effectivePermissions(
   return [...held].filter((k): k is PermissionKey => KNOWN.has(k)).sort();
 }
 
-export const PermissionListSchema = z.array(PermissionKeySchema);
+/**
+ * For reading responses only, never requests. The API releases before the web app, so an older build can be sent a key
+ * it does not know yet: that key is dropped (it grants nothing) instead of failing the whole response.
+ */
+export const PermissionListResponseSchema = z
+  .array(z.string())
+  .transform((keys) => keys.filter((k): k is PermissionKey => KNOWN.has(k)));

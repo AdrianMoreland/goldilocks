@@ -1,7 +1,9 @@
+import { OrderRequestResponseSchema, type CreateOrderRequest } from "@goldilocks/shared-types";
 import { z } from "zod";
 
 import { BRANCH_CODES } from "../config/company";
 import { en } from "../i18n/en";
+import { API_URL } from "./catalog";
 
 const branchSchema = z.enum(BRANCH_CODES, en.checkout.errors.branch);
 
@@ -74,7 +76,35 @@ const requestSchema = z.object({
 
 export type OrderRequest = z.infer<typeof requestSchema>;
 
-export const ORDER_REQUEST_KEY = "mg-order-request-v2";
+/**
+ * "stored" only when the server answered that it kept the request. "not-sent": it answered that it did not. "unconfirmed":
+ * no usable answer, or the reference is already on record (409, a repeat after a lost answer), so it may be with us.
+ */
+export type SendOutcome = "stored" | "not-sent" | "unconfirmed";
+
+const SEND_TIMEOUT_MS = 20_000;
+
+/** POST /public/order-requests. Never throws. */
+export async function sendOrderRequest(body: CreateOrderRequest, fetcher: typeof fetch = fetch, apiUrl: string = API_URL): Promise<SendOutcome> {
+  // Without an API (local preview, the recorded sample) there is nowhere to send it.
+  if (!apiUrl) return "not-sent";
+  try {
+    const res = await fetcher(`${apiUrl}/public/order-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    if (res.ok) return OrderRequestResponseSchema.parse(await res.json()).stored ? "stored" : "not-sent";
+    // A 4xx is a refusal, except 409: that reference is already kept.
+    return res.status >= 400 && res.status < 500 && res.status !== 409 ? "not-sent" : "unconfirmed";
+  } catch {
+    return "unconfirmed";
+  }
+}
+
+// v3: only requests the server stored are kept here. Earlier entries were never sent, so they must not read as sent.
+export const ORDER_REQUEST_KEY = "mg-order-request-v3";
 
 // Reading window.sessionStorage itself throws when storage is blocked, so it is only touched inside the try blocks below.
 const session = () => window.sessionStorage;

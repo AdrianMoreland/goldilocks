@@ -320,6 +320,7 @@ __export(index_exports, {
   MAX_RECAP_ROWS: () => MAX_RECAP_ROWS,
   MELT_CATEGORIES: () => MELT_CATEGORIES,
   MESSAGE_PLACEHOLDERS: () => MESSAGE_PLACEHOLDERS,
+  ManagementFiguresQuerySchema: () => ManagementFiguresQuerySchema,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
   MarkNotificationsReadSchema: () => MarkNotificationsReadSchema,
   MarketDataResponseSchema: () => MarketDataResponseSchema,
@@ -333,6 +334,7 @@ __export(index_exports, {
   MessageTemplateInputSchema: () => MessageTemplateInputSchema,
   MessageTemplateListSchema: () => MessageTemplateListSchema,
   MessageTemplateSchema: () => MessageTemplateSchema,
+  MetalFeedSchema: () => MetalFeedSchema,
   MetalSymbolSchema: () => MetalSymbolSchema,
   MetalTypeEnum: () => MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS: () => NOTEBOOK_FOLLOW_UP_DAYS,
@@ -412,7 +414,7 @@ __export(index_exports, {
   PaymentRowSchema: () => PaymentRowSchema,
   PerMetalChoiceSchema: () => PerMetalChoiceSchema,
   PermissionKeySchema: () => PermissionKeySchema,
-  PermissionListSchema: () => PermissionListSchema,
+  PermissionListResponseSchema: () => PermissionListResponseSchema,
   PermissionMatrixSchema: () => PermissionMatrixSchema,
   PermissionOverrideSchema: () => PermissionOverrideSchema,
   PhysicalRegisterSchema: () => PhysicalRegisterSchema,
@@ -692,6 +694,7 @@ __export(index_exports, {
   computeTransactionPrice: () => computeTransactionPrice,
   computeVariance: () => computeVariance,
   conditionSchema: () => conditionSchema,
+  conversionRate: () => conversionRate,
   coreRef: () => coreRef,
   countTasks: () => countTasks,
   createErrorReference: () => createErrorReference,
@@ -761,6 +764,7 @@ __export(index_exports, {
   listedRefinery: () => listedRefinery,
   liveRefinery: () => liveRefinery,
   liveSerialKey: () => liveSerialKey,
+  managementFiguresCsv: () => managementFiguresCsv,
   mapBcHistory: () => mapBcHistory,
   mapBcReport: () => mapBcReport,
   mapOutsideCode: () => mapOutsideCode,
@@ -3802,6 +3806,16 @@ var PriceQuotaSchema = import_zod18.z.object({
   /** The plan's monthly allowance, or null when it has not been configured. */
   limit: import_zod18.z.number().int().nullable()
 });
+var MetalFeedSchema = import_zod18.z.object({
+  metal: MetalTypeEnum,
+  /** When the vendor struck the price; null when none is stored. */
+  priceAt: import_zod18.z.iso.datetime().nullable(),
+  /** When we stored it. */
+  receivedAt: import_zod18.z.iso.datetime().nullable(),
+  source: import_zod18.z.string().nullable(),
+  /** Vendor calls in the last 24 hours that brought no usable rate for this metal. */
+  failures24h: import_zod18.z.number().int()
+});
 var HealthSnapshotSchema = import_zod18.z.object({
   checkedAt: import_zod18.z.iso.datetime(),
   commitSha: import_zod18.z.string().nullable(),
@@ -3812,7 +3826,9 @@ var HealthSnapshotSchema = import_zod18.z.object({
   vendorLastSuccessAt: import_zod18.z.iso.datetime().nullable(),
   dependencies: import_zod18.z.array(HealthCheckResultSchema),
   /** Null when the database can't be read. */
-  priceQuota: PriceQuotaSchema.nullable()
+  priceQuota: PriceQuotaSchema.nullable(),
+  /** Null when the database can't be read. */
+  metals: import_zod18.z.array(MetalFeedSchema).nullable()
 });
 var dateRange = {
   from: import_zod18.z.iso.datetime().optional(),
@@ -7476,7 +7492,7 @@ var COIN_DESIGNS = [
     id: "lunar",
     label: "Lunar",
     words: ["lunar"],
-    match: (t) => t.has("year") && ZODIAC.some((z55) => t.has(z55)),
+    match: (t) => t.has("year") && ZODIAC.some((z56) => t.has(z56)),
     consume: ["the", "serie", "series", ...ZODIAC],
     metals: { GOLD: GOLD_SMALL, SILVER: SILVER_COIN_WEIGHTS },
     mints: ["PERTH MINT"],
@@ -10395,7 +10411,7 @@ function effectivePermissions(subject, presets, overrides, now) {
   }
   return [...held].filter((k) => KNOWN.has(k)).sort();
 }
-var PermissionListSchema = import_zod37.z.array(PermissionKeySchema);
+var PermissionListResponseSchema = import_zod37.z.array(import_zod37.z.string()).transform((keys) => keys.filter((k) => KNOWN.has(k)));
 
 // src/brand.ts
 var BRAND = {
@@ -11317,7 +11333,7 @@ var AdminUserSchema = import_zod44.z.object({
     PermissionOverrideSchema.extend({ reason: import_zod44.z.string(), createdBy: import_zod44.z.string(), createdAt: import_zod44.z.string() })
   ),
   /** What the person can use right now: role preset plus live overrides (admins hold everything). */
-  permissions: import_zod44.z.array(PermissionKeySchema)
+  permissions: PermissionListResponseSchema
 });
 var AdminUserListSchema = import_zod44.z.array(AdminUserSchema);
 var UpdateUserRequestSchema = import_zod44.z.object({
@@ -11337,7 +11353,7 @@ var SetOverridesRequestSchema = import_zod44.z.object({
   reason: Reason2
 });
 var PermissionMatrixSchema = import_zod44.z.object(
-  Object.fromEntries(ROLES.map((r) => [r, import_zod44.z.array(PermissionKeySchema)]))
+  Object.fromEntries(ROLES.map((r) => [r, PermissionListResponseSchema]))
 );
 var UpdatePermissionMatrixRequestSchema = import_zod44.z.object({
   changes: import_zod44.z.array(import_zod44.z.object({ role: SessionUserRoleEnum, key: PermissionKeySchema, granted: import_zod44.z.boolean() })).min(1, "Nothing to change"),
@@ -12620,6 +12636,52 @@ var UpdateOrderRequestSchema = import_zod54.z.object({
   status: OrderRequestStatusEnum.optional(),
   staffNote: import_zod54.z.string().trim().max(ORDER_REQUEST_STAFF_NOTE_MAX).optional()
 }).refine((b) => b.status !== void 0 || b.staffNote !== void 0, "Nothing to change");
+
+// src/management-figures.schema.ts
+var import_zod55 = require("zod");
+var ManagementFiguresQuerySchema = import_zod55.z.object({
+  /** YYYY-MM; the current month (Dublin) when left out. */
+  month: import_zod55.z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use the form YYYY-MM").optional()
+});
+var conversionRate = (f) => f.quotes > 0 ? f.converted / f.quotes : null;
+var HEADERS = [
+  "Month",
+  "Group",
+  "Name",
+  "Paid trades",
+  "Pieces",
+  "Sales EUR",
+  "Profit EUR",
+  "Margin %",
+  "Quotes",
+  "Converted",
+  "Still open",
+  "Conversion %"
+];
+function managementFiguresCsv(data) {
+  const cents = (n) => Math.round(n * 100) / 100;
+  const pct2 = (n) => n === null ? "" : Math.round(n * 1e3) / 10;
+  const row = (group2, f) => [
+    data.month,
+    group2,
+    f.label,
+    f.trades,
+    f.pieces,
+    cents(f.sales),
+    cents(f.profit),
+    pct2(f.margin),
+    f.quotes,
+    f.converted,
+    f.open,
+    pct2(conversionRate(f))
+  ];
+  return toCsv(HEADERS, [
+    row("Total", data.total),
+    ...data.byBranch.map((f) => row("Branch", f)),
+    ...data.byProduct.map((f) => row("Product", f)),
+    ...data.byPerson.map((f) => row("Person", f))
+  ]);
+}
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   ACTIVITY_ACTION_LABELS,
@@ -12922,6 +12984,7 @@ var UpdateOrderRequestSchema = import_zod54.z.object({
   MAX_RECAP_ROWS,
   MELT_CATEGORIES,
   MESSAGE_PLACEHOLDERS,
+  ManagementFiguresQuerySchema,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
   MarketDataResponseSchema,
@@ -12935,6 +12998,7 @@ var UpdateOrderRequestSchema = import_zod54.z.object({
   MessageTemplateInputSchema,
   MessageTemplateListSchema,
   MessageTemplateSchema,
+  MetalFeedSchema,
   MetalSymbolSchema,
   MetalTypeEnum,
   NOTEBOOK_FOLLOW_UP_DAYS,
@@ -13014,7 +13078,7 @@ var UpdateOrderRequestSchema = import_zod54.z.object({
   PaymentRowSchema,
   PerMetalChoiceSchema,
   PermissionKeySchema,
-  PermissionListSchema,
+  PermissionListResponseSchema,
   PermissionMatrixSchema,
   PermissionOverrideSchema,
   PhysicalRegisterSchema,
@@ -13294,6 +13358,7 @@ var UpdateOrderRequestSchema = import_zod54.z.object({
   computeTransactionPrice,
   computeVariance,
   conditionSchema,
+  conversionRate,
   coreRef,
   countTasks,
   createErrorReference,
@@ -13363,6 +13428,7 @@ var UpdateOrderRequestSchema = import_zod54.z.object({
   listedRefinery,
   liveRefinery,
   liveSerialKey,
+  managementFiguresCsv,
   mapBcHistory,
   mapBcReport,
   mapOutsideCode,

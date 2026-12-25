@@ -137,7 +137,7 @@ export function ChartAreaInteractive({
         });
 
 
-        if (displayMode === "performance") {
+        if (displayMode === "performance" && rows.length > 0) {
 
             const first = rows[0];
 
@@ -210,6 +210,14 @@ export function ChartAreaInteractive({
         const padding = (max - min) * 0.1;
         return [min - padding, max + padding];
     }, [filteredData, chartMode, selectedMetal]);
+
+    // Why the chart would be blank, so it says so instead of drawing empty axes.
+    const emptyMessage = chartMode === "selected" && !selectedMetal
+        ? "Pick a metal card, or switch to All Metals, to see its history."
+        : filteredData.some((row) => chartMetalKeys.some((key) =>
+            (chartMode === "all" || key === selectedMetal?.toLowerCase()) && row[key] !== undefined))
+            ? null
+            : "No price history in this range."
 
     return (
         <Card className="@container/card flex h-full min-h-0 flex-col gap-2 py-3">
@@ -330,6 +338,11 @@ export function ChartAreaInteractive({
                 </CardAction>
             </CardHeader>
             <CardContent className="min-h-0 flex-1 px-2 pb-2 sm:px-4">
+                {emptyMessage ? (
+                    <p className="text-muted-foreground flex h-full items-center justify-center text-center text-sm">
+                        {emptyMessage}
+                    </p>
+                ) : (
                 <ChartContainer
                     config={chartConfig}
                     className="aspect-auto h-full w-full"
@@ -487,6 +500,7 @@ export function ChartAreaInteractive({
                             })}
                     </AreaChart>
                 </ChartContainer>
+                )}
             </CardContent>
         </Card>
     )

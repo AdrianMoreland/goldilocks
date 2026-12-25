@@ -25,6 +25,8 @@ function build(env: Record<string, string> = {}) {
             findMany: jest.fn().mockResolvedValue([]),
         },
     };
+    const metalSpotPrice = { findFirst: jest.fn().mockResolvedValue(null) };
+    Object.assign(prisma, { metalSpotPrice });
     const redis = { isHealthy: jest.fn().mockReturnValue(true) };
     const schedule = { isRunning: jest.fn().mockReturnValue(false) };
     const config = { get: (name: string) => env[name] };
@@ -41,7 +43,7 @@ function build(env: Record<string, string> = {}) {
                 Promise.resolve(args.where ? good : last),
         );
     };
-    return { service, prisma, redis, stored };
+    return { service, prisma, redis, stored, metalSpotPrice };
 }
 
 const byName = async (service: HealthCheckService) =>
@@ -67,6 +69,40 @@ describe('HealthCheckService', () => {
         ]);
     });
 
+    it('reports each metal from stored rows, with its failed calls', async () => {
+        const { service, prisma, metalSpotPrice } = build();
+        const at = new Date('2026-12-01T10:00:00.000Z');
+        metalSpotPrice.findFirst.mockImplementation(
+            (args: { where: { metalType: string } }) =>
+                Promise.resolve(
+                    args.where.metalType === 'GOLD'
+                        ? {
+                              timestamp: at,
+                              createdAt: at,
+                              source: 'metalpriceapi',
+                          }
+                        : null,
+                ),
+        );
+        prisma.fetchAttempt.findMany.mockResolvedValue([
+            { metalsResolved: ['GOLD'] },
+            { metalsResolved: [] },
+        ]);
+        const { metals } = await service.snapshot();
+        expect(metals?.[0]).toEqual({
+            metal: 'GOLD',
+            priceAt: at.toISOString(),
+            receivedAt: at.toISOString(),
+            source: 'metalpriceapi',
+            failures24h: 1,
+        });
+        expect(metals?.[1]).toMatchObject({
+            metal: 'SILVER',
+            priceAt: null,
+            failures24h: 2,
+        });
+    });
+
     it('leaves commit and plan limit empty when they are not known', async () => {
         const { service } = build();
         const snapshot = await service.snapshot();
@@ -90,6 +126,7 @@ describe('HealthCheckService', () => {
         prisma.$queryRaw.mockRejectedValue(new Error('postgres://u:pw@host'));
         prisma.fetchAttempt.findFirst.mockRejectedValue(new Error('pw'));
         prisma.fetchAttempt.count.mockRejectedValue(new Error('pw'));
+        prisma.fetchAttempt.findMany.mockRejectedValue(new Error('pw'));
         redis.isHealthy.mockReturnValue(false);
         const snapshot = await service.snapshot();
         expect(snapshot.dependencies.map((d) => d.status)).toEqual([
@@ -98,6 +135,7 @@ describe('HealthCheckService', () => {
             'unknown',
         ]);
         expect(snapshot.priceQuota).toBeNull();
+        expect(snapshot.metals).toBeNull();
         expect(JSON.stringify(snapshot)).not.toContain('pw');
     });
 
