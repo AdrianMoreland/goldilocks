@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { Activity, Database, MousePointerClick, Gauge, KeyRound, ScrollText, SquareTerminal, Store, Table2, Users } from "lucide-react"
+import { Activity, Database, HeartPulse, MousePointerClick, Gauge, KeyRound, ScrollText, SquareTerminal, Store, Table2, Users } from "lucide-react"
 import { RangeSelect, type Range } from "@/app/analytics/components/range"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
@@ -15,10 +15,12 @@ import { PeopleTab } from "./components/people/people-tab"
 import { RolesTab } from "./components/roles/roles-tab"
 import { OpsTab } from "./components/ops/ops-tab"
 import { ActivityTab } from "./components/activity/activity-tab"
+import { HealthTab } from "./components/health/health-tab"
 import { ShopTextTab } from "./components/shop/shop-text-tab"
 
 const TABS = [
     { value: "overview", label: "Overview", icon: Activity },
+    { value: "health", label: "Health", icon: HeartPulse },
     // Who uses the app, when, where and what they do.
     { value: "activity", label: "Activity", icon: MousePointerClick },
     // The price-feed and import charts and the held cut-off; they left Analytics.
@@ -77,6 +79,9 @@ export default function AdminPage() {
 
                     <TabsContent value="overview">
                         <OverviewTab onOpenLogs={() => setParams({ tab: "logs" }, { replace: true })} />
+                    </TabsContent>
+                    <TabsContent value="health">
+                        <HealthTab />
                     </TabsContent>
                     <TabsContent value="activity">
                         <ActivityTab range={opsRange} />

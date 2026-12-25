@@ -30,6 +30,8 @@ import { PeopleService } from '../../modules/people/people.service';
 import { AnalyticsController } from '../../modules/analytics/analytics.controller';
 import { AnalyticsService } from '../../modules/analytics/analytics.service';
 import { HeldCutoffService } from '../../modules/analytics/held-cutoff.service';
+import { ManagementFiguresController } from '../../modules/analytics/management-figures.controller';
+import { ManagementFiguresService } from '../../modules/analytics/management-figures.service';
 import { PriceHistoryController } from '../../modules/analytics/price-history.controller';
 import { PriceHistoryService } from '../../modules/analytics/price-history.service';
 import { IntradaySpotService } from '../../modules/market-data/intraday-spot.service';
@@ -128,6 +130,7 @@ const CONTROLLERS: Type<unknown>[] = [
     AdminController,
     HealthCheckController,
     AnalyticsController,
+    ManagementFiguresController,
     PriceHistoryController,
     AuthController,
     BranchesController,
@@ -356,6 +359,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         fetchHistoricClose: jest.fn().mockResolvedValue(undefined),
         seedHistoricPrices: jest.fn().mockResolvedValue(undefined),
     };
+    const figures = { month: jest.fn().mockResolvedValue({}) };
     const heldCutoff = {
         get: jest.fn().mockResolvedValue({ date: '2026-01-01' }),
         save: jest
@@ -411,6 +415,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: PriceHistoryService, useValue: {} },
                 { provide: OrderRequestsService, useValue: {} },
                 { provide: HeldCutoffService, useValue: heldCutoff },
+                { provide: ManagementFiguresService, useValue: figures },
                 { provide: IntradaySpotService, useValue: intradaySpot },
                 {
                     // The shipped presets, so the page permissions behave as they do in production.
@@ -1117,6 +1122,25 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { date: '2026-03-01' },
                 'boss@example.com',
             );
+        });
+    });
+
+    describe('GET /analytics/management', () => {
+        const get = (query = '') => ({
+            method: 'GET',
+            url: `/analytics/management${query}`,
+        });
+
+        it('is for admins only', async () => {
+            await send(get(), 'staff').expect(403);
+            await send(get()).expect(401);
+            await send(get(), 'admin').set('X-View-As', 'MANAGER').expect(403);
+        });
+
+        it('passes a real month on, and refuses anything else', async () => {
+            await send(get('?month=2026-11'), 'admin').expect(200);
+            expect(figures.month).toHaveBeenLastCalledWith('2026-11');
+            await send(get('?month=2026-13'), 'admin').expect(400);
         });
     });
 
