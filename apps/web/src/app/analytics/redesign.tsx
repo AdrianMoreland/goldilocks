@@ -22,6 +22,7 @@ import { ColorBars, ColorColumns, DivergingBars, MoveCalendar, Sankey, type Sank
 import { MarketMetrics } from "./components/market-metrics-block"
 import { AnswerRatings } from "./components/answer-ratings"
 import { PriceAlerts } from "./components/price-alerts"
+import { MarketMeasures } from "./components/market-measures-block"
 import { PriceLookup } from "./components/price-lookup"
 import { MarketEvents } from "./components/market-events"
 import { RangeSelect, type Range } from "./components/range"
@@ -187,6 +188,8 @@ function Market({ range }: { range: Range }) {
             <PriceAlerts />
             <SectionTitle>Market metrics</SectionTitle>
             <MarketMetrics d={d} charged={{ data: charged.data, isError: charged.isError }} />
+            <SectionTitle>Market measures</SectionTitle>
+            <MarketMeasures />
             <MarketEvents />
             <PriceLookup />
             <CompetitorNotes />
