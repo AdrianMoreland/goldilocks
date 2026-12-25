@@ -18,7 +18,7 @@ interface ProductFilterBarProps {
     isFiltered: boolean
     onResetFilters: () => void
     /** The redesign's status line: which metal, how many products, how many ticked, and the held price if there is one. */
-    summary?: { metalLabel: string; count: number; selected: number; held: string | null }
+    summary?: { metalLabel: string; count: number; selected: number; held: string | null; heldMetal?: string }
     onCopy?: () => void
     /** Saves the rows on screen as a CSV file. */
     onExport: () => void
@@ -121,7 +121,7 @@ export function ProductFilterBar({
                     {summary.held && (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
                             <span aria-hidden className="bg-status-warn size-1.5 rounded-full" />
-                            Held {summary.metalLabel} {summary.held}
+                            Held {summary.heldMetal ?? summary.metalLabel} {summary.held}
                         </span>
                     )}
                     <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
