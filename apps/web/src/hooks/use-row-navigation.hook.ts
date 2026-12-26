@@ -11,6 +11,9 @@ export function keepsOwnKeys(target: EventTarget | null): boolean {
     return !!(target as Partial<Element> | null)?.closest?.("[data-own-keys]")
 }
 
+/** A focused control, or a toast, that Enter and Space already mean something to. */
+const CONTROLS = 'button, a[href], input, select, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [data-sonner-toaster]'
+
 /**
  * Arrow-key navigation over the table's currently visible rows (already
  * sorted/filtered) - Up/Down moves a keyboard-only focus highlight, Enter
@@ -39,6 +42,8 @@ export function useRowNavigation<TData>(rows: Row<TData>[], activate?: (row: Row
             }
 
             if ((event.key === "Enter" || event.key === " ") && !keepsOwnKeys(event.target)) {
+                // With `activate`, a press adds to the quote, so one meant for a control must not reach the row.
+                if (activate && (event.target as Partial<Element> | null)?.closest?.(CONTROLS)) return
                 const row = rows.find((r) => r.id === focusedRowId)
                 if (row?.getCanSelect()) {
                     event.preventDefault()

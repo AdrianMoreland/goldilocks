@@ -211,6 +211,16 @@ describe("Add to quote button (v09)", () => {
         expect(setRowSelection).not.toHaveBeenCalled()
     })
 
+    it("switch on, Simple: Enter or Space on a focused control is left to it", async () => {
+        preview.v08 = true
+        preview.v09 = true
+        show(level("simple"))
+        await userEvent.keyboard("{ArrowDown}")
+        screen.getByRole("radio", { name: "Detailed" }).focus()
+        await userEvent.keyboard("{Enter} ")
+        expect(added).not.toHaveBeenCalled()
+    })
+
     it("phone, switch on: a + on each row; ticking to copy only on Detailed", async () => {
         preview.v08 = true
         preview.v09 = true

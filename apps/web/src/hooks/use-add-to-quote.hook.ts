@@ -8,7 +8,7 @@ import type { MetalType } from '@/lib/types';
 import { usePricingSettings } from '@/app/dashboard/context/pricing-settings-context';
 import { usePricingTools, useTradeStore } from '@/app/dashboard/context/pricing-tools-context';
 import { defaultPercentFor } from '@/lib/trade-percent';
-import { addToList, takeOneFromList, withMetalName } from '@/lib/trade-list';
+import { addToList, lineToAddTo, takeOneFromList, withMetalName } from '@/lib/trade-list';
 
 export interface QuoteProduct {
     id: number;
@@ -57,7 +57,12 @@ export function useAddToQuote() {
                 percent: defaultPercentFor(data.products, id, side, delta),
             };
             const another = now.items.some((item) => item.productId === id);
-            setItems((current) => addToList(current, line));
+            // The line this press changes, for the Undo: its product can be switched before that is pressed.
+            let changed = line.id;
+            setItems((current) => {
+                changed = lineToAddTo(current, line);
+                return addToList(current, line);
+            });
 
             // On a phone the tools are a sheet over the table, so it stays shut: the bar at the bottom offers it.
             const phone = features.redesign && window.matchMedia('(max-width: 900px)').matches;
@@ -67,8 +72,9 @@ export function useAddToQuote() {
             }
             toast.success(another ? `Added another ${called}` : `Added ${called} to the quote`, {
                 // At the top on a phone, clear of the quote bar.
-                ...(phone && { position: 'top-center' as const }),
-                action: { label: 'Undo', onClick: () => setItems((current) => takeOneFromList(current, id)) },
+                // Its Undo is a thumb-sized target there too.
+                ...(phone && { position: 'top-center' as const, actionButtonStyle: { minHeight: 44, minWidth: 44 } }),
+                action: { label: 'Undo', onClick: () => setItems((current) => takeOneFromList(current, changed)) },
             });
         },
         [queryClient, setItems, memory],

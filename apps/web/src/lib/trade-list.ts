@@ -28,20 +28,33 @@ export function withEmptyLine(lines: TradeLine[], metal: MetalType, newId: () =>
     return [...kept, waiting ?? emptyLine(metal, newId())]
 }
 
-/** One more of a product (v09): its line goes up by one, else it fills that metal's unfilled line, else it goes at the end. */
-export function addToList(lines: TradeLine[], added: TradeLine): TradeLine[] {
+/** The id of the line addToList would change: the product's own, else its metal's unfilled one, else the new one. */
+export function lineToAddTo(lines: TradeLine[], added: TradeLine): number {
     const same = lines.find((line) => line.productId === added.productId)
-    if (same) return lines.map((line) => (line === same ? { ...line, quantity: line.quantity + 1 } : line))
     const waiting = lines.find((line) => line.productId === null && line.metal === added.metal)
-    return waiting ? lines.map((line) => (line === waiting ? { ...added, id: waiting.id } : line)) : [...lines, added]
+    return (same ?? waiting ?? added).id
 }
 
-/** The undo of addToList: one fewer of the product, and its line goes with the last one. */
-export function takeOneFromList(lines: TradeLine[], productId: number): TradeLine[] {
-    const same = lines.find((line) => line.productId === productId)
-    if (!same) return lines
-    if (same.quantity <= 1) return lines.filter((line) => line !== same)
-    return lines.map((line) => (line === same ? { ...line, quantity: line.quantity - 1 } : line))
+/** One more of a product (v09): its line goes up by one, else it fills that metal's unfilled line, else it goes at the end. */
+export function addToList(lines: TradeLine[], added: TradeLine): TradeLine[] {
+    const id = lineToAddTo(lines, added)
+    const target = lines.find((line) => line.id === id)
+    if (!target) return [...lines, added]
+    return lines.map((line) => {
+        if (line !== target) return line
+        return line.productId === null ? { ...added, id } : { ...line, quantity: line.quantity + 1 }
+    })
+}
+
+/**
+ * The undo of addToList: one fewer on the line that press changed, whatever product it holds by now, and the line goes
+ * with the last one.
+ */
+export function takeOneFromList(lines: TradeLine[], lineId: number): TradeLine[] {
+    const target = lines.find((line) => line.id === lineId)
+    if (!target) return lines
+    if (target.quantity <= 1) return lines.filter((line) => line !== target)
+    return lines.map((line) => (line === target ? { ...line, quantity: line.quantity - 1 } : line))
 }
 
 /**

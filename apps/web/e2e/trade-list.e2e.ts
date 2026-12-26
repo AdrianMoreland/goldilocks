@@ -224,6 +224,16 @@ test("Add to quote: add, add another, change a quantity, remove and undo", async
     await page.getByText("GOLD", { exact: true }).first().click()
     await expect(gold.getByRole("button", { name: /^Add to quote/ })).toBeVisible()
     await expect(gold.getByRole("checkbox", { name: "Select row" })).toBeChecked()
+
+    // Undo takes back the line its press changed, even after the line's product is switched.
+    await gold.getByRole("button", { name: /^Add to quote/ }).click()
+    await gold.getByRole("button", { name: /^Add another/ }).click()
+    await expect(goldQuantity).toHaveValue("2")
+    await goldLine.click()
+    await page.getByRole("menuitem", { name: "Krugerrand" }).hover()
+    await page.getByRole("menuitem", { name: /1oz (Gold )?Krugerrand/ }).click()
+    await page.locator("[data-sonner-toast]", { hasText: "Added another 1oz Gold Bar" }).first().getByRole("button", { name: "Undo" }).press("Enter")
+    await expect(page.getByLabel(/^Quantity of .*Krugerrand/)).toHaveValue("1")
 })
 
 test("Add to quote on a phone: a + on each row and a bar that counts the quote", async ({ context }) => {
@@ -241,7 +251,10 @@ test("Add to quote on a phone: a + on each row and a bar that counts the quote",
     await expect(bar).toContainText("1 item in quote")
     await page.getByRole("button", { name: /^Add another: 1oz/ }).click()
     await expect(bar).toContainText("2 items in quote")
-    await page.getByRole("button", { name: "Undo" }).first().click()
+    const undo = page.getByRole("button", { name: "Undo" }).first()
+    const size = (await undo.boundingBox())!
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44)
+    await undo.click()
     await expect(bar).toContainText("1 item in quote")
     // By keyboard: the app's own "Prices as of" toast can be lying over the bar for a few seconds.
     await bar.getByRole("button", { name: "Open quote" }).press("Enter")
