@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { cleanup, render, renderHook, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { capabilitiesFor, DEFAULT_ROLE_PERMISSIONS, PERMISSION_KEYS, type OrderRow, type PermissionKey } from "@goldilocks/shared-types"
@@ -10,7 +10,8 @@ import { useHomePath } from "./home"
 import Today from "./page"
 
 const state = vi.hoisted(() => ({ region: "IE" as "IE" | "UK", admin: false, held: [] as PermissionKey[], todayFirst: false }))
-const api = vi.hoisted(() => ({ list: vi.fn(), handover: vi.fn(), getSpotStatus: vi.fn(), getMarketMode: vi.fn() }))
+const notebook = vi.hoisted(() => ({ show: vi.fn(), cancel: vi.fn() }))
+const api = vi.hoisted(() => ({ today: vi.fn(), list: vi.fn(), handover: vi.fn(), getSpotStatus: vi.fn(), getMarketMode: vi.fn() }))
 
 vi.mock("@/contexts/auth-context", () => ({
     useAuth: () => ({
@@ -24,6 +25,8 @@ vi.mock("@/contexts/auth-context", () => ({
 vi.mock("@/api/permissions.api", () => ({
     useMyPermissions: () => ({ can: (key: PermissionKey) => state.admin || state.held.includes(key), isPending: false }),
 }))
+vi.mock("@/api/notebook.api", () => ({ useNotebookApi: () => api }))
+vi.mock("@/lib/open-notebook", () => ({ reserveNotebookWindow: () => notebook }))
 vi.mock("@/api/orders.api", () => ({ useOrdersApi: () => api }))
 vi.mock("@/api/market-data.api", () => ({ useMarketDataApi: () => api }))
 vi.mock("@/api/market-mode.api", () => ({ useMarketModeApi: () => api }))
@@ -52,6 +55,11 @@ beforeEach(() => {
         rows: [row({}), row({ id: 2, client: "Unordered Customer", lifecycle: "PAID", nextAction: { code: "ORDER", label: "Order from the supplier", who: "manager", step: "ORDERED" } })],
         counts: {}, openTasks: 0,
     })
+    const task = (id: number, text: string, dueAt: string | null) => ({ id, noteId: id + 40, text, dueAt, done: false, noteType: "task", contactName: null })
+    api.today.mockResolvedValue({
+        tasks: [task(1, "Ring about the old order", "2020-01-02T10:00:00.000Z"), task(2, "Order pouches", null), task(3, "Much later job", "2099-01-02T10:00:00.000Z")],
+        collections: [], waitingQuotes: [],
+    })
     api.handover.mockResolvedValue({ handover: { note: "Safe key is with the manager", by: "A Person", createdAt: "2026-12-24T17:00:00.000Z" } })
     api.getSpotStatus.mockResolvedValue({ snapshotAt: new Date().toISOString(), lastFetchAt: new Date().toISOString(), autoRefreshPaused: false })
     api.getMarketMode.mockResolvedValue({ weekend: true, volatile: false, shortage: false, updatedBy: null, updatedAt: null })
@@ -70,6 +78,7 @@ describe("Today with preview v17 off", () => {
         expect(navUrls()).not.toContain("/today")
         expect(home()).toBe("/dashboard")
         expect(api.list).not.toHaveBeenCalled()
+        expect(api.today).not.toHaveBeenCalled()
     })
 })
 
@@ -115,14 +124,31 @@ describe("Today with preview v17 on", () => {
         expect(await screen.findByText("Safe key is with the manager")).toBeInTheDocument()
     })
 
+    it("lists this person's due to-dos only with the Notebook, and a line opens its note", async () => {
+        show()
+        expect(screen.queryByText(/callbacks and to-dos/)).not.toBeInTheDocument()
+        expect(api.today).not.toHaveBeenCalled()
+        cleanup()
+
+        state.held = [...DEFAULT_ROLE_PERMISSIONS.SALES, "page.notebook"]
+        show()
+        expect(await screen.findByText("Your callbacks and to-dos (2)")).toBeInTheDocument()
+        expect(screen.queryByText("Much later job")).not.toBeInTheDocument()
+        expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+        fireEvent.click(screen.getByText("Order pouches"))
+        expect(notebook.show).toHaveBeenCalledWith(42)
+    })
+
     it("keeps the other blocks when one fails", async () => {
         state.admin = true
         api.list.mockRejectedValue(new Error("down"))
+        api.today.mockRejectedValue(new Error("down"))
         api.getMarketMode.mockRejectedValue(new Error("down"))
         show()
         expect(await screen.findByText(/This does not mean nothing is waiting/)).toBeInTheDocument()
         expect(await screen.findByText("Safe key is with the manager")).toBeInTheDocument()
         expect(await screen.findByText("Market mode could not be loaded")).toBeInTheDocument()
+        expect(await screen.findByText("Your to-dos could not be loaded.")).toBeInTheDocument()
         expect(screen.getByText(/^Prices are up to date/)).toBeInTheDocument()
     })
 })

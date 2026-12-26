@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { features, preview } from "@/config/features"
 import { useAuth } from "@/contexts/auth-context"
 import { useAssistantAccess } from "@/hooks/use-assistant-access.hook"
+import { NotebookBlock } from "./notebook-block"
 import { OrdersBlock } from "./orders-block"
 import { StatusLine } from "./status-line"
 
@@ -70,6 +71,7 @@ function TodayPage() {
                             </ul>
                         </nav>
                         {can("page.dashboard") && <StatusLine />}
+                        {can("page.notebook") && <NotebookBlock />}
                         {features.redesign && can("page.orders") && <OrdersBlock />}
                     </>
                 )}

@@ -26,10 +26,10 @@ export default function NotebookPage() {
     // Pages beside which the Notebook could open are told this window has it (`preview.v13`).
     React.useEffect(() => (preview.v13 ? announceNotebookWindow() : undefined), [])
 
-    // "Pop out" of the panel names the note that was on screen there.
+    // "Pop out" of the panel names the note that was on screen there; so does a line on Today (`preview.v17`).
     React.useEffect(() => {
         const id = Number(new URLSearchParams(window.location.search).get("note"))
-        if (preview.v13 && Number.isInteger(id) && id > 0) openNote(id).catch(() => {})
+        if ((preview.v13 || preview.v17) && Number.isInteger(id) && id > 0) openNote(id).catch(() => {})
         // Once, for the address the window was opened with.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
