@@ -1,13 +1,15 @@
 import * as React from "react"
 import {
-    type ColumnFiltersState, type SortingState, type VisibilityState,
+    type ColumnFiltersState, type Row, type SortingState, type VisibilityState,
     getCoreRowModel, getFacetedRowModel, getFacetedUniqueValues,
     getFilteredRowModel, getSortedRowModel, useReactTable,
 } from "@tanstack/react-table"
+import { productSearch } from "@goldilocks/shared-types"
 import type { Product } from "@/lib/types"
 import { useAuth } from "@/contexts/auth-context"
 import { useLocalStorageState } from "@/hooks/use-local-storage-state.hook"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
+import { preview } from "@/config/features"
 import { METAL_TABS, MetalTabValue } from "@/app/dashboard/components/table/metal-tabs"
 import { buildDisplayProducts, isVariantProduct, type DisplayProduct } from "@/app/dashboard/components/table/product-grouping"
 import {productColumns} from "@/app/dashboard/components/table/product-columns.tsx";
@@ -15,7 +17,10 @@ import {productColumns} from "@/app/dashboard/components/table/product-columns.t
 const SECTION_SORT = { id: "productType", desc: false } as const
 const FAVOURITE_SORT = { id: "favourite", desc: false } as const
 /** Sorts the app applies itself, ahead of the person's own: never stored, never shown in a header. */
-const FIXED_SORT_IDS: string[] = [SECTION_SORT.id, FAVOURITE_SORT.id]
+/** v01: a search lists every metal, so the metal is then the first section, in the order of the metal cards. */
+const METAL_SORT = { id: "metalType", desc: false } as const
+const FIXED_SORT_IDS: string[] = [METAL_SORT.id, SECTION_SORT.id, FAVOURITE_SORT.id]
+const metalRank = (p: DisplayProduct) => METAL_TABS.findIndex((t) => t.metalType === p.metalType)
 
 function filterByMetalTab(data: DisplayProduct[], tab: MetalTabValue): DisplayProduct[] {
     const metalType = METAL_TABS.find((t) => t.value === tab)?.metalType
@@ -30,6 +35,12 @@ function filterBySearch(data: DisplayProduct[], search: string): DisplayProduct[
     const term = search.trim().toLowerCase()
     if (!term) return data.filter((p) => !isVariantProduct(p))
     return data.filter((p) => p.name.toLowerCase().includes(term) || p.sku.toLowerCase().includes(term))
+}
+
+/** v01: the forgiving search over every metal. Variants show here because they match. */
+function searchAllMetals(data: DisplayProduct[], search: string): DisplayProduct[] {
+    const matches = productSearch(search)
+    return data.filter((p) => matches({ name: p.name, sku: p.sku, metalType: p.metalType, category: p.productType }))
 }
 
 export function useProductTable(
@@ -66,10 +77,6 @@ export function useProductTable(
     // buildDisplayProducts order inside each section is kept. The section key
     // is added here and stripped on write, so it never reaches storage or
     // the column headers' own sort indicators.
-    const tableSorting = React.useMemo<SortingState>(
-        () => [SECTION_SORT, FAVOURITE_SORT, ...sorting.filter((s) => !FIXED_SORT_IDS.includes(s.id))],
-        [sorting],
-    )
     const onSortingChange = React.useCallback<React.Dispatch<React.SetStateAction<SortingState>>>(
         (updater) => {
             setSorting((prev) => {
@@ -79,8 +86,21 @@ export function useProductTable(
         },
         [setSorting],
     )
-    const [search, setSearch] = useLocalStorageState<string>(`${storagePrefix}:search`, "")
+    // v02: every visit starts with an empty search; one saved earlier is left where it is and not read. Filters stay saved.
+    const savedSearch = useLocalStorageState<string>(`${storagePrefix}:search`, "")
+    const visitSearch = React.useState("")
+    const [search, setSearch] = preview.v02 ? visitSearch : savedSearch
     const [selectedTab, setSelectedTab] = React.useState<MetalTabValue>(initialTab)
+    const searchingAll = preview.v01 && search.trim().length > 0
+    const tableSorting = React.useMemo<SortingState>(
+        () => [
+            ...(searchingAll ? [METAL_SORT] : []),
+            SECTION_SORT,
+            FAVOURITE_SORT,
+            ...sorting.filter((s) => !FIXED_SORT_IDS.includes(s.id)),
+        ],
+        [searchingAll, sorting],
+    )
 
     React.useEffect(() => {
         if (initialData?.length) setData(initialData)
@@ -99,18 +119,28 @@ export function useProductTable(
     )
 
     const filteredData = React.useMemo(
-        () => filterBySearch(filterByMetalTab(displayProducts, selectedTab), search),
-        [displayProducts, selectedTab, search],
+        () =>
+            searchingAll
+                ? searchAllMetals(displayProducts, search)
+                : filterBySearch(filterByMetalTab(displayProducts, selectedTab), search),
+        [displayProducts, selectedTab, search, searchingAll],
     )
 
     // Gold is VAT-exempt as investment metal (see the Calculators tab's VAT
     // panel), so "Price ex. VAT" would just repeat the Price for every gold
     // row - the column is dropped entirely for gold rather than merely
     // hidden, so it also can't be re-enabled via "Customize Columns".
-    const columns = React.useMemo(
-        () => (selectedTab === "gold" ? productColumns.filter((c) => c.id !== "priceSellVatExcl") : productColumns),
-        [selectedTab],
-    )
+    // A mixed list (v01 search) keeps the column as soon as one product in it is not gold.
+    const goldOnly = searchingAll ? filteredData.every((p) => p.metalType === "GOLD") : selectedTab === "gold"
+    const columns = React.useMemo(() => {
+        const shown = goldOnly ? productColumns.filter((c) => c.id !== "priceSellVatExcl") : productColumns
+        if (!searchingAll) return shown
+        return shown.map((c) =>
+            "accessorKey" in c && c.accessorKey === "metalType"
+                ? { ...c, sortingFn: (a: Row<DisplayProduct>, b: Row<DisplayProduct>) => metalRank(a.original) - metalRank(b.original) }
+                : c,
+        )
+    }, [goldOnly, searchingAll])
 
     const table = useReactTable({
         data: filteredData,
@@ -140,11 +170,17 @@ export function useProductTable(
         [table, rowSelection, sorting, columnFilters, filteredData],
     )
 
+    // The products on this metal with no search or filter: what "Show all" brings back.
+    const unfilteredIds = React.useMemo(
+        () => new Set(filterBySearch(filterByMetalTab(displayProducts, selectedTab), "").map((p) => p.id)),
+        [displayProducts, selectedTab],
+    )
+
     const isFiltered = columnFilters.length > 0 || search.trim().length > 0
     const resetFilters = React.useCallback(() => {
         setColumnFilters([])
         setSearch("")
     }, [setColumnFilters, setSearch])
 
-    return { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters }
+    return { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters, unfilteredIds, searchingAll }
 }

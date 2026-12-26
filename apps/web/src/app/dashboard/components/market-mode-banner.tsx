@@ -11,7 +11,7 @@ import { usePricingTools } from "../context/pricing-tools-context"
  * STANDARD mode — no strip means no adjustment is active.
  */
 export function MarketModeBanner() {
-    const { modes, activeStatusLabel, canChangeModes, modeChangedBy } = usePricingSettings()
+    const { modes, activeStatusLabel, canChangeModes, modeChangedBy, adjustmentsUnavailable } = usePricingSettings()
     const { setActiveTab, openTools } = usePricingTools()
 
     if (!Object.values(modes).some(Boolean)) return null
@@ -24,6 +24,7 @@ export function MarketModeBanner() {
             <Activity className="size-4 shrink-0" aria-hidden />
             <span className="tracking-wide" title={modeChangedBy ? `Set by ${modeChangedBy}` : undefined}>{activeStatusLabel} MODE ON</span>
             <span className="hidden font-normal opacity-80 sm:inline">- Trade quotes use adjusted premiums/discounts; the price grid shows standard prices.</span>
+            {adjustmentsUnavailable && <span className="font-normal">Shared percentages not loaded: standard ones in use.</span>}
             {canChangeModes && (
             <button
                 type="button"

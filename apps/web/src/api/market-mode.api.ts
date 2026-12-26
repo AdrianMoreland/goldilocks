@@ -1,6 +1,8 @@
 import { useApiClient } from '@/api/api-client';
 import {
+    MarketAdjustmentsSchema,
     MarketModeStateSchema,
+    type UpdateMarketAdjustmentsRequest,
     type UpdateMarketModeRequest,
 } from '@goldilocks/shared-types';
 
@@ -11,5 +13,7 @@ export function useMarketModeApi() {
     return {
         getMarketMode: () => client.get('/market-mode', MarketModeStateSchema),
         setMarketMode: (body: UpdateMarketModeRequest) => client.put('/market-mode', body, MarketModeStateSchema),
+        getAdjustments: () => client.get('/market-mode/adjustments', MarketAdjustmentsSchema),
+        setAdjustments: (body: UpdateMarketAdjustmentsRequest) => client.patch('/market-mode/adjustments', body, MarketAdjustmentsSchema),
     };
 }

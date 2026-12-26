@@ -8,3 +8,7 @@ export const METAL_TABS: { value: MetalTabValue; label: string; metalType: Metal
     { value: "platinum", label: "Platinum", metalType: "PLATINUM" },
     { value: "palladium", label: "Palladium", metalType: "PALLADIUM" },
 ]
+
+export function metalLabel(metal: MetalType): string {
+    return METAL_TABS.find((t) => t.metalType === metal)?.label ?? metal
+}

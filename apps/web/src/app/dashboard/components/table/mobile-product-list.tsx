@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import { formatGrams, formatPercent, formatPrice } from "../../utils/formatters"
 import type { DisplayProduct } from "./product-grouping"
 import { StockFlag } from "./stock-flag"
+import { metalLabel } from "./metal-tabs"
 
 type Side = "price" | "buyback"
 
@@ -24,6 +25,8 @@ interface MobileProductListProps {
     onRetry?: () => void
     /** The metal on screen is held at a typed price: the list gets the same warm border as the table. */
     held?: boolean
+    /** The list holds every metal (v01 search): each metal gets a heading. */
+    metalHeadings?: boolean
 }
 
 /**
@@ -31,7 +34,7 @@ interface MobileProductListProps {
  * one price (Price or Buyback, from the switch above the list); tapping a row opens the rest under it. It reads the
  * same rows as the table, so search, filters, sorting, groups and the ticked rows (the quote) are shared.
  */
-export function MobileProductList({ table, isLoading, hasError, isFiltered, onResetFilters, onRetry, held }: MobileProductListProps) {
+export function MobileProductList({ table, isLoading, hasError, isFiltered, onResetFilters, onRetry, held, metalHeadings }: MobileProductListProps) {
     const [side, setSide] = useUserPreference<Side>("phone-price-side", "price")
     const [openId, setOpenId] = React.useState<string | null>(null)
     const rows = table.getRowModel().rows
@@ -53,15 +56,17 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                         const p = row.original
                         const group = p.productType
                         // A group heading starts each run of bars, coins or bonded (rows arrive grouped).
-                        const header = i === 0 || rows[i - 1].original.productType !== group ? group : null
+                        const newMetal = metalHeadings && (i === 0 || rows[i - 1].original.metalType !== p.metalType)
+                        const header = newMetal || i === 0 || rows[i - 1].original.productType !== group ? group : null
                         const open = openId === row.id
                         const selected = row.getIsSelected()
                         return (
                             <React.Fragment key={row.id}>
+                                {newMetal && <li className="px-1 pt-3 text-base font-bold">{metalLabel(p.metalType)}</li>}
                                 {header && (
                                     <li className="bg-background text-muted-foreground sticky top-[56px] z-10 flex justify-between px-1 pt-3 pb-1.5 text-xs font-semibold tracking-wide uppercase">
                                         <span>{GROUP_LABELS[header]}</span>
-                                        <span className="tabular-nums">{rows.filter((r) => r.original.productType === header).length}</span>
+                                        <span className="tabular-nums">{rows.filter((r) => r.original.productType === header && (!metalHeadings || r.original.metalType === p.metalType)).length}</span>
                                     </li>
                                 )}
                                 <li className={cn(open && "bg-card rounded-lg")}>
@@ -185,7 +190,7 @@ async function copyPrice(p: DisplayProduct, side: Side) {
     }
 }
 
-function EmptyList({ isLoading, hasError, isFiltered, onResetFilters, onRetry }: Omit<MobileProductListProps, "table" | "held">) {
+function EmptyList({ isLoading, hasError, isFiltered, onResetFilters, onRetry }: Omit<MobileProductListProps, "table" | "held" | "metalHeadings">) {
     if (isLoading) {
         return (
             <div aria-hidden className="flex flex-col gap-3 py-3">

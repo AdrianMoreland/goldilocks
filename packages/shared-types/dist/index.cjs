@@ -23,6 +23,7 @@ __export(index_exports, {
   ACTIVITY_ACTION_LABELS: () => ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS: () => ACTIVITY_AREAS,
   ACTIVITY_AREA_LABELS: () => ACTIVITY_AREA_LABELS,
+  ADJUSTMENT_GROUPS: () => ADJUSTMENT_GROUPS,
   ADMIN_ONLY_PAGES: () => ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH: () => AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH: () => AI_QUESTION_MAX_LENGTH,
@@ -171,6 +172,7 @@ __export(index_exports, {
   CustomerOrderSchema: () => CustomerOrderSchema,
   CustomerOrderStatusEnum: () => CustomerOrderStatusEnum,
   CustomerProfileSchema: () => CustomerProfileSchema,
+  DEFAULT_ADJUSTMENTS: () => DEFAULT_ADJUSTMENTS,
   DEFAULT_HELD_CUTOFF: () => DEFAULT_HELD_CUTOFF,
   DEFAULT_ROLE_PERMISSIONS: () => DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES: () => DISCREPANCY_ISSUE_TYPES,
@@ -214,6 +216,7 @@ __export(index_exports, {
   FetchSourceEnum: () => FetchSourceEnum,
   FetchTriggerEnum: () => FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE: () => GRAMS_PER_TROY_OUNCE,
+  GroupAdjustmentSchema: () => GroupAdjustmentSchema,
   HELD_CUTOFF_SETTING_KEY: () => HELD_CUTOFF_SETTING_KEY,
   HELD_ORDER_STATUSES: () => HELD_ORDER_STATUSES,
   HandoverSchema: () => HandoverSchema,
@@ -331,6 +334,7 @@ __export(index_exports, {
   ManagementFiguresQuerySchema: () => ManagementFiguresQuerySchema,
   MapAliasRequestSchema: () => MapAliasRequestSchema,
   MarkNotificationsReadSchema: () => MarkNotificationsReadSchema,
+  MarketAdjustmentsSchema: () => MarketAdjustmentsSchema,
   MarketDataResponseSchema: () => MarketDataResponseSchema,
   MarketEventInputSchema: () => MarketEventInputSchema,
   MarketEventListSchema: () => MarketEventListSchema,
@@ -654,6 +658,7 @@ __export(index_exports, {
   UpdateCustomerOrderRequestSchema: () => UpdateCustomerOrderRequestSchema,
   UpdateDiscrepancyRequestSchema: () => UpdateDiscrepancyRequestSchema,
   UpdateKbDocumentRequestSchema: () => UpdateKbDocumentRequestSchema,
+  UpdateMarketAdjustmentsRequestSchema: () => UpdateMarketAdjustmentsRequestSchema,
   UpdateMarketModeRequestSchema: () => UpdateMarketModeRequestSchema,
   UpdateOrderRequestSchema: () => UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema: () => UpdatePermissionMatrixRequestSchema,
@@ -873,6 +878,7 @@ __export(index_exports, {
   pricingSkuFor: () => pricingSkuFor,
   procedureFlow: () => procedureFlow,
   productRuleFacts: () => productRuleFacts,
+  productSearch: () => productSearch,
   productStockKey: () => productStockKey,
   productStockLevels: () => productStockLevels,
   publicAvailability: () => publicAvailability,
@@ -912,6 +918,7 @@ __export(index_exports, {
   serialKey: () => serialKey,
   shareTermsAcrossBlocks: () => shareTermsAcrossBlocks,
   sheetTasksForStep: () => sheetTasksForStep,
+  singularWord: () => singularWord,
   solveMissingPurchaseField: () => solveMissingPurchaseField,
   sopScopeFor: () => sopScopeFor,
   sortBranchCodes: () => sortBranchCodes,
@@ -929,6 +936,7 @@ __export(index_exports, {
   summarizeLines: () => summarizeLines,
   taskShowsDone: () => taskShowsDone,
   termRegExp: () => termRegExp,
+  tidyUnits: () => tidyUnits,
   toCsv: () => toCsv,
   toIsoDate: () => toIsoDate,
   toPlainText: () => toPlainText,
@@ -2402,6 +2410,32 @@ var UpdateMarketModeRequestSchema = import_zod15.z.object({
   weekend: import_zod15.z.boolean(),
   volatile: import_zod15.z.boolean(),
   shortage: import_zod15.z.boolean()
+});
+var ADJUSTMENT_GROUPS = ["GOLD", "SILVER", "PGM"];
+var fraction = import_zod15.z.number().min(0).max(1);
+var GroupAdjustmentSchema = import_zod15.z.strictObject({
+  wkdBuy: fraction,
+  wkdSell: fraction,
+  volBuy: fraction,
+  volSell: fraction,
+  shortageBuyReduction: fraction,
+  shortageSellIncrease: fraction
+});
+var DEFAULT_ADJUSTMENTS = {
+  GOLD: { wkdBuy: 0.025, wkdSell: 0.025, volBuy: 5e-3, volSell: 5e-3, shortageBuyReduction: 75e-4, shortageSellIncrease: 0.01 },
+  SILVER: { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.0125, volSell: 0.0125, shortageBuyReduction: 0.01, shortageSellIncrease: 0.025 },
+  PGM: { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.025, volSell: 0.025, shortageBuyReduction: 0, shortageSellIncrease: 0 }
+};
+var MarketAdjustmentsSchema = import_zod15.z.object({
+  groups: import_zod15.z.object({ GOLD: GroupAdjustmentSchema, SILVER: GroupAdjustmentSchema, PGM: GroupAdjustmentSchema }),
+  /** Who last changed any of them (display name); null if they are still the defaults. */
+  updatedBy: import_zod15.z.string().nullable(),
+  updatedAt: import_zod15.z.iso.datetime().nullable()
+});
+var UpdateMarketAdjustmentsRequestSchema = import_zod15.z.strictObject({
+  GOLD: GroupAdjustmentSchema.partial().optional(),
+  SILVER: GroupAdjustmentSchema.partial().optional(),
+  PGM: GroupAdjustmentSchema.partial().optional()
 });
 
 // src/fetch-attempt.schema.ts
@@ -4938,10 +4972,10 @@ function suggestProductForBcItem(description, products) {
   if (hits.length === 0) return { status: "NONE" };
   if (hits.length === 1) return { status: "SUGGESTED", productId: hits[0]?.id ?? 0 };
   const skip = /* @__PURE__ */ new Set(["mixed", "years", "year", "coin", "coins", "bars", "bar", "gold", "silver", "platinum", "palladium"]);
-  const words2 = (s) => s.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4 && !skip.has(w));
-  const wanted = words2(description);
+  const words3 = (s) => s.toLowerCase().split(/[^a-z]+/).filter((w) => w.length >= 4 && !skip.has(w));
+  const wanted = words3(description);
   const score = (p) => {
-    const have = new Set(words2(p.name));
+    const have = new Set(words3(p.name));
     return wanted.filter((w) => have.has(w)).length;
   };
   const best = Math.max(...hits.map(score));
@@ -7249,8 +7283,15 @@ function unredactTables(tables, mapRows) {
 }
 
 // src/product-text.ts
+function tidyUnits(text4) {
+  return text4.replace(/\bounces?\b/g, "oz").replace(/\bgrams?\b/g, "g").replace(/(\d)\s+(oz|g|kg)\b/g, "$1$2");
+}
+function singularWord(w) {
+  return /^[a-z]{4,}$/.test(w) && /s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w;
+}
 function normaliseProductText(text4) {
-  return String(text4 || "").toLowerCase().replace(/[()]/g, " ").replace(/\b20\d\d\b/g, " ").replace(/krugerrands/g, "krugerrand").replace(/\bounces?\b/g, "oz").replace(/\bgrams?\b/g, "g").replace(/(\d)\s+(oz|g|kg)\b/g, "$1$2").replace(/\b(gold|silver)?\s*(bullion bar|gold bar|bar)\b/g, " bar ").replace(/\b(gold|investment grade|bullion|coin|coins)\b/g, " ").replace(/[^a-z0-9/.]+/g, " ").replace(/\s+/g, " ").trim().split(" ").map((w) => /^[a-z]{4,}$/.test(w) && /s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w).join(" ");
+  const base = String(text4 || "").toLowerCase().replace(/[()]/g, " ").replace(/\b20\d\d\b/g, " ").replace(/krugerrands/g, "krugerrand");
+  return tidyUnits(base).replace(/\b(gold|silver)?\s*(bullion bar|gold bar|bar)\b/g, " bar ").replace(/\b(gold|investment grade|bullion|coin|coins)\b/g, " ").replace(/[^a-z0-9/.]+/g, " ").replace(/\s+/g, " ").trim().split(" ").map(singularWord).join(" ");
 }
 var PRODUCT_NORM_EXAMPLES = [
   ["Full Sovereign", "full sovereign"],
@@ -7280,92 +7321,6 @@ function aliasOk(text4, key) {
   if (/investment/i.test(k)) return false;
   if (k.includes("|")) return false;
   return true;
-}
-
-// src/product-rules.ts
-function metalInText(text4) {
-  const s = String(text4 ?? "").toLowerCase();
-  const found = /* @__PURE__ */ new Set();
-  if (/\bgold\b/.test(s)) found.add("GOLD");
-  if (/\bsilver\b/.test(s)) found.add("SILVER");
-  if (/\bplatinum\b/.test(s)) found.add("PLATINUM");
-  if (/\bpalladium\b/.test(s)) found.add("PALLADIUM");
-  return found.size === 1 ? [...found][0] : null;
-}
-var WEIGHT_RE = /(?<![\d./])(\d+\/\d+|\d+(?:\.\d+)?)(oz|g|kg)\b/g;
-var FRACTIONS = /* @__PURE__ */ new Set(["1/10OZ", "1/4OZ", "1/2OZ"]);
-var BAR_BRANDS = /\b(pamp|valcambi|metalor|umicore|argor|heraeus|nadir|combi|combibar|credit suisse|baird|hafner|johnson matthey|rand refinery)\b/;
-var UNKNOWN_COINS = /\b(buffalo|panda|angel|lunar|gauden|double eagle|ducat|isle of man|libertad)\b/;
-function weightsOf(key) {
-  const out = [];
-  if (/\bhalf oz\b/.test(key)) out.push("1/2OZ");
-  if (/\bquarter oz\b/.test(key)) out.push("1/4OZ");
-  if (/\btenth oz\b/.test(key)) out.push("1/10OZ");
-  for (const m of key.matchAll(WEIGHT_RE)) out.push(`${m[1]}${m[2]}`.toUpperCase());
-  return [...new Set(out)];
-}
-function designOf(key, metal) {
-  const pgm = metal === "PLATINUM" || metal === "PALLADIUM";
-  if (/\bkrugerrand\b/.test(key)) return "KRUGERRAND";
-  if (/\bmaple/.test(key)) return pgm ? "MAPLE" : "MAPLELEAF";
-  if (/\bbritannia\b/.test(key)) return "BRITANNIA";
-  if (/\bkangaroo\b/.test(key)) return "KANGAROO";
-  if (/\b(philharmonic|phil)\b/.test(key)) return "PHILHARMONIC";
-  if (/\btree\b/.test(key) && /\blife\b/.test(key)) return "TREEOFLIFE";
-  if (/\beagle\b/.test(key)) return "USEAGLE";
-  if (/\bqueen/.test(key) && /\bbeast/.test(key)) return "QUEENSBEASTS";
-  return null;
-}
-function sovereignSku(key) {
-  if (/\b(quarter|quintuple|eighth|eight)\b/.test(key)) return null;
-  if (/\bhalf\b/.test(key)) return "GOLD-HALF-SOVEREIGN-COIN";
-  if (/\bdouble\b/.test(key)) return "GOLD-DOUBLE-SOVEREIGN-COIN";
-  return "GOLD-FULL-SOVEREIGN-COIN";
-}
-function pricingSkuFor(text4, metal) {
-  const raw = String(text4 ?? "").toLowerCase();
-  if (/[,&+;]|\band\b/.test(raw)) return null;
-  const key = normaliseProductText(raw);
-  if (!key) return null;
-  const metalFromText = metalInText(raw);
-  const M = metalFromText ?? metal;
-  const done = (candidates) => {
-    const unique = [...new Set(candidates)];
-    return unique.length > 0 ? { sku: unique[0], candidates: unique, metalFromText } : null;
-  };
-  if (/\bsovereign\b/.test(key)) {
-    if (M !== "GOLD" || /\bsilver\b/.test(key)) return null;
-    const sku = sovereignSku(key);
-    return sku ? done([sku]) : null;
-  }
-  const weights = weightsOf(key);
-  if (weights.length === 0) return null;
-  const design = designOf(key, M);
-  if (/\bdouble eagle\b/.test(key) || !design && UNKNOWN_COINS.test(key)) return null;
-  const bonded = /\bbonded\b/.test(key);
-  const coinWord = /\bcoins?\b/.test(raw);
-  const isBar = /\bbar\b/.test(key) || BAR_BRANDS.test(key);
-  const forWeight = (W) => {
-    const out = [];
-    if (design) {
-      if (design === "USEAGLE" && FRACTIONS.has(W)) out.push(`${M}-${W}-US-COIN`);
-      out.push(`${M}-${W}-${design}-COIN`);
-      if (FRACTIONS.has(W) || W === "1G") out.push(`${M}-${W}-COIN`);
-    } else if (isBar) {
-      if (bonded) out.push(`${M}-${W}-BONDED-BAR`);
-      out.push(`${M}-${W}-BAR`);
-      if (M === "SILVER") out.push(`${W}-SILVER-BAR`);
-    } else if (coinWord) {
-      if (bonded) out.push(`${M}-${W}-BONDED-COIN`);
-      if (M === "SILVER" && W === "1KG") out.push("SILVER-1KG-COINS-COIN");
-      out.push(`${M}-${W}-COIN`);
-      if (M === "SILVER") out.push(`${W}-SILVER-COIN`);
-    } else if (M === "GOLD" && FRACTIONS.has(W)) {
-      out.push(`GOLD-${W}-COIN`);
-    }
-    return out;
-  };
-  return done(weights.flatMap(forWeight));
 }
 
 // src/product-match-coins.ts
@@ -7476,7 +7431,7 @@ function listedRefinery(text4) {
 var spellingList = [...byWords.entries()].sort((a, b) => b[0].length - a[0].length);
 function refineryMatch(text4) {
   const w = ` ${refineryWords(String(text4 ?? ""))} `;
-  for (const [words2, canonical] of spellingList) if (w.includes(` ${words2} `)) return { refinery: canonical, words: words2 };
+  for (const [words3, canonical] of spellingList) if (w.includes(` ${words3} `)) return { refinery: canonical, words: words3 };
   return null;
 }
 function refineryInText(text4) {
@@ -8403,6 +8358,129 @@ function finish(idx, row, p, metal, form, refinery, conf, reasonParts, question,
     metal,
     weight: p.weight ?? void 0
   };
+}
+
+// src/product-search.ts
+var WEIGHT = /^\d+([./]\d+)?(oz|g|kg)$/;
+var NUMBER = /^\d+([./]\d+)?$/;
+function words(text4) {
+  const kilos = text4.toLowerCase().replace(/['’]/g, "").replace(/\bkilo(gram)?s?\b/g, "kg");
+  return tidyUnits(kilos).replace(/(^|[^\d\s]\s+|^\s+)kg\b/g, "$11kg").replace(/(?<![\d./])(\d+)000g\b/g, "$1kg").split(/[^a-z0-9/.]+/).map((w) => singularWord(w.replace(/^\.+|\.+$/g, ""))).filter(Boolean);
+}
+function nicknames(own) {
+  return COIN_DESIGNS.filter(
+    (d) => d.words.some((w) => own.has(singularWord(w))) || d.allWords?.every((w) => own.has(singularWord(w)))
+  ).flatMap((d) => d.words.map(singularWord));
+}
+function wordMatches(term, word) {
+  if (!/\d/.test(term)) return word.includes(term);
+  if (WEIGHT.test(term)) return word === term;
+  if (NUMBER.test(term)) return word.startsWith(term) && !/^[\d./]/.test(word.slice(term.length));
+  return word.startsWith(term);
+}
+function skuMatcher(query) {
+  const raw = query.trim().toLowerCase();
+  const escaped = raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(`${/^\d/.test(raw) ? "(?<![\\d./])" : ""}${escaped}${NUMBER.test(raw) ? "(?![\\d./])" : ""}`);
+  return (sku) => pattern.test(sku.toLowerCase());
+}
+function productSearch(query) {
+  if (!query.trim()) return () => true;
+  const terms = words(query);
+  const inSku = skuMatcher(query);
+  return (product) => {
+    if (product.sku && inSku(product.sku)) return true;
+    if (terms.length === 0) return false;
+    const own = words(`${product.name} ${product.metalType ?? ""} ${product.category ?? ""}`);
+    const all = [...own, ...nicknames(new Set(own))];
+    return terms.every((term) => all.some((word) => wordMatches(term, word)));
+  };
+}
+
+// src/product-rules.ts
+function metalInText(text4) {
+  const s = String(text4 ?? "").toLowerCase();
+  const found = /* @__PURE__ */ new Set();
+  if (/\bgold\b/.test(s)) found.add("GOLD");
+  if (/\bsilver\b/.test(s)) found.add("SILVER");
+  if (/\bplatinum\b/.test(s)) found.add("PLATINUM");
+  if (/\bpalladium\b/.test(s)) found.add("PALLADIUM");
+  return found.size === 1 ? [...found][0] : null;
+}
+var WEIGHT_RE = /(?<![\d./])(\d+\/\d+|\d+(?:\.\d+)?)(oz|g|kg)\b/g;
+var FRACTIONS = /* @__PURE__ */ new Set(["1/10OZ", "1/4OZ", "1/2OZ"]);
+var BAR_BRANDS = /\b(pamp|valcambi|metalor|umicore|argor|heraeus|nadir|combi|combibar|credit suisse|baird|hafner|johnson matthey|rand refinery)\b/;
+var UNKNOWN_COINS = /\b(buffalo|panda|angel|lunar|gauden|double eagle|ducat|isle of man|libertad)\b/;
+function weightsOf(key) {
+  const out = [];
+  if (/\bhalf oz\b/.test(key)) out.push("1/2OZ");
+  if (/\bquarter oz\b/.test(key)) out.push("1/4OZ");
+  if (/\btenth oz\b/.test(key)) out.push("1/10OZ");
+  for (const m of key.matchAll(WEIGHT_RE)) out.push(`${m[1]}${m[2]}`.toUpperCase());
+  return [...new Set(out)];
+}
+function designOf(key, metal) {
+  const pgm = metal === "PLATINUM" || metal === "PALLADIUM";
+  if (/\bkrugerrand\b/.test(key)) return "KRUGERRAND";
+  if (/\bmaple/.test(key)) return pgm ? "MAPLE" : "MAPLELEAF";
+  if (/\bbritannia\b/.test(key)) return "BRITANNIA";
+  if (/\bkangaroo\b/.test(key)) return "KANGAROO";
+  if (/\b(philharmonic|phil)\b/.test(key)) return "PHILHARMONIC";
+  if (/\btree\b/.test(key) && /\blife\b/.test(key)) return "TREEOFLIFE";
+  if (/\beagle\b/.test(key)) return "USEAGLE";
+  if (/\bqueen/.test(key) && /\bbeast/.test(key)) return "QUEENSBEASTS";
+  return null;
+}
+function sovereignSku(key) {
+  if (/\b(quarter|quintuple|eighth|eight)\b/.test(key)) return null;
+  if (/\bhalf\b/.test(key)) return "GOLD-HALF-SOVEREIGN-COIN";
+  if (/\bdouble\b/.test(key)) return "GOLD-DOUBLE-SOVEREIGN-COIN";
+  return "GOLD-FULL-SOVEREIGN-COIN";
+}
+function pricingSkuFor(text4, metal) {
+  const raw = String(text4 ?? "").toLowerCase();
+  if (/[,&+;]|\band\b/.test(raw)) return null;
+  const key = normaliseProductText(raw);
+  if (!key) return null;
+  const metalFromText = metalInText(raw);
+  const M = metalFromText ?? metal;
+  const done = (candidates) => {
+    const unique = [...new Set(candidates)];
+    return unique.length > 0 ? { sku: unique[0], candidates: unique, metalFromText } : null;
+  };
+  if (/\bsovereign\b/.test(key)) {
+    if (M !== "GOLD" || /\bsilver\b/.test(key)) return null;
+    const sku = sovereignSku(key);
+    return sku ? done([sku]) : null;
+  }
+  const weights = weightsOf(key);
+  if (weights.length === 0) return null;
+  const design = designOf(key, M);
+  if (/\bdouble eagle\b/.test(key) || !design && UNKNOWN_COINS.test(key)) return null;
+  const bonded = /\bbonded\b/.test(key);
+  const coinWord = /\bcoins?\b/.test(raw);
+  const isBar = /\bbar\b/.test(key) || BAR_BRANDS.test(key);
+  const forWeight = (W) => {
+    const out = [];
+    if (design) {
+      if (design === "USEAGLE" && FRACTIONS.has(W)) out.push(`${M}-${W}-US-COIN`);
+      out.push(`${M}-${W}-${design}-COIN`);
+      if (FRACTIONS.has(W) || W === "1G") out.push(`${M}-${W}-COIN`);
+    } else if (isBar) {
+      if (bonded) out.push(`${M}-${W}-BONDED-BAR`);
+      out.push(`${M}-${W}-BAR`);
+      if (M === "SILVER") out.push(`${W}-SILVER-BAR`);
+    } else if (coinWord) {
+      if (bonded) out.push(`${M}-${W}-BONDED-COIN`);
+      if (M === "SILVER" && W === "1KG") out.push("SILVER-1KG-COINS-COIN");
+      out.push(`${M}-${W}-COIN`);
+      if (M === "SILVER") out.push(`${W}-SILVER-COIN`);
+    } else if (M === "GOLD" && FRACTIONS.has(W)) {
+      out.push(`GOLD-${W}-COIN`);
+    }
+    return out;
+  };
+  return done(weights.flatMap(forWeight));
 }
 
 // src/metal-evidence.ts
@@ -9468,10 +9546,10 @@ var COIN_FAMILIES = [
   { family: "Vreneli", words: ["vreneli"] },
   { family: "Lady Fortuna", words: ["lady fortuna"] }
 ];
-var words = (s) => ` ${s.toLowerCase().replace(/[^a-z0-9/]+/g, " ").trim()} `;
+var words2 = (s) => ` ${s.toLowerCase().replace(/[^a-z0-9/]+/g, " ").trim()} `;
 function parseCoinName(text4) {
   const raw = text4.trim().replace(/\s+/g, " ");
-  const w = words(raw);
+  const w = words2(raw);
   let family = null;
   let familyWords = "";
   let best = 0;
@@ -10934,8 +11012,8 @@ var num3 = (n) => String(Math.round(n * 100) / 100);
 function weightLabel(text4) {
   const word = /\b(half|quarter|tenth|twentieth)[\s-]*(?:an?\s+)?(?:troy\s*)?(?:oz|ounce)/i.exec(text4)?.[1];
   if (word) return `${FRACTION[word.toLowerCase()]}oz`;
-  const fraction = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
-  if (fraction) return `${fraction[1]}/${fraction[2]}oz`;
+  const fraction2 = /(\d+)\s*\/\s*(\d+)\s*(?:troy\s*)?(?:oz|ounces?)\b/i.exec(text4);
+  if (fraction2) return `${fraction2[1]}/${fraction2[2]}oz`;
   const tola = /(\d+)\s*tolas?\b/i.exec(text4);
   if (tola) return `${tola[1]} tola`;
   const w = parseUnitWeight(text4);
@@ -10990,8 +11068,8 @@ var LABELS = /^(?:serials?|numbers?|nos?|sn|collect\w*|deliver\w*|bars?|purity|o
 function unlistedRefinery(before) {
   const named = /(?:^|[\n¦]|\s-\s)\s*([A-Z][A-Za-z&.+' -]{2,30}?)\s*:\s*$/.exec(before)?.[1];
   if (named && !named.split(/\s+/).some((w) => LABELS.test(w))) return named.trim();
-  const words2 = /(?:^|[\n¦]|-)\s*((?:[A-Z][A-Za-z&.']*\s+){2,4})$/.exec(before)?.[1]?.trim();
-  if (words2 && !words2.split(/\s+/).some((w) => LABELS.test(w))) return words2;
+  const words3 = /(?:^|[\n¦]|-)\s*((?:[A-Z][A-Za-z&.']*\s+){2,4})$/.exec(before)?.[1]?.trim();
+  if (words3 && !words3.split(/\s+/).some((w) => LABELS.test(w))) return words3;
   const short = /(?<![A-Za-z])([A-Z]{2,5})\s*[-:]?\s*$/.exec(before)?.[1];
   return short && !LABELS.test(short) ? short : "";
 }
@@ -11319,8 +11397,8 @@ var NEXT_STEP = "Issue a credit note and a new invoice in Business Central inste
 function normaliseAmount(value) {
   const cleaned = value.replace(/[,\s€$£]/g, "").replace(/^\(-\)/, "-");
   if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return cleaned;
-  const [whole = "0", fraction = ""] = cleaned.split(".");
-  const trimmed = fraction.replace(/0+$/, "");
+  const [whole = "0", fraction2 = ""] = cleaned.split(".");
+  const trimmed = fraction2.replace(/0+$/, "");
   const sign = whole.startsWith("-") ? "-" : "";
   const digits = whole.replace("-", "").replace(/^0+(?=\d)/, "");
   return `${sign}${digits}${trimmed ? `.${trimmed}` : ""}`;
@@ -11975,8 +12053,8 @@ function takeDate(text4, now) {
   if (!date && (m = NAMED_DATE_RE.exec(rest))) cut(m, dayOfYear(now, Number(m[1]), MONTHS.indexOf(m[2].toLowerCase())));
   if (!date && (m = SLASH_DATE_RE.exec(rest))) {
     const year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : void 0;
-    const fraction = year === void 0 && m[1] === "1" && ["2", "4", "10", "20"].includes(m[2]);
-    if (!fraction) cut(m, dayOfYear(now, Number(m[1]), Number(m[2]) - 1, year));
+    const fraction2 = year === void 0 && m[1] === "1" && ["2", "4", "10", "20"].includes(m[2]);
+    if (!fraction2) cut(m, dayOfYear(now, Number(m[1]), Number(m[2]) - 1, year));
   }
   if (!date && (m = WEEKDAY_RE.exec(rest))) {
     const target = WEEKDAYS.indexOf(m[1].slice(0, 3).toLowerCase());
@@ -12025,8 +12103,8 @@ function withoutVariants(cat) {
   }
   return hit;
 }
-function variantOf(productId2, words2, cat) {
-  const variant = /\bcombi ?bars?\b/i.test(words2) ? "COMBIBAR" : /\bpamp\b/i.test(words2) ? /\bdiwali\b/i.test(words2) ? "PAMP-DIWALI" : "PAMP" : null;
+function variantOf(productId2, words3, cat) {
+  const variant = /\bcombi ?bars?\b/i.test(words3) ? "COMBIBAR" : /\bpamp\b/i.test(words3) ? /\bdiwali\b/i.test(words3) ? "PAMP-DIWALI" : "PAMP" : null;
   if (!variant) return null;
   const base = cat.pricing.find((p) => p.id === productId2)?.sku.toUpperCase();
   if (!base?.endsWith("-BAR")) return null;
@@ -12035,59 +12113,59 @@ function variantOf(productId2, words2, cat) {
 }
 function readProduct2(segment, catalogue) {
   const condition = /\s+(?:if|when)\s+.*$/i.exec(segment);
-  let words2 = (condition ? segment.slice(0, condition.index) : segment).replace(LEAD_IN_RE, "").trim();
+  let words3 = (condition ? segment.slice(0, condition.index) : segment).replace(LEAD_IN_RE, "").trim();
   let quantity = null;
   let timesSign = false;
-  const leading = LEADING_QTY_RE.exec(words2) ?? PLAIN_QTY_RE.exec(words2);
+  const leading = LEADING_QTY_RE.exec(words3) ?? PLAIN_QTY_RE.exec(words3);
   if (leading) {
     const n = leading[1].toLowerCase();
     quantity = NUMBER_WORDS.indexOf(n) + 1 || Number(n);
-    timesSign = LEADING_QTY_RE.test(words2);
-    words2 = words2.slice(leading[0].length);
+    timesSign = LEADING_QTY_RE.test(words3);
+    words3 = words3.slice(leading[0].length);
   } else {
-    const trailing = TRAILING_QTY_RE.exec(words2);
+    const trailing = TRAILING_QTY_RE.exec(words3);
     if (trailing) {
       quantity = Number(trailing[1]);
       timesSign = true;
-      words2 = (words2.slice(0, trailing.index) + words2.slice(trailing.index + trailing[0].length)).replace(/\s+/g, " ").trim();
+      words3 = (words3.slice(0, trailing.index) + words3.slice(trailing.index + trailing[0].length)).replace(/\s+/g, " ").trim();
     }
   }
   if (quantity === null) {
-    const kilos = new RegExp(`^(\\d{1,4}|${NUMBER_WORDS.join("|")})\\s+(?=kilo\\s*bars?\\b)`, "i").exec(words2);
+    const kilos = new RegExp(`^(\\d{1,4}|${NUMBER_WORDS.join("|")})\\s+(?=kilo\\s*bars?\\b)`, "i").exec(words3);
     if (kilos) {
       quantity = NUMBER_WORDS.indexOf(kilos[1].toLowerCase()) + 1 || Number(kilos[1]);
-      words2 = words2.slice(kilos[0].length);
+      words3 = words3.slice(kilos[0].length);
     }
   }
-  words2 = words2.replace(/\bhalf\s+(?:a\s+)?kilo\b/gi, "500g").replace(/(?<!\d\s*)\b(?:a\s+)?kilo(?:gram)?(?=\s|$)/gi, "1kg");
+  words3 = words3.replace(/\bhalf\s+(?:a\s+)?kilo\b/gi, "500g").replace(/(?<!\d\s*)\b(?:a\s+)?kilo(?:gram)?(?=\s|$)/gi, "1kg");
   let percent = null;
-  const premium = PREMIUM_RE.exec(words2);
+  const premium = PREMIUM_RE.exec(words3);
   if (premium) {
     percent = Number(premium[1]);
-    words2 = words2.slice(0, premium.index).trim();
+    words3 = words3.slice(0, premium.index).trim();
   }
-  if (!words2 || quantity === 0) return null;
-  const hasWeight = WEIGHT_RE3.test(words2);
-  const hasDesign = DESIGN_RE.test(words2);
-  const hasForm = FORM_WORD_RE.test(words2);
+  if (!words3 || quantity === 0) return null;
+  const hasWeight = WEIGHT_RE3.test(words3);
+  const hasDesign = DESIGN_RE.test(words3);
+  const hasForm = FORM_WORD_RE.test(words3);
   if (!hasWeight && !hasDesign && !hasForm && !timesSign) return null;
-  const textMetal = /\bsilver\b/i.test(words2) ? "SILVER" : /\bplatinum\b/i.test(words2) ? "PLATINUM" : /\bpalladium\b/i.test(words2) ? "PALLADIUM" : /\bgold\b/i.test(words2) ? "GOLD" : null;
-  const match = matchProductName({ text: words2, metal: textMetal ?? "GOLD" }, withoutVariants(catalogue));
+  const textMetal = /\bsilver\b/i.test(words3) ? "SILVER" : /\bplatinum\b/i.test(words3) ? "PLATINUM" : /\bpalladium\b/i.test(words3) ? "PALLADIUM" : /\bgold\b/i.test(words3) ? "GOLD" : null;
+  const match = matchProductName({ text: words3, metal: textMetal ?? "GOLD" }, withoutVariants(catalogue));
   const matched = (match.outcome === "PRICING" || match.outcome === "SPECIFIC") && match.productId !== void 0;
-  const extraWords = words2.split(/\s+/).filter((w) => !WEIGHT_RE3.test(w) && !DESIGN_RE.test(w) && !FORM_WORD_RE.test(w)).length;
+  const extraWords = words3.split(/\s+/).filter((w) => !WEIGHT_RE3.test(w) && !DESIGN_RE.test(w) && !FORM_WORD_RE.test(w)).length;
   if (quantity === null && extraWords > (hasWeight ? 3 : 1)) return null;
   if (!matched && quantity === null && !hasWeight) return null;
-  const variant = matched ? variantOf(match.productId, words2, catalogue) : null;
+  const variant = matched ? variantOf(match.productId, words3, catalogue) : null;
   const productId2 = variant?.id ?? (matched ? match.productId : null);
   const specific = !variant && matched && match.salesProductId !== void 0 ? catalogue.specific?.find((s) => s.id === match.salesProductId) : void 0;
   return {
-    words: words2,
+    words: words3,
     extra: condition ? condition[0].trim() : "",
     quantity: quantity ?? 1,
     quantityGiven: quantity !== null,
     productId: productId2,
     ...specific ? { salesProductId: specific.id } : {},
-    label: specific?.name ?? catalogue.pricing.find((p) => p.id === productId2)?.name ?? words2,
+    label: specific?.name ?? catalogue.pricing.find((p) => p.id === productId2)?.name ?? words3,
     metal: match.metal ?? textMetal ?? "GOLD",
     metalGiven: textMetal !== null,
     percent,
@@ -12111,8 +12189,8 @@ var NAME_RE = /^\p{L}[\p{L}'’.\-]*(?: \p{L}[\p{L}'’.\-]*){0,3}$/u;
 var NOT_NAME_RE = /\b(?:new|existing|regular|customer|client|gold|silver|platinum|palladium|urgent|asap|yes|no|ok|vat|delivery|collection|interested|price|premium|safe|in|for|the|a|to|of|and|is|not|with|on|at|from|wants?|looking|call|back|quote|buyback|today|tomorrow|sold|bought|sell|selling|buy|buying|maybe|possibly|probably|also|have|got|need|needs|ordered|another|i|we|kilos?|bars?|coins?|asked|asks|about|said|says|very|will|would|he|she|they|her|his|has|had|was|been|came|some|more|just|note)\b/i;
 var NAME_SEGMENTS = 4;
 var NAME_THEN_PRODUCT_RE = /^(\D+?)\s+(\d{1,4}(?:\s*[x×](?![a-z])|\s).*)$/i;
-function asName(words2) {
-  const name = words2.replace(/^(?:(?:for|name\s+is|name\s*:?)\s+|(?:mr|mrs|ms)\.?\s+)/i, "").trim();
+function asName(words3) {
+  const name = words3.replace(/^(?:(?:for|name\s+is|name\s*:?)\s+|(?:mr|mrs|ms)\.?\s+)/i, "").trim();
   if (!NAME_RE.test(name) || NOT_NAME_RE.test(name)) return null;
   const parts = name.split(" ").length;
   return /^\p{Lu}/u.test(name) || parts >= 2 && parts <= 3 ? name : null;
@@ -12127,8 +12205,8 @@ var typeOfWord = (word) => {
 var splitSegments = (line) => line.split(/(?<!\d),|,(?!\d{3}(?!\d))/);
 var keyFactory = () => {
   const seen = /* @__PURE__ */ new Map();
-  return (prefix, words2) => {
-    const base = `${prefix}:${words2.toLowerCase().replace(/\s+/g, " ").trim()}`;
+  return (prefix, words3) => {
+    const base = `${prefix}:${words3.toLowerCase().replace(/\s+/g, " ").trim()}`;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     return `${base}#${n}`;
@@ -12225,8 +12303,8 @@ function readLines(lines, options, note) {
       const isTodo = TODO_RE.test(rest);
       const products = isTodo ? [] : readProducts(when.rest, catalogue);
       if (products.length > 0) {
-        for (const { words: words2, extra, ...p } of products) {
-          lastProduct = { key: key("p", normaliseProductText(words2)), lineIndex, raw: segment, ...p };
+        for (const { words: words3, extra, ...p } of products) {
+          lastProduct = { key: key("p", normaliseProductText(words3)), lineIndex, raw: segment, ...p };
           note.products.push(lastProduct);
           if (extra) addText(extra);
         }
@@ -12984,6 +13062,7 @@ var MorningBriefSchema = import_zod61.z.object({
   ACTIVITY_ACTION_LABELS,
   ACTIVITY_AREAS,
   ACTIVITY_AREA_LABELS,
+  ADJUSTMENT_GROUPS,
   ADMIN_ONLY_PAGES,
   AI_MESSAGE_MAX_LENGTH,
   AI_QUESTION_MAX_LENGTH,
@@ -13132,6 +13211,7 @@ var MorningBriefSchema = import_zod61.z.object({
   CustomerOrderSchema,
   CustomerOrderStatusEnum,
   CustomerProfileSchema,
+  DEFAULT_ADJUSTMENTS,
   DEFAULT_HELD_CUTOFF,
   DEFAULT_ROLE_PERMISSIONS,
   DISCREPANCY_ISSUE_TYPES,
@@ -13175,6 +13255,7 @@ var MorningBriefSchema = import_zod61.z.object({
   FetchSourceEnum,
   FetchTriggerEnum,
   GRAMS_PER_TROY_OUNCE,
+  GroupAdjustmentSchema,
   HELD_CUTOFF_SETTING_KEY,
   HELD_ORDER_STATUSES,
   HandoverSchema,
@@ -13292,6 +13373,7 @@ var MorningBriefSchema = import_zod61.z.object({
   ManagementFiguresQuerySchema,
   MapAliasRequestSchema,
   MarkNotificationsReadSchema,
+  MarketAdjustmentsSchema,
   MarketDataResponseSchema,
   MarketEventInputSchema,
   MarketEventListSchema,
@@ -13615,6 +13697,7 @@ var MorningBriefSchema = import_zod61.z.object({
   UpdateCustomerOrderRequestSchema,
   UpdateDiscrepancyRequestSchema,
   UpdateKbDocumentRequestSchema,
+  UpdateMarketAdjustmentsRequestSchema,
   UpdateMarketModeRequestSchema,
   UpdateOrderRequestSchema,
   UpdatePermissionMatrixRequestSchema,
@@ -13834,6 +13917,7 @@ var MorningBriefSchema = import_zod61.z.object({
   pricingSkuFor,
   procedureFlow,
   productRuleFacts,
+  productSearch,
   productStockKey,
   productStockLevels,
   publicAvailability,
@@ -13873,6 +13957,7 @@ var MorningBriefSchema = import_zod61.z.object({
   serialKey,
   shareTermsAcrossBlocks,
   sheetTasksForStep,
+  singularWord,
   solveMissingPurchaseField,
   sopScopeFor,
   sortBranchCodes,
@@ -13890,6 +13975,7 @@ var MorningBriefSchema = import_zod61.z.object({
   summarizeLines,
   taskShowsDone,
   termRegExp,
+  tidyUnits,
   toCsv,
   toIsoDate,
   toPlainText,

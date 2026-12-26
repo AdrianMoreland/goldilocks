@@ -3,6 +3,7 @@ import { ThemeProvider } from '@/components/theme-provider'
 import { SidebarConfigProvider } from '@/contexts/sidebar-context'
 import { AuthProvider } from '@/contexts/auth-context'
 import { DocksProvider } from '@/contexts/docks-context'
+import { AssistantSessionProvider } from '@/contexts/assistant-session-context'
 import { ThemePreferenceProvider } from '@/contexts/theme-preference-context'
 import { AppRouter } from '@/components/router/app-router'
 import { ActivityTracker } from '@/components/activity-tracker'
@@ -27,10 +28,12 @@ function App() {
                     <ThemePreferenceProvider>
                         <SidebarConfigProvider>
                             <DocksProvider>
-                                <Router basename={basename}>
-                                    <ActivityTracker />
-                                    <AppRouter />
-                                </Router>
+                                <AssistantSessionProvider>
+                                    <Router basename={basename}>
+                                        <ActivityTracker />
+                                        <AppRouter />
+                                    </Router>
+                                </AssistantSessionProvider>
                             </DocksProvider>
                             <Toaster />
                             <TestSiteLabel />

@@ -1,4 +1,5 @@
-import { Fragment } from "react"
+import { Fragment, useState } from "react"
+import { DEFAULT_ADJUSTMENTS, UpdateMarketAdjustmentsRequestSchema } from "@goldilocks/shared-types"
 import { Link } from "react-router-dom"
 import { ArrowUpRight } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
@@ -20,6 +21,10 @@ const MODE_INFO: { key: MarketMode; label: string; description: string }[] = [
 
 const GROUPS: MetalGroup[] = ["GOLD", "SILVER", "PGM"]
 
+type Draft = Partial<Record<MetalGroup, Partial<GroupAdjustment>>>
+
+const when = (iso: string) => new Date(iso).toLocaleString("en-IE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+
 // Which GroupAdjustment fields each mode's Buyback/Price inputs read/write, plus
 // the labels for that pair — shortage's are worded differently (a reduction/
 // increase rather than a flat spread) since that's what the field means.
@@ -37,8 +42,27 @@ const MODE_FIELDS: Record<MarketMode, { buyKey: keyof GroupAdjustment; sellKey: 
  * stack additively, same as the sheet.
  */
 export function SettingsTab() {
-    const { modes, canChangeModes, modeChangedBy, modeChangedAt, toggleMode, adjustments, updateAdjustment, resetAdjustments, activeStatusLabel } = usePricingSettings()
+    const { modes, canChangeModes, modeChangedBy, modeChangedAt, toggleMode, activeStatusLabel, ...shared } = usePricingSettings()
     const { isAdmin } = useAuth()
+    // Only what has been typed and not saved yet. Nothing here prices anything: quotes keep using the saved figures
+    // until Save, so a half-typed number never reaches a customer.
+    const [draft, setDraft] = useState<Draft>({})
+    const shown = (group: MetalGroup, field: keyof GroupAdjustment) => draft[group]?.[field] ?? shared.adjustments[group][field]
+    const edit = (group: MetalGroup, field: keyof GroupAdjustment, value: number) => {
+        // Six decimals is what the server keeps; this also drops the float noise of dividing by 100.
+        const next = Math.round(value * 1e6) / 1e6
+        setDraft((prev) => {
+            const fields = { ...prev[group], [field]: next }
+            // Typed back to the saved figure: nothing to save, and the field follows the server again.
+            if (next === shared.adjustments[group][field]) delete fields[field]
+            return { ...prev, [group]: fields }
+        })
+    }
+    const dirty = GROUPS.some((group) =>
+        Object.entries(draft[group] ?? {}).some(([field, value]) => value !== shared.adjustments[group][field as keyof GroupAdjustment]),
+    )
+    const valid = UpdateMarketAdjustmentsRequestSchema.safeParse(draft).success
+    const canEdit = isAdmin && shared.adjustmentsReady && !shared.adjustmentsUnavailable
 
     return (
         <div className="flex flex-col gap-4 px-4 text-sm" style={tabThemeStyle("settings")}>
@@ -102,19 +126,39 @@ export function SettingsTab() {
                 <p className="text-muted-foreground text-xs">
                     Modes stack - e.g. Weekend + Metal Shortage applies both adjustments together.
                     {" "}The mode is company-wide{canChangeModes ? "" : " and only a manager or admin can change it"}
-                    {modeChangedBy && modeChangedAt ? ` (last set by ${modeChangedBy}, ${new Date(modeChangedAt).toLocaleString("en-IE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}).` : "."}
+                    {modeChangedBy && modeChangedAt ? ` (last set by ${modeChangedBy}, ${when(modeChangedAt)}).` : "."}
                 </p>
             </div>
 
             <Separator />
 
             <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                     <SectionLabel>ADJUSTMENT PARAMETERS</SectionLabel>
-                    <Button type="button" variant="ghost" size="sm" className="h-6 cursor-pointer px-2 text-xs" onClick={resetAdjustments}>
-                        Reset to defaults
-                    </Button>
+                    {isAdmin && (
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 cursor-pointer px-2 text-xs max-sm:min-h-[44px]"
+                            disabled={!canEdit}
+                            onClick={() => setDraft(structuredClone(DEFAULT_ADJUSTMENTS))}
+                        >
+                            Reset to defaults
+                        </Button>
+                    )}
                 </div>
+                <p className="text-muted-foreground text-xs">
+                    The same for everyone{isAdmin ? "" : " and only an admin can change them"}
+                    {shared.adjustmentsChangedBy && shared.adjustmentsChangedAt
+                        ? ` (last changed by ${shared.adjustmentsChangedBy}, ${when(shared.adjustmentsChangedAt)}).`
+                        : "."}
+                </p>
+                {shared.adjustmentsUnavailable && (
+                    <p role="alert" className="text-destructive text-xs">
+                        Could not load the shared percentages, so the standard ones are shown and used.
+                    </p>
+                )}
 
                 {MODE_INFO.map((mode) => {
                     const fields = MODE_FIELDS[mode.key]
@@ -132,12 +176,16 @@ export function SettingsTab() {
                                     <Fragment key={group}>
                                         <div className="text-sm font-medium">{group}</div>
                                         <PercentField
-                                            value={adjustments[group][fields.buyKey]}
-                                            onChange={(v) => updateAdjustment(group, fields.buyKey, v)}
+                                            label={`${group} ${mode.label} ${fields.buyLabel}`}
+                                            value={shown(group, fields.buyKey)}
+                                            readOnly={!canEdit}
+                                            onChange={(v) => edit(group, fields.buyKey, v)}
                                         />
                                         <PercentField
-                                            value={adjustments[group][fields.sellKey]}
-                                            onChange={(v) => updateAdjustment(group, fields.sellKey, v)}
+                                            label={`${group} ${mode.label} ${fields.sellLabel}`}
+                                            value={shown(group, fields.sellKey)}
+                                            readOnly={!canEdit}
+                                            onChange={(v) => edit(group, fields.sellKey, v)}
                                         />
                                     </Fragment>
                                 ))}
@@ -145,6 +193,27 @@ export function SettingsTab() {
                         </div>
                     )
                 })}
+
+                {isAdmin && dirty && (
+                    <div className="bg-background sticky bottom-0 flex flex-col gap-2 border-t py-2">
+                        {!valid && (
+                            <p role="alert" className="text-destructive text-xs">Enter a percentage from 0 to 100 in every field.</p>
+                        )}
+                        <div className="flex gap-2">
+                            <Button
+                                type="button"
+                                className="flex-1 cursor-pointer max-sm:min-h-[44px]"
+                                disabled={!valid || !canEdit || shared.savingAdjustments}
+                                onClick={() => shared.saveAdjustments(draft, () => setDraft({}))}
+                            >
+                                Save for everyone
+                            </Button>
+                            <Button type="button" variant="outline" className="cursor-pointer max-sm:min-h-[44px]" onClick={() => setDraft({})}>
+                                Discard
+                            </Button>
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     )
@@ -153,22 +222,30 @@ export function SettingsTab() {
 function PercentField({
     label,
     value,
+    readOnly,
     onChange,
 }: {
-    label?: string
+    label: string
     value: number
+    readOnly: boolean
     onChange: (value: number) => void
 }) {
     return (
-        <div className="flex flex-col gap-1">
-            {label && <span className="text-muted-foreground text-xs">{label}</span>}
-            <div className="relative">
-                <NumberInput step="0.01" scale={100} value={value} onValueChange={onChange} className="h-8 pr-6 text-sm" />
-                <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs">%</span>
-            </div>
+        <div className="relative">
+            <NumberInput
+                aria-label={label}
+                step="0.01"
+                min={0}
+                max={100}
+                scale={100}
+                // An emptied field is not 0%: it holds Save back until a figure is typed.
+                emptyValue={Number.NaN}
+                value={value}
+                readOnly={readOnly}
+                onValueChange={onChange}
+                className="h-8 pr-6 text-sm read-only:bg-muted read-only:text-muted-foreground max-sm:min-h-[44px]"
+            />
+            <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs">%</span>
         </div>
     )
 }
-
-// Re-exported so callers of updateAdjustment get field-name autocomplete without importing the context module directly.
-export type { GroupAdjustment }
