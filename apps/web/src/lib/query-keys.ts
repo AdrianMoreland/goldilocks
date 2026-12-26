@@ -12,6 +12,7 @@ export const queryKeys = {
     // GET /market-data/spot-status: the light 2-minute poll behind the price status.
     spotStatus: ['spot-status'] as const,
     marketMode: ['market-mode'] as const,
+    marketAdjustments: ['market-mode', 'adjustments'] as const,
     news: ['news'] as const,
     // Keyed by user: the brief holds their own to-dos.
     morningBrief: (userId: string) => ['morning-brief', userId] as const,

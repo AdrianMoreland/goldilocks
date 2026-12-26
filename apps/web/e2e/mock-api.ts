@@ -97,6 +97,13 @@ export async function mockApi(context: BrowserContext, state: MockState = { note
         if (path === "/permissions/me") return json(["page.dashboard", "page.notebook", "page.documents", "feature.stock-levels"])
         if (path === "/settings/me") return json({ tradeSheet: { initials: "SS", branch: "DU" } })
         if (path === "/settings/quote-template") return json({ opening: "", closingNote: "" })
+        // No shared percentages changed yet: the figures the app starts with.
+        if (path === "/market-mode/adjustments") {
+            const gold = { wkdBuy: 0.025, wkdSell: 0.025, volBuy: 0.005, volSell: 0.005, shortageBuyReduction: 0.0075, shortageSellIncrease: 0.01 }
+            const silver = { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.0125, volSell: 0.0125, shortageBuyReduction: 0.01, shortageSellIncrease: 0.025 }
+            const pgm = { wkdBuy: 0.05, wkdSell: 0.05, volBuy: 0.025, volSell: 0.025, shortageBuyReduction: 0, shortageSellIncrease: 0 }
+            return json({ groups: { GOLD: gold, SILVER: silver, PGM: pgm }, updatedBy: null, updatedAt: null })
+        }
         if (path === "/market-mode") return json({ weekend: false, volatile: false, shortage: false, updatedBy: null, updatedAt: null })
         if (path === "/market-data") {
             const spot = { id: "1", metalType: "GOLD", priceEur: SPOT, priceGbp: 1700, previousClose: SPOT, change: 0, changePercent: 0, source: "test", timestamp: now(), createdAt: now() }

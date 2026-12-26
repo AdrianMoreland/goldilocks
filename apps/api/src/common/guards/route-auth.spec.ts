@@ -307,6 +307,10 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
         admin: true,
         role: 'ADMIN',
     };
+    const marketMode = {
+        getAdjustments: jest.fn().mockResolvedValue({}),
+        setAdjustments: jest.fn().mockResolvedValue({}),
+    };
     const ukStaff = {
         id: 'u3',
         email: 'glasgow@example.com',
@@ -514,7 +518,7 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
                 { provide: SessionsService, useValue: {} },
                 { provide: NotificationsService, useValue: {} },
                 { provide: MarketDataService, useValue: marketData },
-                { provide: MarketModeService, useValue: {} },
+                { provide: MarketModeService, useValue: marketMode },
                 { provide: MetalsProvider, useValue: {} },
                 { provide: MetalsCron, useValue: {} },
                 { provide: FetchAttemptService, useValue: {} },
@@ -554,6 +558,23 @@ describe('route authentication (SEC-1 / SEC-2)', () => {
     const protectedRoutes = listRoutes().filter(
         (r) => !PUBLIC_ROUTES.has(r.key),
     );
+
+    it('lets everyone on the dashboard read the mode percentages but only an admin change them', async () => {
+        const read = { method: 'GET', url: '/market-mode/adjustments' };
+        const write = { method: 'PATCH', url: '/market-mode/adjustments' };
+        const change = { GOLD: { wkdBuy: 0.03 } };
+        for (const token of ['staff', 'manager', 'admin']) {
+            await send(read, token).expect(200);
+        }
+        await send(read).expect(401);
+        await send(read, 'uk').expect(403);
+        for (const token of ['staff', 'manager', 'uk']) {
+            await send(write, token).send(change).expect(403);
+        }
+        expect(marketMode.setAdjustments).not.toHaveBeenCalled();
+        await send(write, 'admin').send(change).expect(200);
+        expect(marketMode.setAdjustments).toHaveBeenCalledTimes(1);
+    });
 
     it('keeps market events to people who can see the Market tab', async () => {
         const event = { date: '2027-01-27', title: 'Fed rate decision' };
