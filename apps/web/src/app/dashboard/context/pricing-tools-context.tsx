@@ -1,5 +1,5 @@
 import * as React from "react"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
 import type { MetalType, Product } from "@/lib/types"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import type { TradeTransactionType } from "@goldilocks/shared-types"
@@ -114,7 +114,8 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     // selection grows, so unticking or Ctrl+Z never yanks the panel around.
     const previousSelectionCount = React.useRef(0)
     React.useEffect(() => {
-        if (selectedProductIds.length > previousSelectionCount.current) {
+        // v09: ticks are only for copying, the quote is filled by the rows' buttons.
+        if (!preview.v09 && selectedProductIds.length > previousSelectionCount.current) {
             setActiveTab("trade")
             // On a phone the tools are a sheet over the table: opening it on the first tick would hide the rows still to be
             // ticked, so the quote bar at the bottom offers it instead.

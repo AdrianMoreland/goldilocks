@@ -18,6 +18,7 @@ import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
 import { listTotal, withMetalName } from "@/lib/trade-list"
+import { preview } from "@/config/features"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useMyPreferences } from "@/api/settings.api"
 import { sendToNotebook } from "@/lib/notebook-channel"
@@ -217,7 +218,8 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                     // Keep the product table's checkbox in sync — otherwise
                                     // re-checking/unchecking that row would be the only way
                                     // to bring the item back, which is backwards from here.
-                                    if (row !== null) deselectProductId(row)
+                                    // v09: the list and the ticks are apart, so a removed line leaves them alone.
+                                    if (row !== null && !preview.v09) deselectProductId(row)
                                 }}
                                 className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors max-[900px]:size-[44px]"
                             >

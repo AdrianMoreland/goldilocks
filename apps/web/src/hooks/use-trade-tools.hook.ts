@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { useTradeApi } from '@/api/trade.api';
 import { queryKeys } from '@/lib/query-keys';
 import type { MetalType } from '@/lib/types';
+import { preview } from '@/config/features';
 import { usePricingSettings } from '@/app/dashboard/context/pricing-settings-context';
 import { useToolSpot } from '@/app/dashboard/context/tool-spots-context';
 import { usePricingTools, useTradeStore, type CartItemState } from '@/app/dashboard/context/pricing-tools-context';
@@ -124,8 +125,9 @@ export function useTradeTools(
     }, [metal, setItems, memory, newItemId]);
 
     // The list starts with the default product of the metal first looked at, once per session.
+    // v09: it starts empty, so the quote holds only what was added.
     useEffect(() => {
-        if (!bootstrapQuery.data || memory.current.seeded) return;
+        if (preview.v09 || !bootstrapQuery.data || memory.current.seeded) return;
         memory.current.seeded = true;
 
         const defaultProduct = findDefaultProduct(metal, bootstrapQuery.data.products);
@@ -158,7 +160,9 @@ export function useTradeTools(
     // (unchecking every row shouldn't wipe out a list being built by hand), though its lines stop belonging to a row.
     // An item keeps the table row it came from (baseId) even when its variant is switched in the Trade tab, so the
     // sync still recognises it and does not reset it.
+    // v09 takes the two apart: the rows' buttons fill the list and ticks are only for copying.
     useEffect(() => {
+        if (preview.v09) return;
         for (const m of TRADE_METALS) {
             const ticked = selectedProductIds.filter((id) => productsByMetal[m].some((p) => p.id === id));
             if (!ticked.length) {

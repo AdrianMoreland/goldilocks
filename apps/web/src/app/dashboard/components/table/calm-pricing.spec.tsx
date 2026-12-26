@@ -25,7 +25,10 @@ vi.mock("@/hooks/use-user-preference.hook", () => ({ useUserPreference: (_: stri
 vi.mock("@/hooks/use-media-query.hook", () => ({ useMediaQuery: () => narrow.value }))
 vi.mock("./stock-flag", () => ({ StockFlag: () => null }))
 vi.mock("./edit-product-dialog", () => ({ EditProductDialog: ({ product }: { product: { name: string } }) => <div role="dialog">{product.name}</div> }))
+const { added, listed } = vi.hoisted(() => ({ added: vi.fn(), listed: { ids: [] as number[] } }))
+vi.mock("@/hooks/use-add-to-quote.hook", () => ({ useAddToQuote: () => added }))
 vi.mock("../../context/pricing-tools-context", () => ({
+    useTradeStore: () => ({ items: listed.ids.map((productId) => ({ productId })) }),
     usePricingTools: () => ({
         openWithProduct,
         setActiveMetal: vi.fn(),
@@ -68,6 +71,9 @@ beforeEach(() => {
 })
 afterEach(() => {
     preview.v08 = false
+    preview.v09 = false
+    listed.ids = []
+    added.mockClear()
     who.admin = false
     who.stock = true
     narrow.value = false
@@ -165,5 +171,68 @@ describe("calmer pricing table (v08)", () => {
         const both = { price: true, buyback: true }
         expect(applyPriceScope(["name", "priceSell", "priceBuy"], both, true)).toEqual(["name", "priceSell", "priceBuy"])
         expect(applyPriceScope(["name", "priceSell", "priceBuy"], both)).toEqual(["name", "priceSell", "spreadSell", "priceBuy", "spreadBuy"])
+    })
+})
+
+describe("Add to quote button (v09)", () => {
+    const button = () => screen.queryByRole("button", { name: /^Add (to quote|another)/ })
+
+    it("switch off: no button, and the tick column as before", () => {
+        show(level("detailed"))
+        expect(button()).toBeNull()
+        expect(headers()[0]).toBe("")
+        expect(screen.getByRole("checkbox", { name: "Select row" })).toBeInTheDocument()
+    })
+
+    it("switch on, Detailed or with no Simple view: the button beside the ticks, saying what a press does", async () => {
+        preview.v09 = true
+        show()
+        expect(headers()).toEqual(["", "Product", "Price", "Premium", "Buyback", "Discount", "Quote", ""])
+        expect(screen.getByRole("checkbox", { name: "Select row" })).toBeInTheDocument()
+        await userEvent.click(screen.getByRole("button", { name: "Add to quote: 1oz Bar" }))
+        expect(added).toHaveBeenCalledWith(expect.objectContaining({ id: 1, metalType: "GOLD" }))
+    })
+
+    it("switch on: a product already in the quote says Add another", () => {
+        preview.v09 = true
+        listed.ids = [1]
+        show()
+        expect(screen.getByRole("button", { name: "Add another: 1oz Bar" })).toBeInTheDocument()
+    })
+
+    it("switch on, Simple: no ticks, and Enter adds the highlighted row", async () => {
+        preview.v08 = true
+        preview.v09 = true
+        show(level("simple"))
+        expect(headers()).toEqual(["Product", "Price", "Buyback", "Quote"])
+        expect(screen.queryByRole("checkbox")).toBeNull()
+        await userEvent.keyboard("{ArrowDown}{Enter}")
+        expect(added).toHaveBeenCalledTimes(1)
+        expect(setRowSelection).not.toHaveBeenCalled()
+    })
+
+    it("switch on, Simple: Enter or Space on a focused control is left to it", async () => {
+        preview.v08 = true
+        preview.v09 = true
+        show(level("simple"))
+        await userEvent.keyboard("{ArrowDown}")
+        screen.getByRole("radio", { name: "Detailed" }).focus()
+        await userEvent.keyboard("{Enter} ")
+        expect(added).not.toHaveBeenCalled()
+    })
+
+    it("phone, switch on: a + on each row; ticking to copy only on Detailed", async () => {
+        preview.v08 = true
+        preview.v09 = true
+        narrow.value = true
+        const view = show(level("simple"))
+        expect(button()).toBeInTheDocument()
+        await userEvent.click(screen.getByRole("button", { name: /^1oz Bar/ }))
+        expect(screen.queryByRole("button", { name: "Tick to copy" })).toBeNull()
+        view.unmount()
+
+        show(level("detailed"))
+        await userEvent.click(screen.getByRole("button", { name: /^1oz Bar/ }))
+        expect(screen.getByRole("button", { name: "Tick to copy" })).toBeInTheDocument()
     })
 })

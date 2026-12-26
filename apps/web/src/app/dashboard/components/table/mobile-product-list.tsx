@@ -10,6 +10,7 @@ import { formatGrams, formatPercent, formatPrice } from "../../utils/formatters"
 import type { DisplayProduct } from "./product-grouping"
 import { StockFlag } from "./stock-flag"
 import { metalLabel } from "./metal-tabs"
+import { AddToQuoteButton, useQuoteRows } from "./add-to-quote"
 import { copyPrice, type PriceSide as Side } from "./copy-price"
 import { EditProductButton, Fact as Detail, ProductFacts } from "./row-detail"
 
@@ -37,6 +38,9 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
     const [side, setSide] = useUserPreference<Side>("phone-price-side", "price")
     const [openId, setOpenId] = React.useState<string | null>(null)
     const rows = table.getRowModel().rows
+    // v09: a + on each row adds to the quote, and ticking is only for copying (not offered on Simple).
+    const quote = useQuoteRows()
+    const tickable = table.getColumn("select")?.getIsVisible() !== false
 
     return (
         <div data-product-list className={cn("flex flex-col", held && "border-status-warn rounded-lg border-2")}>
@@ -69,11 +73,12 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                     </li>
                                 )}
                                 <li className={cn(open && "bg-card rounded-lg")}>
+                                    <div className="flex items-center gap-2">
                                     <button
                                         type="button"
                                         aria-expanded={open}
                                         onClick={() => setOpenId(open ? null : row.id)}
-                                        className="flex min-h-[56px] w-full cursor-pointer items-center gap-3 px-1 py-2 text-left"
+                                        className="flex min-h-[56px] min-w-0 flex-1 cursor-pointer items-center gap-3 px-1 py-2 text-left"
                                     >
                                         <span className="min-w-0 flex-1">
                                             <span className="flex items-center gap-1.5 text-base font-semibold">
@@ -82,7 +87,7 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                             </span>
                                             <span className="text-muted-foreground block text-xs tabular-nums">
                                                 {formatGrams(p.weight)}
-                                                {selected && " · in quote"}
+                                                {(quote ? quote.has(p.id) : selected) && " · in quote"}
                                                 <StockFlag productId={p.id} className="ml-2" />
                                             </span>
                                         </span>
@@ -96,6 +101,8 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                         </span>
                                         <ChevronDown aria-hidden className={cn("text-muted-foreground size-[18px] shrink-0 transition-transform", open && "rotate-180")} />
                                     </button>
+                                    <AddToQuoteButton product={p} compact />
+                                    </div>
                                     {open && (
                                         <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-1 pb-3 text-sm">
                                             <Detail label="Price" value={formatPrice(p.priceSell)} tone="price" />
@@ -106,17 +113,19 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                             <Detail label="Market value" value={formatPrice(p.marketValue)} />
                                             {preview.v08 && <ProductFacts product={p} />}
                                             <div className="col-span-2 mt-2 grid grid-cols-2 gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    aria-pressed={selected}
-                                                    className="h-[44px] cursor-pointer gap-1.5"
-                                                    onClick={() => row.toggleSelected(!selected)}
-                                                >
-                                                    {selected ? <Check className="size-4" /> : <Plus className="size-4" />}
-                                                    {selected ? "In quote" : "Add to quote"}
-                                                </Button>
-                                                <Button type="button" variant="outline" className="h-[44px] cursor-pointer gap-1.5" onClick={() => copyPrice(p, side)}>
+                                                {tickable && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        aria-pressed={selected}
+                                                        className="h-[44px] cursor-pointer gap-1.5"
+                                                        onClick={() => row.toggleSelected(!selected)}
+                                                    >
+                                                        {selected ? <Check className="size-4" /> : <Plus className="size-4" />}
+                                                        {quote ? (selected ? "Ticked" : "Tick to copy") : selected ? "In quote" : "Add to quote"}
+                                                    </Button>
+                                                )}
+                                                <Button type="button" variant="outline" className={cn("h-[44px] cursor-pointer gap-1.5", !tickable && "col-span-2")} onClick={() => copyPrice(p, side)}>
                                                     <Copy className="size-4" />
                                                     Copy {side === "price" ? "Price" : "Buyback"}
                                                 </Button>
