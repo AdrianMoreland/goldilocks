@@ -29,12 +29,47 @@ const VIEWS: { key: string; label: string; icon: LucideIcon }[] = [
  * refresh or a shared link lands in the same place. The route is wrapped in RequireAdmin and the roadmap
  * API checks admin again.
  */
-export default function ProjectPage() {
+/** `embedded` leaves out the page frame, for Manage. */
+export default function ProjectPage({ embedded = false }: { embedded?: boolean }) {
     const [params, setParams] = useSearchParams()
     const view = VIEWS.find((v) => v.key === params.get("view"))?.key ?? "roadmap"
     // Once the API reads the roadmap from the scope files, the old copy of docs/ROADMAP.md is stale, so the rebuilt page shows here too.
     const scope = useScopeRoadmap()
     const scopeFiles = scope.data?.enabled === true
+
+    const content = (
+        <div className="flex flex-col gap-4 px-4 lg:px-6">
+            <div role="tablist" aria-label="Project views" className={features.redesign ? "flex w-full max-w-full overflow-x-auto border-b" : "bg-muted flex w-fit max-w-full overflow-x-auto rounded-lg p-1"}>
+                {VIEWS.map(({ key, label, icon: Icon }) => (
+                    <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={view === key}
+                        onClick={() => setParams(key === "roadmap" ? {} : { view: key }, { replace: true })}
+                        data-state={view === key ? "active" : "inactive"}
+                        className={cn(
+                            features.redesign
+                                ? cn(UNDERLINE_TAB, "-mb-px")
+                                : "flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap",
+                            !features.redesign && (view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"),
+                        )}
+                    >
+                        {!features.redesign && <Icon className="size-4" />} {label}
+                    </button>
+                ))}
+            </div>
+
+            {view === "roadmap" && (features.redesign || scopeFiles ? <RoadmapSource /> : <RoadmapView />)}
+            {view !== "roadmap" && (
+                <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+                    {view === "engineering" ? <EngineeringView /> : view === "history" ? <HistoryView /> : <DesignView />}
+                </Suspense>
+            )}
+        </div>
+    )
+
+    if (embedded) return content
 
     return (
         <BaseLayout
@@ -48,35 +83,7 @@ export default function ProjectPage() {
                 </Button>
             )}
         >
-            <div className="flex flex-col gap-4 px-4 lg:px-6">
-                <div role="tablist" aria-label="Project views" className={features.redesign ? "flex w-full max-w-full overflow-x-auto border-b" : "bg-muted flex w-fit max-w-full overflow-x-auto rounded-lg p-1"}>
-                    {VIEWS.map(({ key, label, icon: Icon }) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={view === key}
-                            onClick={() => setParams(key === "roadmap" ? {} : { view: key }, { replace: true })}
-                            data-state={view === key ? "active" : "inactive"}
-                            className={cn(
-                                features.redesign
-                                    ? cn(UNDERLINE_TAB, "-mb-px")
-                                    : "flex cursor-pointer items-center gap-2 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap",
-                                !features.redesign && (view === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"),
-                            )}
-                        >
-                            {!features.redesign && <Icon className="size-4" />} {label}
-                        </button>
-                    ))}
-                </div>
-
-                {view === "roadmap" && (features.redesign || scopeFiles ? <RoadmapSource /> : <RoadmapView />)}
-                {view !== "roadmap" && (
-                    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
-                        {view === "engineering" ? <EngineeringView /> : view === "history" ? <HistoryView /> : <DesignView />}
-                    </Suspense>
-                )}
-            </div>
+            {content}
         </BaseLayout>
     )
 }

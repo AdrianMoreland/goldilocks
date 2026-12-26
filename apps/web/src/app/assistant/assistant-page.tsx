@@ -74,6 +74,38 @@ export function AssistantView() {
     )
 }
 
+/** Usage and unanswered questions without the chat, for Manage. Each keeps the rule its tab on the Assistant page has. */
+export function AssistantReports() {
+    const { can } = useMyPermissions()
+    const { isAdmin } = useAuth()
+    const canUsage = can("page.assistant") && can("assistant.usage")
+    const [range, setRange] = useState<Range>({ preset: "month" })
+    return (
+        <Tabs defaultValue={canUsage ? "usage" : "unanswered"} className="gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <TabsList className={UNDERLINE_TAB_LIST}>
+                    {canUsage && <TabsTrigger value="usage" className={UNDERLINE_TAB}>Usage</TabsTrigger>}
+                    {isAdmin && <TabsTrigger value="unanswered" className={UNDERLINE_TAB}>Unanswered</TabsTrigger>}
+                </TabsList>
+                {canUsage && <RangeSelect value={range} onChange={setRange} />}
+            </div>
+            {canUsage && (
+                <TabsContent value="usage">
+                    <Usage range={range} />
+                </TabsContent>
+            )}
+            {isAdmin && (
+                <TabsContent value="unanswered">
+                    <div className="space-y-8">
+                        <UnansweredReport />
+                        <ReplyStyleEditor />
+                    </div>
+                </TabsContent>
+            )}
+        </Tabs>
+    )
+}
+
 /** The chat, with only the modes this person may use (the API refuses the rest); a short notice when they may not ask at all. */
 export function ChatOrNotice() {
     const { ask, modes } = useAssistantAccess()
