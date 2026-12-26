@@ -382,8 +382,9 @@ html[data-redesign] [data-sidebar="group-label"] {
 }
 
 /* The product table keeps the tick box and the product name in view while the prices scroll sideways, at every width. A group heading spans every column and is not pinned. */
-html[data-redesign] [data-product-table] th:nth-child(1),
-html[data-redesign] [data-product-table] td:nth-child(1):not([colspan]) {
+/* v09 Simple has no tick column (data-no-tick), and nothing is pinned there. */
+html[data-redesign] [data-product-table]:not([data-no-tick]) th:nth-child(1),
+html[data-redesign] [data-product-table]:not([data-no-tick]) td:nth-child(1):not([colspan]) {
   position: sticky;
   left: 0;
   z-index: 2;
@@ -394,28 +395,28 @@ html[data-redesign] [data-product-table] td:nth-child(1):not([colspan]) {
   max-width: 4rem;
   padding-inline: 0;
 }
-html[data-redesign] [data-product-table] th:nth-child(2),
-html[data-redesign] [data-product-table] td:nth-child(2) {
+html[data-redesign] [data-product-table]:not([data-no-tick]) th:nth-child(2),
+html[data-redesign] [data-product-table]:not([data-no-tick]) td:nth-child(2) {
   position: sticky;
   left: 4rem;
   z-index: 2;
   background: var(--background);
   box-shadow: 1px 0 0 var(--border);
 }
-html[data-redesign] [data-product-table] th:nth-child(1),
-html[data-redesign] [data-product-table] th:nth-child(2) { z-index: 12; }
+html[data-redesign] [data-product-table]:not([data-no-tick]) th:nth-child(1),
+html[data-redesign] [data-product-table]:not([data-no-tick]) th:nth-child(2) { z-index: 12; }
 /* A pinned cell is opaque, so it repeats the row's hover and ticked tints itself. */
-html[data-redesign] [data-product-table] tbody tr:hover > td:nth-child(-n+2):not([colspan]) {
+html[data-redesign] [data-product-table]:not([data-no-tick]) tbody tr:hover > td:nth-child(-n+2):not([colspan]) {
   background-image: linear-gradient(color-mix(in srgb, var(--muted) 50%, transparent), color-mix(in srgb, var(--muted) 50%, transparent));
 }
-html[data-redesign] [data-product-table] tbody tr[data-state="selected"] > td:nth-child(-n+2):not([colspan]) {
+html[data-redesign] [data-product-table]:not([data-no-tick]) tbody tr[data-state="selected"] > td:nth-child(-n+2):not([colspan]) {
   background-image: linear-gradient(var(--muted), var(--muted));
 }
 /* The arrow-key focus ring, redrawn on the pinned cells that cover the row's own outline. */
-html[data-redesign] [data-product-table] tbody tr[data-focused] > td:nth-child(1):not([colspan]) {
+html[data-redesign] [data-product-table]:not([data-no-tick]) tbody tr[data-focused] > td:nth-child(1):not([colspan]) {
   box-shadow: inset 2px 0 0 var(--primary-text), inset 0 2px 0 var(--primary-text), inset 0 -2px 0 var(--primary-text);
 }
-html[data-redesign] [data-product-table] tbody tr[data-focused] > td:nth-child(2) {
+html[data-redesign] [data-product-table]:not([data-no-tick]) tbody tr[data-focused] > td:nth-child(2) {
   box-shadow: inset 0 2px 0 var(--primary-text), inset 0 -2px 0 var(--primary-text), 1px 0 0 var(--border);
 }
 

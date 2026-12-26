@@ -17,8 +17,9 @@ export function keepsOwnKeys(target: EventTarget | null): boolean {
  * or Space toggles that row's selection checkbox. Scoped to this table
  * (not the page-wide shortcuts in use-global-shortcuts.hook.ts) since it
  * needs the live row model to know what "next row" even means.
+ * `activate` takes the place of the tick where the table has no tick column.
  */
-export function useRowNavigation<TData>(rows: Row<TData>[]) {
+export function useRowNavigation<TData>(rows: Row<TData>[], activate?: (row: Row<TData>) => void) {
     const [focusedRowId, setFocusedRowId] = React.useState<string | null>(null)
 
     React.useEffect(() => {
@@ -41,14 +42,15 @@ export function useRowNavigation<TData>(rows: Row<TData>[]) {
                 const row = rows.find((r) => r.id === focusedRowId)
                 if (row?.getCanSelect()) {
                     event.preventDefault()
-                    row.toggleSelected()
+                    if (activate) activate(row)
+                    else row.toggleSelected()
                 }
             }
         }
 
         window.addEventListener("keydown", handleKeyDown)
         return () => window.removeEventListener("keydown", handleKeyDown)
-    }, [rows, focusedRowId])
+    }, [rows, focusedRowId, activate])
 
     // A filter/search/sort change can make the focused row disappear from
     // the current row model - drop the stale focus rather than pointing at

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { TradeCartResponse } from "@goldilocks/shared-types"
-import { listTotal, mergeCarts, originRow, syncTicked, withEmptyLine, withMetalName, type TradeLine } from "./trade-list"
+import { addToList, emptyLine, takeOneFromList, listTotal, mergeCarts, originRow, syncTicked, withEmptyLine, withMetalName, type TradeLine } from "./trade-list"
 
 const line = (id: number, metal: TradeLine["metal"], productId: number | null, baseId?: number | null): TradeLine =>
     ({ id, metal, productId, baseId, quantity: 1, percent: 5 })
@@ -110,5 +110,21 @@ describe("mergeCarts", () => {
 
     it("does not repeat a metal word already in the name", () => {
         expect(withMetalName("1oz Gold Krugerrand", "GOLD")).toBe("1oz Gold Krugerrand")
+    })
+})
+
+describe("addToList and takeOneFromList", () => {
+    it("adds a line, then one more of it, and undoes one at a time", () => {
+        const once = addToList([], line(1, "GOLD", 10))
+        const twice = addToList(once, line(2, "GOLD", 10))
+        expect(twice).toEqual([{ ...line(1, "GOLD", 10), quantity: 2 }])
+        expect(takeOneFromList(twice, 10)).toEqual(once)
+        expect(takeOneFromList(once, 10)).toEqual([])
+        expect(takeOneFromList(once, 99)).toBe(once)
+    })
+
+    it("fills its metal's unfilled line and leaves the other metal's alone", () => {
+        const before = [emptyLine("SILVER", 1), emptyLine("GOLD", 2)]
+        expect(addToList(before, line(3, "GOLD", 10))).toEqual([emptyLine("SILVER", 1), { ...line(3, "GOLD", 10), id: 2 }])
     })
 })

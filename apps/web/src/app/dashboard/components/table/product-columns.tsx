@@ -21,9 +21,10 @@ import { DeleteProductDialog } from "./delete-product-dialog"
 import { HideProductDialog } from "./hide-product-dialog"
 import { DataTableColumnHeader } from "./data-table-column-header"
 import { StockFlag } from "./stock-flag"
+import { AddToQuoteButton } from "./add-to-quote"
 import type { DisplayProduct, ProductGroup } from "./product-grouping"
 import { formatPercent, formatPrice } from "../../utils/formatters"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
 import { RowDetail, RowDetailContext } from "./row-detail"
 import { cn } from "@/lib/utils"
 
@@ -43,10 +44,12 @@ export function ProductRow({ row, isFocused, detail }: { row: Row<DisplayProduct
         if (isFocused) rowRef.current?.scrollIntoView({ block: "nearest" })
     }, [isFocused])
 
+    // v09: on Simple the tick column is away, so a tick made on Detailed does not mark the row there.
+    const ticked = row.getIsSelected() && row.getVisibleCells().some((cell) => cell.column.id === "select")
     const tableRow = (
         <TableRow
             ref={rowRef}
-            data-state={row.getIsSelected() && "selected"}
+            data-state={ticked && "selected"}
             // The pinned cells are opaque and cover the row's outline, so index.css draws it on them too.
             data-focused={isFocused || undefined}
             className={cn(isFocused && "outline outline-2 -outline-offset-2 outline-primary-text", detail && "cursor-pointer") || undefined}
@@ -54,7 +57,7 @@ export function ProductRow({ row, isFocused, detail }: { row: Row<DisplayProduct
         >
             {row.getVisibleCells().map((cell) => (
                 // The tick and the menu keep their whole cell, so a near miss does not open the detail.
-                <TableCell key={cell.id} data-own-click={cell.column.id === "select" || cell.column.id === "actions" || undefined} className="px-3 py-2">
+                <TableCell key={cell.id} data-own-click={["select", "quote", "actions"].includes(cell.column.id) || undefined} className="px-3 py-2">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </TableCell>
             ))}
@@ -252,6 +255,15 @@ export const productColumnLabels: Record<string, string> = {
     weight: "Weight",
 }
 
+/** v09: the button that puts a row's product in the quote. */
+export const quoteColumn: ColumnDef<DisplayProduct> = {
+    id: "quote",
+    header: () => <span className="sr-only">Quote</span>,
+    cell: ({ row }) => <AddToQuoteButton product={row.original} />,
+    enableSorting: false,
+    enableHiding: false,
+}
+
 /** Section order in the table — matches buildDisplayProducts' own output order. */
 export const PRODUCT_GROUP_ORDER: Record<ProductGroup, number> = { bar: 0, coin: 1, bonded: 2 }
 
@@ -297,7 +309,9 @@ export const productColumns: ColumnDef<DisplayProduct>[] = [
                             />
                         </span>
                     </TooltipTrigger>
-                    <TooltipContent side="bottom">Select every row shown - they all go into the Trade cart and can be copied as a table</TooltipContent>
+                    <TooltipContent side="bottom">
+                        {preview.v09 ? "Select every row shown, to copy them as a table" : "Select every row shown - they all go into the Trade cart and can be copied as a table"}
+                    </TooltipContent>
                 </Tooltip>
             </div>
         ),
@@ -315,7 +329,9 @@ export const productColumns: ColumnDef<DisplayProduct>[] = [
                         </span>
                     </TooltipTrigger>
                     <TooltipContent side="right">
-                        Add to the Trade tab to quote it. Selected rows can also be copied as a table with the Copy button.
+                        {preview.v09
+                            ? "Selected rows can be copied as a table with the Copy button."
+                            : "Add to the Trade tab to quote it. Selected rows can also be copied as a table with the Copy button."}
                     </TooltipContent>
                 </Tooltip>
             </div>

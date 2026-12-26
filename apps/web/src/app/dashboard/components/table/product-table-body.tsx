@@ -9,6 +9,7 @@ import { features, preview } from "@/config/features"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { metalLabel } from "./metal-tabs"
+import { useQuoteRows } from "./add-to-quote"
 
 interface ProductTableBodyProps {
     table: TanstackTable<DisplayProduct>
@@ -38,14 +39,17 @@ export function ProductTableBody({
     onRetry,
 }: ProductTableBodyProps) {
     const rows = table.getRowModel().rows
-    const { focusedRowId } = useRowNavigation(rows)
+    const quote = useQuoteRows()
+    // v09: with no tick column (Simple), Enter or Space adds the highlighted row to the quote.
+    const tickable = table.getColumn("select")?.getIsVisible() !== false
+    const { focusedRowId } = useRowNavigation(rows, quote && !tickable ? (row) => quote.add(row.original) : undefined)
     // v08: one row's detail is open at a time.
     const [openId, setOpenId] = React.useState<string | null>(null)
     let lastGroup: DisplayProduct["productType"] | null = null
     let lastMetal: DisplayProduct["metalType"] | null = null
 
     return (
-        <div data-product-table className={cn("phone:flex-none phone:overflow-x-auto flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border", features.redesign && held && "border-status-warn border-2")}>
+        <div data-product-table data-no-tick={tickable ? undefined : true} className={cn("phone:flex-none phone:overflow-x-auto flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border", features.redesign && held && "border-status-warn border-2")}>
             {/* flex-1 (not h-full) — this sits below the new ProductFilterBar
                 row now, so it needs to shrink to make room for that sibling
                 rather than claiming 100% of TabsContent's height regardless.
@@ -84,7 +88,7 @@ export function ProductTableBody({
                             </TableRow>
                         ))}
                     </TableHeader>
-                    <TableBody className="**:data-[slot=table-cell]:first:w-8">
+                    <TableBody className={tickable ? "**:data-[slot=table-cell]:first:w-8" : undefined}>
                         {rows.length ? (
                             rows.map((row) => {
                                 const group = row.original.productType

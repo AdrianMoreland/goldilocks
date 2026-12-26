@@ -8,6 +8,7 @@ import { ProductFilterBar, type DetailLevelSwitch } from "./product-filter-bar"
 import { FilteredNotice } from "./filtered-notice"
 import { ProductTableBody } from "./product-table-body"
 import { MobileProductList } from "./mobile-product-list"
+import { QuoteRowsProvider } from "./add-to-quote"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
 import { METAL_TABS } from "./metal-tabs"
 import { usePricingTools } from "../../context/pricing-tools-context"
@@ -113,6 +114,9 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
     // v01: names in a copy or export of several metals carry the metal.
     const forCopy = (rows: DisplayProduct[]) => (preview.v01 ? nameMixedMetals(rows) : rows)
 
+    // v09: the rows' buttons read the Trade tool's list.
+    const Rows = preview.v09 ? QuoteRowsProvider : React.Fragment
+
     const handleTabChange = (value: string) => {
         setSelectedTab(value as typeof selectedTab)
         const metalType = METAL_TABS.find((t) => t.value === value)?.metalType
@@ -167,6 +171,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                     />
                 )}
 
+                <Rows>
                 {narrow ? (
                     <MobileProductList
                         table={table}
@@ -191,6 +196,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                         onRetry={onRetry}
                     />
                 )}
+                </Rows>
 
                 {!features.redesign && (
                     <div className="flex shrink-0 items-center justify-between px-4">

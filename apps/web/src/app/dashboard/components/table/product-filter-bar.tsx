@@ -51,6 +51,8 @@ export function ProductFilterBar({
     detailLevel,
 }: ProductFilterBarProps) {
     const simple = detailLevel?.value === "simple"
+    // v09: with no tick column (Simple) there is nothing to count or copy here.
+    const tickable = table.getColumn("select")?.getIsVisible() !== false
     const levelSwitch = detailLevel && (
         <ToggleGroup
             type="single"
@@ -152,9 +154,9 @@ export function ProductFilterBar({
                         </span>
                     )}
                     <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
-                        {summary.metalLabel} · {summary.count} products · {summary.selected} selected
+                        {summary.metalLabel} · {summary.count} products{tickable && ` · ${summary.selected} selected`}
                     </span>
-                    {summary.selected > 0 && onCopy && (
+                    {tickable && summary.selected > 0 && onCopy && (
                         <Button variant="outline" size="sm" className="h-8 cursor-pointer" onClick={onCopy} title="Copy the ticked rows as a table">
                             <Copy /> Copy
                         </Button>

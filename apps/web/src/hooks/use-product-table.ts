@@ -12,7 +12,7 @@ import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { preview } from "@/config/features"
 import { METAL_TABS, MetalTabValue } from "@/app/dashboard/components/table/metal-tabs"
 import { buildDisplayProducts, isVariantProduct, type DisplayProduct } from "@/app/dashboard/components/table/product-grouping"
-import {productColumns} from "@/app/dashboard/components/table/product-columns.tsx";
+import {productColumns, quoteColumn} from "@/app/dashboard/components/table/product-columns.tsx";
 
 const SIMPLE_HIDDEN: VisibilityState = { marketValue: false, spreadSell: false, spreadBuy: false, priceSellVatExcl: false, weight: false }
 
@@ -137,7 +137,9 @@ export function useProductTable(
     // A mixed list (v01 search) keeps the column as soon as one product in it is not gold.
     const goldOnly = searchingAll ? filteredData.every((p) => p.metalType === "GOLD") : selectedTab === "gold"
     const columns = React.useMemo(() => {
-        const shown = goldOnly ? productColumns.filter((c) => c.id !== "priceSellVatExcl") : productColumns
+        const offered = goldOnly ? productColumns.filter((c) => c.id !== "priceSellVatExcl") : productColumns
+        // v09: the button sits before the admin's menu, which stays last.
+        const shown = preview.v09 ? offered.flatMap((c) => (c.id === "actions" ? [quoteColumn, c] : [c])) : offered
         if (!searchingAll) return shown
         return shown.map((c) =>
             "accessorKey" in c && c.accessorKey === "metalType"
@@ -153,7 +155,9 @@ export function useProductTable(
         state: {
             sorting: tableSorting,
             // Laid over the person's own column choice, which is back as it was on Detailed.
-            columnVisibility: simple ? { ...columnVisibility, ...SIMPLE_HIDDEN, actions: isAdmin } : columnVisibility,
+            columnVisibility: simple
+                ? { ...columnVisibility, ...SIMPLE_HIDDEN, actions: isAdmin, ...(preview.v09 && { select: false }) }
+                : columnVisibility,
             rowSelection,
             columnFilters,
         },
