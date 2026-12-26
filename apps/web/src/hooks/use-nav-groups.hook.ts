@@ -6,7 +6,7 @@ import { features } from "@/config/features"
 
 /** The navigation groups the signed-in user may see, shared by the sidebar and the command palette. */
 export function useNavGroups() {
-  const { isAdmin, capabilities } = useAuth()
+  const { isAdmin, isManager, capabilities } = useAuth()
   const { can } = useMyPermissions()
-  return React.useMemo(() => navGroupsFor({ isAdmin, can, grouped: features.redesign, capabilities }), [isAdmin, can, capabilities])
+  return React.useMemo(() => navGroupsFor({ isAdmin, isManager, can, grouped: features.redesign, capabilities }), [isAdmin, isManager, can, capabilities])
 }

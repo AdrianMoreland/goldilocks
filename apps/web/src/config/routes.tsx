@@ -4,6 +4,7 @@ import { homePathFor } from '@goldilocks/shared-types'
 import { useAuth } from '@/contexts/auth-context'
 import { RequireAdmin, RequireAuth, RequirePage } from '@/components/auth/require-auth'
 import { features } from '@/config/features'
+import { MovedToManage } from '@/app/manage/moved'
 
 // Lazy load components for better performance
 const Landing = lazy(() => import('@/app/landing/page'))
@@ -12,6 +13,7 @@ const Board = lazy(() => import('@/app/board/page'))
 const CustomerScreen = lazy(() => import('@/app/board/customer/page'))
 const Dashboard2 = lazy(() => import('@/app/dashboard-2/page'))
 const Admin = lazy(() => import('@/app/admin/page'))
+const Manage = lazy(() => import('@/app/manage/page'))
 const Project = lazy(() => import('@/app/project/page'))
 const Project2 = lazy(() => import('@/app/project2/page'))
 const Stocktake = lazy(() => import('@/app/stocktake/page'))
@@ -120,12 +122,15 @@ export const routes: RouteConfig[] = [
   // Admin console — admins only; the API enforces the same on every call it makes
   {
     path: "/admin",
-    element: <RequireAdmin><Admin /></RequireAdmin>
+    element: <RequireAdmin><MovedToManage section="admin"><Admin /></MovedToManage></RequireAdmin>
   },
+  // Manage (preview v15): each section has its own guard; with the switch off these are not found.
+  { path: "/manage", element: <Manage off={<NotFound />} /> },
+  { path: "/manage/:section", element: <Manage off={<NotFound />} /> },
   // Project Management (the roadmap) — admins only; the API enforces the same on every call
   {
     path: "/project",
-    element: <RequireAdmin><Project /></RequireAdmin>
+    element: <RequireAdmin><MovedToManage section="project"><Project /></MovedToManage></RequireAdmin>
   },
   // The roadmap tool being rebuilt (roadmap 1.20), developed beside /project and replacing it when complete — admins only
   {
@@ -189,7 +194,7 @@ export const routes: RouteConfig[] = [
   // Rules hub (assistant offers, premium limits, alerts, checks): admins only; any rules API will enforce the same
   {
     path: "/rules",
-    element: <RequirePage page="page.rules"><Rules /></RequirePage>
+    element: <RequirePage page="page.rules"><MovedToManage section="rules"><Rules /></MovedToManage></RequirePage>
   },
   // Knowledge Center — SOP library and reader, for every signed-in user (not admin-only)
   {

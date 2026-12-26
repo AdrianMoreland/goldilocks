@@ -55,6 +55,12 @@ interface PricingSettingsContextValue {
     modeChangedBy: string | null
     modeChangedAt: string | null
     toggleMode: (mode: MarketMode) => void
+    /** False until the server has said which modes are on: `modes` reads all off until then. */
+    modesKnown: boolean
+    /** True when that could not be fetched at all. */
+    modesUnavailable: boolean
+    /** A change is on its way to the server. */
+    savingModes: boolean
     /** The shared percentages every quote is priced with: the server's, or the defaults if it cannot answer. */
     adjustments: Record<MetalGroup, GroupAdjustment>
     /** False only while the shared percentages are being fetched for the first time: don't price yet. */
@@ -86,6 +92,8 @@ export function PricingSettingsProvider({ children }: { children: React.ReactNod
         refetchInterval: 30_000,
     })
     const state = modeQuery.data
+    const modesKnown = state !== undefined
+    const modesUnavailable = !modesKnown && modeQuery.isError
     const modes = React.useMemo<Record<MarketMode, boolean>>(
         () => ({ weekend: state?.weekend ?? false, volatile: state?.volatile ?? false, shortage: state?.shortage ?? false }),
         [state?.weekend, state?.volatile, state?.shortage],
@@ -96,6 +104,8 @@ export function PricingSettingsProvider({ children }: { children: React.ReactNod
         onSuccess: (saved: MarketModeState) => queryClient.setQueryData(queryKeys.marketMode, saved),
         onError: () => toast.error("Couldn't change the market mode. It stays as it was."),
     })
+
+    const savingModes = setModesMutation.isPending
 
     // Polled like the mode, so an admin's change reaches every open dashboard within a minute.
     const adjustmentsQuery = useQuery({
@@ -150,8 +160,8 @@ export function PricingSettingsProvider({ children }: { children: React.ReactNod
     )
 
     const value = React.useMemo<PricingSettingsContextValue>(
-        () => ({ modes, canChangeModes, modeChangedBy: state?.updatedBy ?? null, modeChangedAt: state?.updatedAt ?? null, toggleMode, adjustments, adjustmentsReady, adjustmentsUnavailable, adjustmentsChangedBy: shared?.updatedBy ?? null, adjustmentsChangedAt: shared?.updatedAt ?? null, saveAdjustments, savingAdjustments, activeStatusLabel, getAdjustmentDelta }),
-        [modes, canChangeModes, state?.updatedBy, state?.updatedAt, toggleMode, adjustments, adjustmentsReady, adjustmentsUnavailable, shared?.updatedBy, shared?.updatedAt, saveAdjustments, savingAdjustments, activeStatusLabel, getAdjustmentDelta],
+        () => ({ modes, canChangeModes, modeChangedBy: state?.updatedBy ?? null, modeChangedAt: state?.updatedAt ?? null, toggleMode, modesKnown, modesUnavailable, savingModes, adjustments, adjustmentsReady, adjustmentsUnavailable, adjustmentsChangedBy: shared?.updatedBy ?? null, adjustmentsChangedAt: shared?.updatedAt ?? null, saveAdjustments, savingAdjustments, activeStatusLabel, getAdjustmentDelta }),
+        [modes, canChangeModes, state?.updatedBy, state?.updatedAt, toggleMode, modesKnown, modesUnavailable, savingModes, adjustments, adjustmentsReady, adjustmentsUnavailable, shared?.updatedBy, shared?.updatedAt, saveAdjustments, savingAdjustments, activeStatusLabel, getAdjustmentDelta],
     )
 
     return <PricingSettingsContext.Provider value={value}>{children}</PricingSettingsContext.Provider>

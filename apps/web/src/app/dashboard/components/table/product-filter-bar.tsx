@@ -3,6 +3,7 @@ import type { Table } from "@tanstack/react-table"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Input } from "@/components/ui/input"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { DataTableFacetedFilter } from "./data-table-faceted-filter"
 import { CustomizeColumnsMenu } from "./customize-columns-menu"
 import type { DisplayProduct } from "./product-grouping"
@@ -11,7 +12,15 @@ import { features } from "@/config/features"
 import { Copy, Download } from "lucide-react"
 import { CARD_FEE_PERCENT } from "@goldilocks/shared-types"
 
+export interface DetailLevelSwitch {
+    value: "simple" | "detailed"
+    /** False until the person's settings are in: a change could not be saved yet. */
+    ready: boolean
+    onChange: (value: "simple" | "detailed") => void
+}
+
 interface ProductFilterBarProps {
+    detailLevel?: DetailLevelSwitch
     table: Table<DisplayProduct>
     search: string
     onSearchChange: (value: string) => void
@@ -39,7 +48,24 @@ export function ProductFilterBar({
     onExport,
     cardFee,
     onToggleCardFee,
+    detailLevel,
 }: ProductFilterBarProps) {
+    const simple = detailLevel?.value === "simple"
+    const levelSwitch = detailLevel && (
+        <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={detailLevel.value}
+            onValueChange={(value) => value && detailLevel.onChange(value as DetailLevelSwitch["value"])}
+            disabled={!detailLevel.ready}
+            aria-label="Detail level"
+            data-own-keys
+        >
+            <ToggleGroupItem value="simple" className="h-8 flex-none cursor-pointer px-3 max-sm:h-[44px] pointer-coarse:h-[44px]">Simple</ToggleGroupItem>
+            <ToggleGroupItem value="detailed" className="h-8 flex-none cursor-pointer px-3 max-sm:h-[44px] pointer-coarse:h-[44px]">Detailed</ToggleGroupItem>
+        </ToggleGroup>
+    )
     const feeButton = (
         <Tooltip>
             <TooltipTrigger asChild>
@@ -79,6 +105,7 @@ export function ProductFilterBar({
 
     return (
         <div className="flex flex-wrap items-center gap-2">
+            {levelSwitch}
             <Tooltip>
               <TooltipTrigger asChild>
             <div className="relative w-full max-w-xs">
@@ -134,13 +161,13 @@ export function ProductFilterBar({
                     )}
                     {exportButton}
                     {feeButton}
-                    <CustomizeColumnsMenu table={table} />
+                    {!simple && <CustomizeColumnsMenu table={table} />}
                 </div>
             ) : (
                 <div className="ml-auto flex items-center gap-2">
                     {exportButton}
                     {feeButton}
-                    <CustomizeColumnsMenu table={table} />
+                    {!simple && <CustomizeColumnsMenu table={table} />}
                 </div>
             )}
         </div>

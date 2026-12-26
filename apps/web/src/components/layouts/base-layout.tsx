@@ -11,6 +11,7 @@ import { useSidebarConfig } from "@/hooks/use-sidebar-config"
 import { cn } from "@/lib/utils"
 import { features, preview } from "@/config/features"
 import { SharedTools } from "@/components/shared-tools"
+import { NotebookDock } from "@/components/notebook-dock"
 import { AssistantDock } from "@/app/knowledge/components/assistant-panel"
 import { applyDensity, readDensity } from "@/lib/density"
 import { useAuth } from "@/contexts/auth-context"
@@ -89,7 +90,7 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
     )
 
   // With the assistant beside it, the page has to be able to get narrower, or the panel is pushed off the screen.
-  const insetClassName = cn(fillViewport && "overflow-hidden", preview.v12 && "min-w-0") || undefined
+  const insetClassName = cn(fillViewport && "overflow-hidden", (preview.v12 || preview.v13) && "min-w-0") || undefined
 
   return (
     <>
@@ -126,6 +127,7 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
               {!fillViewport && <SiteFooter/>}
             </SidebarInset>
             {preview.v12 && <AssistantDock />}
+            {preview.v13 && <NotebookDock />}
           </>
         ) : (
             <>
@@ -136,6 +138,7 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
                 {!fillViewport && <SiteFooter />}
             </SidebarInset>
             {preview.v12 && <AssistantDock />}
+            {preview.v13 && <NotebookDock />}
             {hasSidebar && (
               <AppSidebar
                 variant={features.redesign ? "sidebar" : config.variant}

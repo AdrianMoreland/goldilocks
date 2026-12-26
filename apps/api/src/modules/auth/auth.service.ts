@@ -23,7 +23,10 @@ import type {
     InviteUserRequest,
     UiSettings,
 } from '@goldilocks/shared-types';
-import { UiSettingsSchema } from '@goldilocks/shared-types';
+import {
+    UiSettingsSchema,
+    UserPreferencesSchema,
+} from '@goldilocks/shared-types';
 import type { Prisma, User } from '../../../prisma/generated/client';
 
 // Never select the password hash for anything that ends up on request.user -
@@ -193,6 +196,14 @@ export class AuthService {
                         admin: dto.admin,
                         branchId: dto.branchId,
                         isActive: true,
+                        // New people start on Simple. Accounts made before this have no saved choice and stay on Detailed.
+                        preference: {
+                            create: {
+                                data: UserPreferencesSchema.parse({
+                                    detail: 'simple',
+                                }),
+                            },
+                        },
                     },
                     select: SAFE_USER_SELECT,
                 });
