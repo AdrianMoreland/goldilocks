@@ -36,6 +36,13 @@ import {features, preview} from '@/config/features';
 import {Skeleton} from '@/components/ui/skeleton';
 import {toast} from 'sonner';
 
+/** Where an icon button in the header also shows its word. Narrower than that the word would cut the page title off. */
+const WORD_FROM_XL = {button: "xl:w-auto xl:gap-1.5 xl:px-2.5", word: "hidden xl:inline"};
+const WORD_FROM_1440 = {button: "min-[1440px]:w-auto min-[1440px]:gap-1.5 min-[1440px]:px-2", word: "hidden min-[1440px]:inline"};
+const WORD_FROM_1536 = {button: "2xl:w-auto 2xl:gap-1.5 2xl:px-2.5", word: "hidden 2xl:inline"};
+/** A thumb needs 44px; desktop sizes stay as they are. */
+const PHONE_TAP = "phone:min-h-[44px] phone:min-w-[44px]";
+
 export default function Page() {
     return (
         <PricingSettingsProvider>
@@ -176,6 +183,10 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
         singleKeys: prefs.singleKeyShortcuts,
     });
 
+    // A panel beside the table takes the header's room: these words then wait for a wider screen.
+    // The shared tools (v12) add two buttons to this header, so each step is one size wider with them.
+    const headerWords = toolsOpen || assistant.open ? (preview.v12 ? WORD_FROM_1536 : WORD_FROM_1440) : (preview.v12 ? WORD_FROM_1440 : WORD_FROM_XL);
+
     const productsArr = Array.isArray(products) ? products : [];
 
     const fetchSource = summarizeFetchSource(metalCards);
@@ -206,14 +217,15 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                         size="icon"
                         onClick={() => refresh()}
                         disabled={refreshing}
-                        className="cursor-pointer"
+                        className={cn("cursor-pointer", PHONE_TAP, headerWords.button)}
                         title="Refresh spot prices"
                         aria-label="Refresh spot prices"
                     >
                         <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`}/>
+                        <span className={headerWords.word}>Refresh</span>
                     </Button>
-                    <Button asChild variant="outline" size="icon" className="cursor-pointer" title="Open the price board (full screen, live prices)" aria-label="Open the price board">
-                        <Link to="/board"><Monitor className="h-4 w-4"/></Link>
+                    <Button asChild variant="outline" size="icon" className={cn("cursor-pointer", PHONE_TAP, headerWords.button)} title="Open the price board (full screen, live prices)" aria-label="Open the price board">
+                        <Link to="/board"><Monitor className="h-4 w-4"/><span className={headerWords.word}>Price board</span></Link>
                     </Button>
                     {!features.redesign && <Separator orientation="vertical" className="mx-1 hidden data-[orientation=vertical]:h-5 sm:block"/>}
                     {/* Next to the product table so prices can be asked for while looking at them; the assistant quotes the same spot the table does. */}
@@ -222,12 +234,13 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                     <Button
                         variant={toolsOpen && !assistant.open ? "default" : "outline"}
                         size="icon"
-                        className="cursor-pointer"
+                        className={cn("cursor-pointer", PHONE_TAP, headerWords.button)}
                         title="Toggle pricing tools panel (t)"
                         aria-label="Toggle pricing tools panel"
                         onClick={toggleToolsPanel}
                     >
                         <PanelRight className="h-4 w-4"/>
+                        <span className={headerWords.word}>Tools</span>
                     </Button>
                 </>
             )}

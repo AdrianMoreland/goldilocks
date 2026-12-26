@@ -4,7 +4,7 @@ import {
 
 import React, {useState} from "react";
 import {Input} from "@/components/ui/input.tsx";
-import {PauseIcon, PlayIcon, ArrowUp, ArrowDown, Snowflake, Pencil, AlertTriangle, RotateCw} from "lucide-react";
+import {PauseIcon, PlayIcon, ArrowUp, ArrowDown, Pencil, AlertTriangle, RotateCw} from "lucide-react";
 import {features} from "@/config/features";
 import {cn} from "@/lib/utils";
 import {Tooltip, TooltipContent, TooltipTrigger} from "@/components/ui/tooltip";
@@ -95,8 +95,8 @@ export function SectionCards({
         onValueChange?.(value);
     };
 
-    // The Sonar prototype's compact card: price and change share a line, the freeze button is a quiet icon, and a pencil appears
-    // on hover and focus to say the price can be typed over.
+    // The Sonar prototype's compact card: price and change share a line, and a pencil appears on hover and focus to say the
+    // price can be typed over.
     const compact = features.redesign;
 
     const changeClass =
@@ -112,7 +112,7 @@ export function SectionCards({
             onClick={onClick}
             style={compact ? { ...metalAccentStyle(data.metal), "--tab-accent-text": `var(--mt-${data.metal.toLowerCase()})` } as React.CSSProperties : metalAccentStyle(data.metal)}
             className={cn(
-                "bg-card-raised cursor-pointer group transition-all duration-200 border-2",
+                "bg-card-raised relative cursor-pointer group transition-all duration-200 border-2",
                 compact
                     ? "@container/spot min-w-0 gap-0 py-2 hover:border-muted-foreground/30"
                     : "hover:shadow-lg aspect-[3.2/1] sm:aspect-[2.4/1] lg:aspect-[3.2/1] py-3 gap-1.5",
@@ -127,42 +127,33 @@ export function SectionCards({
                     <FreshnessDot data={data} />
                 </span>
             </CardTitle>
-            <div className="flex shrink-0 items-center gap-1.5">
-                {isFrozen && (
-                    <span
-                        title="Frozen"
-                        className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold tracking-wide text-[var(--tab-accent-text)] uppercase"
-                        style={{ background: "var(--tab-accent-soft)" }}
-                    >
-                        <Snowflake className="size-3" aria-hidden />
-                        {compact ? <span className="sr-only">Frozen</span> : "Frozen"}
-                    </span>
-                )}
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <button
-                            type="button"
-                            onClick={handleFreezeToggle}
-                            aria-pressed={isFrozen}
-                            aria-label={isFrozen ? `Resume live ${data.metal.toLowerCase()} price` : `Freeze ${data.metal.toLowerCase()} price`}
-                            className={cn("cursor-pointer transition-colors", compact ? "hover:bg-muted rounded-md p-1" : "rounded-lg p-2 hover:brightness-95")}
-                            style={compact ? undefined : { background: "var(--tab-accent-soft)" }}
-                        >
-                            {isFrozen ? (
-                                <PlayIcon className={cn("text-[var(--tab-accent-text)]", compact ? "size-4" : "size-5")}/>
-                            ) : (
-                                <PauseIcon className={cn("text-[var(--tab-accent-text)]", compact ? "size-4" : "size-5")}/>
-                            )}
-                        </button>
-                    </TooltipTrigger>
-                    <TooltipContent side="bottom">
-                        {isFrozen
-                            ? "Resume live prices for this metal (Ctrl+Z resumes all)"
-                            : "Freeze this spot so live updates stop moving your quote"}
-                    </TooltipContent>
-                </Tooltip>
-            </div>
         </CardHeader>
+
+        {/* Kept here in the DOM for the tab order; a narrow card draws it last, a wide one beside the metal's name. */}
+        <div className={cn("order-last flex px-3 @min-[15rem]/spot:absolute @min-[15rem]/spot:top-1.5 @min-[15rem]/spot:right-2 @min-[15rem]/spot:px-0", !compact && "px-4")}>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <button
+                        type="button"
+                        onClick={handleFreezeToggle}
+                        aria-pressed={isFrozen}
+                        aria-label={isFrozen ? `Frozen · resume live ${data.metal.toLowerCase()} price` : `Freeze ${data.metal.toLowerCase()} price`}
+                        className={cn(
+                            "text-[var(--tab-accent-text)] focus-visible:ring-ring/50 mt-1 inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-[3px] phone:min-h-[44px] @min-[15rem]/spot:mt-0",
+                            isFrozen ? "border-transparent bg-[var(--tab-accent-soft)] hover:brightness-95" : "border-border hover:bg-muted",
+                        )}
+                    >
+                        {isFrozen ? <PlayIcon className="size-3.5" aria-hidden/> : <PauseIcon className="size-3.5" aria-hidden/>}
+                        {isFrozen ? "Frozen · resume" : "Freeze"}
+                    </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                    {isFrozen
+                        ? "Resume live prices for this metal (Ctrl+Z resumes all)"
+                        : "Freeze this spot so live updates stop moving your quote"}
+                </TooltipContent>
+            </Tooltip>
+        </div>
 
         <CardContent className={cn("pt-0", compact ? "flex flex-col gap-y-1 px-3 @min-[13.5rem]/spot:flex-row @min-[13.5rem]/spot:flex-wrap @min-[13.5rem]/spot:items-baseline @min-[13.5rem]/spot:gap-x-2" : "px-4")}>
             <Tooltip>

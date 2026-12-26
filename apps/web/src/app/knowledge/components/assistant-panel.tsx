@@ -94,6 +94,15 @@ const STATUS_LABEL: Record<AiAnswerStatus, { label: string; icon: typeof BadgeCh
  * match the product table. Who sees it and which modes they get follow
  * useAssistantAccess(), the same rule the API enforces (decision D-24).
  */
+/**
+ * Where the header button shows its word. Beside the icon on a wide screen (wider still with the shared tools, v12);
+ * a phone's header has no room for that, so there it goes underneath. In between, the word would cut the page title off.
+ */
+const TOGGLE_ON_PHONE = 'phone:h-auto phone:min-h-[44px] phone:w-auto phone:min-w-[44px] phone:flex-col phone:gap-0 phone:px-0 phone:text-[9px] phone:leading-tight';
+const TOGGLE_WIDE = preview.v12
+    ? { button: 'min-[1440px]:w-auto min-[1440px]:gap-1.5 min-[1440px]:px-2.5', word: 'hidden phone:inline min-[1440px]:inline' }
+    : { button: 'xl:w-auto xl:gap-1.5 xl:px-2.5', word: 'hidden phone:inline xl:inline' };
+
 /** The header button: opens and closes the assistant panel. */
 export function AssistantToggle() {
     const { open, toggle } = useAssistantDock();
@@ -104,11 +113,12 @@ export function AssistantToggle() {
             variant={open ? 'default' : 'outline'}
             size={features.redesign ? 'icon' : 'sm'}
             aria-pressed={open}
+            className={cn(TOGGLE_ON_PHONE, TOGGLE_WIDE.button)}
             title="Ask the assistant (preview)"
             aria-label="Ask the assistant (preview)"
             onClick={toggle}
         >
-            <Sparkles aria-hidden /> {!features.redesign && 'Ask'}
+            <Sparkles aria-hidden /> <span className={TOGGLE_WIDE.word}>Assistant</span>
         </Button>
     );
 }
