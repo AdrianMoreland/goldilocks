@@ -6,19 +6,18 @@ import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/auth-context"
 import { queryKeys } from "@/lib/query-keys"
 import { controlClass } from "./card-fields"
-import { formatDue, isoToDue, STATUS_LABELS, TYPE_LABELS } from "./note-model"
+import { STATUS_LABELS, TYPE_LABELS } from "./note-model"
 import type { NoteSession } from "./note-session"
 import { RecapLink } from "./recap-link"
 import { appointmentWhen, formatTarget, groupTasks, quickTask, shortDay, tickInSession, waitingTotal } from "./today-model"
 import { useCanSeeStock } from "./use-stock"
 import { useDay } from "./use-day"
+import { openClass, useTodayQuery } from "./use-today"
+import { Section, TaskText } from "./today-list"
 
 const euro = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" })
 const preview = (text: string) => text.split("\n").filter((l) => l.trim()).slice(0, 3).join(" · ") || "Empty note"
 const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-IE", { hour: "2-digit", minute: "2-digit" })
-const openClass =
-    "focus-visible:ring-ring flex min-w-0 flex-1 flex-col items-start gap-0.5 rounded-sm text-left outline-none focus-visible:ring-2"
-
 /** To-dos and call-backs by time, appointments, and quotes waiting for an answer. Unfinished items stay until done. */
 export function TodayView({
     catalogue,
@@ -40,13 +39,7 @@ export function TodayView({
     const [ticking, setTicking] = React.useState<NoteSession | null>(null)
     const [error, setError] = React.useState<string | null>(null)
 
-    const today = useQuery({
-        queryKey: queryKeys.notebook.today(user?.id ?? ""),
-        queryFn: () => api.today(),
-        gcTime: 0,
-        // The window stays open for days: times pass and to-dos get added elsewhere.
-        refetchInterval: 60_000,
-    })
+    const today = useTodayQuery()
     // Prices move and stock is re-imported while the window is open.
     const targets = useQuery({
         queryKey: queryKeys.notebook.targets(user?.id ?? ""),
@@ -88,35 +81,23 @@ export function TodayView({
     const taskList = (title: string, tasks: NotebookTodayTask[]) =>
         tasks.length > 0 && (
             <Section title={title}>
-                {tasks.map((task) => {
-                    const due = isoToDue(task.dueAt)
-                    return (
-                        <li key={task.id} className="hover:bg-muted/50 flex items-start gap-3 p-2">
-                            {/* In the panel on a phone the label gives the tick 44px to press without drawing it bigger. */}
-                            <label className={narrow ? "max-md:-my-2 max-md:flex max-md:size-[44px] max-md:shrink-0 max-md:items-start max-md:justify-center max-md:pt-2" : "contents"}>
-                                <input
-                                    type="checkbox"
-                                    className="accent-primary mt-1 size-4 shrink-0"
-                                    aria-label={`Done: ${task.text}`}
-                                    checked={ticked.has(task.id)}
-                                    disabled={ticked.has(task.id)}
-                                    onChange={() => void tick(task)}
-                                />
-                            </label>
-                            <button type="button" className={openClass} onClick={() => open(task.noteId)}>
-                                <span className={ticked.has(task.id) ? "text-muted-foreground text-sm line-through" : "text-sm"}>
-                                    {task.text || "Untitled to-do"}
-                                </span>
-                                <span className="text-muted-foreground text-xs tabular-nums">
-                                    {[due && formatDue(due), task.noteType !== "task" && TYPE_LABELS[task.noteType], task.contactName]
-                                        .filter(Boolean)
-                                        .join(" · ")}
-                                </span>
-                            </button>
-                            <RecapLink task={task.text} narrow={narrow} />
-                        </li>
-                    )
-                })}
+                {tasks.map((task) => (
+                    <li key={task.id} className="hover:bg-muted/50 flex items-start gap-3 p-2">
+                        {/* In the panel on a phone the label gives the tick 44px to press without drawing it bigger. */}
+                        <label className={narrow ? "max-md:-my-2 max-md:flex max-md:size-[44px] max-md:shrink-0 max-md:items-start max-md:justify-center max-md:pt-2" : "contents"}>
+                            <input
+                                type="checkbox"
+                                className="accent-primary mt-1 size-4 shrink-0"
+                                aria-label={`Done: ${task.text}`}
+                                checked={ticked.has(task.id)}
+                                disabled={ticked.has(task.id)}
+                                onChange={() => void tick(task)}
+                            />
+                        </label>
+                        <TaskText task={task} done={ticked.has(task.id)} onOpen={() => open(task.noteId)} />
+                        <RecapLink task={task.text} narrow={narrow} />
+                    </li>
+                ))}
             </Section>
         )
 
@@ -213,15 +194,6 @@ export function TodayView({
                 )}
             </div>
         </div>
-    )
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-    return (
-        <section className="mb-4">
-            <h2 className="text-muted-foreground mb-1 text-xs font-semibold">{title}</h2>
-            <ul className="border-border divide-border divide-y rounded-md border">{children}</ul>
-        </section>
     )
 }
 

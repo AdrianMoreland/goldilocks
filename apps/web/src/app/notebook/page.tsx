@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { PictureInPicture2, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { preview } from "@/config/features"
+import { onNoteAsked } from "@/lib/notebook-note"
 import { announceNotebookWindow } from "@/lib/notebook-presence"
 import { useKeepOnTop } from "./keep-on-top"
 import { NotebookNotices, NotebookViewTabs, NotebookViews, useNotebookScreen } from "./screen"
@@ -26,13 +27,24 @@ export default function NotebookPage() {
     // Pages beside which the Notebook could open are told this window has it (`preview.v13`).
     React.useEffect(() => (preview.v13 ? announceNotebookWindow() : undefined), [])
 
-    // "Pop out" of the panel names the note that was on screen there.
+    // "Pop out" of the panel names the note that was on screen there; so does a line on Today (`preview.v17`).
     React.useEffect(() => {
         const id = Number(new URLSearchParams(window.location.search).get("note"))
-        if (preview.v13 && Number.isInteger(id) && id > 0) openNote(id).catch(() => {})
+        if ((preview.v13 || preview.v17) && Number.isInteger(id) && id > 0) openNote(id).catch(() => {})
         // Once, for the address the window was opened with.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
+
+    // A line on Today (`preview.v17`) asks this window to show its note, without reloading it.
+    React.useEffect(
+        () =>
+            !preview.v17 ? undefined : onNoteAsked((id) => {
+                openNote(id)
+                    .then(() => setView("write"))
+                    .catch(() => {})
+            }),
+        [openNote, setView],
+    )
 
     const content = (
         <div className="bg-background text-foreground flex h-svh flex-col">

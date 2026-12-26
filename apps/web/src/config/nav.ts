@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sunrise,
+  House,
   type LucideIcon,
 } from "lucide-react"
 import type { Capabilities, PermissionKey } from "@goldilocks/shared-types"
@@ -159,8 +160,14 @@ const adminItems: NavItem[] = [
  */
 export function navGroupsFor(access: NavAccess): NavGroup[] {
   const groups = pageGroupsFor(access)
-  return preview.v15 ? withManageNav(groups, access) : groups
+  const shown = preview.v15 ? withManageNav(groups, access) : groups
+  return preview.v17 && access.capabilities.pricingWorkbook ? withToday(shown) : shown
 }
+
+const todayItem: NavItem = { title: "Today", url: "/today", icon: House, keywords: ["home", "start"] }
+/** First in the first group (preview v17). */
+const withToday = ([first, ...rest]: NavGroup[]): NavGroup[] =>
+  first ? [{ ...first, items: [todayItem, ...first.items] }, ...rest] : [{ label: "Navigation", items: [todayItem] }]
 
 function pageGroupsFor({ isAdmin, can, grouped, capabilities }: NavAccess): NavGroup[] {
   const offered = (item: NavItem) =>

@@ -4,6 +4,8 @@ import { toast } from "sonner"
 import { Monitor, Moon, Sun } from "lucide-react"
 import { NOTIFICATION_KINDS, NOTIFICATION_LABELS, renderQuoteText, type CompanyQuoteTemplate } from "@goldilocks/shared-types"
 import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
+import { useTodayFirst } from "@/app/today/home"
+import { preview } from "@/config/features"
 import { TRADE_SHEET_DEFAULTS } from "@/app/dashboard/utils/trade-sheet"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Badge } from "@/components/ui/badge"
@@ -105,8 +107,9 @@ function Row({ label, hint, htmlFor, children }: { label: string; hint?: string;
 }
 
 function ProfileSection() {
-    const { user } = useAuth()
+    const { user, capabilities } = useAuth()
     const { prefs, save } = useMyPreferences()
+    const [todayFirst, setTodayFirst] = useTodayFirst()
     return (
         <Section id="profile" title="Profile & preferences" description="Your name and role are set by an admin in Admin → People.">
             <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -123,6 +126,11 @@ function ProfileSection() {
                     <ToggleGroupItem value="detailed" className="flex-none px-3">Detailed</ToggleGroupItem>
                 </ToggleGroup>
             </Row>
+            {preview.v17 && capabilities.pricingWorkbook && (
+                <Row label="Open on Today" htmlFor="p-today" hint="Start on the Today page instead of Pricing. Saved on this browser only.">
+                    <Switch id="p-today" checked={todayFirst} onCheckedChange={setTodayFirst} />
+                </Row>
+            )}
         </Section>
     )
 }
