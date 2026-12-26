@@ -1,27 +1,6 @@
 import { Keyboard } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-
-interface ShortcutRow {
-    keys: string
-    label: string
-}
-
-const SHORTCUTS: ShortcutRow[] = [
-    { keys: "/", label: "Focus search" },
-    { keys: "↑ ↓", label: "Navigate rows" },
-    { keys: "Enter / Space", label: "Select focused row" },
-    { keys: "1 2 3 4", label: "Gold / Silver / Platinum / Palladium" },
-    { keys: "p", label: "Flip Price ⇄ Buyback" },
-    { keys: "q", label: "Jump to Trade quantity" },
-    { keys: "Ctrl + Z", label: "Unfreeze all spots & clear selected rows" },
-    { keys: "Esc", label: "Close dialog / clear search" },
-    { keys: "t", label: "Toggle tools panel" },
-    { keys: "g", label: "Toggle chart" },
-]
-
-const NOTEBOOK_SHORTCUT: ShortcutRow = { keys: "n", label: "Open the Notebook" }
-
-const ADMIN_SHORTCUT: ShortcutRow = { keys: "a", label: "Admin console" }
+import { shortcutRows } from "./keyboard-shortcuts"
 
 /**
  * Bottom-corner shortcut hint. Sits at rest as a clearly visible, hover-able
@@ -29,7 +8,7 @@ const ADMIN_SHORTCUT: ShortcutRow = { keys: "a", label: "Admin console" }
  * data — and lists every shortcut on hover or keyboard focus.
  */
 export function KeyboardShortcutsHint({ isAdmin, notebook = false }: { isAdmin: boolean; notebook?: boolean }) {
-    const rows = [...SHORTCUTS, ...(notebook ? [NOTEBOOK_SHORTCUT] : []), ...(isAdmin ? [ADMIN_SHORTCUT] : [])]
+    const rows = shortcutRows(isAdmin, notebook)
 
     return (
         <div className="pointer-events-none fixed bottom-3 right-3 z-40">

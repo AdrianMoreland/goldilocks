@@ -2,6 +2,7 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from "react"
 import { sopScopeFor } from "@goldilocks/shared-types"
 import { CircleHelp } from "lucide-react"
 import { Link } from "react-router-dom"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { preview } from "@/config/features"
 import { useAuth } from "@/contexts/auth-context"
@@ -112,4 +113,32 @@ function WordList() {
 /** Every word in one place, for the Knowledge home page. */
 export function JargonList() {
     return preview.v07 ? <WordList /> : null
+}
+
+/** Every word with its meaning and example, opened from the control passed in. Like the "?", only for Irish users. */
+export function JargonDialog({ children, className }: { children: ReactNode; className?: string }) {
+    if (!useIrishUser()) return null
+    return (
+        <Dialog>
+            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogContent className={cn("max-h-[85svh] overflow-y-auto", className)}>
+                <DialogHeader>
+                    <DialogTitle>What the words mean</DialogTitle>
+                    <DialogDescription>Words used on the desk.</DialogDescription>
+                </DialogHeader>
+                <dl className="flex flex-col gap-4 text-sm">
+                    {JARGON_WORDS.map((word) => (
+                        <div key={word}>
+                            <dt className="font-semibold">{word}</dt>
+                            <dd className="mt-1">
+                                <p>{JARGON[word].meaning}</p>
+                                <p className="text-muted-foreground mt-1">Example: {JARGON[word].example}</p>
+                                <ProcedureLink word={word} />
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            </DialogContent>
+        </Dialog>
+    )
 }
