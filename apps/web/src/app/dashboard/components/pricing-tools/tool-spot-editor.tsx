@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Snowflake } from "lucide-react"
+import { WithJargon } from "@/components/jargon-help"
 import { useTradeApi } from "@/api/trade.api"
 import { queryKeys } from "@/lib/query-keys"
 import type { MetalType } from "@/lib/types"
@@ -48,7 +49,7 @@ export function ToolSpotEditor({ tool, metal, slider = true, id, label = "Spot p
 
     return (
         <div className="flex flex-col gap-2.5">
-            <FieldLabel>{label}</FieldLabel>
+            <FieldLabel><WithJargon word="Spot">{label}</WithJargon></FieldLabel>
             <div className="flex items-center gap-2">
                 <Input
                     id={id}
@@ -88,9 +89,11 @@ export function ToolSpotEditor({ tool, metal, slider = true, id, label = "Spot p
             <p className="text-muted-foreground text-[11px]">
                 {detached ? (
                     <>
-                        <span className="inline-flex items-center gap-1 font-bold text-[var(--tab-accent-text)]">
-                            <Snowflake className="size-3" aria-hidden /> Frozen
-                        </span>
+                        <WithJargon word="Freeze" roomy>
+                            <span className="inline-flex items-center gap-1 font-bold text-[var(--tab-accent-text)]">
+                                <Snowflake className="size-3" aria-hidden /> Frozen
+                            </span>
+                        </WithJargon>
                         {marketSpot ? <> - live market {formatSpot(metal, marketSpot)}</> : null}
                         {cardFrozen && cardSpot ? <> · Card frozen at {formatSpot(metal, cardSpot)}</> : null}
                     </>

@@ -16,7 +16,8 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import type { Capabilities, PermissionKey } from "@goldilocks/shared-types"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
+import { withManageNav } from "@/app/manage/sections"
 
 export interface NavItem {
   title: string
@@ -43,6 +44,8 @@ export interface NavGroup {
 
 export interface NavAccess {
   isAdmin: boolean
+  /** A manager or an admin; only Manage asks. */
+  isManager?: boolean
   /** Whether the person holds a permission (an admin holds every one). */
   can: (key: PermissionKey) => boolean
   /** The redesign lists an admin's pages in two groups, Manager and Admin, as the prototype does. */
@@ -154,7 +157,12 @@ const adminItems: NavItem[] = [
  * The pages a signed-in user is offered, by role permissions and branch. The sidebar and the command palette both read
  * this, so they cannot drift apart. It is discoverability only: every route and API call enforces access on its own.
  */
-export function navGroupsFor({ isAdmin, can, grouped, capabilities }: NavAccess): NavGroup[] {
+export function navGroupsFor(access: NavAccess): NavGroup[] {
+  const groups = pageGroupsFor(access)
+  return preview.v15 ? withManageNav(groups, access) : groups
+}
+
+function pageGroupsFor({ isAdmin, can, grouped, capabilities }: NavAccess): NavGroup[] {
   const offered = (item: NavItem) =>
     (!item.requires || capabilities[item.requires]) &&
     (!item.page || can(item.page)) &&
