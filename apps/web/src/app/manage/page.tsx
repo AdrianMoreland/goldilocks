@@ -101,7 +101,7 @@ function SideMenu({ sections, active, onPick }: { sections: ManageSection[]; act
                                         onClick={onPick}
                                         aria-current={s.id === active ? "page" : undefined}
                                         className={cn(
-                                            "focus-visible:ring-ring/50 flex items-center rounded-lg px-2.5 py-1.5 text-sm transition-colors outline-none focus-visible:ring-[3px] max-lg:min-h-11",
+                                            "focus-visible:ring-ring/50 flex items-center rounded-lg px-2.5 py-1.5 text-sm transition-colors outline-none focus-visible:ring-[3px] max-lg:min-h-[44px]",
                                             s.id === active ? "bg-accent text-foreground font-medium" : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
                                         )}
                                     >
@@ -124,7 +124,7 @@ function PhoneMenu({ sections, active }: { sections: ManageSection[]; active: Ma
         <div className="lg:hidden">
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
-                    <Button variant="outline" className="min-h-11 w-full justify-between">
+                    <Button variant="outline" className="min-h-[44px] w-full justify-between">
                         <span className="truncate">
                             {active.group} · {active.label}
                         </span>
