@@ -34,7 +34,7 @@ export function MarketModeBanner() {
             {canChangeModes && (
             <button
                 type="button"
-                className={cn("ml-1 cursor-pointer rounded underline underline-offset-2 hover:opacity-80", preview.v03 && "max-sm:min-h-11 max-sm:min-w-11")}
+                className={cn("ml-1 cursor-pointer rounded underline underline-offset-2 hover:opacity-80", preview.v03 && "phone:min-h-[44px] phone:min-w-[44px]")}
                 onClick={() => {
                     if (preview.v03) {
                         setOpen(true)

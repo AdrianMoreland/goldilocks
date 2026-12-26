@@ -7,7 +7,7 @@ import { usePricingSettings, type MarketMode } from "../context/pricing-settings
 const MODES: { key: MarketMode; label: string; sentence: string }[] = [
     { key: "weekend", label: "Weekend", sentence: "Widens the gap between Buyback and Price while markets are closed." },
     { key: "volatile", label: "Volatile", sentence: "Widens the gap between Buyback and Price while prices move fast." },
-    { key: "shortage", label: "Metal Shortage", sentence: "Raises the Price and brings the Buyback closer to spot while metal is scarce." },
+    { key: "shortage", label: "Metal Shortage", sentence: "Raises the Price and brings the Buyback closer to spot while metal is scarce. At the standard figures, platinum and palladium do not move." },
 ]
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
@@ -33,14 +33,14 @@ export function MarketModeButton({ open, onOpenChange }: { open: boolean; onOpen
             {canChangeModes ? (
                 <Popover open={open} onOpenChange={onOpenChange}>
                     <PopoverTrigger asChild>
-                        <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 cursor-pointer whitespace-normal max-sm:min-h-11">
+                        <Button type="button" variant="outline" size="sm" className="h-auto min-h-8 cursor-pointer whitespace-normal phone:min-h-[44px]">
                             {label}
                             <ChevronDown aria-hidden />
                         </Button>
                     </PopoverTrigger>
-                    <PopoverContent aria-label="Market mode" className="flex w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 p-3">
+                    <PopoverContent aria-label="Market mode" className="flex max-h-(--radix-popover-content-available-height) w-[min(22rem,calc(100vw-1.5rem))] flex-col gap-2 overflow-y-auto p-3">
                         {MODES.map((mode) => (
-                            <label key={mode.key} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-md border p-3">
+                            <label key={mode.key} className="flex min-h-[44px] cursor-pointer items-center justify-between gap-3 rounded-md border p-3">
                                 <span>
                                     <span className="block text-sm font-medium">{mode.label}</span>
                                     <span id={`market-mode-${mode.key}`} className="text-muted-foreground block text-xs">{mode.sentence}</span>
