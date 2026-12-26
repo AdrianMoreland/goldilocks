@@ -2,23 +2,34 @@
  * Product text as it arrives from sheets and invoices, cleaned to one comparable key. Pure.
  */
 
+/** "1 ounce" -> "1oz", "10 grams" -> "10g". Expects lower-case text. */
+export function tidyUnits(text: string): string {
+  return text
+    .replace(/\bounces?\b/g, 'oz')
+    .replace(/\bgrams?\b/g, 'g')
+    .replace(/(\d)\s+(oz|g|kg)\b/g, '$1$2');
+}
+
+/** "philharmonics" -> "philharmonic". Short words and words ending ss, us or is are left as they are. */
+export function singularWord(w: string): string {
+  return /^[a-z]{4,}$/.test(w) && /s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w;
+}
+
 /** Port of `productNorm_` in the import script, so text normalised here equals the workbook's `product_norm`. */
 export function normaliseProductText(text: string | null | undefined): string {
-  return String(text || '')
+  const base = String(text || '')
     .toLowerCase()
     .replace(/[()]/g, ' ')
     .replace(/\b20\d\d\b/g, ' ')
-    .replace(/krugerrands/g, 'krugerrand')
-    .replace(/\bounces?\b/g, 'oz')
-    .replace(/\bgrams?\b/g, 'g')
-    .replace(/(\d)\s+(oz|g|kg)\b/g, '$1$2')
+    .replace(/krugerrands/g, 'krugerrand');
+  return tidyUnits(base)
     .replace(/\b(gold|silver)?\s*(bullion bar|gold bar|bar)\b/g, ' bar ')
     .replace(/\b(gold|investment grade|bullion|coin|coins)\b/g, ' ')
     .replace(/[^a-z0-9/.]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .split(' ')
-    .map((w) => (/^[a-z]{4,}$/.test(w) && /s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w))
+    .map(singularWord)
     .join(' ');
 }
 

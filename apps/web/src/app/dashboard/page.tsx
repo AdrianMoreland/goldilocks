@@ -1,4 +1,4 @@
-import {useCallback, useMemo} from 'react';
+import {useCallback, useMemo, useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {RefreshCw, PanelRight, ChevronRight, Monitor} from 'lucide-react';
 import {Link} from 'react-router-dom';
@@ -114,6 +114,9 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
     const { can } = useMyPermissions();
     const canUseNotebook = can('page.notebook');
     const retryMetal = useRetryMetalSpot();
+    // Picking a metal clears the table's search (v01), so the table is told of each pick, the current metal included.
+    const [metalPicks, setMetalPicks] = useState(0);
+    const countPick = () => setMetalPicks((n) => n + 1);
     const assistant = useAssistantDock();
     const navigate = useNavigate();
     const [graphVisible, setGraphVisible] = useUserPreference('chart-visible', !features.redesign || window.innerHeight >= 900);
@@ -156,7 +159,10 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
         onToggleChart: () => setGraphVisible((v) => !v),
         onOpenAdmin: isAdmin ? () => navigate('/admin') : undefined,
         onOpenNotebook: canUseNotebook ? openNotebook : undefined,
-        onSelectMetal: setSelectedMetal,
+        onSelectMetal: (metal) => {
+            countPick();
+            setSelectedMetal(metal);
+        },
         onFlipTransaction: flipTransactionType,
         onFocusQuantity: focusTradeQuantity,
         onResetAll: resetAll,
@@ -236,7 +242,10 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                                 key={card.metal}
                                 data={card}
                                 active={selectedMetal === card.metal}
-                                onClick={() => toggleSelectedMetal(card.metal)}
+                                onClick={() => {
+                                    countPick();
+                                    toggleSelectedMetal(card.metal);
+                                }}
                                 onValueChange={(value) => handleSpotOverride(card.metal, value)}
                                 onFreeze={() => freezeSpot(card.metal)}
                                 onClearOverride={() => clearSpotOverride(card.metal)}
@@ -289,6 +298,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                 <DataTable
                     data={productsArr}
                     activeMetal={selectedMetal}
+                    metalPicks={metalPicks}
                     onActiveMetalChange={setSelectedMetal}
                     isLoading={loading}
                     hasError={Boolean(error) || (feedStatus === 'offline' && prices.length === 0)}

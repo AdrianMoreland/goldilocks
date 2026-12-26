@@ -8,10 +8,13 @@ import type { DisplayProduct } from "./product-grouping"
 import { features } from "@/config/features"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+import { metalLabel } from "./metal-tabs"
 
 interface ProductTableBodyProps {
     table: TanstackTable<DisplayProduct>
     columnCount: number
+    /** The list holds every metal (v01 search): each metal gets a heading. */
+    metalHeadings?: boolean
     isLoading?: boolean
     hasError?: boolean
     isFiltered?: boolean
@@ -26,6 +29,7 @@ const GROUP_LABELS = { bar: "Bars", coin: "Coins", bonded: "Bonded" } as const
 export function ProductTableBody({
     table,
     columnCount,
+    metalHeadings,
     isLoading,
     hasError,
     isFiltered,
@@ -36,6 +40,7 @@ export function ProductTableBody({
     const rows = table.getRowModel().rows
     const { focusedRowId } = useRowNavigation(rows)
     let lastGroup: DisplayProduct["productType"] | null = null
+    let lastMetal: DisplayProduct["metalType"] | null = null
 
     return (
         <div data-product-table className={cn("phone:flex-none phone:overflow-x-auto flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border", features.redesign && held && "border-status-warn border-2")}>
@@ -81,11 +86,21 @@ export function ProductTableBody({
                         {rows.length ? (
                             rows.map((row) => {
                                 const group = row.original.productType
-                                const showGroupHeader = group !== lastGroup
+                                const metal = row.original.metalType
+                                const showMetalHeader = metalHeadings && metal !== lastMetal
+                                const showGroupHeader = showMetalHeader || group !== lastGroup
                                 lastGroup = group
+                                lastMetal = metal
 
                                 return (
                                     <React.Fragment key={row.id}>
+                                        {showMetalHeader && (
+                                            <TableRow className="bg-muted hover:bg-muted">
+                                                <TableCell colSpan={columnCount} className="px-3 py-1.5 text-sm font-bold">
+                                                    {metalLabel(metal)}
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
                                         {showGroupHeader && (
                                             <TableRow className="bg-muted/40 hover:bg-muted/40">
                                                 <TableCell
@@ -93,7 +108,7 @@ export function ProductTableBody({
                                                     className="text-muted-foreground px-3 py-1.5 text-xs font-semibold tracking-wide uppercase"
                                                 >
                                                     {GROUP_LABELS[group]}
-                                                    {features.redesign && ` · ${rows.filter((r) => r.original.productType === group).length}`}
+                                                    {features.redesign && ` · ${rows.filter((r) => r.original.productType === group && (!metalHeadings || r.original.metalType === metal)).length}`}
                                                 </TableCell>
                                             </TableRow>
                                         )}
@@ -136,7 +151,7 @@ function EmptyTableMessage({
     isFiltered,
     onResetFilters,
     onRetry,
-}: Omit<ProductTableBodyProps, "table" | "columnCount">) {
+}: Omit<ProductTableBodyProps, "table" | "columnCount" | "metalHeadings">) {
     if (isLoading) return <>Loading products…</>
     if (features.redesign && hasError) {
         return (
