@@ -28,6 +28,35 @@ export function withEmptyLine(lines: TradeLine[], metal: MetalType, newId: () =>
     return [...kept, waiting ?? emptyLine(metal, newId())]
 }
 
+/** The id of the line addToList would change: the product's own, else its metal's unfilled one, else the new one. */
+export function lineToAddTo(lines: TradeLine[], added: TradeLine): number {
+    const same = lines.find((line) => line.productId === added.productId)
+    const waiting = lines.find((line) => line.productId === null && line.metal === added.metal)
+    return (same ?? waiting ?? added).id
+}
+
+/** One more of a product (v09): its line goes up by one, else it fills that metal's unfilled line, else it goes at the end. */
+export function addToList(lines: TradeLine[], added: TradeLine): TradeLine[] {
+    const id = lineToAddTo(lines, added)
+    const target = lines.find((line) => line.id === id)
+    if (!target) return [...lines, added]
+    return lines.map((line) => {
+        if (line !== target) return line
+        return line.productId === null ? { ...added, id } : { ...line, quantity: line.quantity + 1 }
+    })
+}
+
+/**
+ * The undo of addToList: one fewer on the line that press changed, whatever product it holds by now, and the line goes
+ * with the last one.
+ */
+export function takeOneFromList(lines: TradeLine[], lineId: number): TradeLine[] {
+    const target = lines.find((line) => line.id === lineId)
+    if (!target) return lines
+    if (target.quantity <= 1) return lines.filter((line) => line !== target)
+    return lines.map((line) => (line === target ? { ...line, quantity: line.quantity - 1 } : line))
+}
+
 /**
  * Copies one metal's ticked table rows into the list: lines of that metal that are not ticked go, the ones that are keep
  * their place and figures, newly ticked rows are added at the end. Other metals are left alone.

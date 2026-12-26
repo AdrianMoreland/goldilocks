@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/auth-context';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { JargonList } from '@/components/jargon-help';
 import { KnowledgeLayout } from './components/knowledge-layout';
+import { HelpRow } from './components/help-row';
 import { SearchResultList } from './components/search-results';
 import { HubBody } from './components/bc-hub-body';
 import { GuideSwimlane } from './components/guide-swimlane';
@@ -68,6 +69,8 @@ export default function KnowledgeCenterPage() {
     return (
         <KnowledgeLayout>
             <KnowledgePage className="gap-10">
+                <HelpRow />
+
                 <header className="flex max-w-2xl flex-col gap-4">
                     <div className="space-y-1.5">
                         <h2 className="type-h2 text-balance">What do you need to know?</h2>
