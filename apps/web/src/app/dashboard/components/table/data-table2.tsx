@@ -4,7 +4,7 @@ import * as React from "react"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import type { MetalType, Product } from "@/lib/types"
 import { useProductTable } from "@/hooks/use-product-table"
-import { ProductFilterBar } from "./product-filter-bar"
+import { ProductFilterBar, type DetailLevelSwitch } from "./product-filter-bar"
 import { FilteredNotice } from "./filtered-notice"
 import { ProductTableBody } from "./product-table-body"
 import { MobileProductList } from "./mobile-product-list"
@@ -34,6 +34,8 @@ interface DataTableProps {
     onRetry?: () => void
     /** Goes up each time the person picks a metal (card or shortcut), even the one already on. */
     metalPicks?: number
+    /** v08: the Simple / Detailed switch above the table; absent with the card off. */
+    detailLevel?: DetailLevelSwitch
 }
 
 // Start on the tab the page already has selected. Starting on Gold while a remembered
@@ -42,14 +44,15 @@ function initialTabFor(metal?: MetalType | null) {
     return METAL_TABS.find((t) => t.metalType === metal)?.value ?? "gold"
 }
 
-export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry, metalPicks = 0 }: DataTableProps) {
+export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry, metalPicks = 0, detailLevel }: DataTableProps) {
+    const simple = detailLevel?.value === "simple"
     const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee } = usePricingTools()
     const priced = React.useMemo(() => (cardFee ? feeProducts(data) : data), [data, cardFee])
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
     // the matching row here. See use-trade-tools.hook.ts / trade-tab.tsx.
     const { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters, unfilteredIds, searchingAll } =
-        useProductTable(priced, rowSelection, setRowSelection, initialTabFor(activeMetal))
+        useProductTable(priced, rowSelection, setRowSelection, initialTabFor(activeMetal), simple)
 
     // The Trade tab's Easy Copy button copies whatever is ticked here, in the
     // columns currently shown. A ref, not state: it is only read on click, and
@@ -59,6 +62,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
             selectedProducts,
             products: displayProducts,
             visibleColumnIds: table.getVisibleLeafColumns().map((c) => c.id),
+            simple,
         }
     })
 
@@ -140,6 +144,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                         selected: selectedProducts.length,
                         held: heldPrice,
                     }}
+                    detailLevel={detailLevel}
                     cardFee={cardFee}
                     onToggleCardFee={() => setCardFee((on) => !on)}
                     onExport={() =>
