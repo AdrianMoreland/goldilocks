@@ -74,6 +74,41 @@ export function AssistantView() {
     )
 }
 
+// Thumb-sized on a phone.
+const REPORT_TAB = cn(UNDERLINE_TAB, "max-sm:min-h-[44px] phone:min-h-[44px]")
+
+/** Usage and unanswered questions without the chat, for Manage. Each keeps the rule its tab on the Assistant page has. */
+export function AssistantReports() {
+    const { can } = useMyPermissions()
+    const { isAdmin } = useAuth()
+    const canUsage = can("page.assistant") && can("assistant.usage")
+    const [range, setRange] = useState<Range>({ preset: "month" })
+    return (
+        <Tabs defaultValue={canUsage ? "usage" : "unanswered"} className="gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <TabsList className={UNDERLINE_TAB_LIST}>
+                    {canUsage && <TabsTrigger value="usage" className={REPORT_TAB}>Usage</TabsTrigger>}
+                    {isAdmin && <TabsTrigger value="unanswered" className={REPORT_TAB}>Unanswered</TabsTrigger>}
+                </TabsList>
+                {canUsage && <RangeSelect value={range} onChange={setRange} />}
+            </div>
+            {canUsage && (
+                <TabsContent value="usage">
+                    <Usage range={range} rangeAt="beside the tabs" />
+                </TabsContent>
+            )}
+            {isAdmin && (
+                <TabsContent value="unanswered">
+                    <div className="space-y-8">
+                        <UnansweredReport />
+                        <ReplyStyleEditor />
+                    </div>
+                </TabsContent>
+            )}
+        </Tabs>
+    )
+}
+
 /** The chat, with only the modes this person may use (the API refuses the rest); a short notice when they may not ask at all. */
 export function ChatOrNotice() {
     const { ask, modes } = useAssistantAccess()
@@ -220,12 +255,12 @@ const MODE: Record<string, string> = { procedures: "Procedure questions", email:
 const usd = (n: number) => `$${n < 1 ? n.toFixed(3) : n.toFixed(2)}`
 const tokensCompact = (n: number) => new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n)
 
-function Usage({ range }: { range: Range }) {
+function Usage({ range, rangeAt = "in the page header" }: { range: Range; rangeAt?: string }) {
     const q = useAnalyticsTab("chatbot", range.preset)
     const t = useAnalyticsTab("tokens", range.preset)
     return (
         <div className="space-y-4">
-            <p className="text-muted-foreground text-sm">How the assistant is used, what it answers and what it costs. The range is in the page header.</p>
+            <p className="text-muted-foreground text-sm">How the assistant is used, what it answers and what it costs. The range is {rangeAt}.</p>
             {q.isPending ? (
                 <TabSkeleton />
             ) : q.isError ? (

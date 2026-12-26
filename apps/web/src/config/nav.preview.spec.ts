@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-vi.mock("@/config/features", () => ({ features: { redesign: true, commandPalette: true, sonarTheme: true, defaultTheme: "merrion-gold" } }))
+vi.mock("@/config/features", () => ({ features: { redesign: true, commandPalette: true, sonarTheme: true, defaultTheme: "merrion-gold" }, preview: { v15: false } }))
 
 const { navGroupsFor } = await import("./nav")
 const { DEFAULT_ROLE_PERMISSIONS } = await import("@goldilocks/shared-types")
