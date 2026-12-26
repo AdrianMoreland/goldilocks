@@ -45,11 +45,13 @@ const FIGURE_IDS: ExportableColumnId[] = ["priceSell", "spreadSell", "priceBuy",
 /**
  * Applies a price scope to the table's visible columns: the other columns stay in their order, then the chosen price
  * sides follow, Price before Buyback, each with its percentage. A side the table has hidden is still added when asked for.
+ * `figuresOnly` (the Simple table, v08) leaves the percentages out, so the copy holds what is on screen.
  */
-export function applyPriceScope(columnIds: ExportableColumnId[], scope: PriceScope): ExportableColumnId[] {
+export function applyPriceScope(columnIds: ExportableColumnId[], scope: PriceScope, figuresOnly = false): ExportableColumnId[] {
     const rest = columnIds.filter((id) => !PRICE_SIDE_IDS.includes(id) && !BUYBACK_SIDE_IDS.includes(id))
     const withVat = columnIds.includes("priceSellVatExcl") ? PRICE_SIDE_IDS : PRICE_SIDE_IDS.filter((id) => id !== "priceSellVatExcl")
-    return [...rest, ...(scope.price ? withVat : []), ...(scope.buyback ? BUYBACK_SIDE_IDS : [])]
+    const sides = [...(scope.price ? withVat : []), ...(scope.buyback ? BUYBACK_SIDE_IDS : [])]
+    return [...rest, ...(figuresOnly ? sides.filter((id) => id !== "spreadSell" && id !== "spreadBuy") : sides)]
 }
 
 /**

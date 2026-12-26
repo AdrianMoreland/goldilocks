@@ -121,7 +121,11 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
     const countPick = () => setMetalPicks((n) => n + 1);
     const assistant = useAssistantDock();
     const navigate = useNavigate();
-    const [graphVisible, setGraphVisible] = useUserPreference('chart-visible', !features.redesign || window.innerHeight >= 900);
+    const [graphVisible, setGraphVisible] = useUserPreference(
+        'chart-visible',
+        // v08: closed until asked for. A choice already stored on this browser wins either way.
+        !preview.v08 && (!features.redesign || window.innerHeight >= 900),
+    );
 
     // Ctrl+Z: back to a clean slate — every frozen spot resumes live, every ticked row is unticked.
     const resetAll = useCallback(() => {
@@ -155,7 +159,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
         } else toggleTools();
     };
 
-    const { prefs } = useMyPreferences();
+    const { prefs, loaded: prefsLoaded, save: savePrefs } = useMyPreferences();
     useGlobalShortcuts({
         onToggleTools: toggleToolsPanel,
         onToggleChart: () => setGraphVisible((v) => !v),
@@ -303,6 +307,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                     activeMetal={selectedMetal}
                     metalPicks={metalPicks}
                     onActiveMetalChange={setSelectedMetal}
+                    detailLevel={preview.v08 ? { value: prefs.detail, ready: prefsLoaded, onChange: (detail) => savePrefs({ detail }) } : undefined}
                     isLoading={loading}
                     hasError={Boolean(error) || (feedStatus === 'offline' && prices.length === 0)}
                     onRetry={() => refresh()}

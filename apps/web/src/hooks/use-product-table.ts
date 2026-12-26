@@ -14,6 +14,8 @@ import { METAL_TABS, MetalTabValue } from "@/app/dashboard/components/table/meta
 import { buildDisplayProducts, isVariantProduct, type DisplayProduct } from "@/app/dashboard/components/table/product-grouping"
 import {productColumns} from "@/app/dashboard/components/table/product-columns.tsx";
 
+const SIMPLE_HIDDEN: VisibilityState = { marketValue: false, spreadSell: false, spreadBuy: false, priceSellVatExcl: false, weight: false }
+
 const SECTION_SORT = { id: "productType", desc: false } as const
 const FAVOURITE_SORT = { id: "favourite", desc: false } as const
 /** Sorts the app applies itself, ahead of the person's own: never stored, never shown in a header. */
@@ -48,8 +50,10 @@ export function useProductTable(
     rowSelection: Record<string, boolean>,
     setRowSelection: React.Dispatch<React.SetStateAction<Record<string, boolean>>>,
     initialTab: MetalTabValue = "gold",
+    /** v08: only Product, Price and Buyback, plus the tick (and the menu for admins). */
+    simple = false,
 ) {
-    const { user } = useAuth()
+    const { user, isAdmin } = useAuth()
     // Sort/filter/search state is persisted per user, not per session - a
     // "budget only" filter or a "Premium" sort should still be there
     // tomorrow. Keyed by user id so switching accounts on the same browser
@@ -146,7 +150,13 @@ export function useProductTable(
         data: filteredData,
         columns,
         meta: { toggleFavourite },
-        state: { sorting: tableSorting, columnVisibility, rowSelection, columnFilters },
+        state: {
+            sorting: tableSorting,
+            // Laid over the person's own column choice, which is back as it was on Detailed.
+            columnVisibility: simple ? { ...columnVisibility, ...SIMPLE_HIDDEN, actions: isAdmin } : columnVisibility,
+            rowSelection,
+            columnFilters,
+        },
         getRowId: (row) => row.id.toString(),
         enableRowSelection: true,
         onRowSelectionChange: setRowSelection,
