@@ -24,11 +24,14 @@ export function TodayView({
     catalogue,
     sessionFor,
     onOpen,
+    narrow,
 }: {
     catalogue: MatchCatalogue
     /** The note as this window holds it, if it does. */
     sessionFor: (noteId: number) => NoteSession | undefined
     onOpen: (noteId: number) => Promise<void>
+    /** The panel beside a page (`preview.v13`), where a phone's thumb needs more room. */
+    narrow?: boolean
 }) {
     const api = useNotebookApi()
     const queryClient = useQueryClient()
@@ -89,14 +92,17 @@ export function TodayView({
                     const due = isoToDue(task.dueAt)
                     return (
                         <li key={task.id} className="hover:bg-muted/50 flex items-start gap-3 p-2">
-                            <input
-                                type="checkbox"
-                                className="accent-primary mt-1 size-4 shrink-0"
-                                aria-label={`Done: ${task.text}`}
-                                checked={ticked.has(task.id)}
-                                disabled={ticked.has(task.id)}
-                                onChange={() => void tick(task)}
-                            />
+                            {/* In the panel on a phone the label gives the tick 44px to press without drawing it bigger. */}
+                            <label className={narrow ? "max-md:-my-2 max-md:flex max-md:size-[44px] max-md:shrink-0 max-md:items-start max-md:justify-center max-md:pt-2" : "contents"}>
+                                <input
+                                    type="checkbox"
+                                    className="accent-primary mt-1 size-4 shrink-0"
+                                    aria-label={`Done: ${task.text}`}
+                                    checked={ticked.has(task.id)}
+                                    disabled={ticked.has(task.id)}
+                                    onChange={() => void tick(task)}
+                                />
+                            </label>
                             <button type="button" className={openClass} onClick={() => open(task.noteId)}>
                                 <span className={ticked.has(task.id) ? "text-muted-foreground text-sm line-through" : "text-sm"}>
                                     {task.text || "Untitled to-do"}
@@ -107,7 +113,7 @@ export function TodayView({
                                         .join(" · ")}
                                 </span>
                             </button>
-                            <RecapLink task={task.text} />
+                            <RecapLink task={task.text} narrow={narrow} />
                         </li>
                     )
                 })}

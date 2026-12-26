@@ -12,11 +12,24 @@ const VIEWS = [
 ] as const
 
 /** The Notebook beside a page: Write and Today in one narrow column. */
-export default function NotebookPanel({ held, userId, asked }: { held: HeldNotes; userId: string; asked: number }) {
+export default function NotebookPanel({
+    held,
+    userId,
+    asked,
+    leaving: handingOver,
+    unsaved,
+}: {
+    held: HeldNotes
+    userId: string
+    asked: number
+    /** The Notebook is moving elsewhere: nothing more is taken in here. */
+    leaving: boolean
+    unsaved: boolean
+}) {
     // A list sent from the Trade tool is shown, also when the panel had been closed.
     const show = React.useCallback(() => notebookPanel.open(userId), [userId])
-    const screen = useNotebookScreen(held, show)
-    const [leaving, setLeaving] = React.useState(false)
+    const screen = useNotebookScreen(held, show, !handingOver)
+    const [popping, setPopping] = React.useState(false)
     const root = React.useRef<HTMLDivElement>(null)
 
     React.useEffect(() => {
@@ -29,7 +42,7 @@ export default function NotebookPanel({ held, userId, asked }: { held: HeldNotes
         const view = reserveNotebookWindow()
         if (!view) return screen.setNotice("The browser blocked the window. Allow pop-ups for this site and try again.")
         // Nothing can be typed while it is saved, so the window gets all of it.
-        setLeaving(true)
+        setPopping(true)
         const session = screen.current
         const { id, draft } = session.getState()
         const blank = id === null && !draft.text.trim() && Object.keys(draft.corrections).length === 0
@@ -37,7 +50,7 @@ export default function NotebookPanel({ held, userId, asked }: { held: HeldNotes
         const noteId = blank ? null : session.getState().id
         if (saved.includes(false) || (!blank && noteId === null)) {
             view.cancel()
-            setLeaving(false)
+            setPopping(false)
             return screen.setNotice("Not saved yet, so the note stays here. Try again in a moment.")
         }
         view.show(noteId)
@@ -48,7 +61,7 @@ export default function NotebookPanel({ held, userId, asked }: { held: HeldNotes
         // On a phone every control is big enough for a thumb.
         <div
             ref={root}
-            inert={leaving}
+            inert={popping}
             className="flex min-h-0 flex-1 flex-col max-md:[&_button]:min-h-[44px] max-md:[&_button]:min-w-[44px] max-md:[&_input:not([type=checkbox])]:min-h-[44px] max-md:[&_select]:min-h-[44px]"
         >
             <header className="border-border flex flex-wrap items-center gap-2 border-b px-4 py-2">
@@ -70,6 +83,11 @@ export default function NotebookPanel({ held, userId, asked }: { held: HeldNotes
                     </Button>
                 </div>
             </header>
+            {unsaved && (
+                <p role="alert" className="border-border text-destructive border-b px-4 py-2 text-sm">
+                    Not saved yet, so it stays here until it is saved. Do not type in this note anywhere else meanwhile.
+                </p>
+            )}
             <NotebookNotices screen={screen} />
             <NotebookViews screen={screen} narrow />
         </div>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -7,11 +7,12 @@ import { capabilitiesFor, type PermissionKey } from "@goldilocks/shared-types"
 import { notebookPanel } from "@/app/notebook/panel-store"
 import { preview } from "@/config/features"
 import { DocksProvider } from "@/contexts/docks-context"
+import { useNotebookPlace } from "@/lib/notebook-place"
 import { openNotebook } from "@/lib/open-notebook"
 import { BaseLayout } from "./layouts/base-layout"
 import { NotebookButton } from "./notebook-button"
 
-const state = vi.hoisted(() => ({ admin: false, held: [] as PermissionKey[], saved: [] as string[] }))
+const state = vi.hoisted(() => ({ admin: false, held: [] as PermissionKey[], saved: [] as string[], offline: false }))
 const none = vi.hoisted(() => () => null)
 
 vi.mock("@/contexts/auth-context", () => ({
@@ -29,9 +30,14 @@ vi.mock("@/api/notebook.api", () => {
         id: 7, text, type: "note", status: "open", corrections: {}, tasks: [], quotes: [], orders: [],
         contact: null, customer: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     })
+    const write = async (text: string) => {
+        if (state.offline) throw new Error("offline")
+        state.saved.push(text)
+        return note(text)
+    }
     const api = {
-        create: async (body: { text: string }) => (state.saved.push(body.text), note(body.text)),
-        update: async (_: number, body: { text: string }) => (state.saved.push(body.text), note(body.text)),
+        create: (body: { text: string }) => write(body.text),
+        update: (_: number, body: { text: string }) => write(body.text),
     }
     return { useNotebookApi: () => api }
 })
@@ -94,6 +100,7 @@ beforeEach(() => {
     state.admin = false
     state.held = ["page.notebook"]
     state.saved = []
+    state.offline = false
     vi.stubGlobal("open", opened)
     fakeWindow()
 })
@@ -179,5 +186,45 @@ describe("Notebook beside the page, preview.v13 on", () => {
         expect(panel()).toBeNull()
         gone()
         await waitFor(() => expect(isNotebookWindowOpen()).toBe(false))
+    })
+
+    it.each([
+        ["the window opens", async () => {
+            const { announceNotebookWindow, isNotebookWindowOpen } = await import("@/lib/notebook-presence")
+            const gone = announceNotebookWindow()
+            return async () => {
+                gone()
+                await waitFor(() => expect(isNotebookWindowOpen()).toBe(false))
+            }
+        }],
+        ["another tab takes the panel", async () => {
+            const other = new BroadcastChannel("goldilocks-notebook-presence")
+            other.postMessage("panel-taken")
+            return () => other.close()
+        }],
+        ["Settings goes back to the window", async () => {
+            const { result } = renderHook(() => useNotebookPlace())
+            act(() => result.current[1]("window"))
+            return () => {}
+        }],
+    ])("keeps a note that cannot be saved when %s, until it is saved", { timeout: 20_000 }, async (_, takeOver) => {
+        choose("beside")
+        app()
+        press()
+        state.offline = true
+        fireEvent.change(await note(), { target: { value: "ring Sam" } })
+        const done = await takeOver()
+
+        expect(await screen.findByText(/stays here until it is saved/, undefined, { timeout: 3000 })).toBeTruthy()
+        expect((await note()).value).toBe("ring Sam")
+        const leave = new Event("beforeunload", { cancelable: true })
+        window.dispatchEvent(leave)
+        expect(leave.defaultPrevented).toBe(true)
+
+        state.offline = false
+        window.dispatchEvent(new Event("online"))
+        await waitFor(() => expect(panel()).toBeNull(), { timeout: 8000 })
+        expect(state.saved).toEqual(["ring Sam"])
+        await done()
     })
 })

@@ -46,7 +46,9 @@ export function NotebookDock() {
     }, [beside, userId])
 
     // The two panels share the right-hand side: the one asked for last has it.
-    const shown = beside && state.open && state.userId === userId
+    // Kept after the Notebook has moved elsewhere, for as long as something in it could not be saved.
+    const kept = allowed && state.unsaved
+    const shown = (beside || kept) && state.open && state.userId === userId
     const asked = React.useRef(state.asked)
     React.useEffect(() => {
         if (asked.current === state.asked) return
@@ -65,11 +67,11 @@ export function NotebookDock() {
         return () => document.removeEventListener("dock-sheet-dismiss", notebookPanel.close)
     }, [])
 
-    if (!beside || !state.held || state.userId !== userId) return null
+    if (!(beside || state.leaving) || !state.held || state.userId !== userId) return null
     return (
         <DockedPanel side="right" open={shown} width={RIGHT_PANEL_WIDTH} label="Notebook" phoneSheet>
             <React.Suspense fallback={<p className="text-muted-foreground p-4 text-sm">Loading…</p>}>
-                <NotebookPanel key={state.key} held={state.held} userId={userId} asked={state.asked} />
+                <NotebookPanel key={state.key} held={state.held} userId={userId} asked={state.asked} leaving={state.leaving} unsaved={state.unsaved} />
             </React.Suspense>
         </DockedPanel>
     )

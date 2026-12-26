@@ -12,7 +12,7 @@ import { useNotebook, type HeldNotes } from "./use-notebook"
 import { WriteView } from "./write-view"
 
 /** What the Notebook window and the panel beside a page have in common: the open note, the view and the messages. */
-export function useNotebookScreen(kept?: HeldNotes, onReceived?: () => void) {
+export function useNotebookScreen(kept?: HeldNotes, onReceived?: () => void, receiving = true) {
     const notebook = useNotebook(kept)
     const { current, newNote, openNote, sessionFor, catalogue } = notebook
     const [view, setView] = React.useState<"write" | "today" | "all">("write")
@@ -30,7 +30,7 @@ export function useNotebookScreen(kept?: HeldNotes, onReceived?: () => void) {
     // "Send to notebook" in the Trade tool adds to the note on screen.
     React.useEffect(
         () =>
-            onTradeListSent((list) => {
+            !receiving ? undefined : onTradeListSent((list) => {
                 const { id, draft, writtenAt } = current.getState()
                 const was = id === null && !draft.text ? null : readNote(draft.text, draft.corrections, catalogue, writtenAt).type
                 current.change((d) => appendTradeList(d, list, catalogue, current.getState().writtenAt))
@@ -38,7 +38,7 @@ export function useNotebookScreen(kept?: HeldNotes, onReceived?: () => void) {
                 setView("write")
                 onReceived?.()
             }),
-        [current, catalogue, onReceived],
+        [current, catalogue, onReceived, receiving],
     )
 
     const showContact = (contact: NotebookContact) => {
@@ -132,6 +132,6 @@ export function NotebookViews({ screen, narrow }: { screen: Screen; narrow?: boo
             />
         )
     }
-    if (view === "today") return <TodayView catalogue={catalogue} sessionFor={screen.sessionFor} onOpen={screen.openInWrite} />
+    if (view === "today") return <TodayView catalogue={catalogue} sessionFor={screen.sessionFor} onOpen={screen.openInWrite} narrow={narrow} />
     return <AllNotesView filters={screen.filters} onFilters={screen.setFilters} onOpen={screen.openInWrite} />
 }
