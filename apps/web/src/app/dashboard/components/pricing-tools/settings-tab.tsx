@@ -12,6 +12,8 @@ import { SectionLabel } from "./tab-widgets"
 import { useAuth } from "@/contexts/auth-context"
 import { AdminActions } from "@/app/admin/components/admin-actions"
 import { NumberInput } from "@/components/number-input"
+import { preview } from "@/config/features"
+import { NotebookPlaceSetting } from "@/app/notebook/place-setting"
 
 const MODE_INFO: { key: MarketMode; label: string; description: string }[] = [
     { key: "weekend", label: "Weekend", description: "Wider spread for closed markets" },
@@ -41,7 +43,11 @@ const MODE_FIELDS: Record<MarketMode, { buyKey: keyof GroupAdjustment; sellKey: 
  * product's metal group (GOLD / SILVER / PGM = platinum+palladium) — modes
  * stack additively, same as the sheet.
  */
-export function SettingsTab() {
+/**
+ * `adminBlock` is off where the admin buttons have a place of their own (Manage), and `personal` where only company
+ * settings belong.
+ */
+export function SettingsTab({ adminBlock = true, personal = true }: { adminBlock?: boolean; personal?: boolean }) {
     const { modes, canChangeModes, modeChangedBy, modeChangedAt, toggleMode, activeStatusLabel, ...shared } = usePricingSettings()
     const { isAdmin } = useAuth()
     // Only what has been typed and not saved yet. Nothing here prices anything: quotes keep using the saved figures
@@ -67,7 +73,7 @@ export function SettingsTab() {
     return (
         <div className="flex flex-col gap-4 px-4 text-sm" style={tabThemeStyle("settings")}>
             {/* The server enforces admin on every one of these calls; this only keeps the buttons out of non-admins' way. */}
-            {isAdmin && (
+            {isAdmin && adminBlock && (
                 <>
                     <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">
@@ -88,6 +94,8 @@ export function SettingsTab() {
                     <Separator />
                 </>
             )}
+
+            {preview.v13 && personal && <NotebookPlaceSetting />}
 
             <div>
                 <SectionLabel>ACTIVE STATUS</SectionLabel>

@@ -24,6 +24,7 @@ import { StockFlag } from "./stock-flag"
 import type { DisplayProduct, ProductGroup } from "./product-grouping"
 import { formatPercent, formatPrice } from "../../utils/formatters"
 import { features } from "@/config/features"
+import { RowDetail, RowDetailContext } from "./row-detail"
 import { cn } from "@/lib/utils"
 
 declare module "@tanstack/react-table" {
@@ -35,28 +36,54 @@ declare module "@tanstack/react-table" {
 }
 
 /** `isFocused` reflects arrow-key row navigation (see use-row-navigation.hook.ts) — a keyboard-only affordance, distinct from `getIsSelected()`'s checkbox state. */
-export function ProductRow({ row, isFocused }: { row: Row<DisplayProduct>; isFocused?: boolean }) {
+export function ProductRow({ row, isFocused, detail }: { row: Row<DisplayProduct>; isFocused?: boolean; detail?: { open: boolean; toggle: () => void } }) {
     const rowRef = React.useRef<HTMLTableRowElement>(null)
 
     React.useEffect(() => {
         if (isFocused) rowRef.current?.scrollIntoView({ block: "nearest" })
     }, [isFocused])
 
-    return (
+    const tableRow = (
         <TableRow
             ref={rowRef}
             data-state={row.getIsSelected() && "selected"}
             // The pinned cells are opaque and cover the row's outline, so index.css draws it on them too.
             data-focused={isFocused || undefined}
-            className={isFocused ? "outline outline-2 -outline-offset-2 outline-primary-text" : undefined}
+            className={cn(isFocused && "outline outline-2 -outline-offset-2 outline-primary-text", detail && "cursor-pointer") || undefined}
+            onClick={detail && ((event) => opensDetail(event) && detail.toggle())}
         >
             {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id} className="px-3 py-2">
+                // The tick and the menu keep their whole cell, so a near miss does not open the detail.
+                <TableCell key={cell.id} data-own-click={cell.column.id === "select" || cell.column.id === "actions" || undefined} className="px-3 py-2">
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </TableCell>
             ))}
         </TableRow>
     )
+
+    if (!detail) return tableRow
+    return (
+        <RowDetailContext.Provider value={detail}>
+            {tableRow}
+            {detail.open && (
+                <TableRow data-row-detail className="bg-card hover:bg-card">
+                    <TableCell colSpan={row.getVisibleCells().length} className="px-3 py-3 whitespace-normal">
+                        <RowDetail product={row.original} />
+                    </TableCell>
+                </TableRow>
+            )}
+        </RowDetailContext.Provider>
+    )
+}
+
+/** A click on the row itself: not on a control, in a menu or dialog drawn elsewhere, or the end of selecting text. */
+function opensDetail(event: React.MouseEvent<HTMLElement>) {
+    const target = event.target as Element
+    if (!event.currentTarget.contains(target)) return false
+    if (window.getSelection()?.toString()) return false
+    // Only inside the row: the tab panel around the table can take focus too.
+    const control = target.closest("button, a, input, label, [tabindex], [data-own-click]")
+    return !control || !event.currentTarget.contains(control)
 }
 
 /**

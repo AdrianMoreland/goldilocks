@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/auth-context';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
+import { JargonList } from '@/components/jargon-help';
 import { KnowledgeLayout } from './components/knowledge-layout';
 import { SearchResultList } from './components/search-results';
 import { HubBody } from './components/bc-hub-body';
@@ -175,6 +176,8 @@ export default function KnowledgeCenterPage() {
                             <BusinessCentralBanner library={library} showHub={!sharedView} />
 
                             {sharedView ? <HubBody library={library} /> : <GuideSwimlane library={library} />}
+
+                            <JargonList />
 
                             <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm text-muted-foreground">
                                 <p className="tabular-nums">

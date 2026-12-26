@@ -315,7 +315,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                         const quote = { side: trade.transactionType, spots: trade.spots, products: trade.products, cardFee }
                         // While those spots follow the cards, the table's own prices are already right.
                         if (!trade.detachedSpots.length) {
-                            void copyRowsToClipboard(easyCopyRows(trade.items, source.products, quote), source.visibleColumnIds, scope)
+                            void copyRowsToClipboard(easyCopyRows(trade.items, source.products, quote), source.visibleColumnIds, scope, source.simple)
                             return
                         }
                         const overrides = { ...displayPrices }
@@ -323,7 +323,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                         void recalculate(overrides)
                             .then((priced) => {
                                 const shown = buildDisplayProducts(cardFee ? feeProducts(priced) : priced)
-                                return copyRowsToClipboard(easyCopyRows(trade.items, shown, quote), source.visibleColumnIds, scope)
+                                return copyRowsToClipboard(easyCopyRows(trade.items, shown, quote), source.visibleColumnIds, scope, source.simple)
                             })
                             .catch(() => toast.error("Couldn't price the copy at your spot"))
                     }}

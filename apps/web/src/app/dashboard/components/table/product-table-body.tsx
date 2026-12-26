@@ -5,7 +5,7 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/compon
 import { useRowNavigation } from "@/hooks/use-row-navigation.hook"
 import { ProductRow } from "./product-columns"
 import type { DisplayProduct } from "./product-grouping"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 import { metalLabel } from "./metal-tabs"
@@ -39,6 +39,8 @@ export function ProductTableBody({
 }: ProductTableBodyProps) {
     const rows = table.getRowModel().rows
     const { focusedRowId } = useRowNavigation(rows)
+    // v08: one row's detail is open at a time.
+    const [openId, setOpenId] = React.useState<string | null>(null)
     let lastGroup: DisplayProduct["productType"] | null = null
     let lastMetal: DisplayProduct["metalType"] | null = null
 
@@ -112,7 +114,11 @@ export function ProductTableBody({
                                                 </TableCell>
                                             </TableRow>
                                         )}
-                                        <ProductRow row={row} isFocused={row.id === focusedRowId} />
+                                        <ProductRow
+                                            row={row}
+                                            isFocused={row.id === focusedRowId}
+                                            detail={preview.v08 ? { open: openId === row.id, toggle: () => setOpenId((id) => (id === row.id ? null : row.id)) } : undefined}
+                                        />
                                     </React.Fragment>
                                 )
                             })

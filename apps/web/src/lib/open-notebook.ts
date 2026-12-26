@@ -1,11 +1,30 @@
 /** One window per browser, reused by name. */
 const NOTEBOOK_WINDOW = "goldilocks-notebook"
+const FEATURES = "popup,width=920,height=720"
 
-/** Opens the Notebook in its own window, or brings it back. Call it from a click or a key press. */
+const notebookUrl = () => `${import.meta.env.BASE_URL.replace(/\/$/, "")}/notebook`
+
+/** Set by the page that can show the Notebook beside itself (`preview.v13`); answers false to leave it to the window. */
+let beside: (() => boolean) | null = null
+
+export function setNotebookBesideOpener(open: () => boolean) {
+    beside = open
+    return () => {
+        if (beside === open) beside = null
+    }
+}
+
+/** Opens the Notebook where this person has it: beside the page, or in its own window. Call it from a click or a key press. */
 export function openNotebook() {
-    const url = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/notebook`
+    if (beside?.()) return
+    openNotebookWindow()
+}
+
+/** Opens the Notebook in its own window, or brings it back. */
+export function openNotebookWindow() {
+    const url = notebookUrl()
     // Asked for without an address first: an open notebook is then only focused, never reloaded with unsaved text.
-    const view = window.open("", NOTEBOOK_WINDOW, "popup,width=920,height=720")
+    const view = window.open("", NOTEBOOK_WINDOW, FEATURES)
     if (!view) {
         window.open(url, NOTEBOOK_WINDOW)
         return
@@ -17,4 +36,29 @@ export function openNotebook() {
         view.location.href = url
     }
     view.focus()
+}
+
+/**
+ * For "Pop out": the window has to be asked for during the click, but may only load the note once it is saved. Null when
+ * the browser blocked it. `show` loads the note; `cancel` closes a window that was opened for nothing.
+ */
+export function reserveNotebookWindow(): { show: (noteId: number | null) => void; cancel: () => void } | null {
+    const view = window.open("", NOTEBOOK_WINDOW, FEATURES)
+    if (!view) return null
+    const blank = () => {
+        try {
+            return view.location.href === "about:blank"
+        } catch {
+            return false
+        }
+    }
+    return {
+        show: (noteId) => {
+            view.location.replace(noteId === null ? notebookUrl() : `${notebookUrl()}?note=${noteId}`)
+            view.focus()
+        },
+        cancel: () => {
+            if (blank()) view.close()
+        },
+    }
 }

@@ -1,18 +1,17 @@
-import { trackAction } from "@/lib/activity"
 import * as React from "react"
 import type { Table as TanstackTable } from "@tanstack/react-table"
 import { Check, ChevronDown, Copy, Plus, Star } from "lucide-react"
-import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { preview } from "@/config/features"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { cn } from "@/lib/utils"
 import { formatGrams, formatPercent, formatPrice } from "../../utils/formatters"
 import type { DisplayProduct } from "./product-grouping"
 import { StockFlag } from "./stock-flag"
 import { metalLabel } from "./metal-tabs"
-
-type Side = "price" | "buyback"
+import { copyPrice, type PriceSide as Side } from "./copy-price"
+import { EditProductButton, Fact as Detail, ProductFacts } from "./row-detail"
 
 const GROUP_LABELS = { bar: "Bars", coin: "Coins", bonded: "Bonded" } as const
 
@@ -105,6 +104,7 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                             <Detail label="Discount" value={formatPercent(p.spreadBuy * 100)} tone="buyback" />
                                             {p.vatRate > 0 && <Detail label="Price ex. VAT" value={formatPrice(p.priceSellVatExcl)} />}
                                             <Detail label="Market value" value={formatPrice(p.marketValue)} />
+                                            {preview.v08 && <ProductFacts product={p} />}
                                             <div className="col-span-2 mt-2 grid grid-cols-2 gap-2">
                                                 <Button
                                                     type="button"
@@ -130,6 +130,7 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                                     <Star className={cn("size-4", p.favourite && "fill-primary text-primary-text")} />
                                                     {p.favourite ? "Remove from favourites" : "Add to favourites"}
                                                 </Button>
+                                                {preview.v08 && <EditProductButton product={p} className="col-span-2" />}
                                             </div>
                                         </div>
                                     )}
@@ -159,35 +160,6 @@ function SideButton({ active, tone, onClick, children }: { active: boolean; tone
             {children}
         </button>
     )
-}
-
-function Detail({ label, value, tone }: { label: string; value: string; tone?: "price" | "buyback" }) {
-    return (
-        <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted-foreground">{label}</span>
-            <span
-                className={cn(
-                    "font-semibold tabular-nums",
-                    tone === "price" && "text-price-text",
-                    tone === "buyback" && "text-buyback-text",
-                )}
-            >
-                {value}
-            </span>
-        </div>
-    )
-}
-
-async function copyPrice(p: DisplayProduct, side: Side) {
-    const label = side === "price" ? "Price" : "Buyback"
-    const text = `${p.name}: ${label} ${formatPrice(side === "price" ? p.priceSell : p.priceBuy)}`
-    try {
-        await navigator.clipboard.writeText(text)
-        toast.success(`Copied ${text}`)
-        trackAction("price.copy", `${p.name} · ${label}`)
-    } catch {
-        toast.error("Couldn't copy - your browser blocked clipboard access")
-    }
 }
 
 function EmptyList({ isLoading, hasError, isFiltered, onResetFilters, onRetry }: Omit<MobileProductListProps, "table" | "held" | "metalHeadings">) {
