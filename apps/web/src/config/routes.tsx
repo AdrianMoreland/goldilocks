@@ -1,13 +1,13 @@
 import { lazy } from 'react'
 import { Navigate } from 'react-router-dom'
-import { homePathFor } from '@goldilocks/shared-types'
-import { useAuth } from '@/contexts/auth-context'
+import { useHomePath } from '@/app/today/home'
 import { RequireAdmin, RequireAuth, RequirePage } from '@/components/auth/require-auth'
 import { features } from '@/config/features'
 import { MovedToManage } from '@/app/manage/moved'
 
 // Lazy load components for better performance
 const Landing = lazy(() => import('@/app/landing/page'))
+const Today = lazy(() => import('@/app/today/page'))
 const Dashboard = lazy(() => import('@/app/dashboard/page'))
 const Board = lazy(() => import('@/app/board/page'))
 const CustomerScreen = lazy(() => import('@/app/board/customer/page'))
@@ -80,8 +80,7 @@ const ConnectionSettings = lazy(() => import('@/app/settings/connections/page'))
 
 /** The landing page differs by branch: UK branches have no Pricing Workbook. */
 function HomeRedirect() {
-  const { capabilities } = useAuth()
-  return <Navigate to={homePathFor(capabilities).slice(1)} replace />
+  return <Navigate to={useHomePath().slice(1)} replace />
 }
 
 export interface RouteConfig {
@@ -103,6 +102,9 @@ export const routes: RouteConfig[] = [
     path: "/landing",
     element: <Landing />
   },
+
+  // Today (preview v17): no permission of its own; each block checks the permission of what it shows.
+  { path: "/today", element: <Today off={<NotFound />} /> },
 
   // Dashboard Routes
   {

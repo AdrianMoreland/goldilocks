@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
+import { oldestFirst } from "./order-sort"
 
 /** Why an order is not ready yet. */
 const waiting = (r: OrderRow) => {
@@ -17,7 +18,6 @@ const waiting = (r: OrderRow) => {
 /** How far back the order list looks. Mirrors WINDOW_DAYS in the API's orders.service.ts. */
 const WINDOW_DAYS = 120
 const NEARNESS: Partial<Record<OrderRow["lifecycle"], number>> = { ARRIVED: 0, ORDERED: 1, PAID: 2 }
-const oldestFirst = (a: OrderRow, b: OrderRow) => (a.date ?? "").localeCompare(b.date ?? "") || a.id - b.id
 const day = (iso: string | null) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("en-IE", { day: "numeric", month: "short" }) : "no date")
 
 /**
@@ -104,7 +104,7 @@ export function CollectionsBoard({ rows, loading, failed, onOpen }: { rows: Orde
     )
 }
 
-function OrderHeading({ row, badge }: { row: OrderRow; badge: string | null }) {
+export function OrderHeading({ row, badge }: { row: OrderRow; badge: string | null }) {
     return (
         <div className="min-w-0">
             <p className="flex flex-wrap items-center justify-between gap-2">

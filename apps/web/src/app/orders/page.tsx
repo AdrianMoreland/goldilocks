@@ -1,5 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useSearchParams } from "react-router-dom"
+import { preview } from "@/config/features"
 import { toast } from "sonner"
 import { ORDER_LIFECYCLE_LABELS, ordersCsv, QUOTE_LINK_DAYS, type OrderLifecycle, type OrderQueue, type OrderRow, type OrderStep, type RecordStepRequest } from "@goldilocks/shared-types"
 import { useOrdersApi } from "@/api/orders.api"
@@ -37,8 +39,11 @@ export default function OrdersPage() {
     const [queue, setQueue] = useState<OrderQueue | "all">("all")
     const [q, setQ] = useState("")
     const dq = useDeferredValue(q)
-    const [sel, setSel] = useState<number | null>(null)
-    const [sheetOpen, setSheetOpen] = useState(false)
+    // A line on Today (preview v17) opens one order: /orders?order=<id>.
+    const [params] = useSearchParams()
+    const [linked] = useState(() => (preview.v17 ? Number(params.get("order")) || null : null))
+    const [sel, setSel] = useState<number | null>(linked)
+    const [sheetOpen, setSheetOpen] = useState(linked !== null)
     const [step, setStep] = useState<OrderStep | null>(null)
     const [closeOpen, setCloseOpen] = useState(false)
     const search = useRef<HTMLInputElement>(null)

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query"
 import { ExternalLink } from "lucide-react"
-import { Link } from "react-router-dom"
 import type { MetalType, MorningBrief, MorningSpot } from "@goldilocks/shared-types"
 import { useMorningBriefApi } from "@/api/morning-brief.api"
 import { useAuth } from "@/contexts/auth-context"
 import { features } from "@/config/features"
 import { queryKeys } from "@/lib/query-keys"
 import { BaseLayout } from "@/components/layouts/base-layout"
+import { Empty, Section } from "@/components/section-card"
 import { Skeleton } from "@/components/ui/skeleton"
 
 const METAL_LABELS: Record<MetalType, string> = { GOLD: "Gold", SILVER: "Silver", PLATINUM: "Platinum", PALLADIUM: "Palladium" }
@@ -17,20 +17,6 @@ const day = new Intl.DateTimeFormat("en-IE", { weekday: "short", day: "numeric",
 const eur = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" })
 const signed = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", signDisplay: "exceptZero" })
 const percent = new Intl.NumberFormat("en-IE", { maximumFractionDigits: 2, minimumFractionDigits: 2, signDisplay: "exceptZero" })
-
-function Section({ title, to, linkText, children }: { title: string; to?: string; linkText?: string; children: React.ReactNode }) {
-    return (
-        <section className="bg-card min-w-0 space-y-3 rounded-xl border p-4">
-            <div className="flex items-baseline justify-between gap-2">
-                <h2 className="font-semibold">{title}</h2>
-                {to && <Link to={to} className="text-muted-foreground shrink-0 text-sm hover:underline">{linkText}</Link>}
-            </div>
-            {children}
-        </section>
-    )
-}
-
-const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-muted-foreground text-sm">{children}</p>
 
 function Spot({ spot }: { spot: MorningSpot }) {
     const { change, changePercent } = spot

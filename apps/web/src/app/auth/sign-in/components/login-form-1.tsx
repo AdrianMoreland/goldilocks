@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { homePathFor } from "@goldilocks/shared-types"
+import { preview } from "@/config/features"
 import { Eye, EyeOff } from "lucide-react"
 import { features } from "@/config/features"
 import { cn } from "@/lib/utils"
@@ -68,7 +69,8 @@ export function LoginForm1({
   // or back to wherever RequireAuth redirected from.
   if (isAuthenticated) {
     const from = (location.state as { from?: Location })?.from
-    return <Navigate to={from?.pathname || homePathFor(capabilities)} replace />
+    // With Today (preview v17), "/" picks the person's own first page.
+    return <Navigate to={from?.pathname || (preview.v17 ? "/" : homePathFor(capabilities))} replace />
   }
 
   const onSubmit = async (values: LoginFormValues) => {
