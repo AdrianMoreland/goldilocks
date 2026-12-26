@@ -2,6 +2,7 @@ import * as React from "react"
 import { NOTEBOOK_TEXT_MAX, type MatchCatalogue, type NotebookContact, type Product } from "@goldilocks/shared-types"
 import { Button } from "@/components/ui/button"
 import { StatusDot } from "@/components/status-dot"
+import { cn } from "@/lib/utils"
 import { HandOver } from "./links-section"
 import { NoteCard } from "./note-card"
 import { readNote } from "./note-model"
@@ -16,6 +17,7 @@ export function WriteView({
     onDelete,
     onHandOver,
     onShowContact,
+    narrow = false,
 }: {
     session: NoteSession
     products: readonly Product[]
@@ -23,6 +25,8 @@ export function WriteView({
     onDelete: (session: NoteSession) => Promise<void>
     onShowContact: (contact: NotebookContact) => void
     onHandOver: (session: NoteSession, toUserId: string) => Promise<void>
+    /** In a column too thin for the text and the card side by side (`preview.v13`). */
+    narrow?: boolean
 }) {
     const state = React.useSyncExternalStore(session.subscribe, session.getState)
     const parsed = React.useMemo(
@@ -35,8 +39,8 @@ export function WriteView({
     const empty = state.id === null && !state.draft.text
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
-            <div className="flex min-h-64 flex-col gap-2 p-4 md:min-h-0 md:flex-1">
+        <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto", !narrow && "md:flex-row md:overflow-hidden")}>
+            <div className={cn("flex min-h-64 flex-col gap-2 p-4", !narrow && "md:min-h-0 md:flex-1", narrow && "shrink-0")}>
                 <textarea
                     ref={caretToEnd}
                     autoFocus
@@ -89,7 +93,7 @@ export function WriteView({
                     )}
                 </div>
             </div>
-            <div className="border-border border-t p-4 md:w-[clamp(300px,45%,420px)] md:shrink-0 md:overflow-y-auto md:border-t-0 md:border-l">
+            <div className={cn("border-border border-t p-4", !narrow && "md:w-[clamp(300px,45%,420px)] md:shrink-0 md:overflow-y-auto md:border-t-0 md:border-l")}>
                 <NoteCard
                     session={session}
                     state={state}

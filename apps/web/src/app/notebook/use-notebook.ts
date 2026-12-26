@@ -7,8 +7,19 @@ import { queryKeys } from "@/lib/query-keys"
 import { catalogueFrom } from "./note-model"
 import { createNoteSession, type NoteSession } from "./note-session"
 
-/** The window's open notes and the product list the text is read against. */
-export function useNotebook() {
+/** The open notes. The window keeps its own; the panel beside a page passes one that outlives the page. */
+export interface HeldNotes {
+    sessions: NoteSession[]
+    current: NoteSession | null
+    /** Sessions outlive renders and views; they read the latest api and catalogue through this. */
+    latest: { current: { api: ReturnType<typeof useNotebookApi>; catalogue: MatchCatalogue } | null }
+}
+
+/** The held notes are a plain object that lives outside React, changed in place. */
+const keep = (held: HeldNotes, values: Partial<HeldNotes>) => void Object.assign(held, values)
+
+/** The open notes and the product list the text is read against. */
+export function useNotebook(kept?: HeldNotes) {
     const api = useNotebookApi()
     const queryClient = useQueryClient()
     // Not everyone with the notebook may see prices: the window says so instead of a toast.
@@ -16,39 +27,44 @@ export function useNotebook() {
     const products: readonly Product[] = React.useMemo(() => market ?? [], [market])
     const catalogue = React.useMemo(() => catalogueFrom(products), [products])
 
-    // Sessions outlive renders and views; they read the latest api and catalogue through this ref.
-    const latest = React.useRef<{ api: typeof api; catalogue: MatchCatalogue }>({ api, catalogue })
-    React.useEffect(() => {
-        latest.current = { api, catalogue }
+    const [held] = React.useState<HeldNotes>(() => kept ?? { sessions: [], current: null, latest: { current: null } })
+    React.useLayoutEffect(() => {
+        Object.assign(held.latest, { current: { api, catalogue } })
     })
 
-    const sessions = React.useRef<NoteSession[]>([])
     const open = React.useCallback(
         (note?: NotebookNote) => {
-            const held = note && sessions.current.find((s) => s.getState().id === note.id)
-            if (held) return held
+            const already = note && held.sessions.find((s) => s.getState().id === note.id)
+            if (already) return already
             const session = createNoteSession({
                 note,
                 api: {
-                    create: (body) => latest.current.api.create(body),
-                    update: (id, body) => latest.current.api.update(id, body),
-                    remove: (id) => latest.current.api.remove(id),
+                    create: (body) => held.latest.current!.api.create(body),
+                    update: (id, body) => held.latest.current!.api.update(id, body),
+                    remove: (id) => held.latest.current!.api.remove(id),
                 },
-                catalogue: () => latest.current.catalogue,
+                catalogue: () => held.latest.current!.catalogue,
                 onSaved: () => void queryClient.invalidateQueries({ queryKey: queryKeys.notebook.all }),
             })
-            sessions.current.push(session)
+            held.sessions.push(session)
             return session
         },
-        [queryClient],
+        [held, queryClient],
     )
 
-    const [current, setCurrent] = React.useState<NoteSession>(() => open())
+    const [current, setCurrent] = React.useState<NoteSession>(() => {
+        // Before the first effect, and the session made below may read it.
+        if (!held.latest.current) Object.assign(held.latest, { current: { api, catalogue } })
+        return held.current ?? open()
+    })
+    React.useEffect(() => {
+        keep(held, { current })
+    }, [held, current])
 
     const show = React.useCallback((session: NoteSession) => {
-        sessions.current.forEach((s) => s.flush())
+        held.sessions.forEach((s) => s.flush())
         setCurrent(session)
-    }, [])
+    }, [held])
 
     const newNote = React.useCallback(() => {
         // An untouched note is reused rather than piling up blank ones.
@@ -61,46 +77,46 @@ export function useNotebook() {
 
     const openNote = React.useCallback(
         async (id: number) => {
-            const held = sessions.current.find((s) => s.getState().id === id)
-            show(held ?? open(await latest.current.api.get(id)))
+            const already = held.sessions.find((s) => s.getState().id === id)
+            show(already ?? open(await held.latest.current!.api.get(id)))
         },
-        [open, show],
+        [held, open, show],
     )
 
     const deleteNote = React.useCallback(
         async (session: NoteSession) => {
             await session.remove()
-            sessions.current = sessions.current.filter((s) => s !== session)
+            keep(held, { sessions: held.sessions.filter((s) => s !== session) })
             setCurrent(open())
         },
-        [open],
+        [held, open],
     )
 
     const handOver = React.useCallback(
         async (session: NoteSession, toUserId: string) => {
-            await session.handOver((id) => latest.current.api.handOver(id, toUserId))
-            sessions.current = sessions.current.filter((s) => s !== session)
+            await session.handOver((id) => held.latest.current!.api.handOver(id, toUserId))
+            keep(held, { sessions: held.sessions.filter((s) => s !== session) })
             setCurrent(open())
         },
-        [open],
+        [held, open],
     )
 
-    const sessionFor = React.useCallback((id: number) => sessions.current.find((s) => s.getState().id === id), [])
+    const sessionFor = React.useCallback((id: number) => held.sessions.find((s) => s.getState().id === id), [held])
 
     React.useEffect(() => {
         const warn = (event: BeforeUnloadEvent) => {
-            if (!sessions.current.some((s) => s.pending())) return
-            sessions.current.forEach((s) => s.flush())
+            if (!held.sessions.some((s) => s.pending())) return
+            held.sessions.forEach((s) => s.flush())
             event.preventDefault()
         }
-        const retry = () => sessions.current.forEach((s) => s.flush())
+        const retry = () => held.sessions.forEach((s) => s.flush())
         window.addEventListener("beforeunload", warn)
         window.addEventListener("online", retry)
         return () => {
             window.removeEventListener("beforeunload", warn)
             window.removeEventListener("online", retry)
         }
-    }, [])
+    }, [held])
 
     const pricesUnavailable = !!marketError && products.length === 0
 
