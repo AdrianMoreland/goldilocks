@@ -1,8 +1,9 @@
-import { Search } from "lucide-react"
+import { Calculator, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { NotebookButton } from "@/components/notebook-button"
 import { AssistantToggle } from "@/app/knowledge/components/assistant-panel"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
+import { OPEN_CALCULATOR_EVENT } from "@/lib/calculator-window"
 import { OPEN_SEARCH_EVENT, modKeyLabel } from "@/lib/command-search"
 
 /**
@@ -19,7 +20,11 @@ export function SharedTools({ notebookShortcut }: { notebookShortcut?: boolean }
                     <Search aria-hidden />
                 </Button>
             )}
-            {/* The Calculator button (V-04) goes here, between Search and the Assistant. */}
+            {preview.v04 && features.commandPalette && (
+                <Button variant="outline" size="icon" title="Calculators" aria-label="Calculators" onClick={() => window.dispatchEvent(new Event(OPEN_CALCULATOR_EVENT))}>
+                    <Calculator aria-hidden />
+                </Button>
+            )}
             <AssistantToggle />
             <NotebookButton shortcut={notebookShortcut} />
         </div>

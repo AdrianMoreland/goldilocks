@@ -54,7 +54,7 @@ const WEIGHT_UNITS = [
 
 type WeightUnitKey = (typeof WEIGHT_UNITS)[number]["key"]
 
-function WeightConverter() {
+export function WeightConverter() {
     // Grams is the single source of truth — every field below is derived
     // from it, and typing into any field converts back into grams first.
     const [grams, setGrams] = React.useState(GRAMS_PER_TROY_OUNCE) // defaults to 1 troy oz
@@ -102,7 +102,7 @@ function WeightField({
  * editable input since they move with each Budget. Treat this as a quick
  * reference, not a filed-return calculation.
  */
-function CgtPanel() {
+export function CgtPanel() {
     const [proceeds, setProceeds] = React.useState(0)
     const [costBasis, setCostBasis] = React.useState(0)
     const [expenses, setExpenses] = React.useState(0)
@@ -145,7 +145,7 @@ function CgtPanel() {
 }
 
 /** VAT-inclusive / VAT-exclusive converter — moved in from the old Tax tab. */
-function VatPanel() {
+export function VatPanel() {
     const [amount, setAmount] = React.useState(0)
     const [rate, setRate] = React.useState(23)
     const [mode, setMode] = React.useState<"incl" | "excl">("excl")

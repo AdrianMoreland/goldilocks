@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { useNavigate } from "react-router-dom"
-import { CornerDownLeft, History, NotebookPen, Search } from "lucide-react"
+import { Calculator, CornerDownLeft, History, NotebookPen, Search } from "lucide-react"
 
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
@@ -13,7 +13,9 @@ import { useNavGroups } from "@/hooks/use-nav-groups.hook"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { modKeyLabel } from "@/lib/command-search"
 import { openNotebook } from "@/lib/open-notebook"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
+import { CalculatorWindow } from "@/components/calculator-window"
+import { OPEN_CALCULATOR_EVENT } from "@/lib/calculator-window"
 import { cn } from "@/lib/utils"
 
 const RECENT_LIMIT = 3
@@ -67,6 +69,8 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
   }
 
   return (
+    <>
+    {preview.v04 && <CalculatorWindow />}
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
@@ -98,20 +102,36 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
                 {recentItems.map((item) => renderItem(item, "recent "))}
               </CommandGroup>
             )}
-            {can("page.notebook") && (
+            {(preview.v04 || can("page.notebook")) && (
               <CommandGroup heading="Windows">
-                <CommandItem
-                  value="Open Notebook"
-                  keywords={["note", "call", "quote", "to-do"]}
-                  onSelect={() => {
-                    openNotebook()
-                    handleOpenChange(false)
-                  }}
-                  className={itemClass}
-                >
-                  <NotebookPen />
-                  Open Notebook
-                </CommandItem>
+                {preview.v04 && (
+                  <CommandItem
+                    value="Open Calculators"
+                    keywords={["vat", "cgt", "percentage", "weight", "melt", "scrap"]}
+                    onSelect={() => {
+                      handleOpenChange(false)
+                      window.dispatchEvent(new Event(OPEN_CALCULATOR_EVENT))
+                    }}
+                    className={itemClass}
+                  >
+                    <Calculator />
+                    Open Calculators
+                  </CommandItem>
+                )}
+                {can("page.notebook") && (
+                  <CommandItem
+                    value="Open Notebook"
+                    keywords={["note", "call", "quote", "to-do"]}
+                    onSelect={() => {
+                      openNotebook()
+                      handleOpenChange(false)
+                    }}
+                    className={itemClass}
+                  >
+                    <NotebookPen />
+                    Open Notebook
+                  </CommandItem>
+                )}
               </CommandGroup>
             )}
             {groups.map((group) => (
@@ -140,6 +160,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
         </div>
       </DialogContent>
     </Dialog>
+    </>
   )
 }
 
