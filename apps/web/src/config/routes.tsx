@@ -125,8 +125,8 @@ export const routes: RouteConfig[] = [
     element: <RequireAdmin><MovedToManage section="admin"><Admin /></MovedToManage></RequireAdmin>
   },
   // Manage (preview v15): each section has its own guard; with the switch off these are not found.
-  { path: "/manage", element: <Manage /> },
-  { path: "/manage/:section", element: <Manage /> },
+  { path: "/manage", element: <Manage off={<NotFound />} /> },
+  { path: "/manage/:section", element: <Manage off={<NotFound />} /> },
   // Project Management (the roadmap) — admins only; the API enforces the same on every call
   {
     path: "/project",

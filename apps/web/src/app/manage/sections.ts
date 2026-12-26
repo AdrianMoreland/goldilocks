@@ -1,6 +1,5 @@
 import { Settings2 } from "lucide-react"
 import type { Capabilities, PermissionKey } from "@goldilocks/shared-types"
-import type { NavAccess, NavGroup, NavItem } from "@/config/nav"
 import { features } from "@/config/features"
 
 export const MANAGE_GROUPS = ["Team", "Pricing and rules", "Tools", "Developer"] as const
@@ -62,7 +61,7 @@ export function adminTabSection(tab: string | null): string {
 /** The menu entries Manage takes in: with it on, they are sections rather than pages of their own. */
 const REPLACED = ["/rules", "/admin", "/project"]
 
-const item: NavItem = {
+const item = {
     title: "Manage",
     url: "/manage",
     icon: Settings2,
@@ -70,8 +69,11 @@ const item: NavItem = {
 }
 
 /** The navigation with one Manage entry, offered to anyone who has at least one section. */
-export function withManageNav(groups: NavGroup[], { isAdmin, isManager = isAdmin, can, capabilities }: NavAccess & { isManager?: boolean }): NavGroup[] {
-    const rest = groups
+export function withManageNav<Item extends { url: string }>(
+    groups: { label: string; items: Item[] }[],
+    { isAdmin, isManager = isAdmin, can, capabilities }: Omit<ManageAccess, "isManager" | "capabilities"> & { isManager?: boolean; capabilities: Pick<Capabilities, "pricingWorkbook"> },
+): { label: string; items: (Item | typeof item)[] }[] {
+    const rest: { label: string; items: (Item | typeof item)[] }[] = groups
         .map((group) => ({ ...group, items: group.items.filter((entry) => !REPLACED.includes(entry.url)) }))
         .filter((group) => group.items.length > 0)
     // The assistant capability is not part of navigation access, and its section is an admin's anyway.

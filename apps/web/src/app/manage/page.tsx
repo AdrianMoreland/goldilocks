@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { RangeSelect, type Range } from "@/app/analytics/components/range"
-import NotFound from "@/app/errors/not-found/page"
 import { preview } from "@/config/features"
 import { cn } from "@/lib/utils"
 import { MANAGE_GROUPS, manageSectionsFor, type ManageSection } from "./sections"
@@ -33,9 +32,9 @@ const ImportHub = lazy(() => import("@/app/import/page").then((m) => ({ default:
 const Tradesheets = lazy(() => import("@/app/tradesheets/page"))
 const AssistantReports = lazy(() => import("@/app/assistant/assistant-page").then((m) => ({ default: m.AssistantReports })))
 
-/** /manage and /manage/:section. Nothing at all while the switch is off. */
-export default function ManageRoute() {
-    if (!preview.v15) return <NotFound />
+/** /manage and /manage/:section. While the switch is off it is `off`: the not-found page the router hands it. */
+export default function ManageRoute({ off }: { off: React.ReactNode }) {
+    if (!preview.v15) return <>{off}</>
     return (
         <RequireAuth>
             <ManagePage />
