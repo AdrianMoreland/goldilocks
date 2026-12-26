@@ -1,5 +1,6 @@
 import * as React from "react"
 import { ArrowLeftRight } from "lucide-react"
+import { WithJargon } from "@/components/jargon-help"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
@@ -75,7 +76,13 @@ function ProfitLossPanel({ metal }: { metal: MetalType }) {
                 </div>
                 <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between">
-                        <Label className="text-xs">{pl.purchMode === "premium" ? "Premium (%)" : "Purchase price (€)"}</Label>
+                        {pl.purchMode === "premium" ? (
+                            <WithJargon word="Premium">
+                                <Label className="text-xs">Premium (%)</Label>
+                            </WithJargon>
+                        ) : (
+                            <Label className="text-xs">Purchase price (€)</Label>
+                        )}
                         <Button
                             type="button"
                             variant="ghost"
@@ -101,7 +108,9 @@ function ProfitLossPanel({ metal }: { metal: MetalType }) {
                     <ToolSpotEditor tool="portfolio" metal={metal} label="Spot" />
                 </div>
                 <div className="flex flex-col gap-1">
-                    <Label className="text-xs">Buyback (%)</Label>
+                    <WithJargon word="Discount">
+                        <Label className="text-xs">Buyback (%)</Label>
+                    </WithJargon>
                     <NumberInput step="0.01" value={pl.currentDiscount} onValueChange={pl.setCurrentDiscount} />
                 </div>
             </div>

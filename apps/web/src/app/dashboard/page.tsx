@@ -32,7 +32,7 @@ import {MarketModeBanner} from './components/market-mode-banner';
 import {SpotPricesProvider} from './context/spot-prices-context';
 import {ToolSpotsProvider} from './context/tool-spots-context';
 import type {MetalType} from '@/lib/types';
-import {features} from '@/config/features';
+import {features, preview} from '@/config/features';
 import {Skeleton} from '@/components/ui/skeleton';
 import {toast} from 'sonner';
 
@@ -52,6 +52,7 @@ export default function Page() {
  */
 function DashboardShell() {
     const workbook = usePricingWorkbook();
+    const assistantOpen = useAssistantDock().open;
 
     const spotPrices = useMemo(
         () => ({
@@ -71,12 +72,13 @@ function DashboardShell() {
             <ToolSpotsProvider>
             <div className="flex h-svh flex-col overflow-hidden">
                 <MarketModeBanner/>
-                <div className="flex min-h-0 flex-1 items-stretch gap-4 overflow-hidden">
+                {/* Behind `preview.v12` the layout hosts the assistant, so no gap may be left beside it for the closed tools panel. */}
+                <div className={cn("flex min-h-0 flex-1 items-stretch gap-4 overflow-hidden", preview.v12 && assistantOpen && "gap-0")}>
                     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                         <PricingWorkbookPage workbook={workbook}/>
                     </div>
                     <PricingToolsPanel/>
-                    <AssistantDock/>
+                    {!preview.v12 && <AssistantDock/>}
                 </div>
             </div>
             </ToolSpotsProvider>
@@ -180,6 +182,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
     return (
         <BaseLayout
             fillViewport
+            notebookShortcut
             title="Pricing Workbook"
             showLogo
             headerActions={() => (
@@ -210,8 +213,8 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                     </Button>
                     {!features.redesign && <Separator orientation="vertical" className="mx-1 hidden data-[orientation=vertical]:h-5 sm:block"/>}
                     {/* Next to the product table so prices can be asked for while looking at them; the assistant quotes the same spot the table does. */}
-                    <AssistantToggle/>
-                    <NotebookButton shortcut/>
+                    {!preview.v12 && <AssistantToggle/>}
+                    {!preview.v12 && <NotebookButton shortcut/>}
                     <Button
                         variant={toolsOpen && !assistant.open ? "default" : "outline"}
                         size="icon"

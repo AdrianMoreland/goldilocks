@@ -1,4 +1,4 @@
-import { features } from '@/config/features';
+import { features, preview } from '@/config/features';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -24,7 +24,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DockedPanel, RIGHT_PANEL_WIDTH } from '@/components/docked-panel';
 import { useAssistantDock } from '@/contexts/docks-context';
-import { useAiAssistant, type Exchange } from '@/hooks/use-ai-assistant.hook';
+import { type Exchange } from '@/hooks/use-ai-assistant.hook';
+import { useAssistantSessionState, useSharedAssistantSession, type AssistantSession } from '@/contexts/assistant-session-context';
 import { useAssistantAccess } from '@/hooks/use-assistant-access.hook';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { cn } from '@/lib/utils';
@@ -116,22 +117,28 @@ export function AssistantToggle() {
  * The assistant, docked beside the page. On the dashboard it takes the Pricing
  * Tools panel's slot (and width), so the table stays usable beside it; elsewhere
  * it simply pushes the page. It stays mounted while closed, so a conversation
- * survives closing and reopening the panel.
+ * survives closing and reopening the panel. Behind `preview.v12` the layout
+ * hosts it on every page and the conversation is shared between them.
  */
 export function AssistantDock() {
     const { ask, modes } = useAssistantAccess();
     if (!ask) return null;
-    return <AssistantDockPanel modes={modes} />;
+    return preview.v12 ? <SharedDockPanel modes={modes} /> : <OwnDockPanel modes={modes} />;
 }
 
-function AssistantDockPanel({ modes }: { modes: AiMode[] }) {
+function OwnDockPanel({ modes }: { modes: AiMode[] }) {
+    const { open } = useAssistantDock();
+    return <AssistantDockPanel modes={modes} session={useAssistantSessionState(open)} />;
+}
+
+function SharedDockPanel({ modes }: { modes: AiMode[] }) {
+    return <AssistantDockPanel modes={modes} session={useSharedAssistantSession()} />;
+}
+
+function AssistantDockPanel({ modes, session }: { modes: AiMode[]; session: AssistantSession }) {
     const { open, close, context, clearContext } = useAssistantDock();
     const { library } = useKnowledgeLibrary();
-    const assistant = useAiAssistant(open);
-    const [mode, setMode] = useState<AiMode | null>(null);
-    const [draft, setDraft] = useState('');
-    // The staff member's notes for a draft (F-56). Kept while switching modes, never sent with a procedures question.
-    const [notes, setNotes] = useState('');
+    const { assistant, mode, setMode, draft, setDraft, notes, setNotes } = session;
     const endRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -140,19 +147,24 @@ function AssistantDockPanel({ modes }: { modes: AiMode[] }) {
     }, [close]);
     const inputRef = useRef<HTMLTextAreaElement>(null);
 
-    // Keep the newest answer in view.
+    // Keep the newest answer in view. A shared conversation is already there when a page mounts a closed panel, which
+    // must not scroll the page to it; opening the panel then does.
+    const hidden = preview.v12 && !open;
     useEffect(() => {
-        endRef.current?.scrollIntoView({ block: 'end' });
-    }, [assistant.exchanges, assistant.pending]);
+        if (!hidden) endRef.current?.scrollIntoView({ block: 'end' });
+    }, [assistant.exchanges, assistant.pending, hidden]);
 
     // Opened from a procedure: the question is about the procedures, so skip the picker.
     useEffect(() => {
         if (context && open) setMode((current) => current ?? 'procedures');
-    }, [context, open]);
+    }, [context, open, setMode]);
 
-    // Choosing a mode puts the cursor in the box, ready to type or paste.
+    // Choosing a mode puts the cursor in the box, ready to type or paste. A mode carried over from another page was not
+    // just chosen, so it does not take the cursor.
+    const focusedMode = useRef(mode);
     useEffect(() => {
-        if (mode) inputRef.current?.focus();
+        if (mode && mode !== focusedMode.current) inputRef.current?.focus();
+        focusedMode.current = mode;
     }, [mode]);
 
     const info = mode ? MODES[mode] : null;

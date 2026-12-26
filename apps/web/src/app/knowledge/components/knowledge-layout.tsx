@@ -1,4 +1,5 @@
 import { BaseLayout } from '@/components/layouts/base-layout';
+import { preview } from '@/config/features';
 import { useAssistantAccess } from '@/hooks/use-assistant-access.hook';
 import { AssistantDock, AssistantToggle } from './assistant-panel';
 import { NotebookButton } from '@/components/notebook-button';
@@ -10,7 +11,8 @@ export function KnowledgeLayout({ children }: { children: React.ReactNode }) {
     return (
         <div className="flex">
             <div className="min-w-0 flex-1">
-                <BaseLayout title="Knowledge Center" headerActions={() => (
+                {/* Behind `preview.v12` the layout brings both buttons and the panel itself. */}
+                <BaseLayout title="Knowledge Center" headerActions={preview.v12 ? undefined : () => (
                     <>
                         {ask ? <AssistantToggle /> : null}
                         <NotebookButton />
@@ -19,7 +21,7 @@ export function KnowledgeLayout({ children }: { children: React.ReactNode }) {
                     {children}
                 </BaseLayout>
             </div>
-            {ask && <AssistantDock />}
+            {!preview.v12 && ask && <AssistantDock />}
         </div>
     );
 }

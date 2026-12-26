@@ -9,7 +9,9 @@ import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { useThemeEditorDock } from "@/contexts/docks-context"
 import { useSidebarConfig } from "@/hooks/use-sidebar-config"
 import { cn } from "@/lib/utils"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
+import { SharedTools } from "@/components/shared-tools"
+import { AssistantDock } from "@/app/knowledge/components/assistant-panel"
 import { applyDensity, readDensity } from "@/lib/density"
 import { useAuth } from "@/contexts/auth-context"
 import {
@@ -32,9 +34,11 @@ interface BaseLayoutProps {
    * column, not a naturally-growing one.
    */
   fillViewport?: boolean
+  /** The page binds N to the Notebook, so the shared button says so (`preview.v12`). */
+  notebookShortcut?: boolean
 }
 
-export function BaseLayout({ children, title, showLogo, description, headerActions, fillViewport }: BaseLayoutProps) {
+export function BaseLayout({ children, title, showLogo, description, headerActions, fillViewport, notebookShortcut }: BaseLayoutProps) {
   const { config } = useSidebarConfig()
   // A branch with a single page has no menu to offer; the API doesn't depend on this.
   const { capabilities } = useAuth()
@@ -73,6 +77,20 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
     </div>
   )
 
+  // Behind `preview.v12` every page has the same tools after its own buttons, and the assistant panel beside it.
+  const actions = () =>
+    preview.v12 ? (
+      <>
+        {headerActions?.()}
+        <SharedTools notebookShortcut={notebookShortcut} />
+      </>
+    ) : (
+      headerActions?.()
+    )
+
+  // With the assistant beside it, the page has to be able to get narrower, or the panel is pushed off the screen.
+  const insetClassName = cn(fillViewport && "overflow-hidden", preview.v12 && "min-w-0") || undefined
+
   return (
     <>
       {features.redesign && (
@@ -102,20 +120,22 @@ export function BaseLayout({ children, title, showLogo, description, headerActio
               />
             )}
             <ThemeEditorDock />
-            <SidebarInset className={fillViewport ? "overflow-hidden" : undefined}>
-              <SiteHeader title={title} description={features.redesign ? description : undefined} showLogo={showLogo} actions={headerActions?.()} showSidebarTrigger={hasSidebar} showSearch={features.commandPalette} />
+            <SidebarInset className={insetClassName}>
+              <SiteHeader title={title} description={features.redesign ? description : undefined} showLogo={showLogo} actions={actions()} showSidebarTrigger={hasSidebar} showSearch={features.commandPalette} />
               {content}
               {!fillViewport && <SiteFooter/>}
             </SidebarInset>
+            {preview.v12 && <AssistantDock />}
           </>
         ) : (
             <>
               <ThemeEditorDock />
-              <SidebarInset className={fillViewport ? "overflow-hidden" : undefined}>
-                <SiteHeader title={title} description={features.redesign ? description : undefined} showLogo={showLogo} actions={headerActions?.()} showSidebarTrigger={hasSidebar} showSearch={features.commandPalette} />
+              <SidebarInset className={insetClassName}>
+                <SiteHeader title={title} description={features.redesign ? description : undefined} showLogo={showLogo} actions={actions()} showSidebarTrigger={hasSidebar} showSearch={features.commandPalette} />
                 {content}
                 {!fillViewport && <SiteFooter />}
             </SidebarInset>
+            {preview.v12 && <AssistantDock />}
             {hasSidebar && (
               <AppSidebar
                 variant={features.redesign ? "sidebar" : config.variant}

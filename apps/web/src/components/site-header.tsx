@@ -5,7 +5,8 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { CommandSearch, SearchTrigger } from "@/components/command-search"
 import { OPEN_SEARCH_EVENT } from "@/lib/command-search"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
+import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/auth-context"
 import { useMyPermissions } from "@/api/permissions.api"
 import { NotificationBell } from "@/components/notification-bell"
@@ -52,7 +53,8 @@ export function SiteHeader({ title, description, showLogo, actions, showSidebarT
 
   return (
     <>
-      <header className="bg-background sticky top-0 z-40 flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
+      {/* Behind `preview.v12` there are more buttons: where they do not fit, they take a second line instead of being cut off. */}
+      <header className={cn("bg-background sticky top-0 z-40 flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)", preview.v12 && "h-auto min-h-(--header-height) group-has-data-[collapsible=icon]/sidebar-wrapper:h-auto")}>
         <div className="flex w-full min-w-0 items-center gap-1 overflow-hidden px-4 py-3 lg:gap-2 lg:px-6">
           {showSidebarTrigger && (
             <>
@@ -68,7 +70,7 @@ export function SiteHeader({ title, description, showLogo, actions, showSidebarT
           {title && (features.redesign ? (
             // The redesign: one quiet 16px title that truncates; the mark lives in the sidebar brand.
             <>
-              <h1 className={description ? "shrink-0 truncate text-base font-semibold" : "min-w-0 flex-1 truncate text-base font-semibold"}>{title}</h1>
+              <h1 className={cn(description ? "shrink-0 truncate text-base font-semibold" : "min-w-0 flex-1 truncate text-base font-semibold", preview.v12 && !description && "min-w-[44px] md:min-w-[96px]")}>{title}</h1>
               {description && <p className="text-muted-foreground hidden min-w-0 flex-1 truncate text-center text-xs md:block">{description}</p>}
             </>
           ) : (
@@ -86,7 +88,7 @@ export function SiteHeader({ title, description, showLogo, actions, showSidebarT
               <SearchTrigger onClick={() => setSearchOpen(true)} />
             </div>
           )}
-          <div className={features.redesign ? "flex shrink-0 items-center gap-1 sm:gap-2" : "ml-auto flex shrink-0 items-center gap-1 sm:gap-2"}>
+          <div className={cn(features.redesign ? "flex shrink-0 items-center gap-1 sm:gap-2" : "ml-auto flex shrink-0 items-center gap-1 sm:gap-2", preview.v12 && "min-w-0 shrink flex-wrap justify-end")}>
             {actions}
             {features.redesign && showBell && <NotificationBell />}
           </div>
