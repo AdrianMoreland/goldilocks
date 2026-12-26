@@ -17,7 +17,15 @@ export function TableCellViewer({ item }: { item: Product }) {
         <Button
             variant="link"
             className="text-foreground w-fit px-0 h-auto py-0 text-base font-medium text-left cursor-pointer"
-            onClick={detail ? detail.toggle : () => openWithProduct(item)}
+            onClick={
+                detail
+                    ? (event) => {
+                          detail.toggle()
+                          // After a mouse click the name lets go of focus, so Enter and Space tick the highlighted row again.
+                          if (event.detail > 0) event.currentTarget.blur()
+                      }
+                    : () => openWithProduct(item)
+            }
             aria-expanded={detail?.open}
             data-own-keys={detail ? true : undefined}
         >

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { preview } from "@/config/features"
+import { queryKeys } from "@/lib/query-keys"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { DataTable } from "./data-table2"
 import { applyPriceScope } from "./clipboard-table"
@@ -22,7 +24,7 @@ vi.mock("@/api/permissions.api", () => ({ useMyPermissions: () => ({ can: () => 
 vi.mock("@/hooks/use-user-preference.hook", () => ({ useUserPreference: (_: string, initial: unknown) => [initial, vi.fn()] }))
 vi.mock("@/hooks/use-media-query.hook", () => ({ useMediaQuery: () => narrow.value }))
 vi.mock("./stock-flag", () => ({ StockFlag: () => null }))
-vi.mock("./edit-product-dialog", () => ({ EditProductDialog: () => <div role="dialog">Edit product</div> }))
+vi.mock("./edit-product-dialog", () => ({ EditProductDialog: ({ product }: { product: { name: string } }) => <div role="dialog">{product.name}</div> }))
 vi.mock("../../context/pricing-tools-context", () => ({
     usePricingTools: () => ({
         openWithProduct,
@@ -45,16 +47,25 @@ const products = [
 ] as unknown as Product[]
 
 const level = (value: "simple" | "detailed", onChange = vi.fn()): DetailLevelSwitch => ({ value, ready: true, onChange })
-const show = (detailLevel?: DetailLevelSwitch) =>
-    render(
-        <TooltipProvider>
-            <DataTable data={products} detailLevel={detailLevel} />
-        </TooltipProvider>,
+const show = (detailLevel?: DetailLevelSwitch) => {
+    const client = new QueryClient()
+    client.setQueryData(queryKeys.marketData.all, { products })
+    return render(
+        <QueryClientProvider client={client}>
+            <TooltipProvider>
+                <DataTable data={products} detailLevel={detailLevel} />
+            </TooltipProvider>
+        </QueryClientProvider>,
     )
+}
 const headers = () => screen.getAllByRole("columnheader").map((th) => th.textContent)
 const productRow = () => screen.getByRole("row", { name: /1oz Bar/ })
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+    localStorage.clear()
+    // jsdom has no scrolling; the highlighted row scrolls itself into view.
+    Element.prototype.scrollIntoView = vi.fn()
+})
 afterEach(() => {
     preview.v08 = false
     who.admin = false
@@ -110,6 +121,24 @@ describe("calmer pricing table (v08)", () => {
         expect(openWithProduct).not.toHaveBeenCalled()
     })
 
+    it("switch on: after a mouse click on a name, Enter ticks the highlighted row; Tab then Enter still opens", async () => {
+        preview.v08 = true
+        show(level("simple"))
+        const name = () => within(productRow()).getByRole("button", { name: "1oz Bar" })
+
+        await userEvent.click(name())
+        expect(name()).not.toHaveFocus()
+        await userEvent.keyboard("{ArrowDown}{Enter}")
+        expect(screen.getByText("Copy price")).toBeInTheDocument()
+        expect(setRowSelection).toHaveBeenCalledTimes(1)
+
+        name().focus()
+        await userEvent.keyboard("{Enter}")
+        expect(screen.queryByText("Copy price")).toBeNull()
+        expect(name()).toHaveFocus()
+        expect(setRowSelection).toHaveBeenCalledTimes(1)
+    })
+
     it("switch on: stock only for those allowed, Edit only for admins", async () => {
         preview.v08 = true
         who.stock = false
@@ -119,7 +148,8 @@ describe("calmer pricing table (v08)", () => {
         const detail = screen.getByText("Copy price").closest("tr")!
         expect(within(detail).queryByText("Stock")).toBeNull()
         await userEvent.click(within(detail).getByRole("button", { name: "Edit" }))
-        expect(screen.getByRole("dialog")).toBeInTheDocument()
+        // The stored name, not the shortened one the table shows: saving must not rename the product.
+        expect(screen.getByRole("dialog")).toHaveTextContent("1oz Gold Bar")
     })
 
     it.each([false, true])("phone, switch %s: the extra facts show only with it on", async (on) => {

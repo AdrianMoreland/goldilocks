@@ -1,8 +1,11 @@
 import * as React from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Copy, Pencil } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/auth-context"
 import { useMyPermissions } from "@/api/permissions.api"
+import { queryKeys } from "@/lib/query-keys"
+import type { MarketDataResponse } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { formatGrams, formatPercent, formatPrice } from "../../utils/formatters"
 import { copyPrice } from "./copy-price"
@@ -39,15 +42,24 @@ export function ProductFacts({ product, weight = true }: { product: DisplayProdu
 /** Admins only; the API refuses the change from anyone else. */
 export function EditProductButton({ product, className }: { product: DisplayProduct; className?: string }) {
     const { isAdmin } = useAuth()
-    const [editing, setEditing] = React.useState(false)
-    if (!isAdmin) return null
+    return isAdmin ? <EditButton product={product} className={className} /> : null
+}
+
+function EditButton({ product, className }: { product: DisplayProduct; className?: string }) {
+    const queryClient = useQueryClient()
+    const [editing, setEditing] = React.useState<DisplayProduct | null>(null)
+    // The table shortens a bar's name ("1oz Bar"); the editor gets the stored one, so saving never renames it.
+    const edit = () => {
+        const stored = queryClient.getQueryData<MarketDataResponse>(queryKeys.marketData.all)?.products.find((p) => p.id === product.id)
+        if (stored) setEditing({ ...product, name: stored.name })
+    }
     return (
         <>
-            <Button type="button" variant="outline" className={cn("h-[44px] cursor-pointer gap-1.5", className)} onClick={() => setEditing(true)}>
+            <Button type="button" variant="outline" className={cn("h-[44px] cursor-pointer gap-1.5", className)} onClick={edit}>
                 <Pencil className="size-4" />
                 Edit
             </Button>
-            {editing && <EditProductDialog product={product} open onOpenChange={setEditing} />}
+            {editing && <EditProductDialog product={editing} open onOpenChange={(open) => !open && setEditing(null)} />}
         </>
     )
 }
