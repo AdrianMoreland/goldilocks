@@ -15,7 +15,7 @@ import { modKeyLabel } from "@/lib/command-search"
 import { openNotebook } from "@/lib/open-notebook"
 import { features, preview } from "@/config/features"
 import { CalculatorWindow } from "@/components/calculator-window"
-import { OPEN_CALCULATOR_EVENT } from "@/lib/calculator-window"
+import { OPEN_CALCULATOR_EVENT, useMayUseCalculators } from "@/lib/calculator-window"
 import { cn } from "@/lib/utils"
 
 const RECENT_LIMIT = 3
@@ -32,6 +32,8 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
   const navigate = useNavigate()
   const groups = useNavGroups()
   const { can } = useMyPermissions()
+  const mayCalculate = useMayUseCalculators()
+  const calculators = preview.v04 && mayCalculate
   const [recent, setRecent] = useUserPreference<string[]>("palette-recent", [])
   const [query, setQuery] = React.useState("")
 
@@ -70,7 +72,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
 
   return (
     <>
-    {preview.v04 && <CalculatorWindow />}
+    {calculators && <CalculatorWindow />}
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         showCloseButton={false}
@@ -102,9 +104,9 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
                 {recentItems.map((item) => renderItem(item, "recent "))}
               </CommandGroup>
             )}
-            {(preview.v04 || can("page.notebook")) && (
+            {(calculators || can("page.notebook")) && (
               <CommandGroup heading="Windows">
-                {preview.v04 && (
+                {calculators && (
                   <CommandItem
                     value="Open Calculators"
                     keywords={["vat", "cgt", "percentage", "weight", "melt", "scrap"]}

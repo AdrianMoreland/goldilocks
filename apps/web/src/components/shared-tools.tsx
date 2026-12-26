@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { NotebookButton } from "@/components/notebook-button"
 import { AssistantToggle } from "@/app/knowledge/components/assistant-panel"
 import { features, preview } from "@/config/features"
-import { OPEN_CALCULATOR_EVENT } from "@/lib/calculator-window"
+import { OPEN_CALCULATOR_EVENT, useMayUseCalculators } from "@/lib/calculator-window"
 import { OPEN_SEARCH_EVENT, modKeyLabel } from "@/lib/command-search"
 
 /**
@@ -20,13 +20,18 @@ export function SharedTools({ notebookShortcut }: { notebookShortcut?: boolean }
                     <Search aria-hidden />
                 </Button>
             )}
-            {preview.v04 && features.commandPalette && (
-                <Button variant="outline" size="icon" title="Calculators" aria-label="Calculators" onClick={() => window.dispatchEvent(new Event(OPEN_CALCULATOR_EVENT))}>
-                    <Calculator aria-hidden />
-                </Button>
-            )}
+            {preview.v04 && features.commandPalette && <CalculatorButton />}
             <AssistantToggle />
             <NotebookButton shortcut={notebookShortcut} />
         </div>
+    )
+}
+
+function CalculatorButton() {
+    if (!useMayUseCalculators()) return null
+    return (
+        <Button variant="outline" size="icon" title="Calculators" aria-label="Calculators" onClick={() => window.dispatchEvent(new Event(OPEN_CALCULATOR_EVENT))}>
+            <Calculator aria-hidden />
+        </Button>
     )
 }

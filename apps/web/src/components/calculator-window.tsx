@@ -7,13 +7,13 @@ import { tabThemeStyle } from "@/app/dashboard/components/pricing-tools/tab-them
 import { ErrorBanner, FieldLabel, ResultHighlight, SectionLabel } from "@/app/dashboard/components/pricing-tools/tab-widgets"
 import { describeApiError } from "@/app/dashboard/utils/describe-error"
 import { formatEuro, formatMetalName, formatPrice, formatSpot } from "@/app/dashboard/utils/formatters"
-import { useMyPermissions } from "@/api/permissions.api"
 import { useTradeApi } from "@/api/trade.api"
 import { NumberInput } from "@/components/number-input"
 import { CountTabs } from "@/components/ui/count-tabs"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useAuth } from "@/contexts/auth-context"
+import { useMarketData } from "@/hooks/use-market-data.hook"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { MELT_CATEGORY_OPTIONS } from "@/hooks/use-trade-tools.hook"
 import { OPEN_CALCULATOR_EVENT } from "@/lib/calculator-window"
@@ -59,17 +59,12 @@ export function CalculatorWindow() {
 
 /** Mounted only while the window is open, so a closed window asks the server for nothing. */
 function Calculators() {
-    const { capabilities } = useAuth()
-    const { can } = useMyPermissions()
     const [last, setLast] = useUserPreference<CalculatorId>("calculator-last", "percentage")
-    // The same two rules the melt API itself applies.
-    const mayMelt = capabilities.pricingWorkbook && can("page.dashboard")
-    const offered = CALCULATORS.filter((c) => c.value !== "melt" || mayMelt)
-    const current = offered.some((c) => c.value === last) ? last : "percentage"
+    const current = CALCULATORS.some((c) => c.value === last) ? last : "percentage"
 
     return (
         <div className="flex min-w-0 flex-col gap-4 text-sm" style={tabThemeStyle("calc")}>
-            <CountTabs aria-label="Calculator" value={current} onValueChange={(v) => setLast(v as CalculatorId)} items={offered} />
+            <CountTabs aria-label="Calculator" value={current} onValueChange={(v) => setLast(v as CalculatorId)} items={CALCULATORS} />
             {current === "percentage" && <PercentageCalculator />}
             {current === "weight" && <WeightConverter />}
             {current === "vat" && <VatPanel />}
@@ -83,8 +78,8 @@ const DEBOUNCE_MS = 150
 const MELT_REFRESH_MS = 60_000
 
 /**
- * The Trade tool's melt sum, asked of the same API. It quotes from the spot the cards are quoting from: a frozen card
- * if there is one, otherwise no spot is sent and the server uses its latest. No price is held here.
+ * The Trade tool's melt sum, asked of the same API. It sends the spot the metal's card shows, as the Trade tool does
+ * until a spot is typed there: the frozen one if there is one, otherwise the live price. No price is held here.
  */
 function MeltCalculator() {
     const api = useTradeApi()
@@ -99,14 +94,19 @@ function MeltCalculator() {
         return () => clearTimeout(handle)
     }, [category, weight])
 
+    const market = useMarketData({ quiet: true, silentErrors: true })
     const metal = MELT_CATEGORIES[category].metal
-    const frozen = readSpotOverrides(user?.id)?.[MELT_CATEGORIES[asked.category].metal]
-    const payload = asked.weight > 0 ? { category: asked.category, weight: asked.weight, customSpot: frozen } : null
+    const frozen = readSpotOverrides(user?.id)?.[metal]
+    const cardSpot = frozen ?? market.spotPrices.find((p) => p.metalType === metal)?.priceEur
+    // Asking before the first prices arrive would quote from a spot the card may not show.
+    const ready = frozen !== undefined || market.spotPrices.length > 0 || !market.loading
+    // Nothing is asked, or shown, while the question on screen is still settling.
+    const settled = asked.category === category && asked.weight === weight
+    const payload = ready && settled && weight > 0 ? { category, weight, customSpot: cardSpot && cardSpot > 0 ? cardSpot : undefined } : null
     const query = useQuery({
         queryKey: queryKeys.trade.melt(payload),
         queryFn: () => api.calculateMelt(payload!),
         enabled: payload !== null,
-        placeholderData: (previous) => previous,
         // A price from an earlier opening must not be shown as today's.
         gcTime: 0,
         refetchInterval: MELT_REFRESH_MS,
