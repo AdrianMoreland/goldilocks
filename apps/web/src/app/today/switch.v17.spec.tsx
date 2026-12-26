@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
-// The four places preview v17 touches outside the Today page, each with the switch off and on.
+// Places preview v17 touches outside the Today page, each with the switch off and on. The Settings row is tested in
+// app/settings, which product code may not import.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
-import { capabilitiesFor, UserPreferencesSchema } from "@goldilocks/shared-types"
+import { capabilitiesFor } from "@goldilocks/shared-types"
 import { LoginForm1 } from "@/app/auth/sign-in/components/login-form-1"
 import NotebookPage from "@/app/notebook/page"
 import OrdersPage from "@/app/orders/page"
-import SettingsPage from "@/app/settings/page"
 import { preview } from "@/config/features"
 
 const orders = vi.hoisted(() => ({ list: vi.fn(), get: vi.fn(), tasks: vi.fn(), handover: vi.fn() }))
@@ -16,17 +16,10 @@ const openNote = vi.hoisted(() => vi.fn(async () => {}))
 const none = vi.hoisted(() => () => null)
 
 vi.mock("@/contexts/auth-context", () => ({
-    useAuth: () => ({ user: { id: "u1", role: "SALES" }, isAdmin: false, isAuthenticated: true, capabilities: capabilitiesFor({ branchRegion: "IE", admin: false }) }),
+    useAuth: () => ({ user: { id: "u1" }, isAdmin: false, isAuthenticated: true, capabilities: capabilitiesFor({ branchRegion: "IE", admin: false }) }),
 }))
 vi.mock("@/api/permissions.api", () => ({ useMyPermissions: () => ({ can: () => false, isPending: false }) }))
 vi.mock("@/api/orders.api", () => ({ useOrdersApi: () => orders }))
-vi.mock("@/api/settings.api", () => ({
-    useMyPreferences: () => ({ prefs: UserPreferencesSchema.parse({}), save: () => {} }),
-    useSettingsApi: () => ({ sessions: async () => [] }),
-}))
-vi.mock("@/contexts/theme-preference-context", () => ({ useThemePreference: () => ({ preference: { source: "tweakcn", value: "" }, update: () => {} }) }))
-vi.mock("@/contexts/docks-context", () => ({ useThemeEditorDock: () => ({ open: false, toggle: () => {} }) }))
-vi.mock("@/hooks/use-theme", () => ({ useTheme: () => ({ theme: "light", setTheme: () => {} }) }))
 vi.mock("@/components/layouts/base-layout", () => ({ BaseLayout: ({ children }: { children: React.ReactNode }) => children }))
 vi.mock("@/app/crm/crm-shell", () => ({ CrossLinks: none, INVENTORY_LINK: {} }))
 vi.mock("@/app/notebook/keep-on-top", () => ({ useKeepOnTop: () => ({ supported: false, floating: null }) }))
@@ -65,12 +58,6 @@ describe.each([false, true])("preview v17 = %s", (on) => {
         if (on) await waitFor(() => expect(orders.get).toHaveBeenCalledWith(7))
         expect(screen.queryByRole("dialog") !== null).toBe(on)
         if (!on) expect(orders.get).not.toHaveBeenCalled()
-    })
-
-    it("offers Open on Today in Settings only when on", () => {
-        preview.v17 = on
-        show(<SettingsPage />)
-        expect(screen.queryByRole("switch", { name: "Open on Today" }) !== null).toBe(on)
     })
 
     it("sends a signed-in person on as before, or through the home choice", async () => {
