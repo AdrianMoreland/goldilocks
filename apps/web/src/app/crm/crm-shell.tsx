@@ -4,7 +4,6 @@ import type { PermissionKey } from "@goldilocks/shared-types"
 import { useMyPermissions } from "@/api/permissions.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { features } from "@/config/features"
 import { cn } from "@/lib/utils"
 import { importEntry, visibleCrmTabs, type CrmTab } from "./crm-tabs"
@@ -88,16 +87,11 @@ export function CrmShell({ active, children }: { active: string; children: React
             description="Customers, their orders and Zoho invoices. Customer data stays inside Goldilocks."
             headerActions={() =>
                 entry ? (
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Button variant="outline" size="icon" aria-label="Import" asChild>
-                                <Link to={entry.path}>
-                                    <Download className="size-4" />
-                                </Link>
-                            </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Import</TooltipContent>
-                    </Tooltip>
+                    <Button variant="outline" size="sm" className="phone:min-h-[44px]" asChild>
+                        <Link to={entry.path}>
+                            <Download className="size-4" /> Import
+                        </Link>
+                    </Button>
                 ) : null
             }
         >
