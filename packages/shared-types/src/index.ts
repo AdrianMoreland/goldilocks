@@ -102,6 +102,7 @@ export * from './import-workbook.schema';
 export * from './import-workbook';
 export * from './unredact';
 export * from './product-text';
+export * from './product-search';
 export * from './product-rules';
 export * from './product-match';
 export * from './product-match-coins';

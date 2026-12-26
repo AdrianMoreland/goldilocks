@@ -9,10 +9,9 @@ import { useSpotPrices } from "../../context/spot-prices-context"
 import { MELT_CATEGORY_OPTIONS, useTradeTools } from "@/hooks/use-trade-tools.hook"
 import { formatEuro, formatGrams, formatMetalName, formatPrice, formatSpot } from "../../utils/formatters"
 import { describeApiError } from "../../utils/describe-error"
-import { CustomerMessageButton } from "./customer-message-button"
+import { CustomerActions } from "./customer-actions"
 import { ProductPicker } from "./product-picker"
 import { copyRowsToClipboard } from "../table/copy-rows-button"
-import { EasyCopyButton } from "./easy-copy-button"
 import { easyCopyRows, rowToUntick } from "../../utils/easy-copy-rows"
 import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/trade-sheet"
 import { buildDisplayProducts } from "../table/product-grouping"
@@ -285,65 +284,49 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
 
                 <ResultHighlight label={totalLabel} value={formatPrice(listTotal(trade.items, trade.cartResult))} />
 
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        {/* A span carries the tooltip because a disabled button swallows hover events. */}
-                        <span className="flex">
-                            <EasyCopyButton
-                                disabled={empty}
-                                tableDisabled={empty}
-                                isPrice={trade.transactionType === "buying"}
-                                beforeOpen={staleSpot.guard}
-                                tradeSheetTarget={trade.transactionType === "buying" ? "sales" : "purchases"}
-                                tradeSheetMetals={trade.listMetals}
-                                onCopyTradeSheet={(metal) => {
-                                    const cart = trade.cartsByMetal[metal]
-                                    if (trade.cartPending || !cart?.lines.length) {
-                                        toast.info("Still repricing - try again in a moment.")
-                                        return
-                                    }
-                                    navigator.clipboard
-                                        .writeText(
-                                            trade.transactionType === "buying"
-                                                ? buildTradeSheetRows(cart, new Date(), prefs.tradeSheet)
-                                                : buildTradeSheetPurchaseRows(cart, prefs.tradeSheet),
-                                        )
-                                        .then(() => toast.success(`Copied ${cart.lines.length} ${formatMetalName(metal).toLowerCase()} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
-                                        .catch(() => toast.error("Couldn't copy to clipboard"))
-                                }}
-                                onCopy={(scope) => {
-                                    const source = tableCopySource.current
-                                    if (!source) return
-                                    // Each line is copied at its own premium or discount, from its metal's Trade tool spot.
-                                    const quote = { side: trade.transactionType, spots: trade.spots, products: trade.products, cardFee }
-                                    // While those spots follow the cards, the table's own prices are already right.
-                                    if (!trade.detachedSpots.length) {
-                                        void copyRowsToClipboard(easyCopyRows(trade.items, source.products, quote), source.visibleColumnIds, scope)
-                                        return
-                                    }
-                                    const overrides = { ...displayPrices }
-                                    for (const metal of trade.detachedSpots) overrides[metal] = trade.spots[metal] ?? overrides[metal]
-                                    void recalculate(overrides)
-                                        .then((priced) => {
-                                            const shown = buildDisplayProducts(cardFee ? feeProducts(priced) : priced)
-                                            return copyRowsToClipboard(easyCopyRows(trade.items, shown, quote), source.visibleColumnIds, scope)
-                                        })
-                                        .catch(() => toast.error("Couldn't price the copy at your spot"))
-                                }}
-                            />
-                        </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="top">
-                        Copy every product in the list as a table, or one metal as trade sheet rows
-                    </TooltipContent>
-                </Tooltip>
-
-                <CustomerMessageButton
+                <CustomerActions
                     cart={trade.cartResult}
                     transactionType={trade.transactionType}
                     fetchOtherSide={trade.quoteOppositeSide}
                     pending={trade.cartPending}
                     beforeOpen={staleSpot.guard}
+                    disabled={empty}
+                    tradeSheetTarget={trade.transactionType === "buying" ? "sales" : "purchases"}
+                    tradeSheetMetals={trade.listMetals}
+                    onCopyTradeSheet={(metal) => {
+                        const cart = trade.cartsByMetal[metal]
+                        if (trade.cartPending || !cart?.lines.length) {
+                            toast.info("Still repricing - try again in a moment.")
+                            return
+                        }
+                        navigator.clipboard
+                            .writeText(
+                                trade.transactionType === "buying"
+                                    ? buildTradeSheetRows(cart, new Date(), prefs.tradeSheet)
+                                    : buildTradeSheetPurchaseRows(cart, prefs.tradeSheet),
+                            )
+                            .then(() => toast.success(`Copied ${cart.lines.length} ${formatMetalName(metal).toLowerCase()} trade sheet row${cart.lines.length === 1 ? "" : "s"}: paste in column A`))
+                            .catch(() => toast.error("Couldn't copy to clipboard"))
+                    }}
+                    onCopy={(scope) => {
+                        const source = tableCopySource.current
+                        if (!source) return
+                        // Each line is copied at its own premium or discount, from its metal's Trade tool spot.
+                        const quote = { side: trade.transactionType, spots: trade.spots, products: trade.products, cardFee }
+                        // While those spots follow the cards, the table's own prices are already right.
+                        if (!trade.detachedSpots.length) {
+                            void copyRowsToClipboard(easyCopyRows(trade.items, source.products, quote), source.visibleColumnIds, scope)
+                            return
+                        }
+                        const overrides = { ...displayPrices }
+                        for (const metal of trade.detachedSpots) overrides[metal] = trade.spots[metal] ?? overrides[metal]
+                        void recalculate(overrides)
+                            .then((priced) => {
+                                const shown = buildDisplayProducts(cardFee ? feeProducts(priced) : priced)
+                                return copyRowsToClipboard(easyCopyRows(trade.items, shown, quote), source.visibleColumnIds, scope)
+                            })
+                            .catch(() => toast.error("Couldn't price the copy at your spot"))
+                    }}
                 />
                 {can("page.notebook") && (
                     <Button

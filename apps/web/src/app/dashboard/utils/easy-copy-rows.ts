@@ -56,8 +56,13 @@ export function easyCopyRows(lines: CopyLine[], products: DisplayProduct[], quot
     })
     // The copy has no quantity column, so two lines at the same figure would only repeat a row.
     const unique = [...new Map(rows.map((row) => [`${row.id}|${row.spreadSell}|${row.spreadBuy}`, row])).values()]
-    const mixed = new Set(unique.map((row) => row.metalType)).size > 1
-    return mixed ? unique.map((row) => ({ ...row, name: withMetalName(row.name, row.metalType) })) : unique
+    return nameMixedMetals(unique)
+}
+
+/** In a list of more than one metal each name says its metal: bar names alone do not ("1oz Bar"). */
+export function nameMixedMetals(rows: DisplayProduct[]): DisplayProduct[] {
+    const mixed = new Set(rows.map((row) => row.metalType)).size > 1
+    return mixed ? rows.map((row) => ({ ...row, name: withMetalName(row.name, row.metalType) })) : rows
 }
 
 /** The table row to untick when a line is removed: the one it came from, unless another line still uses it. */

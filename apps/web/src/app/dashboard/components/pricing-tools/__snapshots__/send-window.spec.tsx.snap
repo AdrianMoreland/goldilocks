@@ -1,0 +1,191 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`switch on: the Send to customer window > copies the same as before: email buying stock=false both=false 1`] = `
+"Dear Customer,
+
+Good day, Sam here. Please find below the prices for the items you asked about, based on the current spot price of €3,600/oz. Prices move with the market and are shown in euro.
+
+Item	Qty	Price (each)	Price total	Premium
+1oz Gold Bar	1	€3,800	€3,800	5.50%
+1oz Krugerrand	2	€3,810	€7,620	6.00%
+
+Should you wish to proceed, please reply to confirm the items and quantities you would like and we will send you a live quote together with our bank details. Once your payment is received, we lock the price for you. As the products are not currently in stock, we would need to order them for you, but you can still purchase at the current price and collect after 4 to 6 weeks if not sooner.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: email buying stock=false both=true 1`] = `
+"Dear Customer,
+
+Good day, Sam here. Please find below the prices for the items you asked about, based on the current spot price of €3,600/oz. Prices move with the market and are shown in euro.
+
+Item	Qty	Price (each)	Price total	Premium	Buyback (each)	Buyback total	Discount
+1oz Gold Bar	1	€3,800	€3,800	5.50%	€3,500	€3,500	5.50%
+1oz Krugerrand	2	€3,810	€7,620	6.00%	€3,510	€7,020	6.00%
+
+Should you wish to proceed, please reply to confirm the items and quantities you would like and we will send you a live quote together with our bank details. Once your payment is received, we lock the price for you. As the products are not currently in stock, we would need to order them for you, but you can still purchase at the current price and collect after 4 to 6 weeks if not sooner.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: email buying stock=true both=false 1`] = `
+"Dear Customer,
+
+Good day, Sam here. Please find below the prices for the items you asked about, based on the current spot price of €3,600/oz. Prices move with the market and are shown in euro.
+
+Item	Qty	Price (each)	Price total	Premium
+1oz Gold Bar	1	€3,800	€3,800	5.50%
+1oz Krugerrand	2	€3,810	€7,620	6.00%
+
+Should you wish to proceed, please reply to confirm the items and quantities you would like and we will send you a live quote together with our bank details. Once your payment is received, we lock the price for you. The products are currently in stock, so we can arrange for you to collect your order as soon as payment is received.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: email buying stock=true both=true 1`] = `
+"Dear Customer,
+
+Good day, Sam here. Please find below the prices for the items you asked about, based on the current spot price of €3,600/oz. Prices move with the market and are shown in euro.
+
+Item	Qty	Price (each)	Price total	Premium	Buyback (each)	Buyback total	Discount
+1oz Gold Bar	1	€3,800	€3,800	5.50%	€3,500	€3,500	5.50%
+1oz Krugerrand	2	€3,810	€7,620	6.00%	€3,510	€7,020	6.00%
+
+Should you wish to proceed, please reply to confirm the items and quantities you would like and we will send you a live quote together with our bank details. Once your payment is received, we lock the price for you. The products are currently in stock, so we can arrange for you to collect your order as soon as payment is received.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: email selling stock=true both=false 1`] = `
+"Dear Customer,
+
+Good day, Sam here. Please find below the prices for the items you asked about, based on the current spot price of €3,600/oz. Prices move with the market and are shown in euro.
+
+Item	Qty	Buyback (each)	Buyback total	Discount
+1oz Gold Bar	1	€3,500	€3,500	5.50%
+1oz Krugerrand	2	€3,510	€7,020	6.00%
+
+If you would like to go ahead, we can arrange an appointment for you to bring the product along with photo ID. After testing and confirming the final price, we would send the funds to your bank account after no more than 10 working days depending on the amount.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: email selling stock=true both=true 1`] = `
+"Dear Customer,
+
+Good day, Sam here. Please find below the prices for the items you asked about, based on the current spot price of €3,600/oz. Prices move with the market and are shown in euro.
+
+Item	Qty	Price (each)	Price total	Premium	Buyback (each)	Buyback total	Discount
+1oz Gold Bar	1	€3,800	€3,800	5.50%	€3,500	€3,500	5.50%
+1oz Krugerrand	2	€3,810	€7,620	6.00%	€3,510	€7,020	6.00%
+
+If you would like to go ahead, we can arrange an appointment for you to bring the product along with photo ID. After testing and confirming the final price, we would send the funds to your bank account after no more than 10 working days depending on the amount.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: whatsapp buying stock=false both=false 1`] = `
+"Good day, Sam here. Here are some prices for the requested items, based on the current spot price of *€3,600/oz*:
+
+* 1oz Gold Bar: *€3,800* - *5.50%*
+* 1oz Krugerrand (× 2): *€3,810 each, €7,620* - *6.00%*
+
+If you want to go ahead with the purchase I can send you a live quote with our bank details. Once payment is received, we would lock the price for you and arrange for you to collect the order.
+As the products are not currently in stock, we would need to order them for you, but you can still purchase at the current price and collect after 4 to 6 weeks if not sooner.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: whatsapp buying stock=false both=true 1`] = `
+"Good day, Sam here. Here are our current prices for the requested items, based on the current spot price of *€3,600/oz*:
+
+* 1oz Gold Bar: Price *€3,800* - *5.50%* | Buyback *€3,500* - *5.50%*
+* 1oz Krugerrand (× 2): Price *€3,810 each, €7,620* - *6.00%* | Buyback *€3,510 each, €7,020* - *6.00%*
+
+If you want to go ahead with the purchase I can send you a live quote with our bank details. Once payment is received, we would lock the price for you and arrange for you to collect the order.
+As the products are not currently in stock, we would need to order them for you, but you can still purchase at the current price and collect after 4 to 6 weeks if not sooner.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: whatsapp buying stock=true both=false 1`] = `
+"Good day, Sam here. Here are some prices for the requested items, based on the current spot price of *€3,600/oz*:
+
+* 1oz Gold Bar: *€3,800* - *5.50%*
+* 1oz Krugerrand (× 2): *€3,810 each, €7,620* - *6.00%*
+
+If you want to go ahead with the purchase I can send you a live quote with our bank details. Once payment is received, we would lock the price for you and arrange for you to collect the order.
+The products are currently in stock, so we can arrange for you to collect the order as soon as payment is received.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: whatsapp buying stock=true both=true 1`] = `
+"Good day, Sam here. Here are our current prices for the requested items, based on the current spot price of *€3,600/oz*:
+
+* 1oz Gold Bar: Price *€3,800* - *5.50%* | Buyback *€3,500* - *5.50%*
+* 1oz Krugerrand (× 2): Price *€3,810 each, €7,620* - *6.00%* | Buyback *€3,510 each, €7,020* - *6.00%*
+
+If you want to go ahead with the purchase I can send you a live quote with our bank details. Once payment is received, we would lock the price for you and arrange for you to collect the order.
+The products are currently in stock, so we can arrange for you to collect the order as soon as payment is received.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: whatsapp selling stock=true both=false 1`] = `
+"Good day, Sam here. Here are our current buyback prices for the requested items, based on the current spot price of *€3,600/oz*:
+
+* 1oz Gold Bar: *€3,500* - *5.50%*
+* 1oz Krugerrand (× 2): *€3,510 each, €7,020* - *6.00%*
+
+If you would like to go ahead, we can arrange an appointment for you to bring the product along with photo ID. After testing and confirming the final price, we would send the funds to your bank account after no more than 10 working days depending on the amount.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;
+
+exports[`switch on: the Send to customer window > copies the same as before: whatsapp selling stock=true both=true 1`] = `
+"Good day, Sam here. Here are our current prices for the requested items, based on the current spot price of *€3,600/oz*:
+
+* 1oz Gold Bar: Price *€3,800* - *5.50%* | Buyback *€3,500* - *5.50%*
+* 1oz Krugerrand (× 2): Price *€3,810 each, €7,620* - *6.00%* | Buyback *€3,510 each, €7,020* - *6.00%*
+
+If you would like to go ahead, we can arrange an appointment for you to bring the product along with photo ID. After testing and confirming the final price, we would send the funds to your bank account after no more than 10 working days depending on the amount.
+
+Quoted from the 10:15 price.
+
+Thanks,
+Sam"
+`;

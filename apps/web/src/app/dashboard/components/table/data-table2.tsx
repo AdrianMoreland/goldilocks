@@ -5,17 +5,20 @@ import { Tabs, TabsContent } from "@/components/ui/tabs"
 import type { MetalType, Product } from "@/lib/types"
 import { useProductTable } from "@/hooks/use-product-table"
 import { ProductFilterBar } from "./product-filter-bar"
+import { FilteredNotice } from "./filtered-notice"
 import { ProductTableBody } from "./product-table-body"
 import { MobileProductList } from "./mobile-product-list"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
 import { METAL_TABS } from "./metal-tabs"
 import { usePricingTools } from "../../context/pricing-tools-context"
 import { useSpotPrices } from "../../context/spot-prices-context"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
 import { feeProducts } from "@/lib/card-fee"
 import { formatSpot } from "../../utils/formatters"
 import { copyRowsToClipboard } from "./copy-rows-button"
 import { downloadProductCsv } from "./export-csv"
+import { nameMixedMetals } from "../../utils/easy-copy-rows"
+import type { DisplayProduct } from "./product-grouping"
 
 interface DataTableProps {
     data: Product[]
@@ -29,6 +32,8 @@ interface DataTableProps {
     hasError?: boolean
     /** Fetches the prices again; offered next to the load-failed message. */
     onRetry?: () => void
+    /** Goes up each time the person picks a metal (card or shortcut), even the one already on. */
+    metalPicks?: number
 }
 
 // Start on the tab the page already has selected. Starting on Gold while a remembered
@@ -37,13 +42,13 @@ function initialTabFor(metal?: MetalType | null) {
     return METAL_TABS.find((t) => t.metalType === metal)?.value ?? "gold"
 }
 
-export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry }: DataTableProps) {
+export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry, metalPicks = 0 }: DataTableProps) {
     const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee } = usePricingTools()
     const priced = React.useMemo(() => (cardFee ? feeProducts(data) : data), [data, cardFee])
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
     // the matching row here. See use-trade-tools.hook.ts / trade-tab.tsx.
-    const { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters } =
+    const { table, selectedTab, setSelectedTab, displayProducts, selectedProducts, search, setSearch, isFiltered, resetFilters, unfilteredIds, searchingAll } =
         useProductTable(priced, rowSelection, setRowSelection, initialTabFor(activeMetal))
 
     // The Trade tab's Easy Copy button copies whatever is ticked here, in the
@@ -56,6 +61,14 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
             visibleColumnIds: table.getVisibleLeafColumns().map((c) => c.id),
         }
     })
+
+    // v01: picking a metal while searching every metal clears the search.
+    const seenPicks = React.useRef(metalPicks)
+    React.useEffect(() => {
+        if (seenPicks.current === metalPicks) return
+        seenPicks.current = metalPicks
+        if (preview.v01) setSearch("")
+    }, [metalPicks, setSearch])
 
     // `activeMetal` (the page's saved/selected metal) is the single source of truth:
     // it flows one way into the table's tab and the pricing tools' metal mode. A card
@@ -80,10 +93,21 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
     // A phone held upright: the wide table pans in every direction there, so it becomes a list (landscape keeps the table).
     const narrow = useMediaQuery("(max-width: 639.98px)")
     const tab = METAL_TABS.find((t) => t.value === selectedTab)
-    const heldPrice =
-        features.redesign && tab && spot.overriddenMetals.includes(tab.metalType) && spot.displayPrices[tab.metalType] !== undefined
-            ? formatSpot(tab.metalType, spot.displayPrices[tab.metalType])
+    const heldSpot = (metal: MetalType) =>
+        features.redesign && spot.overriddenMetals.includes(metal) && spot.displayPrices[metal] !== undefined
+            ? formatSpot(metal, spot.displayPrices[metal])
             : null
+    // A search over every metal warns for each held metal that is in the list.
+    const listed = table.getFilteredRowModel().rows
+    const heldPrice = searchingAll
+        ? METAL_TABS.filter((t) => listed.some((r) => r.original.metalType === t.metalType) && heldSpot(t.metalType) !== null)
+              .map((t) => `${t.label} ${heldSpot(t.metalType)}`)
+              .join(" · ") || null
+        : tab
+          ? heldSpot(tab.metalType)
+          : null
+    // v01: names in a copy or export of several metals carry the metal.
+    const forCopy = (rows: DisplayProduct[]) => (preview.v01 ? nameMixedMetals(rows) : rows)
 
     const handleTabChange = (value: string) => {
         setSelectedTab(value as typeof selectedTab)
@@ -110,7 +134,8 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                     isFiltered={isFiltered}
                     onResetFilters={resetFilters}
                     summary={{
-                        metalLabel: tab?.label ?? "",
+                        metalLabel: searchingAll ? "All metals" : (tab?.label ?? ""),
+                        heldMetal: searchingAll ? "" : undefined,
                         count: table.getFilteredRowModel().rows.length,
                         selected: selectedProducts.length,
                         held: heldPrice,
@@ -119,18 +144,28 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                     onToggleCardFee={() => setCardFee((on) => !on)}
                     onExport={() =>
                         downloadProductCsv(
-                            table.getRowModel().rows.map((row) => row.original),
+                            forCopy(table.getRowModel().rows.map((row) => row.original)),
                             table.getVisibleLeafColumns().map((c) => c.id),
-                            selectedTab,
+                            searchingAll ? "search" : selectedTab,
                             cardFee,
                         )
                     }
-                    onCopy={() => copyRowsToClipboard(selectedProducts, table.getVisibleLeafColumns().map((c) => c.id))}
+                    onCopy={() => copyRowsToClipboard(forCopy(selectedProducts), table.getVisibleLeafColumns().map((c) => c.id))}
                 />
+
+                {preview.v02 && isFiltered && data.length > 0 && (
+                    <FilteredNotice
+                        shown={listed.length}
+                        total={unfilteredIds.size}
+                        beyond={preview.v01 && listed.some((r) => !unfilteredIds.has(r.original.id))}
+                        onShowAll={resetFilters}
+                    />
+                )}
 
                 {narrow ? (
                     <MobileProductList
                         table={table}
+                        metalHeadings={searchingAll}
                         isLoading={isLoading && data.length === 0}
                         hasError={hasError && data.length === 0}
                         isFiltered={isFiltered}
@@ -142,6 +177,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
                     <ProductTableBody
                         table={table}
                         columnCount={table.getVisibleLeafColumns().length}
+                        metalHeadings={searchingAll}
                         isLoading={isLoading && data.length === 0}
                         hasError={hasError && data.length === 0}
                         isFiltered={isFiltered}

@@ -73,7 +73,7 @@ function Quotes({ session, parsed }: QuoteProps) {
     const settingsApi = useSettingsApi()
     const { prefs } = useMyPreferences()
     const { user } = useAuth()
-    const { getAdjustmentDelta } = usePricingSettings()
+    const { getAdjustmentDelta, adjustmentsReady } = usePricingSettings()
     const marketModeApi = useMarketModeApi()
     // Same cache entry as the pricing settings': no price is worked out before the market mode is known.
     const marketMode = useQuery({ queryKey: queryKeys.marketMode, queryFn: marketModeApi.getMarketMode })
@@ -94,7 +94,7 @@ function Quotes({ session, parsed }: QuoteProps) {
 
     const { corrections } = state.draft
     const side = sideOf(parsed)
-    const carts = marketMode.data
+    const carts = marketMode.data && adjustmentsReady
         ? cartsFrom(parsed, products, corrections, getAdjustmentDelta)
         : marketMode.isError
           ? "Could not load the market mode, so this cannot be priced. Reload and try again."
