@@ -52,7 +52,7 @@ interface PricingToolsContextValue {
     /** Unticks every product row (the Trade list keeps whatever it already holds). */
     clearSelection: () => void
     /** The product table's current selection and visible columns, published by the table for the Trade tab's Easy Copy button. */
-    tableCopySource: React.MutableRefObject<{ selectedProducts: DisplayProduct[]; products: DisplayProduct[]; visibleColumnIds: string[] } | null>
+    tableCopySource: React.MutableRefObject<{ selectedProducts: DisplayProduct[]; products: DisplayProduct[]; visibleColumnIds: string[]; simple?: boolean } | null>
     /** Opens the Trade tab and puts the cursor in its first quantity field. */
     focusTradeQuantity: () => void
     /** What the Trade tool is quoting for the metal on screen, published by it for the notebook window. */
@@ -124,7 +124,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedProductIds.length])
 
-    const tableCopySource = React.useRef<{ selectedProducts: DisplayProduct[]; products: DisplayProduct[]; visibleColumnIds: string[] } | null>(null)
+    const tableCopySource = React.useRef<{ selectedProducts: DisplayProduct[]; products: DisplayProduct[]; visibleColumnIds: string[]; simple?: boolean } | null>(null)
 
     const clearSelection = React.useCallback(() => setRowSelection({}), [])
     const flipTransactionType = React.useCallback(

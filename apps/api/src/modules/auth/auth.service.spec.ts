@@ -321,6 +321,17 @@ describe('AuthService.inviteUser', () => {
                 data: expect.objectContaining({ id: 'id-2', password: '' }),
             }),
         );
+        // A new person starts on the Simple pricing table.
+        const [[created]] = prisma.user.create.mock.calls as [
+            [
+                {
+                    data: {
+                        preference: { create: { data: { detail: string } } };
+                    };
+                },
+            ],
+        ];
+        expect(created.data.preference.create.data.detail).toBe('simple');
         expect(audit.record).toHaveBeenCalledWith(
             'boss@example.com',
             'user',
