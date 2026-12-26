@@ -10,7 +10,7 @@ import { useHomePath } from "./home"
 import Today from "./page"
 
 const state = vi.hoisted(() => ({ region: "IE" as "IE" | "UK", admin: false, held: [] as PermissionKey[], todayFirst: false }))
-const notebook = vi.hoisted(() => ({ show: vi.fn(), cancel: vi.fn() }))
+const notebook = vi.hoisted(() => ({ show: vi.fn(() => true) }))
 const api = vi.hoisted(() => ({ today: vi.fn(), list: vi.fn(), handover: vi.fn(), getSpotStatus: vi.fn(), getMarketMode: vi.fn() }))
 
 vi.mock("@/contexts/auth-context", () => ({
@@ -26,7 +26,7 @@ vi.mock("@/api/permissions.api", () => ({
     useMyPermissions: () => ({ can: (key: PermissionKey) => state.admin || state.held.includes(key), isPending: false }),
 }))
 vi.mock("@/api/notebook.api", () => ({ useNotebookApi: () => api }))
-vi.mock("@/lib/open-notebook", () => ({ reserveNotebookWindow: () => notebook }))
+vi.mock("@/lib/open-notebook", () => ({ showNoteInNotebookWindow: notebook.show }))
 vi.mock("@/api/orders.api", () => ({ useOrdersApi: () => api }))
 vi.mock("@/api/market-data.api", () => ({ useMarketDataApi: () => api }))
 vi.mock("@/api/market-mode.api", () => ({ useMarketModeApi: () => api }))

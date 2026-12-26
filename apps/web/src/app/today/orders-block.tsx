@@ -44,7 +44,7 @@ function Orders() {
 
 function OrderList({ title, rows, none, nextStep }: { title: string; rows: OrderRow[]; none: string; nextStep?: boolean }) {
     return (
-        <Section title={`${title} (${rows.length})`} to="/orders" linkText="Orders">
+        <Section title={`${title} (${rows.length})`} touch to="/orders" linkText="Orders">
             {rows.length ? (
                 <ul className="divide-y">
                     {rows.slice(0, SHOWN).map((r) => (
@@ -70,7 +70,7 @@ function Handover() {
     const note = handover.data?.handover
 
     return (
-        <Section title="Handover note" to="/orders" linkText="Orders">
+        <Section title="Handover note" touch to="/orders" linkText="Orders">
             {handover.isPending ? (
                 <Skeleton className="h-10" />
             ) : !handover.data ? (

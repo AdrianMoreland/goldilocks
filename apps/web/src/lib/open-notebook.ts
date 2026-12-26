@@ -1,3 +1,5 @@
+import { askNotebookToShow } from "./notebook-note"
+
 /** One window per browser, reused by name. */
 const NOTEBOOK_WINDOW = "goldilocks-notebook"
 const FEATURES = "popup,width=920,height=720"
@@ -36,6 +38,25 @@ export function openNotebookWindow() {
         view.location.href = url
     }
     view.focus()
+}
+
+/**
+ * Shows one note in the Notebook window (`preview.v17`). A window that is already open is only focused and asked,
+ * never reloaded. False when the browser blocked the window. Call it from a click.
+ */
+export function showNoteInNotebookWindow(noteId: number): boolean {
+    const view = window.open("", NOTEBOOK_WINDOW, FEATURES)
+    if (!view) return false
+    const url = `${notebookUrl()}?note=${noteId}`
+    try {
+        if (view.location.href === "about:blank") view.location.replace(url)
+        else askNotebookToShow(noteId)
+    } catch {
+        // The window was taken to another site: bring it back.
+        view.location.href = url
+    }
+    view.focus()
+    return true
 }
 
 /**

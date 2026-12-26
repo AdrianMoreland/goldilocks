@@ -6,7 +6,7 @@ import { useDay } from "@/app/notebook/use-day"
 import { useTodayQuery } from "@/app/notebook/use-today"
 import { Empty, Section as Card } from "@/components/section-card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { reserveNotebookWindow } from "@/lib/open-notebook"
+import { showNoteInNotebookWindow } from "@/lib/open-notebook"
 
 const SHOWN = 5
 
@@ -21,9 +21,7 @@ export function NotebookBlock() {
 
     /** The note in the Notebook's own window; here in this tab if the browser blocks that. */
     const open = (noteId: number) => {
-        const view = reserveNotebookWindow()
-        if (view) view.show(noteId)
-        else navigate(`/notebook?note=${noteId}`)
+        if (!showNoteInNotebookWindow(noteId)) navigate(`/notebook?note=${noteId}`)
     }
 
     const groups = groupTasks(today.data?.tasks ?? [])
@@ -44,7 +42,7 @@ export function NotebookBlock() {
         )
 
     return (
-        <Card title={today.data ? `Your callbacks and to-dos (${due})` : "Your callbacks and to-dos"} to="/notebook" linkText="Notebook">
+        <Card touch title={today.data ? `Your callbacks and to-dos (${due})` : "Your callbacks and to-dos"} to="/notebook" linkText="Notebook">
             {today.isPending ? (
                 <Skeleton className="h-24" />
             ) : !today.data ? (
