@@ -110,6 +110,20 @@ describe("help row switched on", () => {
         expect(button("Keyboard shortcuts")).toBeNull()
     })
 
+    // jsdom applies no CSS, so this holds the rule to the markup it has to match.
+    it("hides the whole row on phones when the shortcuts are all there is", () => {
+        const alone = ":scope > [data-desktop-only]:only-child"
+        state.region = "ES"
+        state.held = ["page.dashboard"]
+        const { container } = show()
+        const row = screen.getByRole("group", { name: "Help" })
+        expect(row.className).toContain("phone:has-[>[data-desktop-only]:only-child]:hidden")
+        expect(container.firstElementChild!.querySelector(alone)).not.toBeNull()
+        cleanup()
+        state.region = "IE"
+        expect(show().container.firstElementChild!.querySelector(alone)).toBeNull()
+    })
+
     it("shows the tour entry only with its own switch on and a tour to start", () => {
         const start = vi.fn()
         show(start)

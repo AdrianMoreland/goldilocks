@@ -23,7 +23,8 @@ const BIG_CLOSE =
 export function HelpRow({ onStartTour }: { onStartTour?: () => void }) {
     if (!preview.v18) return null;
     return (
-        <div role="group" aria-label="Help" className="flex flex-wrap gap-2 empty:hidden">
+        // Phones hide the shortcuts entry, so a row holding nothing else goes too rather than leave a gap.
+        <div role="group" aria-label="Help" className="flex flex-wrap gap-2 empty:hidden phone:has-[>[data-desktop-only]:only-child]:hidden">
             {/* V-19 passes `onStartTour` once there is a tour to start. */}
             {preview.v19 && onStartTour && (
                 <Button variant="outline" className={ENTRY} onClick={onStartTour}>
@@ -66,7 +67,7 @@ function ShortcutsEntry() {
     return (
         <Dialog>
             <DialogTrigger asChild>
-                <Button variant="outline" className={`${ENTRY} phone:hidden`}>
+                <Button variant="outline" data-desktop-only className={`${ENTRY} phone:hidden`}>
                     <Keyboard aria-hidden /> Keyboard shortcuts
                 </Button>
             </DialogTrigger>
