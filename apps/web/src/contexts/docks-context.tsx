@@ -65,6 +65,11 @@ export function useAssistantDock(): AssistantDock {
     return ctx
 }
 
+/** For a component that is also drawn without the docks: null there. */
+export function useOptionalAssistantDock(): AssistantDock | null {
+    return React.useContext(AssistantDockContext)
+}
+
 export function useThemeEditorDock(): Dock {
     const ctx = React.useContext(ThemeEditorContext)
     if (!ctx) throw new Error("useThemeEditorDock must be used within DocksProvider")
