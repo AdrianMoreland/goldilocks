@@ -6,6 +6,7 @@ import type { TradeTransactionType } from "@goldilocks/shared-types"
 import type { TradeList } from "@/lib/notebook-channel"
 import type { PriceBasis } from "@/lib/trade-percent"
 import type { TradeLine } from "@/lib/trade-list"
+import type { ScrapLine } from "@/lib/scrap"
 import type { DisplayProduct } from "../components/table/product-grouping"
 
 /** Element id of the first quantity field in the Trade tab — the "jump to quantity" shortcut focuses it. */
@@ -77,6 +78,9 @@ interface TradeStore {
     /** The Trade tool's one list; each line carries its own metal. */
     items: CartItemState[]
     setItems: React.Dispatch<React.SetStateAction<CartItemState[]>>
+    /** The quote's scrap lines (v05). They have no product, so they are kept apart from the items. */
+    scrap: ScrapLine[]
+    setScrap: React.Dispatch<React.SetStateAction<ScrapLine[]>>
     /** Bookkeeping that must survive the Trade tab remounting (the panel rebuilds between phone and desktop widths). */
     memory: React.MutableRefObject<{
         /** The default product has been put in the list once. */
@@ -215,8 +219,9 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     }, [pendingTradeList, activeMetal, transactionType])
 
     const [items, setItems] = React.useState<CartItemState[]>([])
+    const [scrap, setScrap] = React.useState<ScrapLine[]>([])
     const memory = React.useRef<TradeStore["memory"]["current"]>({ seeded: false, nextItemId: 1, pricedOn: {}, synced: {} })
-    const tradeStore = React.useMemo(() => ({ items, setItems, memory }), [items])
+    const tradeStore = React.useMemo(() => ({ items, setItems, scrap, setScrap, memory }), [items, scrap])
 
     const value = React.useMemo<PricingToolsContextValue>(
         () => ({

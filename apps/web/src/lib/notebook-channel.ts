@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { MetalTypeEnum, TradeTransactionTypeEnum } from "@goldilocks/shared-types"
+import { scrapItemSchema } from "./scrap"
 
 /**
  * Talk between the dashboard and the /notebook window, in the same browser.
@@ -25,11 +26,14 @@ export const tradeListSchema = z.object({
                 percent: z.number(),
             }),
         )
-        .min(1)
         .max(100),
     /** The "+2%" card/cash fee is on. */
     cardFee: z.boolean().optional(),
-})
+    /** Scrap lines (v05): a list may hold these alone. */
+    scrap: z.array(scrapItemSchema).max(100).optional(),
+    /** The spot is the live one, so the Trade tool keeps following the card instead of pinning it. */
+    liveSpot: z.boolean().optional(),
+}).refine((list) => list.items.length > 0 || (list.scrap?.length ?? 0) > 0, "A list needs a line")
 export type TradeList = z.infer<typeof tradeListSchema>
 
 const id = z.string().min(1)

@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { features, preview } from "@/config/features"
+import { isWeighed } from "@/lib/scrap"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
 import { usePricingTools, useTradeStore } from "../context/pricing-tools-context"
 
@@ -10,10 +11,11 @@ import { usePricingTools, useTradeStore } from "../context/pricing-tools-context
  */
 export function QuoteBar() {
     const phone = useMediaQuery("(max-width: 900px)")
-    const { open, rowSelection, openTools, setActiveTab } = usePricingTools()
-    const { items } = useTradeStore()
+    const { open, rowSelection, openTools, setActiveTab, transactionType } = usePricingTools()
+    const { items, scrap } = useTradeStore()
+    const scrapCount = preview.v05 && transactionType === "selling" ? scrap.filter(isWeighed).length : 0
     const count = preview.v09
-        ? items.reduce((sum, item) => sum + (item.productId === null ? 0 : item.quantity), 0)
+        ? items.reduce((sum, item) => sum + (item.productId === null ? 0 : item.quantity), 0) + scrapCount
         : Object.values(rowSelection).filter(Boolean).length
 
     if (!features.redesign || !phone || open || count === 0) return null

@@ -3,6 +3,8 @@ import type { TradeList } from "@/lib/notebook-channel"
 import type { NoteDraft } from "./note-body"
 import { correctItem, readNote } from "./note-model"
 import { CARD_FEE_KEY, spotKey } from "./quote-model"
+import { addNoteScrap } from "./note-scrap"
+import { preview } from "@/config/features"
 
 /**
  * A list sent from the Trade tool: one line of text per product, with the product, quantity, percent and metal pinned
@@ -30,6 +32,11 @@ export function appendTradeList(draft: NoteDraft, list: TradeList, catalogue: Ma
             percent: item.percent,
             metal: list.metal,
         })
+    }
+    // Scrap (v05) has no product to read out of the text, so its lines are kept with the note's corrections.
+    if (preview.v05 && list.side === "selling" && list.scrap?.length) {
+        corrections = addNoteScrap(corrections, list.scrap)
+        if (readNote(text, corrections, catalogue, writtenAt).type === null) corrections = { ...corrections, type: "buyback" }
     }
     return { text, corrections }
 }

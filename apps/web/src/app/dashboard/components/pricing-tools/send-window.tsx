@@ -40,7 +40,7 @@ const CHANNEL_LABEL: Record<MessageChannel, string> = { whatsapp: "WhatsApp", em
 /** One window for sending a quote: every choice visible, the message as it will be pasted, and one Copy button. */
 export function SendWindow({ cart, transactionType, fetchOtherSide, pending, beforeOpen, disabled, ...table }: SendWindowProps) {
     const [openedAt, setOpenedAt] = useState<number | null>(null)
-    const unavailable = disabled || !cart?.lines.length
+    const unavailable = disabled || !cart || (!cart.lines.length && !("scrap" in cart))
     // Held here, not in the window: it must still be mounted when the choice is saved.
     const [lastChannel, setLastChannel] = useUserPreference<MessageChannel | null>("send-channel", null)
 

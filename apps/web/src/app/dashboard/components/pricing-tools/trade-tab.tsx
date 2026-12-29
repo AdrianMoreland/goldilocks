@@ -18,7 +18,8 @@ import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
 import { QuoteAdjust } from "./quote-adjust"
-import { listTotal, withMetalName } from "@/lib/trade-list"
+import { listTotal, TRADE_METALS, withMetalName } from "@/lib/trade-list"
+import { isWeighed, quoteTotal, scrapMetal, scrapName } from "@/lib/scrap"
 import { preview } from "@/config/features"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useMyPreferences } from "@/api/settings.api"
@@ -125,10 +126,20 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
         const metal = trade.products.find((p) => p.id === productId)?.metalType
         return metal ? withMetalName(name, metal) : name
     }
-    const empty = !trade.cartResult?.lines.length
+    // v05: the scrap lines of a Buyback quote. With none weighed, everything below is what it was.
+    const scrapLines = preview.v05 && trade.transactionType === "selling" ? trade.scrapLines : []
+    const scrap = scrapLines.some(isWeighed) ? trade.scrap : null
+    const cart = scrap ? trade.quoteCart : trade.cartResult
+    const pending = trade.cartPending || Boolean(scrap?.pending)
+    const metals = scrap
+        ? TRADE_METALS.filter((m) => trade.listMetals.includes(m) || scrap.filled.some((line) => scrapMetal(line.category) === m))
+        : trade.listMetals
+    const total = scrap ? quoteTotal(trade.items, trade.cartResult, scrap.filled, scrap.priced) : listTotal(trade.items, trade.cartResult)
+    const empty = !trade.cartResult?.lines.length && !scrap
+    const scrapError = scrap?.error ? describeApiError(scrap.error, "price the scrap line") : null
     const cartError = trade.cartError ? describeApiError(trade.cartError, "calculate this order") : null
     const totalLabel = trade.transactionType === "buying" ? `Total price to customer${cardFee ? `, incl. ${CARD_FEE_PERCENT}% fee` : ""}` : "Total buyback to customer"
-    const staleSpot = useStaleSpotGuard(trade.listMetals)
+    const staleSpot = useStaleSpotGuard(metals)
     // v10, the Quote panel: items, one total, one main button. The rest is under "Adjust".
     const quote = preview.v10
 
@@ -174,7 +185,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
         </>
     )
     const ownSpots = trade.detachedSpots
-        .filter((metal) => metal === activeMetal || trade.listMetals.includes(metal))
+        .filter((metal) => metal === activeMetal || metals.includes(metal))
         .flatMap((metal) => {
             const spot = trade.spots[metal]
             return spot ? [{ metal, spot }] : []
@@ -290,9 +301,15 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                 >
                     <Plus className="size-4" /> Add item
                 </button>
+
+                {preview.v05 && trade.transactionType === "selling" && <ScrapRows trade={trade} />}
+                {preview.v05 && trade.heldScrap > 0 && (
+                    <p className="text-muted-foreground text-xs">Scrap lines are not part of a Price quote. Switch to Buyback to see them.</p>
+                )}
             </div>
 
             {cartError && <ErrorBanner message={cartError.message} next={cartError.next} />}
+            {scrapError && <ErrorBanner message={scrapError.message} next={scrapError.next} />}
 
             {/* ── Results ─────────────────────────────────────────────────── */}
             <div className="flex flex-col gap-2">
@@ -312,25 +329,46 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     </div>
                 ))}
 
+                {scrapLines.filter(isWeighed).map((line) => {
+                    const priced = scrap?.priced.find((p) => p.id === line.id)
+                    return (
+                        <div key={line.id} className="flex items-center justify-between gap-2">
+                            <div className="font-medium">{scrapName(line)}</div>
+                            <div className="font-semibold tabular-nums">
+                                {priced ? formatPrice(priced.value) : scrap?.error ? "Not priced" : "Pricing..."}
+                            </div>
+                        </div>
+                    )
+                })}
+
                 {!quote && weights}
 
-                <ResultHighlight label={totalLabel} value={formatPrice(listTotal(trade.items, trade.cartResult))} large={quote} />
+                <ResultHighlight label={totalLabel} value={formatPrice(total)} large={quote} />
 
                 <CustomerActions
-                    cart={trade.cartResult}
+                    cart={cart}
                     transactionType={trade.transactionType}
                     fetchOtherSide={trade.quoteOppositeSide}
-                    pending={trade.cartPending}
+                    pending={pending}
                     beforeOpen={staleSpot.guard}
-                    disabled={empty}
+                    disabled={empty || Boolean(scrap?.error)}
                     tradeSheetTarget={trade.transactionType === "buying" ? "sales" : "purchases"}
-                    tradeSheetMetals={trade.listMetals}
+                    tradeSheetMetals={metals}
                     onCopyTradeSheet={(metal) => {
-                        const cart = trade.cartsByMetal[metal]
-                        if (trade.cartPending || !cart?.lines.length) {
+                        const melted = scrap?.priced.filter((line) => line.metal === metal) ?? []
+                        const products = trade.cartsByMetal[metal]
+                        const spot = products?.spot ?? melted[0]?.spot
+                        // Each scrap line is one row: quantity 1, at the whole line's value.
+                        const lines = [
+                            ...(products?.lines ?? []),
+                            ...melted.map((line) => ({ productId: 0, sku: "", product: scrapName(line), weight: line.weight, quantity: 1, percent: 0, unitPrice: line.value, lineTotal: line.value })),
+                        ]
+                        const unpriced = scrap && (scrap.priced.length !== scrap.filled.length || (trade.listMetals.includes(metal) && !products))
+                        if (pending || unpriced || spot === undefined || !lines.length) {
                             toast.info("Still repricing - try again in a moment.")
                             return
                         }
+                        const cart = { metalType: metal, spot, lines }
                         navigator.clipboard
                             .writeText(
                                 trade.transactionType === "buying"
@@ -343,6 +381,11 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     onCopy={(scope) => {
                         const source = tableCopySource.current
                         if (!source) return
+                        if (scrap) {
+                            // The table has no rows for scrap: say so rather than leave it out unnoticed.
+                            if (!trade.listMetals.length) return void toast.info("Scrap lines are not in a table copy. Use the message or the trade sheet.")
+                            toast.warning("The table copy leaves out the scrap lines.")
+                        }
                         // Each line is copied at its own premium or discount, from its metal's Trade tool spot.
                         const quote = { side: trade.transactionType, spots: trade.spots, products: trade.products, cardFee }
                         // While those spots follow the cards, the table's own prices are already right.
@@ -417,6 +460,65 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
 type WeightUnit = "g" | "oz"
 
 const METAL_SYMBOL = { GOLD: "Au", SILVER: "Ag", PLATINUM: "Pt", PALLADIUM: "Pd" } as const
+
+function ScrapRows({ trade }: { trade: TradeTools }) {
+    return (
+        <>
+            {trade.scrapLines.map((line, index) => {
+                const name = `scrap line ${index + 1}`
+                return (
+                    <div key={line.id} role="group" aria-label={name} className="bg-muted/40 flex items-center gap-1.5 rounded-2xl p-1.5 pl-2.5">
+                        <span className="w-5 shrink-0 text-center text-[10px] font-bold text-[var(--tab-accent-text)]" aria-hidden>
+                            {METAL_SYMBOL[scrapMetal(line.category)]}
+                        </span>
+                        <span className="min-w-0 flex-1 text-xs font-semibold">Scrap</span>
+                        <NumberInput
+                            step="0.1"
+                            min={0}
+                            value={line.weight || null}
+                            onValueChange={(weight) => trade.updateScrap(line.id, { weight: Math.max(0, weight) })}
+                            className="bg-background h-8 w-20 shrink-0 rounded-lg border-0 px-1 text-center text-xs shadow-none max-[900px]:h-[44px] max-[900px]:text-sm"
+                            placeholder="Weight"
+                            aria-label={`Weight in grams of ${name}`}
+                        />
+                        <span className="text-muted-foreground text-xs">g</span>
+                        <Select value={line.category} onValueChange={(v) => trade.updateScrap(line.id, { category: v as typeof line.category })}>
+                            <SelectTrigger
+                                className="bg-background h-8 w-[4.75rem] shrink-0 cursor-pointer rounded-lg border-0 px-2 text-xs shadow-none max-[900px]:h-[44px]! max-[900px]:text-sm"
+                                aria-label={`Category of ${name}`}
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {MELT_CATEGORY_OPTIONS.map((category) => (
+                                    <SelectItem key={category} value={category}>
+                                        {category}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <button
+                            type="button"
+                            aria-label={`Remove ${name}`}
+                            onClick={() => trade.removeScrap(line.id)}
+                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors max-[900px]:size-[44px]"
+                        >
+                            <X className="size-3.5" />
+                        </button>
+                    </div>
+                )
+            })}
+            <button
+                type="button"
+                onClick={trade.addScrap}
+                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed py-2.5 text-sm font-bold text-[var(--tab-accent-text)] max-[900px]:min-h-[44px]"
+                style={{ borderColor: "var(--tab-accent)" }}
+            >
+                <Flame className="size-4" aria-hidden /> Add scrap or melt
+            </button>
+        </>
+    )
+}
 
 function MeltPanel({ trade }: { trade: TradeTools }) {
     const meltMetal = trade.meltMetal

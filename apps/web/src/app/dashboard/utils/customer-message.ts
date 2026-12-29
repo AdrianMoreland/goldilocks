@@ -1,6 +1,7 @@
 import type { TradeCartResponse, TradeTransactionType } from "@goldilocks/shared-types"
 import { formatPrice, formatSpot } from "./formatters"
 import { escapeHtml, renderHtmlTable } from "./html-table"
+import { scrapName, sumWithScrap, type PricedScrap } from "@/lib/scrap"
 
 export type MessageChannel = "whatsapp" | "email"
 
@@ -12,7 +13,11 @@ interface MessageInput {
     /** The customer's name for the greeting; left out keeps the unnamed one. */
     customer?: string
     /** The quote on screen. A list with several metals carries the spot of each. */
-    cart: TradeCartResponse & { spots?: { metalType: TradeCartResponse["metalType"]; spot: number }[] }
+    cart: TradeCartResponse & {
+        spots?: { metalType: TradeCartResponse["metalType"]; spot: number }[]
+        /** Scrap lines of a Buyback quote (v05). With any, the message also gives the total. */
+        scrap?: PricedScrap[]
+    }
     /** The same items priced from the other side; when present, both Price and Buyback are shown. */
     otherCart?: TradeCartResponse
     /**
@@ -106,6 +111,9 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
     const many = cart.lines.length > 1
     const isPrice = transactionType === "buying"
     const rows = buildRows(input)
+    // We do not sell scrap, so it only ever appears on the Buyback side.
+    const scrap = isPrice ? [] : (cart.scrap ?? [])
+    const scrapTotal = scrap.length ? formatPrice(sumWithScrap(cart.totalPrice, scrap)) : null
 
     const priceProcess = (formal: boolean) => {
         const stock = inStock
@@ -130,6 +138,8 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
                 `${whatsappGreeting(wording?.opening, who)} ${opening}, ${spotSentence(cart, bold)}:`,
                 "",
                 ...rows.map(whatsappBullet),
+                ...scrap.map((line) => `* ${scrapName(line)}: ${otherCart && rows.length ? "Buyback " : ""}${bold(formatPrice(line.value))}`),
+                ...(scrapTotal ? ["", `Total buyback: ${bold(scrapTotal)}`] : []),
                 "",
                 closing,
                 ...(closingNote ? ["", closingNote] : []),
@@ -152,6 +162,8 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
     }
     if (rows[0]?.price) sideHeaders("Price", "Premium")
     if (rows[0]?.buyback) sideHeaders("Buyback", "Discount")
+    // Scrap alone has no percentage to show.
+    else if (scrap.length) headers.push("Buyback")
 
     const tableRows = rows.map((row) => {
         const cells = [row.name]
@@ -164,6 +176,17 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
         }
         return cells
     })
+    for (const line of scrap) {
+        const cells = [scrapName(line)]
+        if (showQty) cells.push("1")
+        if (rows[0]?.price) cells.push("", ...(showQty ? [""] : []), "")
+        cells.push(formatPrice(line.value))
+        if (rows[0]?.buyback) {
+            if (showQty) cells.push(formatPrice(line.value))
+            cells.push("")
+        }
+        tableRows.push(cells)
+    }
 
     const intro = `${wording?.opening?.trim() || EMAIL_THANKS} Please find below the prices for the items you asked about, ${spotSentence(cart)}. Prices move with the market and are shown in euro.`
     const introHtml = spotFigures(cart).reduce(
@@ -179,6 +202,7 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
         "",
         [headers, ...tableRows].map((cells) => cells.join("\t")).join("\n"),
         "",
+        ...(scrapTotal ? [`Total buyback: ${scrapTotal}`, ""] : []),
         closing,
         ...(closingNote ? ["", closingNote] : []),
         "",
@@ -191,7 +215,7 @@ export function buildCustomerMessage(input: MessageInput): { text: string; html?
 ${paragraph(`Dear ${who ?? "Customer"},`)}
 <p style="margin:0 0 12px;">${introHtml}</p>
 ${renderHtmlTable(headers, tableRows, (i) => i > 0 && !(showQty && i === 1))}
-${paragraph(closing)}
+${scrapTotal ? `${paragraph(`Total buyback: ${scrapTotal}`)}\n` : ""}${paragraph(closing)}
 ${closingNote ? `<p style="margin:0 0 12px;">${closingNote.split("\n").map(escapeHtml).join("<br>")}</p>` : ""}${
         signOff
             ? `<p style="margin:0;">${signOff.split("\n").map(escapeHtml).join("<br>")}</p>`
