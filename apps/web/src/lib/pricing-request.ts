@@ -2,7 +2,7 @@ import * as React from "react"
 import type { MetalType } from "@/lib/types"
 
 /** What the search box (`preview.v20`) asks Pricing to show once it is on screen. Kept in memory only. */
-export type PricingRequest = { kind: "product"; sku: string; metalType: MetalType } | { kind: "quote" } | { kind: "market-mode" }
+export type PricingRequest = { kind: "product"; sku: string; metalType: MetalType } | { kind: "quote" } | { kind: "market-mode"; /** The cog is gone: open the button at the top of Pricing instead. */ button?: boolean }
 
 let pending: PricingRequest | null = null
 let cardFee = false

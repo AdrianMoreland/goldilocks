@@ -163,7 +163,17 @@ describe("search everything (preview.v20)", () => {
         state.role = "MANAGER"
         open()
         fireEvent.click(screen.getByText("Change the market mode"))
-        expect(asked).toEqual([{ kind: "market-mode" }])
+        expect(asked).toEqual([{ kind: "market-mode", button: false }])
+    })
+
+    it("on: with the cog gone (v10, v03, v15) a Manager is sent to the market mode button", () => {
+        preview.v20 = preview.v10 = preview.v03 = preview.v15 = true
+        state.role = "MANAGER"
+        state.held = [...SALES, "page.dashboard"]
+        open()
+        fireEvent.click(screen.getByText("Change the market mode"))
+        expect(asked).toEqual([{ kind: "market-mode", button: true }])
+        preview.v10 = preview.v03 = preview.v15 = false
     })
 
     it("on: a UK branch without the workbook is offered no quote and no products", async () => {

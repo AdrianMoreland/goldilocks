@@ -15,6 +15,7 @@ import { formatPrice, formatSnapshotTime } from "@/app/dashboard/utils/formatter
 import { feeProducts } from "@/lib/card-fee"
 import { askPricing, tableCardFee, type PricingRequest } from "@/lib/pricing-request"
 import { queryKeys } from "@/lib/query-keys"
+import { useGoneEntries } from "@/app/dashboard/components/pricing-tools/use-gone-entries"
 import { readSpotOverrides } from "@/lib/spot-overrides"
 
 /** A result found by this file's own search: its value starts with this, so the palette's matcher leaves it listed. */
@@ -63,6 +64,7 @@ function Actions({ close, itemClass }: Props) {
     const { can } = useMyPermissions()
     const { ask } = useAssistantAccess()
     const go = useGo(close)
+    const cogGone = useGoneEntries().settings
     const pricing = capabilities.pricingWorkbook && can("page.dashboard")
     const assistant = ask && can("page.assistant")
     // The same rule as the Pricing page's own switches; the API enforces it.
@@ -84,7 +86,7 @@ function Actions({ close, itemClass }: Props) {
                 </CommandItem>
             )}
             {modes && (
-                <CommandItem value="Change the market mode" keywords={["weekend", "volatile", "metal shortage"]} onSelect={() => go("/dashboard", { kind: "market-mode" })} className={itemClass}>
+                <CommandItem value="Change the market mode" keywords={["weekend", "volatile", "metal shortage"]} onSelect={() => go("/dashboard", { kind: "market-mode", button: cogGone })} className={itemClass}>
                     <SlidersHorizontal />
                     Change the market mode
                 </CommandItem>

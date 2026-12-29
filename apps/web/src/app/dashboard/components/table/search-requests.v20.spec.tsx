@@ -13,6 +13,7 @@ const tools = vi.hoisted(() => ({
     setRowSelection: vi.fn(),
     setActiveTab: vi.fn(),
     openTools: vi.fn(),
+    setMarketModeOpen: vi.fn(),
     focusTradeQuantity: vi.fn(),
     rowSelection: {},
     tableCopySource: { current: null },
@@ -63,5 +64,22 @@ describe("what the search box asks Pricing for (preview.v20)", () => {
         act(() => askPricing({ kind }))
         expect(screen.getByTestId("assistant").textContent).toBe("closed")
         expect(shows()).toHaveBeenCalled()
+    })
+})
+
+describe("market mode once the cog is gone (preview.v10)", () => {
+    it("opens the button at the top of Pricing, not the Settings tab", () => {
+        vi.clearAllMocks()
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <TooltipProvider>
+                    <DataTable data={[]} />
+                </TooltipProvider>
+            </QueryClientProvider>,
+        )
+        act(() => askPricing({ kind: "market-mode", button: true }))
+        expect(tools.setMarketModeOpen).toHaveBeenCalledWith(true)
+        expect(tools.setActiveTab).not.toHaveBeenCalled()
+        expect(tools.openTools).not.toHaveBeenCalled()
     })
 })
