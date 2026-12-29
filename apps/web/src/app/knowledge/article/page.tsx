@@ -15,6 +15,7 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { KnowledgeLayout } from '../components/knowledge-layout';
+import { pageName } from '@/config/page-names';
 import { AskCard } from '../components/ask-card';
 import { ArticleAdminBar } from '../components/article-admin-bar';
 import { ArticleEditor } from '../components/article-editor';
@@ -100,7 +101,7 @@ export default function KnowledgeArticlePage() {
                                 <BreadcrumbList>
                                     <BreadcrumbItem>
                                         <BreadcrumbLink asChild>
-                                            <Link to="/knowledge">Knowledge Center</Link>
+                                            <Link to="/knowledge">{pageName("Knowledge Center")}</Link>
                                         </BreadcrumbLink>
                                     </BreadcrumbItem>
                                     <BreadcrumbSeparator />

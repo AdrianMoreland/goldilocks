@@ -19,6 +19,7 @@ import {
 import type { Capabilities, PermissionKey } from "@goldilocks/shared-types"
 import { features, preview } from "@/config/features"
 import { withManageNav } from "@/app/manage/sections"
+import { pageName, type PageName } from "@/config/page-names"
 
 export interface NavItem {
   title: string
@@ -161,7 +162,38 @@ const adminItems: NavItem[] = [
 export function navGroupsFor(access: NavAccess): NavGroup[] {
   const groups = pageGroupsFor(access)
   const shown = preview.v15 ? withManageNav(groups, access) : groups
-  return preview.v17 && access.capabilities.pricingWorkbook ? withToday(shown) : shown
+  const withHome = preview.v17 && access.capabilities.pricingWorkbook ? withToday(shown) : shown
+  return preview.v14 ? plainMenu(withHome, access) : withHome
+}
+
+/** The everyday pages first and Reports after them (`preview.v14`). A page not named here goes before Reports. */
+const PAGE_ORDER = ["/today", "/morning-brief", "/dashboard", "/order-requests", "/orders", "/crm", "/inventory", "/stocktake", "/news", "/assistant", "/analytics"]
+/** Help, then the pages that run the app, at the bottom. */
+const BOTTOM_ORDER = ["/knowledge", "/rules", "/manage", "/admin", "/project"]
+/** The names these pages had, still found by search. */
+const OLD_NAMES: Record<string, PageName> = { "/knowledge": "SOP", "/crm": "CRM", "/analytics": "Analytics", "/inventory": "Inventory" }
+
+function plainMenu(groups: NavGroup[], { can, isAdmin }: NavAccess): NavGroup[] {
+  // With the shared tools (v12) the assistant is on every page. Its Usage tab stays reachable: from Manage for an
+  // admin, and otherwise from this entry.
+  const onEveryPage = preview.v12 && can("assistant.use") && (!can("assistant.usage") || (isAdmin && preview.v15))
+  const items = groups
+    .flatMap((group) => group.items)
+    .filter((item) => !(onEveryPage && item.url === "/assistant"))
+    .map((item) => {
+      const old = OLD_NAMES[item.url]
+      return old ? { ...item, title: pageName(old), keywords: [...(item.keywords ?? []), old] } : item
+    })
+  const place = (url: string) => {
+    const at = PAGE_ORDER.indexOf(url)
+    return at < 0 ? PAGE_ORDER.indexOf("/analytics") - 0.5 : at
+  }
+  const pages = items.filter((item) => !BOTTOM_ORDER.includes(item.url)).sort((a, b) => place(a.url) - place(b.url))
+  const bottom = items.filter((item) => BOTTOM_ORDER.includes(item.url)).sort((a, b) => BOTTOM_ORDER.indexOf(a.url) - BOTTOM_ORDER.indexOf(b.url))
+  return [
+    { label: "Pages", items: pages },
+    { label: bottom.some((item) => item.url !== "/knowledge") ? "Help and manage" : "Help", items: bottom },
+  ].filter((group) => group.items.length > 0)
 }
 
 const todayItem: NavItem = { title: "Today", url: "/today", icon: House, keywords: ["home", "start"] }
