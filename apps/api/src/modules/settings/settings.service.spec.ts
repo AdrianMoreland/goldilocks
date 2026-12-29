@@ -46,6 +46,7 @@ describe('SettingsService preferences', () => {
         const { service, prisma } = setup();
         const prefs = {
             detail: 'simple' as const,
+            tourSeen: true,
             singleKeyShortcuts: false,
             quote: { signOff: 'Maeve', defaultChannel: 'email' as const },
             board: { view: 'SILVER', pins: [1] },
