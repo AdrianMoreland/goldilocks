@@ -18,6 +18,8 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
+import { preview } from "@/config/features"
+import { cn } from "@/lib/utils"
 
 export function NavMain({
   label,
@@ -85,7 +87,7 @@ export function NavMain({
                 </>
               ) : (
                 // Native title, not the Radix tooltip: Tooltip > Slot > router Link stacks three composed refs (one state-setting) and threw "Maximum update depth exceeded" on load.
-                <SidebarMenuButton asChild title={item.title} className="cursor-pointer" isActive={location.pathname === item.url || location.pathname.startsWith(`${item.url}/`)}>
+                <SidebarMenuButton asChild title={item.title} className={cn("cursor-pointer", preview.v14 && "phone:min-h-[44px]")} isActive={location.pathname === item.url || location.pathname.startsWith(`${item.url}/`)}>
                   <Link to={item.url}>
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>

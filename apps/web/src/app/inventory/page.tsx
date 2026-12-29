@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import type { InventoryPosition } from "@goldilocks/shared-types"
 import { useInventoryApi } from "@/api/inventory.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
+import { pageName } from "@/config/page-names"
 import { CrossLinks, ORDERS_LINK } from "@/app/crm/crm-shell"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -40,11 +41,11 @@ export default function InventoryPage() {
     const st = position.data?.stocktake
 
     return (
-        <BaseLayout title="Inventory" description={isManager ? "What each branch holds now, and the month-end stocktake" : "What each branch holds now"}>
+        <BaseLayout title={pageName("Inventory")} description={isManager ? "What each branch holds now, and the month-end stocktake" : "What each branch holds now"}>
             <div className="space-y-4 px-4 lg:px-6">
                 <CrossLinks links={[ORDERS_LINK]} />
                 {isManager && <CountTabs
-                    aria-label="Inventory sections"
+                    aria-label={`${pageName("Inventory")} sections`}
                     value={view}
                     onValueChange={(v) => setView(v as View)}
                     items={[

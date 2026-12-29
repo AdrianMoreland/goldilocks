@@ -16,6 +16,8 @@ import { useAuth } from '@/contexts/auth-context';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { cn } from '@/lib/utils';
 import { KnowledgeLayout } from '../components/knowledge-layout';
+import { pageName } from '@/config/page-names';
+import { preview } from "@/config/features"
 import { KnowledgePage } from '../components/knowledge-page';
 import { ProcedureCard } from '../components/procedure-card';
 import { plural } from '../utils/format';
@@ -61,7 +63,7 @@ export default function KnowledgeAllPage() {
                     <BreadcrumbList>
                         <BreadcrumbItem>
                             <BreadcrumbLink asChild>
-                                <Link to="/knowledge">Knowledge Center</Link>
+                                <Link to="/knowledge">{pageName("Knowledge Center")}</Link>
                             </BreadcrumbLink>
                         </BreadcrumbItem>
                         <BreadcrumbSeparator />
@@ -104,7 +106,7 @@ export default function KnowledgeAllPage() {
                         <p className="text-base font-semibold">No procedures have been published yet</p>
                         <Button asChild variant="outline" size="sm">
                             <Link to="/knowledge">
-                                <ArrowLeft aria-hidden /> Back to the Knowledge Center
+                                <ArrowLeft aria-hidden /> Back to {preview.v14 ? "Help" : "the Knowledge Center"}
                             </Link>
                         </Button>
                     </div>

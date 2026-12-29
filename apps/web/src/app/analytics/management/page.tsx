@@ -4,6 +4,7 @@ import { conversionRate, managementFiguresCsv, type AnalyticsKpi, type Managemen
 import { ArrowLeft, Download } from "lucide-react"
 import { useManagementFigures } from "@/api/management-figures.api"
 import { BaseLayout } from "@/components/layouts/base-layout"
+import { pageName } from "@/config/page-names"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -76,7 +77,7 @@ export default function ManagementFiguresPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <Button asChild variant="ghost" size="sm" className="cursor-pointer">
                         <Link to="/analytics">
-                            <ArrowLeft aria-hidden /> Analytics
+                            <ArrowLeft aria-hidden /> {pageName("Analytics")}
                         </Link>
                     </Button>
                     <div className="flex flex-wrap items-center gap-2">
