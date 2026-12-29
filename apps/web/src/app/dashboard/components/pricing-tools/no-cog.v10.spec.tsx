@@ -103,11 +103,32 @@ describe("switch on", () => {
         expect(cog()).toBeTruthy()
     })
 
-    it("keeps the cog while it holds the Notebook setting, which has no other home", () => {
-        on(...NEW_HOMES, "v13")
-        who.held = ["page.dashboard", "page.notebook"]
-        show()
-        expect(cog()).toBeTruthy()
+    describe.each([false, true])("preview v13 = %s, with the Notebook", (v13) => {
+        beforeEach(() => {
+            preview.v13 = v13
+        })
+
+        it.each(["manager", "admin"] as const)("takes the cog from a %s: the Notebook setting is in Settings", (role) => {
+            as(role)
+            who.held = ["page.dashboard", "page.notebook"]
+            on(...NEW_HOMES)
+            show()
+            expect(cog()).toBeNull()
+        })
+
+        it("keeps the cog for Sales", () => {
+            as("sales")
+            who.held = ["page.dashboard", "page.notebook"]
+            on(...NEW_HOMES)
+            show()
+            expect(cog()).toBeTruthy()
+        })
+
+        it("keeps the cog while its modes have no new home", () => {
+            who.held = ["page.dashboard", "page.notebook"]
+            show()
+            expect(cog()).toBeTruthy()
+        })
     })
 
     it("shows the Quote if the open tab has just been taken away", () => {
