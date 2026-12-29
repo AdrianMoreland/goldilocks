@@ -156,11 +156,35 @@ test("scrap goes to the Notebook and comes back over the window bridge", async (
     await expect
         .poll(() => page.evaluate(() => (window as unknown as { sent: { scrap?: unknown }[] }).sent.map((l) => l.scrap)))
         .toEqual([[{ category: "22ct", weight: 10 }]])
+    // A spot typed in the tool earlier must not price the list that arrives.
+    await page.getByRole("button", { name: "Adjust" }).click()
+    await page.getByRole("spinbutton", { name: /spot/i }).fill("1500")
+    await expect(page.getByText(/Your own spot/)).toBeVisible()
     await page.evaluate(() => (window as unknown as { openScrap: () => void }).openScrap())
     await expect(page.getByText("Scrap 90% 5g")).toBeVisible()
     await expect(page.getByText("Scrap 22ct 10g")).toHaveCount(0)
-    // The products stay, and the spot still follows the card.
-    await expect(total(page)).toHaveText("€4,381")
+    // The list is the note's alone: this metal's products go, and the spot follows the card again.
+    await expect(total(page)).toHaveText("€461")
     await expect(page.getByText(/Your own spot/)).toHaveCount(0)
+    await context.close()
+})
+
+test("two identical scrap lines are both counted, on screen, in the rows and with both prices", async ({ browser }) => {
+    const { context, page } = await open(browser, "v05,v09,v10,v11", 1440)
+    await addScrap(page)
+    await page.getByRole("button", { name: "Add scrap or melt" }).click()
+    await page.getByLabel("Weight in grams of scrap line 2").fill("10")
+    await page.getByRole("combobox", { name: "Category of scrap line 2" }).click()
+    await page.getByRole("option", { name: "22ct" }).click()
+    // 3,920.00 + 2 x 460.55 = 4,841.10
+    await expect(total(page)).toHaveText("€4,841")
+    const { message, rows } = await copies(page, "v11")
+    expect(message.match(/\* Scrap 22ct 10g/g)).toHaveLength(2)
+    expect(rows.split("\n").filter((row) => row.includes("Scrap 22ct 10g"))).toHaveLength(2)
+
+    await page.getByRole("button", { name: "Send to customer" }).click()
+    const window = page.getByRole("dialog", { name: "Send to customer" })
+    await window.getByRole("button", { name: "Buyback and Price" }).click()
+    await expect(window.getByRole("region", { name: "Message preview" })).toContainText("Total buyback: *€4,841*")
     await context.close()
 })

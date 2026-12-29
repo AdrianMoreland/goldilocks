@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { useTradeApi } from '@/api/trade.api';
 import { queryKeys } from '@/lib/query-keys';
@@ -44,11 +44,18 @@ export function useScrapPricing(lines: ScrapLine[], spots: Record<MetalType, num
     });
     const error = current ? ((queries.find((query) => query.isError)?.error ?? null) as Error | null) : null;
 
-    return {
-        filled,
-        priced,
-        error,
-        /** True while a filled line is still waiting for its price; a failed one is an error instead. */
-        pending: !error && priced.length !== filled.length,
-    };
+    // The same object until a figure changes: the quote's cart is built from it, and a new cart reprices the preview.
+    const filledKey = JSON.stringify(filled);
+    const pricedKey = JSON.stringify(priced);
+    return useMemo(() => {
+        const held = JSON.parse(filledKey) as ScrapLine[];
+        const done = JSON.parse(pricedKey) as PricedScrap[];
+        return {
+            filled: held,
+            priced: done,
+            error,
+            /** True while a filled line is still waiting for its price; a failed one is an error instead. */
+            pending: !error && done.length !== held.length,
+        };
+    }, [filledKey, pricedKey, error]);
 }

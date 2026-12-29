@@ -224,12 +224,15 @@ function Quotes({ session, parsed }: QuoteProps) {
         void copy(element, "Message", text, html, quote)
     }
 
-    const openTrade = (quote: NotebookQuote, metal: MetalType) =>
-        run("Could not open the Trade tool.", async () =>
-            (await openInTradeTool({ ...tradeListOf(quote, metal), cardFee, ...(quote.side === "selling" && scrapFor(metal).length ? { scrap: scrapFor(metal) } : {}) }))
+    const openTrade = (quote: NotebookQuote, metal: MetalType) => {
+        // With scrap, the note's own lines and today's spot go, not the saved quote's.
+        if (scrapFor(metal).length) return openScrap(metal)
+        return run("Could not open the Trade tool.", async () =>
+            (await openInTradeTool({ ...tradeListOf(quote, metal), cardFee }))
                 ? "Opened in the Trade tool."
                 : "Open the dashboard in this browser first.",
         )
+    }
 
     const details = contactDetails(parsed)
     const noteScrap = preview.v05 ? readNoteScrap(corrections) : []
@@ -238,15 +241,24 @@ function Quotes({ session, parsed }: QuoteProps) {
     const scrapFor = (metal: MetalType) =>
         side === "selling" ? noteScrap.filter((line) => scrapMetal(line.category) === metal).map(({ category, weight }) => ({ category, weight })) : []
 
+    /** A message or rows copied from here would leave the scrap out, so neither is offered. */
+    const scrapHeld = side === "selling" && noteScrap.length > 0
+
+    /**
+     * One metal of the note as it reads now, its products and its scrap, at the note's typed spot or else the live one:
+     * never a saved quote's, which may be old.
+     */
     const openScrap = (metal: MetalType) =>
         run("Could not open the Trade tool.", async () => {
+            // Products that cannot be priced yet would be missing from the list.
+            if (parsed.products.length && typeof carts === "string") return carts
             const typed = typedSpot(corrections, metal)
             const spot = typed ?? spotPrices.find((s) => s.metalType === metal)?.priceEur
             if (!spot) return "There is no spot price for this yet. Type one above."
-            // With a saved Buyback quote for the metal, its products go along: the tool replaces that metal's lines.
-            const saved = latest?.side === "selling" && quoteMetals(latest).includes(metal) ? tradeListOf(latest, metal) : undefined
-            const list = saved ?? { metal, side, spot, items: [], ...(typed ? {} : { liveSpot: true }) }
-            return (await openInTradeTool({ ...list, scrap: scrapFor(metal) })) ? "Opened in the Trade tool." : "Open the dashboard in this browser first."
+            const cart = typeof carts === "string" ? undefined : carts.find((c) => c.metalType === metal)
+            const items = (cart?.items ?? []).map((item) => ({ ...item, productName: products.find((p) => p.id === item.productId)!.name }))
+            const list = { metal, side, spot, items, scrap: scrapFor(metal), ...(typed ? {} : { liveSpot: true }) }
+            return (await openInTradeTool(list)) ? "Opened in the Trade tool." : "Open the dashboard in this browser first."
         })
 
     return (
@@ -325,7 +337,9 @@ function Quotes({ session, parsed }: QuoteProps) {
                     </ul>
                     {side === "selling" ? (
                         <>
-                            <p className="text-xs font-medium">Scrap is not in this note's total, messages or rows. Price it in the Trade tool.</p>
+                            <p className="text-xs font-medium">
+                                Scrap is not in this note's total. Messages and rows cannot be copied here: open it in the Trade tool to price and copy.
+                            </p>
                             {[...new Set(noteScrap.map((line) => scrapMetal(line.category)))].map((metal) => (
                                 <Button key={metal} size="sm" variant="outline" className="self-start max-[900px]:min-h-[44px]" disabled={busy} onClick={() => void openScrap(metal)}>
                                     Open {METAL_NAMES[metal].toLowerCase()} scrap in Trade tool
@@ -395,13 +409,13 @@ function Quotes({ session, parsed }: QuoteProps) {
                             <span className="text-muted-foreground w-full text-xs font-medium">{METAL_NAMES[metal]}</span>
                             {current && (
                                 <>
-                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => guarded(e.currentTarget, current, (el) => copyRows(el, current, metal))}>
+                                    <Button size="sm" variant="outline" disabled={busy || scrapHeld} onClick={(e) => guarded(e.currentTarget, current, (el) => copyRows(el, current, metal))}>
                                         Copy trade sheet rows
                                     </Button>
-                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => guarded(e.currentTarget, current, (el) => copyMessage(el, current, metal, "whatsapp"))}>
+                                    <Button size="sm" variant="outline" disabled={busy || scrapHeld} onClick={(e) => guarded(e.currentTarget, current, (el) => copyMessage(el, current, metal, "whatsapp"))}>
                                         WhatsApp message
                                     </Button>
-                                    <Button size="sm" variant="outline" disabled={busy} onClick={(e) => guarded(e.currentTarget, current, (el) => copyMessage(el, current, metal, "email"))}>
+                                    <Button size="sm" variant="outline" disabled={busy || scrapHeld} onClick={(e) => guarded(e.currentTarget, current, (el) => copyMessage(el, current, metal, "email"))}>
                                         Email message
                                     </Button>
                                 </>
@@ -439,7 +453,7 @@ function Quotes({ session, parsed }: QuoteProps) {
                             </Button>
                         </div>
                     )}
-                    {current && heldCopy && (
+                    {current && heldCopy && !scrapHeld && (
                         <div role="alert" className="flex flex-wrap items-center gap-2">
                             <span>{heldCopy.why} Re-price first, or:</span>
                             <Button

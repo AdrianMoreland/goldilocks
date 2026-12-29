@@ -222,20 +222,21 @@ export function useTradeTools(
         const openedScrap = takesScrap ? (list.scrap ?? []).filter((line) => scrapMetal(line.category) === metal) : [];
         if (known.length || openedScrap.length) {
             const opened = known.map(({ productId, quantity, percent }) => ({ id: newItemId(), metal, productId, quantity, percent }));
-            // A list of scrap alone leaves the product lines as they are.
-            if (known.length) setItems((current) => [...current.filter((item) => item.metal !== metal && item.productId !== null), ...opened]);
+            setItems((current) => [...current.filter((item) => item.metal !== metal && item.productId !== null), ...opened]);
             // This metal's scrap is part of what the list replaces.
             if (takesScrap) {
                 const lines = openedScrap.map((line) => ({ ...line, id: newItemId() }));
                 setScrap((current) => [...current.filter((line) => scrapMetal(line.category) !== metal), ...lines]);
             }
-            // A list that only follows the live spot must not pin it, or the old-price warning would not be asked.
-            if (!list.liveSpot) setSpot(list.spot);
+            // A list at the live spot follows the card again: a spot typed here earlier must not price it, and pinning
+            // the live one would skip the old-price warning.
+            if (list.liveSpot) resetSpot();
+            else setSpot(list.spot);
             setSubTab('products');
         }
         if (known.length < list.items.length) toast.error('Some products are no longer available and were left out');
         clearPendingTradeList();
-    }, [pendingTradeList, metal, transactionType, productsByMetal, newItemId, setItems, setScrap, setSpot, clearPendingTradeList]);
+    }, [pendingTradeList, metal, transactionType, productsByMetal, newItemId, setItems, setScrap, setSpot, resetSpot, clearPendingTradeList]);
 
     const setTransactionType = setTransactionTypeState;
 

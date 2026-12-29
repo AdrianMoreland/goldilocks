@@ -9,7 +9,7 @@ import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
 import { useAuth } from "@/contexts/auth-context"
 import { useUserPreference } from "@/hooks/use-user-preference.hook"
 import { trackAction } from "@/lib/activity"
@@ -157,6 +157,8 @@ function SendDialog({ cart, transactionType, fetchOtherSide, pending, openedAt, 
           ? "Choose In stock or Not in stock to see the message."
           : loadingWording
             ? "Loading the company wording..."
+            : preview.v05 && !cart
+            ? "A line has no price. Close this and check the quote."
             : otherFailed
             ? `Couldn't build the message with both prices. Try "${selectedLabel} only", or check your connection.`
             : "Pricing both sides..."
