@@ -7,7 +7,7 @@ import { RowDetailContext } from "./table/row-detail"
 /**
  * Clicking a product name opens the shared pricing-tools panel (see
  * ../components/pricing-tools/pricing-tools-panel.tsx) on its Product tab,
- * in that product's metal mode. Behind `preview.v08` it opens the detail under the row instead.
+ * in that product's metal mode. Behind `preview.v08` or `preview.v10` it opens the detail under the row instead.
  */
 export function TableCellViewer({ item }: { item: Product }) {
     const { openWithProduct } = usePricingTools()

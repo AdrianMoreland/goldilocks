@@ -7,16 +7,11 @@ import { useMyPermissions } from "@/api/permissions.api"
 import { usePricingTools } from "../../context/pricing-tools-context"
 import { useMarketData } from "@/hooks/use-market-data.hook"
 import { feeProducts } from "@/lib/card-fee"
-import { preview } from "@/config/features"
 import { CARD_FEE_PERCENT } from "@goldilocks/shared-types"
 import { findDefaultProduct } from "@/lib/default-product"
 import { formatEuro, formatPercent, formatPrice } from "../../utils/formatters"
 import { tabThemeStyle } from "./tab-theme"
-
-function formatDate(value: string | undefined) {
-    if (!value) return "-"
-    return new Intl.DateTimeFormat("en-IE", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
-}
+import { formatUpdated, productFigures, SpreadBar } from "../table/row-detail"
 
 /**
  * Product lookup: pick a product from the dropdown (or click its row in the
@@ -46,16 +41,7 @@ export function ProductTab() {
     // change; the selected one is a snapshot from when it was clicked.
     const live = products.find((p) => p.id === product.id) ?? product
 
-    const pricePerGramSell = live.weight > 0 ? live.priceSell / live.weight : 0
-    const pricePerGramBuy = live.weight > 0 ? live.priceBuy / live.weight : 0
-    const marginEuro = live.priceSell - live.priceBuy
-    const marginPercent = live.priceBuy !== 0 ? (marginEuro / live.priceBuy) * 100 : 0
-    const vatAmount = live.priceSell - live.priceSellVatExcl
-
-    // Where the raw market value sits between Buyback and Price — drives the
-    // little spread bar below the hero prices.
-    const spreadSpan = live.priceSell - live.priceBuy || 1
-    const marketPct = Math.max(0, Math.min(100, ((live.marketValue - live.priceBuy) / spreadSpan) * 100))
+    const { pricePerGramSell, pricePerGramBuy, marginEuro, marginPercent, vatAmount } = productFigures(live)
 
     return (
         <div className="flex flex-col gap-4 px-4 text-sm" style={tabThemeStyle("invest")}>
@@ -110,20 +96,7 @@ export function ProductTab() {
             </div>
 
             {/* ── Spread: where the raw market value sits between Buyback and Price ── */}
-            <div className="flex flex-col gap-1.5">
-                <div className="bg-muted relative h-1.5 w-full rounded-full">
-                    <div
-                        className="bg-foreground absolute top-1/2 size-2.5 rounded-full ring-2 ring-[var(--background)]"
-                        style={{ left: `${marketPct}%`, transform: "translate(-50%, -50%)" }}
-                        title="Market value"
-                    />
-                </div>
-                <div className="text-muted-foreground flex items-center justify-between text-[11px] tabular-nums">
-                    <span>Buyback</span>
-                    <span>Market {formatPrice(live.marketValue)}</span>
-                    <span>Price</span>
-                </div>
-            </div>
+            <SpreadBar product={live} />
 
             <button
                 type="button"
@@ -131,7 +104,7 @@ export function ProductTab() {
                 className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full py-2.5 text-sm font-bold text-[var(--tab-accent-on)] transition-opacity hover:opacity-90"
                 style={{ background: "var(--tab-accent)" }}
             >
-                {preview.v10 ? "Add to Quote" : "Open in Trade"} <ArrowRight className="size-4" />
+                Open in Trade <ArrowRight className="size-4" />
             </button>
 
             {/* ── Detail, on demand ───────────────────────────────────────── */}
@@ -147,13 +120,13 @@ export function ProductTab() {
                     </div>
                 </Disclosure>
 
-                <Disclosure title="About this product" summary={`Updated ${formatDate(live.updatedAt)}`}>
+                <Disclosure title="About this product" summary={`Updated ${formatUpdated(live.updatedAt)}`}>
                     {live.description ? (
                         <p className="text-muted-foreground text-xs">{live.description}</p>
                     ) : (
                         <p className="text-muted-foreground text-xs">No description on file.</p>
                     )}
-                    <div className="text-muted-foreground mt-2 text-[11px]">Last updated {formatDate(live.updatedAt)}</div>
+                    <div className="text-muted-foreground mt-2 text-[11px]">Last updated {formatUpdated(live.updatedAt)}</div>
                 </Disclosure>
             </div>
         </div>
