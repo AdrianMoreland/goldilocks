@@ -23,6 +23,8 @@ interface CustomerMessageButtonProps {
     pending: boolean
     /** Runs before the steps open (the stale-spot check); it calls `open` to carry on. */
     beforeOpen?: (open: () => void) => void
+    /** The panel's one main button (switch v10): filled, and tall enough for a thumb. */
+    main?: boolean
 }
 
 const CHANNEL_LABEL: Record<MessageChannel, string> = { whatsapp: "WhatsApp", email: "Email" }
@@ -33,7 +35,7 @@ const CHANNEL_LABEL: Record<MessageChannel, string> = { whatsapp: "WhatsApp", em
  * just the side being quoted, or both Price and Buyback. The message, filled
  * in from the current quote, lands on the clipboard.
  */
-export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, pending, beforeOpen }: CustomerMessageButtonProps) {
+export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, pending, beforeOpen, main }: CustomerMessageButtonProps) {
     const [open, setOpen] = useState(false)
     const [busy, setBusy] = useState(false)
     // Settings (preview flag only): a default channel skips the first question; company wording and sign-off.
@@ -116,7 +118,11 @@ export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, p
                 <button
                     type="button"
                     disabled={!cart || cart.lines.length === 0}
-                    className="border-border bg-card hover:bg-muted flex cursor-pointer items-center justify-center gap-2 rounded-full border py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    className={
+                        main
+                            ? "bg-primary text-primary-foreground flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full py-2.5 text-sm font-bold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                            : "border-border bg-card hover:bg-muted flex cursor-pointer items-center justify-center gap-2 rounded-full border py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    }
                 >
                     <MessageSquareText className="size-4" /> Message customer
                 </button>
