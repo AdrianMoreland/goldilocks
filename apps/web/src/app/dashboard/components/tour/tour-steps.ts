@@ -1,3 +1,5 @@
+import { pageName } from "@/config/page-names"
+
 /**
  * The first-day tour (`preview.v19`). Each step points at elements of the Pricing screen by a fixed `data-tour` marker,
  * so a screen may be restyled or moved without breaking it, as long as the marker goes along.
@@ -37,7 +39,10 @@ export const TOUR_STEPS: readonly TourStep[] = [
     },
     {
         title: "Tools and Help",
-        text: "The tools are at the top of the page. Help is in the menu, and it can show you around again.",
+        // Read while it is shown: the menu calls this page "SOP" with `preview.v14` off.
+        get text() {
+            return `The tools are at the top of the page. ${pageName("SOP")} is in the menu, and it can show you around again.`
+        },
         targets: [["tools", "tools-toggle"], ["help", "menu"]],
     },
 ]

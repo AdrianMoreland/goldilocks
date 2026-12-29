@@ -47,6 +47,8 @@ async function walk(page: Page) {
         await expect(box.getByText(`Step ${i + 1} of 5`)).toBeVisible()
         const outlines = page.locator("[data-tour-outline]")
         await expect(outlines.first()).toBeVisible()
+        // The quote is opened for this step, and its total brought into view (below the fold on a phone).
+        if (i === 3) await expect(page.locator('[data-tour="total"]')).toBeInViewport({ ratio: 0.9 })
         for (const button of await box.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(43.9)
         const view = page.viewportSize()!
         const at = (await box.boundingBox())!

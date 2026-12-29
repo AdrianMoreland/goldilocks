@@ -12,6 +12,8 @@ import { TOUR_STEPS } from "./tour-steps"
 
 /** How often the outline follows the screen (panels slide, rows arrive). */
 const FOLLOW_MS = 150
+/** How long a step waits for its first choice (a panel still opening) before it scrolls to what stands in for it. */
+export const SETTLE_MS = 600
 /** How long a step waits for something to point at before it is passed over. */
 export const GIVE_UP_MS = 1500
 
@@ -146,7 +148,10 @@ function TourRunner({ index, onIndex, onClose }: { index: number; onIndex: (inde
         let scrolled = false
         const follow = () => {
             if (!scrolled) {
-                const target = step.targets.map(targetElement).find((el) => el !== null)
+                const wanted = step.targets[0]!
+                const target =
+                    targetElement(wanted.slice(0, 1)) ??
+                    (Date.now() - since >= SETTLE_MS ? step.targets.map(targetElement).find((el) => el !== null) : null)
                 if (target) {
                     scrolled = true
                     target.scrollIntoView?.({ block: "nearest", inline: "nearest" })

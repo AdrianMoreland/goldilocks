@@ -5,7 +5,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { UserPreferencesSchema } from "@goldilocks/shared-types"
-import { FirstDayTour, GIVE_UP_MS } from "./first-day-tour"
+import { preview } from "@/config/features"
+import { FirstDayTour, GIVE_UP_MS, SETTLE_MS } from "./first-day-tour"
 import { TOUR_MARKERS, TOUR_STEPS } from "./tour-steps"
 
 const state = vi.hoisted(() => ({
@@ -134,6 +135,61 @@ describe("the steps", () => {
         click("Back")
         act(() => void vi.advanceTimersByTime(GIVE_UP_MS + 200))
         expect(title()).toBe(TOUR_STEPS[0]!.title)
+    })
+})
+
+describe("scrolling to a step", () => {
+    /** Records the marker of everything scrolled into view. */
+    const watchScrolls = () => {
+        const scrolled: (string | null)[] = []
+        Element.prototype.scrollIntoView = function (this: Element) {
+            scrolled.push(this.getAttribute("data-tour"))
+        }
+        return scrolled
+    }
+    /** At step 4 with the quote not drawn yet, as when the tools panel is still closed. */
+    const toTotal = () => {
+        vi.useFakeTimers()
+        show({ pathname: "/dashboard", state: { startTour: true } }, TOUR_MARKERS.filter((m) => m !== "total"))
+        for (let i = 0; i < 3; i++) click("Next")
+    }
+    afterEach(() => {
+        delete (Element.prototype as Partial<Element>).scrollIntoView
+        document.querySelectorAll("body > [data-tour]").forEach((el) => el.remove())
+    })
+
+    it("waits for the total while the panel opens, then brings it into view", () => {
+        const scrolled = watchScrolls()
+        toTotal()
+        scrolled.length = 0
+        act(() => void vi.advanceTimersByTime(SETTLE_MS / 2))
+        expect(scrolled).toEqual([])
+        const total = document.body.appendChild(document.createElement("div"))
+        total.setAttribute("data-tour", "total")
+        act(() => void vi.advanceTimersByTime(SETTLE_MS))
+        expect(scrolled).toEqual(["total"])
+    })
+
+    it("settles for the panel's button when no total comes", () => {
+        const scrolled = watchScrolls()
+        toTotal()
+        scrolled.length = 0
+        act(() => void vi.advanceTimersByTime(SETTLE_MS * 2))
+        expect(scrolled).toEqual(["tools-toggle"])
+    })
+})
+
+describe("the words", () => {
+    afterEach(() => {
+        preview.v14 = false
+    })
+
+    it.each([
+        [false, "SOP"],
+        [true, "Help"],
+    ])("name the menu entry as the menu does (v14 %s: %s)", (v14, name) => {
+        preview.v14 = v14
+        expect(TOUR_STEPS[4]!.text).toContain(`${name} is in the menu`)
     })
 })
 
