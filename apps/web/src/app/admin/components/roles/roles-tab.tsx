@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { ADMIN_ONLY_PAGES, PERMISSION_KEYS, PERMISSION_LABELS, SessionUserRoleEnum, type PermissionKey, type PermissionMatrix, type PermissionRole, diffPermissionMatrix } from "@goldilocks/shared-types"
+import { ADMIN_ONLY_PAGES, PERMISSION_KEYS, SessionUserRoleEnum, type PermissionKey, type PermissionMatrix, type PermissionRole, diffPermissionMatrix } from "@goldilocks/shared-types"
 import { usePeopleApi } from "@/api/people.api"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { pageName, permissionLabel } from "@/config/page-names"
 import { queryKeys } from "@/lib/query-keys"
 
 const ROLES = SessionUserRoleEnum.options
@@ -25,9 +26,9 @@ const SECTIONS: Section[] = [
         showGroup: false,
     },
     {
-        title: "Analytics tabs and Assistant usage",
+        get title() { return `${pageName("Analytics")} tabs and Assistant usage` },
         head: "Permission",
-        note: "Analytics has three tabs (Market data, Orders & finance, Stock), each behind its own permission. Assistant usage covers the Usage tab on the Assistant page. Ops is in Admin, for admins only.",
+        get note() { return `${pageName("Analytics")} has three tabs (Market data, Orders & finance, Stock), each behind its own permission. Assistant usage covers the Usage tab on the Assistant page. Ops is in Admin, for admins only.` },
         keys: ANALYTICS_KEYS,
         showGroup: true,
     },
@@ -98,8 +99,8 @@ export function RolesTab() {
                                 {sec.keys.map((k) => (
                                     <TableRow key={k}>
                                         <TableCell>
-                                            {sec.showGroup && <span className="text-muted-foreground">{PERMISSION_LABELS[k].group} · </span>}
-                                            {PERMISSION_LABELS[k].label}
+                                            {sec.showGroup && <span className="text-muted-foreground">{permissionLabel(k).group} · </span>}
+                                            {permissionLabel(k).label}
                                         </TableCell>
                                         {ROLES.map((r) => (
                                             <TableCell key={r} className="text-center">
@@ -107,7 +108,7 @@ export function RolesTab() {
                                                     checked={r === "ADMIN" || draft[r].has(k)}
                                                     disabled={r === "ADMIN"}
                                                     onCheckedChange={() => toggle(r, k)}
-                                                    aria-label={`${ROLE_LABEL[r]}: ${PERMISSION_LABELS[k].label}`}
+                                                    aria-label={`${ROLE_LABEL[r]}: ${permissionLabel(k).label}`}
                                                 />
                                             </TableCell>
                                         ))}

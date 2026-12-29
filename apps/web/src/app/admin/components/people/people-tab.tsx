@@ -4,7 +4,6 @@ import { toast } from "sonner"
 import { UserPlus } from "lucide-react"
 import {
     PERMISSION_KEYS,
-    PERMISSION_LABELS,
     SessionUserRoleEnum,
     type AdminUser,
     type PermissionKey,
@@ -23,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/contexts/auth-context"
 import { queryKeys } from "@/lib/query-keys"
+import { permissionLabel } from "@/config/page-names"
 import { AddPersonDialog } from "./add-person-dialog"
 
 const ROLE_LABEL: Record<string, string> = { ADMIN: "Admin", MANAGER: "Manager", SALES: "Sales", ACCOUNTING: "Accounting", AUDITOR: "Auditor" }
@@ -214,11 +214,11 @@ function PersonSheet({ person, onClose }: { person: AdminUser; onClose: () => vo
                             return (
                                 <div key={k} className="grid grid-cols-[1fr_auto] items-center gap-2 border-t pt-2 sm:grid-cols-[1fr_auto_auto]">
                                     <div className="text-sm">
-                                        {PERMISSION_LABELS[k].group} · {PERMISSION_LABELS[k].label}
+                                        {permissionLabel(k).group} · {permissionLabel(k).label}
                                         <span className="text-muted-foreground block text-xs">{held ? "Has it now" : "Doesn't have it now"}</span>
                                     </div>
                                     <Select value={o.choice} onValueChange={(v) => setOverrides((s) => ({ ...s, [k]: { ...s[k], choice: v as OverrideChoice } }))}>
-                                        <SelectTrigger className="h-8 w-32 text-xs" aria-label={`${PERMISSION_LABELS[k].label} override`}><SelectValue /></SelectTrigger>
+                                        <SelectTrigger className="h-8 w-32 text-xs" aria-label={`${permissionLabel(k).label} override`}><SelectValue /></SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="role">From role</SelectItem>
                                             <SelectItem value="grant">Grant</SelectItem>
@@ -232,7 +232,7 @@ function PersonSheet({ person, onClose }: { person: AdminUser; onClose: () => vo
                                             value={o.until}
                                             min={new Date().toISOString().slice(0, 10)}
                                             onChange={(e) => setOverrides((s) => ({ ...s, [k]: { ...s[k], until: e.target.value } }))}
-                                            aria-label={`${PERMISSION_LABELS[k].label} until (optional)`}
+                                            aria-label={`${permissionLabel(k).label} until (optional)`}
                                         />
                                     )}
                                 </div>
