@@ -116,7 +116,7 @@ describe("switch on: no Product tab, its facts are in the row detail", () => {
 
     it("drops the tab", () => {
         show()
-        expect(tabs()).toEqual(["Quote", "Portfolio", "Calculators"])
+        expect(tabs()).toEqual(["Quote", "Calculators"])
         expect(screen.queryByText("product tab body")).toBeNull()
         expect(screen.getByText("trade tab body")).toBeTruthy()
     })

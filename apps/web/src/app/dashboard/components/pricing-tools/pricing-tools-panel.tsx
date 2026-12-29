@@ -7,6 +7,7 @@ import { usePricingTools, type PricingToolTab, SIDE_PANEL_WIDTH as PANEL_WIDTH }
 import { ProductTab } from "./product-tab"
 import { TradeTab } from "./trade-tab"
 import { PortfolioTab } from "./portfolio-tab"
+import { PlanBudgetWindow } from "./plan-budget-window"
 import { SettingsTab } from "./settings-tab"
 import { CalculatorsTab } from "./calculators-tab"
 import { cn } from "@/lib/utils"
@@ -28,11 +29,12 @@ const TABS: { value: PricingToolTab; label: string }[] = [
 
 /**
  * v10: Trade is the daily job, so it leads the row as "Quote". The id stays "trade" for shortcuts and the notebook.
- * There is no Product tab: its facts are in the table's row detail.
+ * There is no Product tab: its facts are in the table's row detail. There is no Portfolio tab either: the Quote opens it
+ * as the "Plan a budget" window.
  */
 function panelTabs() {
     if (!preview.v10) return TABS
-    return [{ value: "trade" as const, label: "Quote" }, ...TABS.filter((tab) => tab.value !== "trade" && tab.value !== "product")]
+    return [{ value: "trade" as const, label: "Quote" }, ...TABS.filter((tab) => tab.value !== "trade" && tab.value !== "product" && tab.value !== "portfolio")]
 }
 
 /** Where the cog goes back to. */
@@ -87,12 +89,20 @@ export function PricingToolsPanel() {
     const assistantOpen = useAssistantDock().open
     const phone = useMediaQuery("(max-width: 900px)")
     useNotebookBridge()
+    // Outside the panel, which is rebuilt between phone and desktop widths, so what was typed in the window stays.
+    const planWindow = preview.v10 && <PlanBudgetWindow />
 
     if (features.redesign) {
-        return <RedesignedPanel phone={phone} shown={open && !assistantOpen} onClose={toggleOpen} activeTab={activeTab} onTab={setActiveTab} />
+        return (
+            <>
+                <RedesignedPanel phone={phone} shown={open && !assistantOpen} onClose={toggleOpen} activeTab={activeTab} onTab={setActiveTab} />
+                {planWindow}
+            </>
+        )
     }
 
     return (
+        <>
         <div
             className="h-full shrink-0 overflow-hidden border-l bg-card transition-[width] duration-200 ease-in-out"
             style={{ width: open && !assistantOpen ? PANEL_WIDTH : 0 }}
@@ -138,9 +148,11 @@ export function PricingToolsPanel() {
                             </TabsContent>
                         )}
                         <TradeTabContent className="pt-4" />
-                        <TabsContent value="portfolio" className="pt-4">
-                            <PortfolioTab />
-                        </TabsContent>
+                        {!preview.v10 && (
+                            <TabsContent value="portfolio" className="pt-4">
+                                <PortfolioTab />
+                            </TabsContent>
+                        )}
                         <TabsContent value="calculators" className="pt-4">
                             <CalculatorsTab />
                         </TabsContent>
@@ -151,6 +163,8 @@ export function PricingToolsPanel() {
                 </div>
             </div>
         </div>
+        {planWindow}
+        </>
     )
 }
 
@@ -199,7 +213,7 @@ function RedesignedPanel({
             <div className="min-h-0 flex-1 overflow-y-auto py-4">
                 {!preview.v10 && <TabsContent value="product"><ProductTab /></TabsContent>}
                 <TradeTabContent />
-                <TabsContent value="portfolio"><PortfolioTab /></TabsContent>
+                {!preview.v10 && <TabsContent value="portfolio"><PortfolioTab /></TabsContent>}
                 <TabsContent value="calculators"><CalculatorsTab /></TabsContent>
                 <TabsContent value="settings"><SettingsTab /></TabsContent>
             </div>

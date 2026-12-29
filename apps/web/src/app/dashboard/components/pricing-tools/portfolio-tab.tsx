@@ -41,8 +41,10 @@ export function PortfolioTab() {
 }
 
 function ProfitLossPanel({ metal }: { metal: MetalType }) {
-    const pl = usePortfolioPL(metal)
+    return <ProfitLossView metal={metal} pl={usePortfolioPL(metal)} />
+}
 
+export function ProfitLossView({ metal, pl }: { metal: MetalType; pl: ReturnType<typeof usePortfolioPL> }) {
     if (pl.bootstrapLoading) {
         return <div className="text-muted-foreground text-sm">Loading {metal.toLowerCase()} products…</div>
     }
@@ -161,7 +163,10 @@ function ProfitLossPanel({ metal }: { metal: MetalType }) {
 const SCENARIO_PRESETS = [-20, -10, 0, 10, 20]
 
 function ScenarioPanel({ metal }: { metal: MetalType }) {
-    const sc = usePortfolioScenario()
+    return <ScenarioView metal={metal} sc={usePortfolioScenario()} />
+}
+
+export function ScenarioView({ metal, sc }: { metal: MetalType; sc: ReturnType<typeof usePortfolioScenario> }) {
     const metalName = metal.toLowerCase()
 
     return (
@@ -230,8 +235,22 @@ const PRIORITY_STRENGTH_OPTIONS: { value: PriorityStrength; label: string }[] = 
 ]
 
 function BuilderPanel({ metal }: { metal: MetalType }) {
-    const builder = usePortfolioBuilder(metal)
+    return <BuilderView metal={metal} builder={usePortfolioBuilder(metal)} />
+}
 
+export function BuilderView({
+    metal,
+    builder,
+    resultsClassName = "flex flex-col gap-4",
+    resultAction,
+}: {
+    metal: MetalType
+    builder: ReturnType<typeof usePortfolioBuilder>
+    /** How the three options are laid out. */
+    resultsClassName?: string
+    /** What sits under one option. */
+    resultAction?: (result: PortfolioStrategyResultDto) => React.ReactNode
+}) {
     if (builder.bootstrapLoading) {
         return <div className="text-muted-foreground text-sm">Loading {metal.toLowerCase()} products…</div>
     }
@@ -318,16 +337,18 @@ function BuilderPanel({ metal }: { metal: MetalType }) {
             {builder.results && (
                 <div className="flex flex-col gap-4">
                     <Separator />
-                    {builder.results.map((result) => (
-                        <StrategyCard key={result.strategy.id} result={result} />
-                    ))}
+                    <div className={resultsClassName}>
+                        {builder.results.map((result) => (
+                            <StrategyCard key={result.strategy.id} result={result} action={resultAction?.(result)} />
+                        ))}
+                    </div>
                 </div>
             )}
         </div>
     )
 }
 
-function StrategyCard({ result }: { result: PortfolioStrategyResultDto }) {
+function StrategyCard({ result, action }: { result: PortfolioStrategyResultDto; action?: React.ReactNode }) {
     const { strategy } = result
 
     return (
@@ -385,6 +406,7 @@ function StrategyCard({ result }: { result: PortfolioStrategyResultDto }) {
                     </div>
                 ))}
             </div>
+            {action}
         </div>
     )
 }

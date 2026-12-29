@@ -1,6 +1,6 @@
 import { toast } from "sonner"
 import { useMarketDataApi } from "@/api/market-data.api"
-import { ArrowLeftRight, Flame, X, Plus, NotebookPen } from "lucide-react"
+import { ArrowLeftRight, Flame, X, Plus, NotebookPen, PiggyBank } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -33,7 +33,7 @@ import { NumberInput } from "@/components/number-input"
 import { isVariantProduct, variantChoices } from "../table/product-grouping"
 
 export function TradeTab() {
-    const { activeMetal, selectedProductIds, deselectProductId, pendingTradeProductId, clearPendingTradeProduct } = usePricingTools()
+    const { activeMetal, selectedProductIds, deselectProductId, pendingTradeProductId, clearPendingTradeProduct, setPlanOpen } = usePricingTools()
     const trade = useTradeTools(activeMetal, selectedProductIds, pendingTradeProductId, clearPendingTradeProduct)
 
     const showMeltButton = trade.transactionType === "selling"
@@ -98,6 +98,12 @@ export function TradeTab() {
                 />
             ) : (
                 <TradePanel trade={trade} deselectProductId={deselectProductId} />
+            )}
+
+            {preview.v10 && (
+                <Button type="button" variant="outline" className="cursor-pointer gap-1.5 max-[900px]:min-h-[44px]" onClick={() => setPlanOpen(true)}>
+                    <PiggyBank className="size-4" aria-hidden /> Plan a budget
+                </Button>
             )}
         </div>
     )
