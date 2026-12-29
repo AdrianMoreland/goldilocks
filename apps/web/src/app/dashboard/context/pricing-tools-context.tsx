@@ -28,6 +28,9 @@ interface PricingToolsContextValue {
     toggleOpen: () => void
     openTools: () => void
     setActiveTab: (tab: PricingToolTab) => void
+    /** v10: the "Plan a budget" window, opened from the Quote. */
+    planOpen: boolean
+    setPlanOpen: (open: boolean) => void
     setActiveMetal: (metal: MetalType) => void
     setRowSelection: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
     /** Unchecks one product's row-selection checkbox — used when a cart item tied to a selected row is removed from the Trade tab. */
@@ -99,6 +102,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     const [open, setOpen] = useUserPreference("tools-panel-open", !(features.redesign && window.matchMedia("(max-width: 900px)").matches))
     const [activeTab, setActiveTab] = React.useState<PricingToolTab>(preview.v10 ? "trade" : "product")
     const [activeMetal, setActiveMetal] = React.useState<MetalType>("GOLD")
+    const [planOpen, setPlanOpen] = React.useState(false)
     const [selectedProduct, setSelectedProduct] = React.useState<Product | null>(null)
     const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
     const [transactionType, setTransactionType] = React.useState<TradeTransactionType>("buying")
@@ -221,6 +225,8 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
             toggleOpen,
             openTools,
             setActiveTab,
+            planOpen,
+            setPlanOpen,
             setActiveMetal,
             setRowSelection,
             deselectProductId,
@@ -242,7 +248,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
             clearPendingTradeList,
         }),
         [
-            open, activeTab, activeMetal, selectedProduct, rowSelection, selectedProductIds,
+            open, activeTab, planOpen, activeMetal, selectedProduct, rowSelection, selectedProductIds,
             toggleOpen, openTools, deselectProductId, openWithProduct,
             pendingTradeProductId, openInTrade, clearPendingTradeProduct,
             transactionType, flipTransactionType, clearSelection, cardFee, focusTradeQuantity,

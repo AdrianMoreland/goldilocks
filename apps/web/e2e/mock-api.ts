@@ -121,6 +121,24 @@ export async function mockApi(context: BrowserContext, state: MockState = { note
             return json({ metalType: sent.metalType, transactionType: sent.transactionType, spot, lines, totalWeight, averagePerGram: total / totalWeight, totalPrice: total })
         }
 
+        if (path === "/portfolio/build") {
+            const sent = body()
+            const items = PRODUCTS.map((p, i) => ({ product: p.name, quantity: 2 - i, weight: p.weight, totalWeight: p.weight * (2 - i), unitPrice: 2070, totalValue: 2070 * (2 - i), premium: 3.5, type: i ? "coin" : "bar", isPriority: false }))
+            const strategy = (id: string, name: string) => ({
+                strategy: { id, name, badge: "Option", description: "An invented option." },
+                totalInvested: 6210, unspent: sent.budget - 6210, totalGrams: 93.31, averagePerGram: 66.55, averagePremium: 3.5, pieces: 3,
+                largestPositionPercent: 67, flexibilityScore: 60, priorityQuantity: 0, priorityShare: 0, items,
+            })
+            return json({ metalType: sent.metalType, budget: sent.budget, productType: sent.productType, priorityProductId: null, priorityStrength: sent.priorityStrength,
+                results: [strategy("maximum", "Maximum"), strategy("balanced", "Balanced"), strategy("flexible", "Flexible")] })
+        }
+        if (path === "/portfolio/profit-analysis") {
+            const sent = body()
+            return json({ product: "1oz Gold Bar", productMultiplier: 1, purchaseSpot: sent.purchaseSpot, purchasePremium: sent.purchasePremium, purchasePrice: 2070,
+                currentSpot: sent.currentSpot, currentDiscount: sent.currentDiscount, currentBuybackValue: 1960, profit: -110, profitPercent: -5.3,
+                requiredSpot: 2112, requiredPrice: 2070, targetProfit: sent.targetProfit, targetReturn: 0 })
+        }
+
         if (path === "/notebook/notes" && method === "POST") {
             const sent = body()
             const id = ++ids

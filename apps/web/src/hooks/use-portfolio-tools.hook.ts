@@ -243,6 +243,8 @@ export function usePortfolioBuilder(metal: MetalType) {
 
         build,
         results: (mutation.data as PortfolioBuildResponse | undefined)?.results ?? null,
+        /** The metal the options on screen were built for. */
+        resultsMetal: (mutation.data as PortfolioBuildResponse | undefined)?.metalType,
         loading: mutation.isPending,
         error: mutation.error as Error | null,
         hasBuilt: mutation.isSuccess || mutation.isError,
