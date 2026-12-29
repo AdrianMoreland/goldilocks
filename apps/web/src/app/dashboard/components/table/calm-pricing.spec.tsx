@@ -68,6 +68,12 @@ beforeEach(() => {
     localStorage.clear()
     // jsdom has no scrolling; the highlighted row scrolls itself into view.
     Element.prototype.scrollIntoView = vi.fn()
+    // Nor a ResizeObserver, which a tooltip's arrow asks for: one opens when the pointer rests on a tick in a slow run.
+    globalThis.ResizeObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+    }
 })
 afterEach(() => {
     preview.v08 = false
