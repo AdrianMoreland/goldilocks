@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { NumberInput } from "@/components/number-input"
 import { keepKeyboardClosedOnTouch } from "@/lib/dialog-focus"
+import { preview } from "@/config/features"
 import type { MetalType } from "@/lib/types"
 import { useSpotPrices } from "../../context/spot-prices-context"
 import { useToolSpot } from "../../context/tool-spots-context"
@@ -87,7 +88,11 @@ export function useStaleSpotGuard(metals: MetalType[]) {
                         emptyValue={0}
                         onValueChange={(value) => setTyped(value > 0 ? value : null)}
                     />
-                    <p className="text-muted-foreground text-xs">It becomes the Trade tool's spot for {formatMetalName(metal).toLowerCase()}; Reset there to follow the card again.</p>
+                    <p className="text-muted-foreground text-xs">
+                        {preview.v10
+                            ? `It becomes the Quote's spot for ${formatMetalName(metal).toLowerCase()}; Reset under Adjust follows the card again.`
+                            : `It becomes the Trade tool's spot for ${formatMetalName(metal).toLowerCase()}; Reset there to follow the card again.`}
+                    </p>
                 </form>
                 <DialogFooter className="gap-2 sm:gap-2">
                     <Button variant="ghost" onClick={close}>

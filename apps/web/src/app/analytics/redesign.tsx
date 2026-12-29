@@ -4,6 +4,7 @@ import type { AnalyticsMetal, MoneyAnalytics, MoneyFigures, PermissionKey } from
 import { useMyPermissions } from "@/api/permissions.api"
 import { useAuth } from "@/contexts/auth-context"
 import { BaseLayout } from "@/components/layouts/base-layout"
+import { pageName } from "@/config/page-names"
 import { CountTabs } from "@/components/ui/count-tabs"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -65,7 +66,7 @@ export function AnalyticsRedesign() {
         }
     }
     return (
-        <BaseLayout title="Analytics" description="Market, trade and stock" headerActions={() => (
+        <BaseLayout title={pageName("Analytics")} description="Market, trade and stock" headerActions={() => (
             <div className="flex flex-wrap items-center justify-end gap-2">
                 {user?.admin === true && (
                     <Button asChild size="sm" variant="outline" className="cursor-pointer">
@@ -82,12 +83,12 @@ export function AnalyticsRedesign() {
                 {permissions.isPending ? (
                     <TabSkeleton />
                 ) : !active ? (
-                    <Empty>You don&apos;t have access to any Analytics tab. Ask an admin if you need one.</Empty>
+                    <Empty>You don&apos;t have access to any {pageName("Analytics")} tab. Ask an admin if you need one.</Empty>
                 ) : (
                     <>
                         {/* The tabs stay under the page header while the charts scroll. */}
                         <div className="bg-background sticky z-30 -mx-4 -mt-4 border-b px-4 pt-3 lg:-mx-6 lg:px-6 md:-mt-6" style={{ top: "var(--header-height)" }}>
-                            <CountTabs aria-label="Analytics sections" value={active.id} onValueChange={choose} items={visible.map((t) => ({ value: t.id, label: t.label }))} />
+                            <CountTabs aria-label={`${pageName("Analytics")} sections`} value={active.id} onValueChange={choose} items={visible.map((t) => ({ value: t.id, label: t.label }))} />
                         </div>
                         {range.custom && (
                             <p className="text-muted-foreground text-xs">

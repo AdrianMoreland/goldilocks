@@ -35,11 +35,14 @@ export function ErrorBanner({ message, next }: { message: string; next?: string 
     )
 }
 
-export function ResultHighlight({ label, value }: { label: string; value: string }) {
+export function ResultHighlight({ label, value, large }: { label: string; value: string; large?: boolean }) {
     return (
-        <div className="mt-1 flex items-center justify-between rounded-2xl px-4 py-3.5" style={{ background: "var(--tab-accent-soft)" }}>
+        <div
+            className={cn("mt-1 flex items-center justify-between rounded-2xl px-4 py-3.5", large && "flex-col gap-1 py-4 text-center")}
+            style={{ background: "var(--tab-accent-soft)" }}
+        >
             <span className="text-[13px] font-semibold text-[var(--tab-accent-text-soft)]">{label}</span>
-            <span className="text-xl font-extrabold tabular-nums text-[var(--tab-accent-text)]">{value}</span>
+            <span className={cn("text-xl font-extrabold tabular-nums text-[var(--tab-accent-text)]", large && "text-3xl")}>{value}</span>
         </div>
     )
 }

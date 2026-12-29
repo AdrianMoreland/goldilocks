@@ -11,7 +11,7 @@ import { SettingsTab } from "./settings-tab"
 import { CalculatorsTab } from "./calculators-tab"
 import { cn } from "@/lib/utils"
 import { formatMetalName } from "../../utils/formatters"
-import { features } from "@/config/features"
+import { features, preview } from "@/config/features"
 import { useMediaQuery } from "@/hooks/use-media-query.hook"
 import { UNDERLINE_TAB } from "@/lib/underline-tabs"
 import { serveNotebook } from "@/lib/notebook-channel"
@@ -25,6 +25,15 @@ const TABS: { value: PricingToolTab; label: string }[] = [
     { value: "portfolio", label: "Portfolio" },
     { value: "calculators", label: "Calculators" },
 ]
+
+/** v10: Trade is the daily job, so it leads the row as "Quote". The id stays "trade" for shortcuts and the notebook. */
+function panelTabs() {
+    if (!preview.v10) return TABS
+    return [{ value: "trade" as const, label: "Quote" }, ...TABS.filter((tab) => tab.value !== "trade")]
+}
+
+/** Where the cog goes back to. */
+const homeTab = (): PricingToolTab => (preview.v10 ? "trade" : "product")
 
 /** Answers the notebook window while the dashboard is open. */
 function useNotebookBridge() {
@@ -100,7 +109,7 @@ export function PricingToolsPanel() {
                         title="Settings"
                         aria-label="Settings"
                         aria-pressed={activeTab === "settings"}
-                        onClick={() => setActiveTab(activeTab === "settings" ? "product" : "settings")}
+                        onClick={() => setActiveTab(activeTab === "settings" ? homeTab() : "settings")}
                     >
                         <Settings className="size-4" />
                     </Button>
@@ -109,7 +118,7 @@ export function PricingToolsPanel() {
                 <div className="min-h-0 flex-1 overflow-y-auto py-4">
                     <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as PricingToolTab)}>
                         <TabsList className="mx-4 h-auto w-[calc(100%-2rem)] flex-wrap justify-start gap-1 bg-transparent p-0">
-                            {TABS.map((tab) => (
+                            {panelTabs().map((tab) => (
                                 <TabsTrigger
                                     key={tab.value}
                                     value={tab.value}
@@ -166,17 +175,17 @@ function RedesignedPanel({
                     type="button"
                     variant={activeTab === "settings" ? "default" : "outline"}
                     size="icon"
-                    className={cn("size-8 shrink-0 cursor-pointer", activeTab === "settings" && "bg-foreground text-background")}
+                    className={cn("size-8 shrink-0 cursor-pointer", activeTab === "settings" && "bg-foreground text-background", preview.v10 && "max-[900px]:size-[44px]")}
                     title="Settings"
                     aria-label="Settings"
                     aria-pressed={activeTab === "settings"}
-                    onClick={() => onTab(activeTab === "settings" ? "product" : "settings")}
+                    onClick={() => onTab(activeTab === "settings" ? homeTab() : "settings")}
                 >
                     <Settings className="size-4" />
                 </Button>
                 <TabsList className="h-auto min-w-0 flex-1 justify-start gap-1 overflow-x-auto rounded-none border-b bg-transparent p-0">
-                    {TABS.map((tab) => (
-                        <TabsTrigger key={tab.value} value={tab.value} className={cn(UNDERLINE_TAB, "flex-1")}>
+                    {panelTabs().map((tab) => (
+                        <TabsTrigger key={tab.value} value={tab.value} className={cn(UNDERLINE_TAB, "flex-1", preview.v10 && "max-[900px]:min-h-[44px]")}>
                             {tab.label}
                         </TabsTrigger>
                     ))}

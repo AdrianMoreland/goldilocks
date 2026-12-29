@@ -4,6 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { KnowledgeLayout } from '../components/knowledge-layout';
+import { pageName } from '@/config/page-names';
 import { KnowledgePage } from '../components/knowledge-page';
 import { HubBody } from '../components/bc-hub-body';
 
@@ -19,7 +20,7 @@ export default function BusinessCentralHubPage() {
                     <BreadcrumbList>
                         <BreadcrumbItem>
                             <BreadcrumbLink asChild>
-                                <Link to="/knowledge">Knowledge Center</Link>
+                                <Link to="/knowledge">{pageName("Knowledge Center")}</Link>
                             </BreadcrumbLink>
                         </BreadcrumbItem>
                         <BreadcrumbSeparator />

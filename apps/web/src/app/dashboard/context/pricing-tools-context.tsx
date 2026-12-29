@@ -97,7 +97,7 @@ export function useTradeStore() {
 export function PricingToolsProvider({ children }: { children: React.ReactNode }) {
     // Panel and card visibility are remembered per user; the rest is per-session.
     const [open, setOpen] = useUserPreference("tools-panel-open", !(features.redesign && window.matchMedia("(max-width: 900px)").matches))
-    const [activeTab, setActiveTab] = React.useState<PricingToolTab>("product")
+    const [activeTab, setActiveTab] = React.useState<PricingToolTab>(preview.v10 ? "trade" : "product")
     const [activeMetal, setActiveMetal] = React.useState<MetalType>("GOLD")
     const [selectedProduct, setSelectedProduct] = React.useState<Product | null>(null)
     const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})

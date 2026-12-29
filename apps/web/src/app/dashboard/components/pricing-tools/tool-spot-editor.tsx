@@ -10,6 +10,8 @@ import { Slider } from "@/components/ui/slider"
 import { useToolSpot, type SpotTool } from "../../context/tool-spots-context"
 import { formatMetalName, formatSpot, roundSpot } from "../../utils/formatters"
 import { FieldLabel } from "./tab-widgets"
+import { preview } from "@/config/features"
+import { cn } from "@/lib/utils"
 
 interface ToolSpotEditorProps {
     tool: SpotTool
@@ -81,7 +83,10 @@ export function ToolSpotEditor({ tool, metal, slider = true, id, label = "Spot p
                     onClick={reset}
                     disabled={!detached}
                     title="Go back to the app's main spot price (this tool only)"
-                    className="border-border bg-background hover:bg-muted ml-auto shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-bold transition-colors disabled:cursor-default disabled:opacity-40"
+                    className={cn(
+                        "border-border bg-background hover:bg-muted ml-auto shrink-0 cursor-pointer rounded-full border px-3 py-2 text-xs font-bold transition-colors disabled:cursor-default disabled:opacity-40",
+                        preview.v10 && "max-[900px]:min-h-[44px]",
+                    )}
                 >
                     Reset
                 </button>

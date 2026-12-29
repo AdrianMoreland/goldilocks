@@ -6,6 +6,7 @@ import { BaseLayout } from "@/components/layouts/base-layout"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { features } from "@/config/features"
+import { pageName } from "@/config/page-names"
 import { cn } from "@/lib/utils"
 import { importEntry, visibleCrmTabs, type CrmTab } from "./crm-tabs"
 
@@ -18,7 +19,7 @@ export interface CrossLink {
 
 /** Where the redesign's Orders and Inventory pages live; both only exist with the redesign on. */
 export const ORDERS_LINK: CrossLink = { label: "Orders", to: "/orders", icon: ListChecks, page: "page.orders" }
-export const INVENTORY_LINK: CrossLink = { label: "Inventory", to: "/inventory", icon: Boxes, page: "page.inventory" }
+export const INVENTORY_LINK: CrossLink = { get label() { return pageName("Inventory") }, to: "/inventory", icon: Boxes, page: "page.inventory" }
 
 /** Small outline buttons to neighbouring pages. A link the person cannot open is not shown. */
 export function CrossLinks({ links }: { links: CrossLink[] }) {
@@ -84,7 +85,7 @@ export function CrmShell({ active, children }: { active: string; children: React
     const tabs = visibleCrmTabs(can)
     return (
         <BaseLayout
-            title="CRM"
+            title={pageName("CRM")}
             description="Customers, their orders and Zoho invoices. Customer data stays inside Goldilocks."
             headerActions={() =>
                 entry ? (
@@ -102,7 +103,7 @@ export function CrmShell({ active, children }: { active: string; children: React
             }
         >
             <div className="space-y-4 px-4 lg:px-6">
-                <SectionTabs tabs={tabs} active={active} label="CRM sections" />
+                <SectionTabs tabs={tabs} active={active} label={`${pageName("CRM")} sections`} />
                 <CrossLinks links={[ORDERS_LINK, INVENTORY_LINK]} />
             </div>
             {children}
@@ -122,7 +123,7 @@ export function CrmImportShell({ children }: { children: React.ReactNode }) {
             headerActions={() => (
                 <Button variant="ghost" size="sm" asChild>
                     <Link to="/crm">
-                        <ArrowLeft className="size-4" /> CRM
+                        <ArrowLeft className="size-4" /> {pageName("CRM")}
                     </Link>
                 </Button>
             )}
