@@ -67,7 +67,7 @@ function TodayPage() {
                                         <Link
                                             to={to}
                                             // Not for a click that opens another tab: this one would keep the request for later.
-                                            onClick={(e) => ask && !(e.ctrlKey || e.metaKey || e.shiftKey) && askPricing(ask)}
+                                            onClick={(e) => ask && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) && askPricing(ask)}
                                             className="bg-card hover:bg-muted/50 focus-visible:ring-ring flex min-h-[112px] w-full flex-col items-start justify-center gap-1 rounded-xl border p-4 outline-none focus-visible:ring-2"
                                         >
                                             <Icon className="text-primary size-6" aria-hidden />

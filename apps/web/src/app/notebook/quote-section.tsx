@@ -401,7 +401,7 @@ function Quotes({ session, parsed }: QuoteProps) {
                             +{CARD_FEE_PERCENT}% card/cash fee
                         </label>
                     )}
-                    {!current && <p className="text-muted-foreground text-xs">The note has changed. Save the new price before copying.</p>}
+                    {!current && typeof carts !== "string" && <p className="text-muted-foreground text-xs">The note has changed. Save the new price before copying.</p>}
                     {current && current.side === "buying" && (
                         <label className="flex items-center gap-2 text-xs">
                             <input type="checkbox" className="accent-primary size-4" checked={inStock} onChange={(e) => setInStock(e.target.checked)} />

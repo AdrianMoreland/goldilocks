@@ -114,6 +114,7 @@ describe("Today with preview v17 on", () => {
         fireEvent.click(screen.getByRole("link", { name: /New quote/ }))
         expect(ask.askPricing).not.toHaveBeenCalled()
         fireEvent.click(screen.getByRole("link", { name: /Buy something in/ }), { ctrlKey: true })
+        fireEvent.click(screen.getByRole("link", { name: /Buy something in/ }), { altKey: true })
         expect(ask.askPricing).not.toHaveBeenCalled()
         fireEvent.click(screen.getByRole("link", { name: /Buy something in/ }))
         expect(ask.askPricing).toHaveBeenCalledExactlyOnceWith({ kind: "quote", side: "selling" })
