@@ -9,6 +9,8 @@ import { controlClass } from "./card-fields"
 import { STATUS_LABELS, TYPE_LABELS } from "./note-model"
 import type { NoteSession } from "./note-session"
 import { RecapLink } from "./recap-link"
+import { readNoteScrap } from "./note-scrap"
+import { preview as switches } from "@/config/features"
 import { appointmentWhen, formatTarget, groupTasks, quickTask, shortDay, tickInSession, waitingTotal } from "./today-model"
 import { useCanSeeStock } from "./use-stock"
 import { useDay } from "./use-day"
@@ -171,7 +173,8 @@ export function TodayView({
                         {noteList("Quotes with no answer", today.data.waitingQuotes, (n) => {
                             const quote = n.latestQuote
                             const total = waitingTotal(n)
-                            return [TYPE_LABELS[n.type], total !== null && euro.format(total), quote?.sentAt && `sent ${shortDay(quote.sentAt)}`]
+                            const scrap = switches.v05 && quote?.side === "selling" && readNoteScrap(n.corrections ?? {}).length > 0
+                            return [TYPE_LABELS[n.type], total !== null && `${euro.format(total)}${scrap ? " plus scrap, not included" : ""}`, quote?.sentAt && `sent ${shortDay(quote.sentAt)}`]
                                 .filter(Boolean)
                                 .join(" · ")
                         })}

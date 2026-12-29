@@ -117,7 +117,7 @@ export function CustomerMessageButton({ cart, transactionType, fetchOtherSide, p
             <PopoverTrigger asChild>
                 <button
                     type="button"
-                    disabled={!cart || cart.lines.length === 0}
+                    disabled={!cart || (cart.lines.length === 0 && !("scrap" in cart))}
                     className={
                         main
                             ? "bg-primary text-primary-foreground flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full py-2.5 text-sm font-bold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"

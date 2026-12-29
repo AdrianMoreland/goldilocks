@@ -12,10 +12,13 @@ import { defaultPercentFor, repriceItems } from '@/lib/trade-percent';
 import { useMeltCalculator } from './use-melt-calculator.hook';
 import { findDefaultProduct } from '@/lib/default-product';
 import { feeCart } from '@/lib/card-fee';
-import { mergeCarts, originRow, syncTicked, TRADE_METALS, withEmptyLine } from '@/lib/trade-list';
+import { listTotal, mergeCarts, originRow, syncTicked, TRADE_METALS, withEmptyLine } from '@/lib/trade-list';
 import type { TradeList } from '@/lib/notebook-channel';
+import { isWeighed, scrapMetal, type QuoteCart, type ScrapLine } from '@/lib/scrap';
+import { useScrapPricing } from './use-scrap-pricing.hook';
 import {
     MeltCategoryKeyEnum,
+    type MeltCategoryKey,
     type TradeCartRequest,
     type TradeCartResponse,
     type TradeTransactionType,
@@ -62,7 +65,12 @@ export function useTradeTools(
     } = usePricingTools();
 
     // The list is held by the provider, so it outlives this component and a change of metal card.
-    const { items, setItems, memory } = useTradeStore();
+    const { items, setItems, memory, scrap, setScrap } = useTradeStore();
+    // v05: scrap lines count on a Buyback quote only. With the switch off or on Price they are kept, not used.
+    const scrapLines = useMemo(
+        () => (preview.v05 && transactionType === 'selling' ? (scrap ?? []) : []),
+        [scrap, transactionType],
+    );
 
     // A ref rather than state: syncing the product-table selection can add
     // several items in one pass (see the effect below), which needs several
@@ -210,15 +218,25 @@ export function useTradeTools(
         if (!list || list.metal !== metal || list.side !== transactionType || !productsByMetal[metal].length) return;
 
         const known = list.items.filter((item) => productsByMetal[metal].some((p) => p.id === item.productId));
-        if (known.length) {
+        const takesScrap = preview.v05 && list.side === 'selling';
+        const openedScrap = takesScrap ? (list.scrap ?? []).filter((line) => scrapMetal(line.category) === metal) : [];
+        if (known.length || openedScrap.length) {
             const opened = known.map(({ productId, quantity, percent }) => ({ id: newItemId(), metal, productId, quantity, percent }));
             setItems((current) => [...current.filter((item) => item.metal !== metal && item.productId !== null), ...opened]);
-            setSpot(list.spot);
+            // This metal's scrap is part of what the list replaces.
+            if (takesScrap) {
+                const lines = openedScrap.map((line) => ({ ...line, id: newItemId() }));
+                setScrap((current) => [...current.filter((line) => scrapMetal(line.category) !== metal), ...lines]);
+            }
+            // A list at the live spot follows the card again: a spot typed here earlier must not price it, and pinning
+            // the live one would skip the old-price warning.
+            if (list.liveSpot) resetSpot();
+            else setSpot(list.spot);
             setSubTab('products');
         }
         if (known.length < list.items.length) toast.error('Some products are no longer available and were left out');
         clearPendingTradeList();
-    }, [pendingTradeList, metal, transactionType, productsByMetal, newItemId, setItems, setSpot, clearPendingTradeList]);
+    }, [pendingTradeList, metal, transactionType, productsByMetal, newItemId, setItems, setScrap, setSpot, resetSpot, clearPendingTradeList]);
 
     const setTransactionType = setTransactionTypeState;
 
@@ -263,6 +281,20 @@ export function useTradeTools(
         setItems((current) => current.map((item) => (item.id === id ? { ...item, percent } : item)));
     }, [setItems]);
 
+    const addScrap = useCallback(() => {
+        const line: ScrapLine = { id: newItemId(), category: '24ct', weight: 0 };
+        setScrap((current) => [...current, line]);
+    }, [newItemId, setScrap]);
+    const updateScrap = useCallback(
+        (id: number, change: { category?: MeltCategoryKey; weight?: number }) =>
+            setScrap((current) => current.map((line) => (line.id === id ? { ...line, ...change } : line))),
+        [setScrap],
+    );
+    const removeScrap = useCallback(
+        (id: number) => setScrap((current) => current.filter((line) => line.id !== id)),
+        [setScrap],
+    );
+
     const itemsView = useMemo(
         () =>
             items.map((item) => ({
@@ -287,9 +319,15 @@ export function useTradeTools(
                 of === m && product ? [{ productId: product.id, productName: product.name, quantity, percent }] : [],
             );
             const at = spots[m];
-            return at && at > 0 && lines.length ? [{ metal: m, side: transactionType, spot: at, items: lines, ...fee }] : [];
+            const melted = scrapLines
+                .filter((line) => isWeighed(line) && scrapMetal(line.category) === m)
+                .map(({ category, weight }) => ({ category, weight }));
+            const extra = melted.length ? { scrap: melted } : {};
+            return at && at > 0 && (lines.length || melted.length)
+                ? [{ metal: m, side: transactionType, spot: at, items: lines, ...fee, ...extra }]
+                : [];
         });
-    }, [itemsView, transactionType, cardFee, gold.spot, silver.spot, platinum.spot, palladium.spot]);
+    }, [itemsView, scrapLines, transactionType, cardFee, gold.spot, silver.spot, platinum.spot, palladium.spot]);
 
     useEffect(() => {
         tradeListRef.current = tradeLists.find((list) => list.metal === metal) ?? null;
@@ -357,6 +395,41 @@ export function useTradeTools(
             return !payloads[index] || !query.data || query.isPlaceholderData;
         });
 
+    // ── Scrap lines (v05): the melt call prices each, and the quote's cart carries them ────
+    const scrapPricing = useScrapPricing(scrapLines, {
+        GOLD: gold.spot,
+        SILVER: silver.spot,
+        PLATINUM: platinum.spot,
+        PALLADIUM: palladium.spot,
+    });
+    const quoteCart = useMemo((): QuoteCart | undefined => {
+        const { filled, priced } = scrapPricing;
+        if (!filled.length) return cartResult;
+        // Never a cart that is short of a line: nothing is shown or copied until every one is priced.
+        if (priced.length !== filled.length) return undefined;
+        const hasProducts = listMetals.length > 0;
+        if (hasProducts && listTotal(items, cartResult) === undefined) return undefined;
+        const spots = TRADE_METALS.flatMap((metalType) => {
+            const spot =
+                cartResult?.spots.find((s) => s.metalType === metalType)?.spot ??
+                priced.find((line) => line.metal === metalType)?.spot;
+            return spot === undefined ? [] : [{ metalType, spot }];
+        });
+        const base =
+            hasProducts && cartResult
+                ? cartResult
+                : {
+                      metalType: spots[0]!.metalType,
+                      transactionType,
+                      spot: spots[0]!.spot,
+                      lines: [],
+                      totalWeight: 0,
+                      averagePerGram: 0,
+                      totalPrice: 0,
+                  };
+        return { ...base, spots, scrap: priced };
+    }, [scrapPricing, cartResult, listMetals, items, transactionType]);
+
     /**
      * Prices the same items from the other side of the trade (Buyback when
      * quoting Price, and vice versa) at each product's own default
@@ -382,9 +455,13 @@ export function useTradeTools(
             }),
         );
         const merged = mergeCarts(items, carts);
+        // A quote of scrap alone has no other side: we do not sell scrap.
+        if (!merged && scrapLines.some(isWeighed)) {
+            return { metalType: metal, transactionType: other, spot: 0, spots: [], lines: [], totalWeight: 0, averagePerGram: 0, totalPrice: 0 };
+        }
         if (!merged) throw new Error('Nothing to price');
         return merged;
-    }, [api, transactionType, payloads, items, productsByMetal, deltaFor, cardFee]);
+    }, [api, transactionType, payloads, items, productsByMetal, deltaFor, cardFee, scrapLines, metal]);
 
     return {
         bootstrap: bootstrapQuery.data,
@@ -421,6 +498,15 @@ export function useTradeTools(
         quoteOppositeSide,
 
         cartResult,
+        /** The scrap lines in use (v05, Buyback), and how their prices stand. */
+        scrapLines,
+        scrap: scrapPricing,
+        quoteCart,
+        addScrap,
+        updateScrap,
+        removeScrap,
+        /** Scrap lines held but not counted: the quote is on Price. */
+        heldScrap: preview.v05 && transactionType === 'buying' ? (scrap ?? []).length : 0,
         cartsByMetal,
         cartPending,
         cartLoading: cartQueries.some((query) => query.isFetching),
