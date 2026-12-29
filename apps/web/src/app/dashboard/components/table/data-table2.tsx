@@ -4,6 +4,7 @@ import * as React from "react"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import type { MetalType, Product } from "@/lib/types"
 import { useProductTable } from "@/hooks/use-product-table"
+import { usePricingRequest } from "@/lib/pricing-request"
 import { ProductFilterBar, type DetailLevelSwitch } from "./product-filter-bar"
 import { FilteredNotice } from "./filtered-notice"
 import { ProductTableBody } from "./product-table-body"
@@ -47,7 +48,7 @@ function initialTabFor(metal?: MetalType | null) {
 
 export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry, metalPicks = 0, detailLevel }: DataTableProps) {
     const simple = detailLevel?.value === "simple"
-    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee } = usePricingTools()
+    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee, focusTradeQuantity, setActiveTab, openTools } = usePricingTools()
     const priced = React.useMemo(() => (cardFee ? feeProducts(data) : data), [data, cardFee])
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
@@ -124,6 +125,19 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
         setActiveMetal(metalType)
         onActiveMetalChange?.(metalType)
     }
+
+    // v20: what the search box asked for. Declared after the effect that follows the page's metal, so it wins on arrival.
+    usePricingRequest((request) => {
+        if (request.kind === "quote") return focusTradeQuantity()
+        if (request.kind === "market-mode") {
+            setActiveTab("settings")
+            return openTools()
+        }
+        const asked = METAL_TABS.find((t) => t.metalType === request.metalType)?.value
+        if (asked) handleTabChange(asked)
+        resetFilters()
+        setSearch(request.sku)
+    })
 
     return (
         <Tabs

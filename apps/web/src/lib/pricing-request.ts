@@ -1,0 +1,33 @@
+import * as React from "react"
+import type { MetalType } from "@/lib/types"
+
+/** What the search box (`preview.v20`) asks Pricing to show once it is on screen. Kept in memory only. */
+export type PricingRequest = { kind: "product"; sku: string; metalType: MetalType } | { kind: "quote" } | { kind: "market-mode" }
+
+let pending: PricingRequest | null = null
+const listeners = new Set<() => void>()
+
+export function askPricing(request: PricingRequest) {
+    pending = request
+    listeners.forEach((listener) => listener())
+}
+
+/** Hands the request to Pricing once: on arrival, or at once when Pricing is already open. */
+export function usePricingRequest(handle: (request: PricingRequest) => void) {
+    const latest = React.useRef(handle)
+    React.useEffect(() => {
+        latest.current = handle
+    })
+    React.useEffect(() => {
+        const take = () => {
+            const request = pending
+            pending = null
+            if (request) latest.current(request)
+        }
+        take()
+        listeners.add(take)
+        return () => {
+            listeners.delete(take)
+        }
+    }, [])
+}
