@@ -30,6 +30,8 @@ export const UserPreferencesSchema = z
   .object({
     /** The page-wide Simple / Detailed switch. */
     detail: z.enum(['simple', 'detailed']).default('detailed'),
+    /** True once the first-day tour has been taken or skipped, so it is not offered again. */
+    tourSeen: z.boolean().default(false),
     /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
     singleKeyShortcuts: z.boolean().default(true),
     quote: z

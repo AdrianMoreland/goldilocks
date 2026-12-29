@@ -36,6 +36,7 @@ export function AddToQuoteButton({ product, compact, className }: { product: Quo
         <Button
             type="button"
             data-own-keys
+            data-tour="add"
             size={compact ? "icon" : "sm"}
             aria-label={`${label}: ${product.name}`}
             title={label}

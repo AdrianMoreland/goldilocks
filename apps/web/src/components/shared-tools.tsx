@@ -13,7 +13,7 @@ import { OPEN_SEARCH_EVENT, modKeyLabel } from "@/lib/command-search"
 export function SharedTools({ notebookShortcut }: { notebookShortcut?: boolean }) {
     const search = `Search (${modKeyLabel}+K)`
     return (
-        <div role="group" aria-label="Tools" className="phone:[&>button]:min-h-[44px] phone:[&>button]:min-w-[44px] flex items-center gap-1 sm:gap-2">
+        <div role="group" aria-label="Tools" data-tour="tools" className="phone:[&>button]:min-h-[44px] phone:[&>button]:min-w-[44px] flex items-center gap-1 sm:gap-2">
             {/* The older header draws its own search box. */}
             {features.redesign && features.commandPalette && (
                 <Button variant="outline" size="icon" title={search} aria-label={search} onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}>

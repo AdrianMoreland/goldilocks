@@ -58,7 +58,7 @@ export function SiteHeader({ title, description, showLogo, actions, showSidebarT
         <div className="flex w-full min-w-0 items-center gap-1 overflow-hidden px-4 py-3 lg:gap-2 lg:px-6">
           {showSidebarTrigger && (
             <>
-              <SidebarTrigger className="-ml-1 shrink-0" />
+              <SidebarTrigger className="-ml-1 shrink-0" data-tour="menu" />
               {!features.redesign && (
                 <Separator
                   orientation="vertical"

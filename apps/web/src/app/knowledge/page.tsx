@@ -9,6 +9,7 @@ import { useKnowledgeLibrary } from '@/hooks/use-knowledge.hook';
 import { JargonList } from '@/components/jargon-help';
 import { KnowledgeLayout } from './components/knowledge-layout';
 import { HelpRow } from './components/help-row';
+import { useStartTour } from '@/app/dashboard/components/tour/use-start-tour';
 import { SearchResultList } from './components/search-results';
 import { HubBody } from './components/bc-hub-body';
 import { GuideSwimlane } from './components/guide-swimlane';
@@ -24,6 +25,7 @@ export default function KnowledgeCenterPage() {
     const sharedView = capabilities.knowledge === 'shared';
     const { library, isLoading, isError, refetch } = useKnowledgeLibrary();
     const [params, setParams] = useSearchParams();
+    const startTour = useStartTour();
     const searchRef = useRef<HTMLInputElement>(null);
 
     // The query lives in the URL, so Back restores it and a search can be shared.
@@ -69,7 +71,7 @@ export default function KnowledgeCenterPage() {
     return (
         <KnowledgeLayout>
             <KnowledgePage className="gap-10">
-                <HelpRow />
+                <HelpRow onStartTour={startTour} />
 
                 <header className="flex max-w-2xl flex-col gap-4">
                     <div className="space-y-1.5">

@@ -320,7 +320,7 @@ export const productColumns: ColumnDef<DisplayProduct>[] = [
                 <Tooltip>
                     <TooltipTrigger asChild>
                         {/* The redesign makes the whole cell the tick area, not the 13px box. */}
-                        <span className={features.redesign ? "grid min-h-9 min-w-10 cursor-pointer place-items-center pointer-coarse:min-h-11 pointer-coarse:min-w-12" : "inline-flex"}>
+                        <span data-tour={preview.v09 ? undefined : "add"} className={features.redesign ? "grid min-h-9 min-w-10 cursor-pointer place-items-center pointer-coarse:min-h-11 pointer-coarse:min-w-12" : "inline-flex"}>
                             <Checkbox
                                 checked={row.getIsSelected()}
                                 onCheckedChange={(value) => row.toggleSelected(!!value)}

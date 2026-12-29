@@ -21,23 +21,28 @@ const BIG_CLOSE =
  * who can use none of them sees no row at all.
  */
 export function HelpRow({ onStartTour }: { onStartTour?: () => void }) {
-    if (!preview.v18) return null;
+    const tour = preview.v19 ? onStartTour : undefined;
+    // The tour has to be reachable with `preview.v18` off too, on its own.
+    if (!preview.v18 && !tour) return null;
     return (
         // Phones hide the shortcuts entry, so a row holding nothing else goes too rather than leave a gap.
         <div role="group" aria-label="Help" className="flex flex-wrap gap-2 empty:hidden phone:has-[>[data-desktop-only]:only-child]:hidden">
-            {/* V-19 passes `onStartTour` once there is a tour to start. */}
-            {preview.v19 && onStartTour && (
-                <Button variant="outline" className={ENTRY} onClick={onStartTour}>
+            {tour && (
+                <Button variant="outline" className={ENTRY} onClick={tour}>
                     <Compass aria-hidden /> Show me around
                 </Button>
             )}
-            <AskEntry />
-            <JargonDialog className={BIG_CLOSE}>
-                <Button variant="outline" className={ENTRY}>
-                    <BookOpenText aria-hidden /> What the words mean
-                </Button>
-            </JargonDialog>
-            <ShortcutsEntry />
+            {preview.v18 && (
+                <>
+                    <AskEntry />
+                    <JargonDialog className={BIG_CLOSE}>
+                        <Button variant="outline" className={ENTRY}>
+                            <BookOpenText aria-hidden /> What the words mean
+                        </Button>
+                    </JargonDialog>
+                    <ShortcutsEntry />
+                </>
+            )}
         </div>
     );
 }

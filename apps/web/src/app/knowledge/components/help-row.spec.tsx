@@ -137,4 +137,11 @@ describe("help row switched on", () => {
         fireEvent.click(button("Show me around")!)
         expect(start).toHaveBeenCalled()
     })
+
+    it("offers the tour on its own with its switch on and the row's switch off", () => {
+        preview.v18 = false
+        preview.v19 = true
+        show(() => {})
+        expect(entries()).toEqual(["Show me around"])
+    })
 })
