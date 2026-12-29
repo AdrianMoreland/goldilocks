@@ -7,7 +7,7 @@ export default function ModesSection() {
         <PricingSettingsProvider>
             {/* Product admin has its own section, so the panel's admin buttons are left out here. */}
             <div className="max-w-xl lg:px-2">
-                <SettingsTab adminBlock={false} personal={false} />
+                <SettingsTab adminBlock={false} />
             </div>
         </PricingSettingsProvider>
     )

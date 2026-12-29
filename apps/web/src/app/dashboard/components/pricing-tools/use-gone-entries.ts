@@ -10,7 +10,7 @@ import { useMayUseCalculators } from "@/lib/calculator-window"
  *
  * - Calculators tab: the calculator window (v04).
  * - Cog: the market mode button (v03) and Manage (v15). It stays for anyone who cannot open Manage's modes section
- *   (Sales read the percentages only here), and while it holds the Notebook place setting (v13), which is nowhere else.
+ *   (Sales read the percentages only here).
  */
 export function useGoneEntries(): { calculators: boolean; settings: boolean } {
     const { isAdmin, isManager, capabilities } = useAuth()
@@ -22,8 +22,7 @@ export function useGoneEntries(): { calculators: boolean; settings: boolean } {
         preview.v10 &&
         preview.v03 &&
         preview.v15 &&
-        manageSectionsFor({ isAdmin, isManager, can, capabilities }).some((section) => section.id === "modes") &&
-        !(preview.v13 && can("page.notebook"))
+        manageSectionsFor({ isAdmin, isManager, can, capabilities }).some((section) => section.id === "modes")
 
     return { calculators, settings }
 }

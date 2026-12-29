@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Monitor, Moon, Sun } from "lucide-react"
 import { NOTIFICATION_KINDS, NOTIFICATION_LABELS, renderQuoteText, type CompanyQuoteTemplate } from "@goldilocks/shared-types"
 import { useMyPreferences, useSettingsApi } from "@/api/settings.api"
+import { NotebookPlaceSetting } from "@/app/notebook/place-setting"
 import { useTodayFirst } from "@/app/today/home"
 import { preview } from "@/config/features"
 import { TRADE_SHEET_DEFAULTS } from "@/app/dashboard/utils/trade-sheet"
@@ -131,6 +132,7 @@ function ProfileSection() {
                     <Switch id="p-today" checked={todayFirst} onCheckedChange={setTodayFirst} />
                 </Row>
             )}
+            {preview.v13 && <NotebookPlaceSetting />}
         </Section>
     )
 }
