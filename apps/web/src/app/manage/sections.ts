@@ -65,7 +65,7 @@ const item = {
     title: "Manage",
     url: "/manage",
     icon: Settings2,
-    keywords: ["admin", "people", "users", "roles", "activity", "rules", "market mode", "percentages", "products", "import", "trade sheets", "logs", "errors", "health", "database", "project", "roadmap"],
+    keywords: ["admin", "people", "users", "roles", "activity", "rules", "market mode", "percentages", "products", "import", "trade sheets", "logs", "errors", "health", "database", "project", "roadmap", "assistant usage", "unanswered questions"],
 }
 
 /** The navigation with one Manage entry, offered to anyone who has at least one section. */

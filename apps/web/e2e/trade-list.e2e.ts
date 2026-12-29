@@ -221,6 +221,12 @@ test("Add to quote: add, add another, change a quantity, remove and undo", async
     // Removing a line puts its row back to "Add to quote" and leaves the tick alone.
     await page.getByRole("button", { name: "Remove item" }).first().click()
     await expect(goldLine).toHaveCount(0)
+    // Undo brings the same line back, with its quantity, in its old place.
+    await page.locator("[data-sonner-toast]", { hasText: "Removed 1oz Gold Bar" }).first().getByRole("button", { name: "Undo" }).press("Enter")
+    await expect(goldQuantity).toHaveValue("3")
+    await expect(page.getByRole("button", { name: "Remove item" })).toHaveCount(2)
+    await page.getByRole("button", { name: "Remove item" }).first().click()
+    await expect(goldLine).toHaveCount(0)
     await page.getByText("GOLD", { exact: true }).first().click()
     await expect(gold.getByRole("button", { name: /^Add to quote/ })).toBeVisible()
     await expect(gold.getByRole("checkbox", { name: "Select row" })).toBeChecked()

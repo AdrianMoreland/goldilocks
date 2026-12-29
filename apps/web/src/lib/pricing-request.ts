@@ -1,8 +1,9 @@
 import * as React from "react"
 import type { MetalType } from "@/lib/types"
+import type { TradeTransactionType } from "@goldilocks/shared-types"
 
 /** What the search box (`preview.v20`) asks Pricing to show once it is on screen. Kept in memory only. */
-export type PricingRequest = { kind: "product"; sku: string; metalType: MetalType } | { kind: "quote" } | { kind: "market-mode"; /** The cog is gone: open the button at the top of Pricing instead. */ button?: boolean }
+export type PricingRequest = { kind: "product"; sku: string; metalType: MetalType } | { kind: "quote"; /** The side to open it on; left out keeps the one in use. */ side?: TradeTransactionType } | { kind: "market-mode"; /** The cog is gone: open the button at the top of Pricing instead. */ button?: boolean }
 
 let pending: PricingRequest | null = null
 let cardFee = false
