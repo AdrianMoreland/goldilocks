@@ -10,6 +10,7 @@ import { PortfolioTab } from "./portfolio-tab"
 import { PlanBudgetWindow } from "./plan-budget-window"
 import { SettingsTab } from "./settings-tab"
 import { CalculatorsTab } from "./calculators-tab"
+import { useGoneEntries } from "./use-gone-entries"
 import { cn } from "@/lib/utils"
 import { formatMetalName } from "../../utils/formatters"
 import { features, preview } from "@/config/features"
@@ -30,11 +31,18 @@ const TABS: { value: PricingToolTab; label: string }[] = [
 /**
  * v10: Trade is the daily job, so it leads the row as "Quote". The id stays "trade" for shortcuts and the notebook.
  * There is no Product tab: its facts are in the table's row detail. There is no Portfolio tab either: the Quote opens it
- * as the "Plan a budget" window.
+ * as the "Plan a budget" window. The Calculators tab and the cog go too where they have a new home (useGoneEntries).
  */
-function panelTabs() {
+function panelTabs(noCalculators: boolean) {
     if (!preview.v10) return TABS
-    return [{ value: "trade" as const, label: "Quote" }, ...TABS.filter((tab) => tab.value !== "trade" && tab.value !== "product" && tab.value !== "portfolio")]
+    const rest = TABS.filter((tab) => tab.value !== "trade" && tab.value !== "product" && tab.value !== "portfolio")
+    return [{ value: "trade" as const, label: "Quote" }, ...rest.filter((tab) => !(tab.value === "calculators" && noCalculators))]
+}
+
+/** The open tab, or the Quote when the open one has just been taken away (permissions arriving late). */
+function useShownTab(activeTab: PricingToolTab, gone: ReturnType<typeof useGoneEntries>): PricingToolTab {
+    const hidden = (activeTab === "calculators" && gone.calculators) || (activeTab === "settings" && gone.settings)
+    return hidden ? "trade" : activeTab
 }
 
 /** Where the cog goes back to. */
@@ -89,13 +97,15 @@ export function PricingToolsPanel() {
     const assistantOpen = useAssistantDock().open
     const phone = useMediaQuery("(max-width: 900px)")
     useNotebookBridge()
+    const gone = useGoneEntries()
+    const shownTab = useShownTab(activeTab, gone)
     // Outside the panel, which is rebuilt between phone and desktop widths, so what was typed in the window stays.
     const planWindow = preview.v10 && <PlanBudgetWindow />
 
     if (features.redesign) {
         return (
             <>
-                <RedesignedPanel phone={phone} shown={open && !assistantOpen} onClose={toggleOpen} activeTab={activeTab} onTab={setActiveTab} />
+                <RedesignedPanel phone={phone} shown={open && !assistantOpen} onClose={toggleOpen} activeTab={shownTab} onTab={setActiveTab} gone={gone} />
                 {planWindow}
             </>
         )
@@ -114,24 +124,26 @@ export function PricingToolsPanel() {
                         <div className="type-h4">{selectedProduct ? selectedProduct.name : "Pricing Tools"}</div>
                         <div className="type-muted text-muted-foreground">{formatMetalName(activeMetal)}</div>
                     </div>
-                    <Button
-                        type="button"
-                        variant={activeTab === "settings" ? "default" : "outline"}
-                        size="icon"
-                        className={cn("size-8 shrink-0 cursor-pointer", activeTab === "settings" && "bg-foreground text-background")}
-                        title="Settings"
-                        aria-label="Settings"
-                        aria-pressed={activeTab === "settings"}
-                        onClick={() => setActiveTab(activeTab === "settings" ? homeTab() : "settings")}
-                    >
-                        <Settings className="size-4" />
-                    </Button>
+                    {!gone.settings && (
+                        <Button
+                            type="button"
+                            variant={shownTab === "settings" ? "default" : "outline"}
+                            size="icon"
+                            className={cn("size-8 shrink-0 cursor-pointer", shownTab === "settings" && "bg-foreground text-background")}
+                            title="Settings"
+                            aria-label="Settings"
+                            aria-pressed={shownTab === "settings"}
+                            onClick={() => setActiveTab(shownTab === "settings" ? homeTab() : "settings")}
+                        >
+                            <Settings className="size-4" />
+                        </Button>
+                    )}
                 </div>
 
                 <div className="min-h-0 flex-1 overflow-y-auto py-4">
-                    <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as PricingToolTab)}>
+                    <Tabs value={shownTab} onValueChange={(value) => setActiveTab(value as PricingToolTab)}>
                         <TabsList className="mx-4 h-auto w-[calc(100%-2rem)] flex-wrap justify-start gap-1 bg-transparent p-0">
-                            {panelTabs().map((tab) => (
+                            {panelTabs(gone.calculators).map((tab) => (
                                 <TabsTrigger
                                     key={tab.value}
                                     value={tab.value}
@@ -153,12 +165,16 @@ export function PricingToolsPanel() {
                                 <PortfolioTab />
                             </TabsContent>
                         )}
-                        <TabsContent value="calculators" className="pt-4">
-                            <CalculatorsTab />
-                        </TabsContent>
-                        <TabsContent value="settings" className="pt-4">
-                            <SettingsTab />
-                        </TabsContent>
+                        {!gone.calculators && (
+                            <TabsContent value="calculators" className="pt-4">
+                                <CalculatorsTab />
+                            </TabsContent>
+                        )}
+                        {!gone.settings && (
+                            <TabsContent value="settings" className="pt-4">
+                                <SettingsTab />
+                            </TabsContent>
+                        )}
                     </Tabs>
                 </div>
             </div>
@@ -180,30 +196,34 @@ function RedesignedPanel({
     onClose,
     activeTab,
     onTab,
+    gone,
 }: {
     phone: boolean
     shown: boolean
     onClose: () => void
     activeTab: PricingToolTab
     onTab: (tab: PricingToolTab) => void
+    gone: ReturnType<typeof useGoneEntries>
 }) {
     const body = (
         <Tabs value={activeTab} onValueChange={(value) => onTab(value as PricingToolTab)} className="flex min-h-0 flex-1 flex-col gap-0">
             <div className="flex items-center gap-2 px-3 pt-3">
-                <Button
-                    type="button"
-                    variant={activeTab === "settings" ? "default" : "outline"}
-                    size="icon"
-                    className={cn("size-8 shrink-0 cursor-pointer", activeTab === "settings" && "bg-foreground text-background", preview.v10 && "max-[900px]:size-[44px]")}
-                    title="Settings"
-                    aria-label="Settings"
-                    aria-pressed={activeTab === "settings"}
-                    onClick={() => onTab(activeTab === "settings" ? homeTab() : "settings")}
-                >
-                    <Settings className="size-4" />
-                </Button>
+                {!gone.settings && (
+                    <Button
+                        type="button"
+                        variant={activeTab === "settings" ? "default" : "outline"}
+                        size="icon"
+                        className={cn("size-8 shrink-0 cursor-pointer", activeTab === "settings" && "bg-foreground text-background", preview.v10 && "max-[900px]:size-[44px]")}
+                        title="Settings"
+                        aria-label="Settings"
+                        aria-pressed={activeTab === "settings"}
+                        onClick={() => onTab(activeTab === "settings" ? homeTab() : "settings")}
+                    >
+                        <Settings className="size-4" />
+                    </Button>
+                )}
                 <TabsList className="h-auto min-w-0 flex-1 justify-start gap-1 overflow-x-auto rounded-none border-b bg-transparent p-0">
-                    {panelTabs().map((tab) => (
+                    {panelTabs(gone.calculators).map((tab) => (
                         <TabsTrigger key={tab.value} value={tab.value} className={cn(UNDERLINE_TAB, "flex-1", preview.v10 && "max-[900px]:min-h-[44px]")}>
                             {tab.label}
                         </TabsTrigger>
@@ -214,8 +234,8 @@ function RedesignedPanel({
                 {!preview.v10 && <TabsContent value="product"><ProductTab /></TabsContent>}
                 <TradeTabContent />
                 {!preview.v10 && <TabsContent value="portfolio"><PortfolioTab /></TabsContent>}
-                <TabsContent value="calculators"><CalculatorsTab /></TabsContent>
-                <TabsContent value="settings"><SettingsTab /></TabsContent>
+                {!gone.calculators && <TabsContent value="calculators"><CalculatorsTab /></TabsContent>}
+                {!gone.settings && <TabsContent value="settings"><SettingsTab /></TabsContent>}
             </div>
         </Tabs>
     )

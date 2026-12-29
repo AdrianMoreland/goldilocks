@@ -75,6 +75,8 @@ for (const width of [1440, 390]) {
     test(`Quote panel at ${width}px: the same totals and copied text as the Trade tool`, async ({ browser }) => {
         const before = await quoteTwo(browser, "v11", width)
         expect(await quoteTwo(browser, "v10,v11", width)).toEqual(before)
+        // The same again with the Calculators tab and the cog gone.
+        expect(await quoteTwo(browser, "v03,v04,v10,v11,v15", width)).toEqual(before)
     })
 }
 

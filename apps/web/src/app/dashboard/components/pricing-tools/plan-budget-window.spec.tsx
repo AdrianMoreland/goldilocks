@@ -26,6 +26,7 @@ vi.mock("./trade-tab", () => ({
 }))
 vi.mock("./settings-tab", () => ({ SettingsTab: () => null }))
 vi.mock("./calculators-tab", () => ({ CalculatorsTab: () => null }))
+vi.mock("./use-gone-entries", () => ({ useGoneEntries: () => ({ calculators: false, settings: false }) }))
 vi.mock("./product-tab", () => ({ ProductTab: () => null }))
 vi.mock("./tool-spot-editor", () => ({ ToolSpotEditor: () => null }))
 vi.mock("@/lib/notebook-channel", () => ({ serveNotebook: () => () => {} }))

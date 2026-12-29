@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { preview } from "@/config/features"
 import { MarketModeBanner } from "./market-mode-banner"
@@ -13,7 +14,10 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../context/pricing-settings-context", () => ({ usePricingSettings: () => state.settings }))
 vi.mock("../context/pricing-tools-context", () => ({
-    usePricingTools: () => ({ setActiveTab: state.setActiveTab, openTools: state.openTools }),
+    usePricingTools: () => {
+        const [marketModeOpen, setMarketModeOpen] = useState(false)
+        return { setActiveTab: state.setActiveTab, openTools: state.openTools, marketModeOpen, setMarketModeOpen }
+    },
 }))
 
 beforeAll(() => {

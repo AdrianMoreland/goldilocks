@@ -32,6 +32,7 @@ vi.mock("../pricing-tools/trade-tab", () => ({ TradeTab: () => <div>trade tab bo
 vi.mock("../pricing-tools/portfolio-tab", () => ({ PortfolioTab: () => null }))
 vi.mock("../pricing-tools/calculators-tab", () => ({ CalculatorsTab: () => null }))
 vi.mock("../pricing-tools/settings-tab", () => ({ SettingsTab: () => null }))
+vi.mock("../pricing-tools/use-gone-entries", () => ({ useGoneEntries: () => ({ calculators: false, settings: false }) }))
 vi.mock("../../context/pricing-tools-context", () => ({
     SIDE_PANEL_WIDTH: 384,
     useTradeStore: () => ({ items: [] }),

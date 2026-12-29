@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { Activity } from "lucide-react"
 import { preview } from "@/config/features"
 import { cn } from "@/lib/utils"
@@ -19,8 +18,7 @@ import { MarketModeButton } from "./market-mode-button"
  */
 export function MarketModeBanner() {
     const { modes, activeStatusLabel, canChangeModes, modeChangedBy, adjustmentsUnavailable } = usePricingSettings()
-    const { setActiveTab, openTools } = usePricingTools()
-    const [open, setOpen] = useState(false)
+    const { setActiveTab, openTools, marketModeOpen, setMarketModeOpen } = usePricingTools()
 
     const strip = Object.values(modes).some(Boolean) && (
         <div
@@ -37,7 +35,7 @@ export function MarketModeBanner() {
                 className={cn("ml-1 cursor-pointer rounded underline underline-offset-2 hover:opacity-80", preview.v03 && "phone:min-h-[44px] phone:min-w-[44px]")}
                 onClick={() => {
                     if (preview.v03) {
-                        setOpen(true)
+                        setMarketModeOpen(true)
                         return
                     }
                     setActiveTab("settings")
@@ -55,7 +53,7 @@ export function MarketModeBanner() {
     return (
         <>
             {strip}
-            <MarketModeButton open={open} onOpenChange={setOpen} />
+            <MarketModeButton open={marketModeOpen} onOpenChange={setMarketModeOpen} />
         </>
     )
 }

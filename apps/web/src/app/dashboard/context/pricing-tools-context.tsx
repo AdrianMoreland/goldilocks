@@ -31,6 +31,9 @@ interface PricingToolsContextValue {
     /** v10: the "Plan a budget" window, opened from the Quote. */
     planOpen: boolean
     setPlanOpen: (open: boolean) => void
+    /** The market mode button's popup (v03), held here so the search box can open it. */
+    marketModeOpen: boolean
+    setMarketModeOpen: (open: boolean) => void
     setActiveMetal: (metal: MetalType) => void
     setRowSelection: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
     /** Unchecks one product's row-selection checkbox — used when a cart item tied to a selected row is removed from the Trade tab. */
@@ -103,6 +106,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     const [activeTab, setActiveTab] = React.useState<PricingToolTab>(preview.v10 ? "trade" : "product")
     const [activeMetal, setActiveMetal] = React.useState<MetalType>("GOLD")
     const [planOpen, setPlanOpen] = React.useState(false)
+    const [marketModeOpen, setMarketModeOpen] = React.useState(false)
     const [selectedProduct, setSelectedProduct] = React.useState<Product | null>(null)
     const [rowSelection, setRowSelection] = React.useState<Record<string, boolean>>({})
     const [transactionType, setTransactionType] = React.useState<TradeTransactionType>("buying")
@@ -227,6 +231,8 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
             setActiveTab,
             planOpen,
             setPlanOpen,
+            marketModeOpen,
+            setMarketModeOpen,
             setActiveMetal,
             setRowSelection,
             deselectProductId,
@@ -248,7 +254,7 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
             clearPendingTradeList,
         }),
         [
-            open, activeTab, planOpen, activeMetal, selectedProduct, rowSelection, selectedProductIds,
+            open, activeTab, planOpen, marketModeOpen, activeMetal, selectedProduct, rowSelection, selectedProductIds,
             toggleOpen, openTools, deselectProductId, openWithProduct,
             pendingTradeProductId, openInTrade, clearPendingTradeProduct,
             transactionType, flipTransactionType, clearSelection, cardFee, focusTradeQuantity,

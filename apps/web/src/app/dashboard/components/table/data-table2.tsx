@@ -49,7 +49,7 @@ function initialTabFor(metal?: MetalType | null) {
 
 export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry, metalPicks = 0, detailLevel }: DataTableProps) {
     const simple = detailLevel?.value === "simple"
-    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee, focusTradeQuantity, setActiveTab, openTools } = usePricingTools()
+    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee, focusTradeQuantity, setActiveTab, openTools, setMarketModeOpen } = usePricingTools()
     const priced = React.useMemo(() => (cardFee ? feeProducts(data) : data), [data, cardFee])
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
@@ -141,6 +141,7 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
         if (request.kind !== "product" && assistant?.open) assistant.close()
         if (request.kind === "quote") return focusTradeQuantity()
         if (request.kind === "market-mode") {
+            if (request.button) return setMarketModeOpen(true)
             setActiveTab("settings")
             return openTools()
         }
