@@ -17,6 +17,7 @@ import { buildTradeSheetPurchaseRows, buildTradeSheetRows } from "../../utils/tr
 import { buildDisplayProducts } from "../table/product-grouping"
 import { ToolSpotEditor } from "./tool-spot-editor"
 import { useStaleSpotGuard } from "./stale-spot-guard"
+import { QuoteAdjust } from "./quote-adjust"
 import { listTotal, withMetalName } from "@/lib/trade-list"
 import { preview } from "@/config/features"
 import { useMyPermissions } from "@/api/permissions.api"
@@ -74,6 +75,7 @@ export function TradeTab() {
                         onClick={() => trade.setSubTab(trade.subTab === "melt" ? "products" : "melt")}
                         className={cn(
                             "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 py-2.5 text-[13px] font-bold transition-colors",
+                            preview.v10 && "max-[900px]:min-h-[44px]",
                             trade.subTab === "melt"
                                 ? "border-foreground bg-foreground text-background"
                                 : "border-border bg-card text-foreground",
@@ -121,13 +123,61 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
     const cartError = trade.cartError ? describeApiError(trade.cartError, "calculate this order") : null
     const totalLabel = trade.transactionType === "buying" ? `Total price to customer${cardFee ? `, incl. ${CARD_FEE_PERCENT}% fee` : ""}` : "Total buyback to customer"
     const staleSpot = useStaleSpotGuard(trade.listMetals)
+    // v10, the Quote panel: items, one total, one main button. The rest is under "Adjust".
+    const quote = preview.v10
+
+    const spotCard = (
+        <div className="bg-card rounded-3xl border p-3.5">
+            <ToolSpotEditor tool="trade" metal={activeMetal} id="trade-spot" />
+        </div>
+    )
+    const percentField = (item: TradeTools["items"][number], className: string) => (
+        <NumberInput
+            step="0.01"
+            value={item.percent}
+            onValueChange={(n) => trade.updateItemPercent(item.id, n)}
+            className={className}
+            title={percentLabel}
+            aria-label={`${percentLabel} for ${item.product?.name ?? "item"}`}
+        />
+    )
+    const PERCENT_CLASS = "bg-background h-8 w-14 shrink-0 rounded-lg border-0 px-1 text-center text-xs shadow-none max-[900px]:h-[44px] max-[900px]:text-sm"
+    // Grams of two metals added together mean nothing, so a mixed list shows them per metal.
+    const weights = mixed ? (
+        trade.listMetals.map((metal) => {
+            const cart = trade.cartsByMetal[metal]
+            return (
+                <div key={metal} className="flex items-center justify-between gap-2 text-sm">
+                    <span>{formatMetalName(metal)} at {formatSpot(metal, cart?.spot)}/oz</span>
+                    <span className="font-medium tabular-nums">
+                        {formatGrams(cart?.totalWeight)} · {formatEuro(cart?.averagePerGram)}/g
+                    </span>
+                </div>
+            )
+        })
+    ) : (
+        <>
+            <div className="flex items-center justify-between text-sm">
+                <span>Total weight</span>
+                <span className="font-medium tabular-nums">{formatGrams(trade.cartResult?.totalWeight)}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+                <span>Avg €/g</span>
+                <span className="font-medium tabular-nums">{formatEuro(trade.cartResult?.averagePerGram)}</span>
+            </div>
+        </>
+    )
+    const ownSpots = trade.detachedSpots
+        .filter((metal) => metal === activeMetal || trade.listMetals.includes(metal))
+        .flatMap((metal) => {
+            const spot = trade.spots[metal]
+            return spot ? [{ metal, spot }] : []
+        })
 
     return (
         <div className="flex flex-col gap-4">
             {/* ── Spot price card ─────────────────────────────────────────── */}
-            <div className="bg-card rounded-3xl border p-3.5">
-                <ToolSpotEditor tool="trade" metal={activeMetal} id="trade-spot" />
-            </div>
+            {!quote && spotCard}
 
             {/* ── Items — one card per line: product / qty / %. ──────────── */}
             <div className="flex flex-col gap-2">
@@ -140,7 +190,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                             <span className="w-[4.75rem] text-center">Variant</span>
                         )}
                         <span className="w-11 text-center">Qty</span>
-                        <span className="w-14 text-center">{trade.transactionType === "buying" ? "Prem %" : "Disc %"}</span>
+                        {!quote && <span className="w-14 text-center">{trade.transactionType === "buying" ? "Prem %" : "Disc %"}</span>}
                         <span className="w-7" />
                     </div>
                 )}
@@ -201,14 +251,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                 title="Quantity"
                                 aria-label={`Quantity of ${item.product?.name ?? "item"}`}
                             />
-                            <NumberInput
-                                step="0.01"
-                                value={item.percent}
-                                onValueChange={(n) => trade.updateItemPercent(item.id, n)}
-                                className="bg-background h-8 w-14 shrink-0 rounded-lg border-0 px-1 text-center text-xs shadow-none max-[900px]:h-[44px] max-[900px]:text-sm"
-                                title={percentLabel}
-                                aria-label={`${percentLabel} for ${item.product?.name ?? "item"}`}
-                            />
+                            {!quote && percentField(item, PERCENT_CLASS)}
                             <button
                                 type="button"
                                 aria-label="Remove item"
@@ -233,7 +276,10 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                 <button
                     type="button"
                     onClick={trade.addItem}
-                    className="flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed py-2.5 text-sm font-bold text-[var(--tab-accent-text)]"
+                    className={cn(
+                        "flex cursor-pointer items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed py-2.5 text-sm font-bold text-[var(--tab-accent-text)]",
+                        quote && "max-[900px]:min-h-[44px]",
+                    )}
                     style={{ borderColor: "var(--tab-accent)" }}
                 >
                     <Plus className="size-4" /> Add item
@@ -244,47 +290,25 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
 
             {/* ── Results ─────────────────────────────────────────────────── */}
             <div className="flex flex-col gap-2">
-                <SectionLabel>RESULTS</SectionLabel>
+                {!quote && <SectionLabel>RESULTS</SectionLabel>}
 
                 {trade.cartResult?.lines.map((line, index) => (
                     <div key={`${line.productId}-${index}`} className="flex items-center justify-between">
                         <div>
                             <div className="font-medium">{line.quantity} × {named(line.productId, line.product)}</div>
-                            <div className="text-muted-foreground text-xs tabular-nums">
-                                {formatGrams(line.weight)} · {line.percent.toFixed(2)}%
-                            </div>
+                            {!quote && (
+                                <div className="text-muted-foreground text-xs tabular-nums">
+                                    {formatGrams(line.weight)} · {line.percent.toFixed(2)}%
+                                </div>
+                            )}
                         </div>
                         <div className="font-semibold tabular-nums">{formatPrice(line.lineTotal)}</div>
                     </div>
                 ))}
 
-                {/* Grams of two metals added together mean nothing, so a mixed list shows them per metal. */}
-                {mixed ? (
-                    trade.listMetals.map((metal) => {
-                        const cart = trade.cartsByMetal[metal]
-                        return (
-                            <div key={metal} className="flex items-center justify-between gap-2 text-sm">
-                                <span>{formatMetalName(metal)} at {formatSpot(metal, cart?.spot)}/oz</span>
-                                <span className="font-medium tabular-nums">
-                                    {formatGrams(cart?.totalWeight)} · {formatEuro(cart?.averagePerGram)}/g
-                                </span>
-                            </div>
-                        )
-                    })
-                ) : (
-                    <>
-                        <div className="flex items-center justify-between text-sm">
-                            <span>Total weight</span>
-                            <span className="font-medium tabular-nums">{formatGrams(trade.cartResult?.totalWeight)}</span>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                            <span>Avg €/g</span>
-                            <span className="font-medium tabular-nums">{formatEuro(trade.cartResult?.averagePerGram)}</span>
-                        </div>
-                    </>
-                )}
+                {!quote && weights}
 
-                <ResultHighlight label={totalLabel} value={formatPrice(listTotal(trade.items, trade.cartResult))} />
+                <ResultHighlight label={totalLabel} value={formatPrice(listTotal(trade.items, trade.cartResult))} large={quote} />
 
                 <CustomerActions
                     cart={trade.cartResult}
@@ -334,7 +358,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     <Button
                         type="button"
                         variant="outline"
-                        className="cursor-pointer"
+                        className={cn("cursor-pointer", quote && "max-[900px]:min-h-[44px]")}
                         disabled={!trade.tradeLists.length}
                         onClick={() => {
                             // One message per metal: the note collects them.
@@ -348,6 +372,35 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                     >
                         <NotebookPen className="size-4" /> Send to notebook
                     </Button>
+                )}
+                {quote && (
+                    <QuoteAdjust ownSpots={ownSpots}>
+                        {spotCard}
+                        {trade.items.some((item) => item.product) && (
+                            <div className="flex flex-col gap-1.5">
+                                <FieldLabel>{percentLabel}</FieldLabel>
+                                {trade.items.map(
+                                    (item) =>
+                                        item.product && (
+                                            <div key={item.id} className="bg-muted/40 flex items-center justify-between gap-2 rounded-2xl p-1.5 pl-3">
+                                                <span className="min-w-0 text-xs font-medium">{named(item.product.id, item.product.name)}</span>
+                                                {percentField(item, PERCENT_CLASS)}
+                                            </div>
+                                        ),
+                                )}
+                            </div>
+                        )}
+                        <div className="flex flex-col gap-1.5">
+                            <FieldLabel>Weights</FieldLabel>
+                            {trade.cartResult?.lines.map((line, index) => (
+                                <div key={`${line.productId}-${index}`} className="flex items-center justify-between gap-2 text-sm">
+                                    <span>{line.quantity} × {named(line.productId, line.product)}</span>
+                                    <span className="font-medium tabular-nums">{formatGrams(line.weight)}</span>
+                                </div>
+                            ))}
+                            {weights}
+                        </div>
+                    </QuoteAdjust>
                 )}
                 {staleSpot.dialog}
             </div>

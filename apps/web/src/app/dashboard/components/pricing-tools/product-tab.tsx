@@ -7,6 +7,7 @@ import { useMyPermissions } from "@/api/permissions.api"
 import { usePricingTools } from "../../context/pricing-tools-context"
 import { useMarketData } from "@/hooks/use-market-data.hook"
 import { feeProducts } from "@/lib/card-fee"
+import { preview } from "@/config/features"
 import { CARD_FEE_PERCENT } from "@goldilocks/shared-types"
 import { findDefaultProduct } from "@/lib/default-product"
 import { formatEuro, formatPercent, formatPrice } from "../../utils/formatters"
@@ -130,7 +131,7 @@ export function ProductTab() {
                 className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full py-2.5 text-sm font-bold text-[var(--tab-accent-on)] transition-opacity hover:opacity-90"
                 style={{ background: "var(--tab-accent)" }}
             >
-                Open in Trade <ArrowRight className="size-4" />
+                {preview.v10 ? "Add to Quote" : "Open in Trade"} <ArrowRight className="size-4" />
             </button>
 
             {/* ── Detail, on demand ───────────────────────────────────────── */}
