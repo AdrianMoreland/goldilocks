@@ -5,6 +5,13 @@ import type { MetalType } from "@/lib/types"
 export type PricingRequest = { kind: "product"; sku: string; metalType: MetalType } | { kind: "quote" } | { kind: "market-mode" }
 
 let pending: PricingRequest | null = null
+let cardFee = false
+
+/** Whether the Pricing table is showing card prices. False away from Pricing: it opens with the fee off. */
+export function publishCardFee(on: boolean) {
+    cardFee = on
+}
+export const tableCardFee = () => cardFee
 const listeners = new Set<() => void>()
 
 export function askPricing(request: PricingRequest) {

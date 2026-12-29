@@ -4,8 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 import { capabilitiesFor, type PermissionKey } from "@goldilocks/shared-types"
+import { formatPrice } from "@/app/dashboard/utils/formatters"
 import { preview } from "@/config/features"
-import { usePricingRequest, type PricingRequest } from "@/lib/pricing-request"
+import { feeProducts } from "@/lib/card-fee"
+import { publishCardFee, usePricingRequest, type PricingRequest } from "@/lib/pricing-request"
 import { CommandSearch } from "./command-search"
 
 const state = vi.hoisted(() => ({
@@ -115,6 +117,25 @@ describe("search everything (preview.v20)", () => {
         enter()
         await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/dashboard"))
         expect(asked).toEqual([{ kind: "product", sku: "XAU-KRUG-1OZ", metalType: "GOLD" }])
+    })
+
+    it("on: shows the card price while the table has the fee on, and the plain one once it is off", async () => {
+        preview.v20 = true
+        const [card] = feeProducts([{ priceSell: 2345, priceSellVatExcl: 2345 }])
+        const shown = `Price ${formatPrice(card!.priceSell)}`
+        expect(shown).not.toBe("Price €2,345")
+
+        publishCardFee(true)
+        open()
+        type("krugerrand")
+        await screen.findByText(shown)
+        expect(screen.getByText("Buyback €2,101")).toBeTruthy()
+        cleanup()
+
+        publishCardFee(false)
+        open()
+        type("krugerrand")
+        await screen.findByText("Price €2,345")
     })
 
     it("on: shows no figures away from Pricing while that metal's spot is held", async () => {

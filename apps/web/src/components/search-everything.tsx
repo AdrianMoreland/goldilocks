@@ -12,7 +12,8 @@ import { useAssistantAccess } from "@/hooks/use-assistant-access.hook"
 import { useKnowledgeLibrary } from "@/hooks/use-knowledge.hook"
 import { buildDisplayProducts, type DisplayProduct } from "@/app/dashboard/components/table/product-grouping"
 import { formatPrice, formatSnapshotTime } from "@/app/dashboard/utils/formatters"
-import { askPricing, type PricingRequest } from "@/lib/pricing-request"
+import { feeProducts } from "@/lib/card-fee"
+import { askPricing, tableCardFee, type PricingRequest } from "@/lib/pricing-request"
 import { queryKeys } from "@/lib/query-keys"
 import { readSpotOverrides } from "@/lib/spot-overrides"
 
@@ -92,7 +93,7 @@ function Actions({ close, itemClass }: Props) {
     )
 }
 
-/** The Price and Buyback the Pricing table holds (the same cached answer), never worked out again here. */
+/** The Price and Buyback the Pricing table shows: the same cached answer, with its card fee when that is on. */
 function Products({ query, close, itemClass }: Props) {
     const { user } = useAuth()
     const { getMarketData } = useMarketDataApi()
@@ -108,7 +109,11 @@ function Products({ query, close, itemClass }: Props) {
     })
     // Away from Pricing the cached answer may be at the live spot while Pricing holds another: then no figures.
     const [held] = React.useState(() => readSpotOverrides(user?.id) ?? {})
-    const products = React.useMemo(() => buildDisplayProducts(data?.products ?? []), [data])
+    const fee = tableCardFee()
+    const products = React.useMemo(() => {
+        const listed = data?.products ?? []
+        return buildDisplayProducts(fee ? feeProducts(listed) : listed)
+    }, [data, fee])
     const matches = productSearch(query)
     const found = products
         .filter((p) => matches({ name: p.name, sku: p.sku, metalType: p.metalType, category: p.productType }))
