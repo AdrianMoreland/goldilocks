@@ -12,7 +12,7 @@ import { StockFlag } from "./stock-flag"
 import { metalLabel } from "./metal-tabs"
 import { AddToQuoteButton, useQuoteRows } from "./add-to-quote"
 import { copyPrice, type PriceSide as Side } from "./copy-price"
-import { EditProductButton, Fact as Detail, ProductFacts } from "./row-detail"
+import { EditProductButton, Fact as Detail, ProductFacts, ProductNotes, ProductTabFacts, usePremiumText } from "./row-detail"
 
 const GROUP_LABELS = { bar: "Bars", coin: "Coins", bonded: "Bonded" } as const
 
@@ -107,11 +107,18 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
                                         <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 px-1 pb-3 text-sm">
                                             <Detail label="Price" value={formatPrice(p.priceSell)} tone="price" />
                                             <Detail label="Buyback" value={formatPrice(p.priceBuy)} tone="buyback" />
-                                            <Detail label="Premium" value={formatPercent(p.spreadSell * 100)} tone="price" />
+                                            <PremiumDetail product={p} />
                                             <Detail label="Discount" value={formatPercent(p.spreadBuy * 100)} tone="buyback" />
                                             {p.vatRate > 0 && <Detail label="Price ex. VAT" value={formatPrice(p.priceSellVatExcl)} />}
                                             <Detail label="Market value" value={formatPrice(p.marketValue)} />
-                                            {preview.v08 && <ProductFacts product={p} />}
+                                            {(preview.v08 || preview.v10) && <ProductFacts product={p} />}
+                                            {preview.v10 && (
+                                                // One to a line: the longer labels would wrap in half the width.
+                                                <div className="col-span-2 flex flex-col gap-1.5">
+                                                    <ProductTabFacts product={p} />
+                                                    <ProductNotes product={p} />
+                                                </div>
+                                            )}
                                             <div className="col-span-2 mt-2 grid grid-cols-2 gap-2">
                                                 {tickable && (
                                                     <Button
@@ -151,6 +158,10 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
             )}
         </div>
     )
+}
+
+function PremiumDetail({ product }: { product: DisplayProduct }) {
+    return <Detail label="Premium" value={usePremiumText(product)} tone="price" />
 }
 
 function SideButton({ active, tone, onClick, children }: { active: boolean; tone: "price" | "buyback"; onClick: () => void; children: React.ReactNode }) {

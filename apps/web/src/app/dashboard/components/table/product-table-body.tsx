@@ -43,7 +43,7 @@ export function ProductTableBody({
     // v09: with no tick column (Simple), Enter or Space adds the highlighted row to the quote.
     const tickable = table.getColumn("select")?.getIsVisible() !== false
     const { focusedRowId } = useRowNavigation(rows, quote && !tickable ? (row) => quote.add(row.original) : undefined)
-    // v08: one row's detail is open at a time.
+    // v08: one row's detail is open at a time. v10 opens it too, as it holds what the Product tab showed.
     const [openId, setOpenId] = React.useState<string | null>(null)
     let lastGroup: DisplayProduct["productType"] | null = null
     let lastMetal: DisplayProduct["metalType"] | null = null
@@ -121,7 +121,7 @@ export function ProductTableBody({
                                         <ProductRow
                                             row={row}
                                             isFocused={row.id === focusedRowId}
-                                            detail={preview.v08 ? { open: openId === row.id, toggle: () => setOpenId((id) => (id === row.id ? null : row.id)) } : undefined}
+                                            detail={preview.v08 || preview.v10 ? { open: openId === row.id, toggle: () => setOpenId((id) => (id === row.id ? null : row.id)) } : undefined}
                                         />
                                     </React.Fragment>
                                 )

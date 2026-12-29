@@ -26,10 +26,13 @@ const TABS: { value: PricingToolTab; label: string }[] = [
     { value: "calculators", label: "Calculators" },
 ]
 
-/** v10: Trade is the daily job, so it leads the row as "Quote". The id stays "trade" for shortcuts and the notebook. */
+/**
+ * v10: Trade is the daily job, so it leads the row as "Quote". The id stays "trade" for shortcuts and the notebook.
+ * There is no Product tab: its facts are in the table's row detail.
+ */
 function panelTabs() {
     if (!preview.v10) return TABS
-    return [{ value: "trade" as const, label: "Quote" }, ...TABS.filter((tab) => tab.value !== "trade")]
+    return [{ value: "trade" as const, label: "Quote" }, ...TABS.filter((tab) => tab.value !== "trade" && tab.value !== "product")]
 }
 
 /** Where the cog goes back to. */
@@ -129,9 +132,11 @@ export function PricingToolsPanel() {
                             ))}
                         </TabsList>
 
-                        <TabsContent value="product" className="pt-4">
-                            <ProductTab />
-                        </TabsContent>
+                        {!preview.v10 && (
+                            <TabsContent value="product" className="pt-4">
+                                <ProductTab />
+                            </TabsContent>
+                        )}
                         <TradeTabContent className="pt-4" />
                         <TabsContent value="portfolio" className="pt-4">
                             <PortfolioTab />
@@ -152,7 +157,7 @@ export function PricingToolsPanel() {
 
 /**
  * The tools panel as the prototype draws it: the settings cog and underline tabs share one row (the old title block is gone, the
- * product's name is in the Product tab), and on a phone the panel is a bottom sheet with a grab handle and a scrim instead of a
+ * product's name is in the Product tab, or its table row with v10), and on a phone the panel is a bottom sheet with a grab handle and a scrim instead of a
  * column that squeezes the table.
  */
 function RedesignedPanel({
@@ -192,7 +197,7 @@ function RedesignedPanel({
                 </TabsList>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto py-4">
-                <TabsContent value="product"><ProductTab /></TabsContent>
+                {!preview.v10 && <TabsContent value="product"><ProductTab /></TabsContent>}
                 <TradeTabContent />
                 <TabsContent value="portfolio"><PortfolioTab /></TabsContent>
                 <TabsContent value="calculators"><CalculatorsTab /></TabsContent>

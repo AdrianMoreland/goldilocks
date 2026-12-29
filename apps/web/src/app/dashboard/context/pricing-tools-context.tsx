@@ -166,7 +166,8 @@ export function PricingToolsProvider({ children }: { children: React.ReactNode }
     const openWithProduct = React.useCallback((product: Product) => {
         setSelectedProduct(product)
         setActiveMetal(product.metalType)
-        setActiveTab("product")
+        // v10 has no Product tab; the facts are in the row detail.
+        setActiveTab(preview.v10 ? "trade" : "product")
         setOpen(true)
     }, [])
 
