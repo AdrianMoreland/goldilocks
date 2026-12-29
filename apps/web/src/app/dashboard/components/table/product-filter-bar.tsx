@@ -110,7 +110,7 @@ export function ProductFilterBar({
             {levelSwitch}
             <Tooltip>
               <TooltipTrigger asChild>
-            <div className="relative w-full max-w-xs">
+            <div className="relative w-full max-w-xs" data-tour="find">
                 <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                     id="product-search-input"

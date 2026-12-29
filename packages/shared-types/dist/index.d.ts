@@ -11627,6 +11627,7 @@ declare const UserPreferencesSchema: z.ZodObject<{
         simple: "simple";
         detailed: "detailed";
     }>>;
+    tourSeen: z.ZodDefault<z.ZodBoolean>;
     singleKeyShortcuts: z.ZodDefault<z.ZodBoolean>;
     quote: z.ZodDefault<z.ZodObject<{
         signOff: z.ZodDefault<z.ZodString>;

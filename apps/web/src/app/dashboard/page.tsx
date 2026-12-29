@@ -25,6 +25,7 @@ import {NotebookButton} from '@/components/notebook-button';
 import {openNotebook} from '@/lib/open-notebook';
 import {KeyboardShortcutsHint} from './components/keyboard-shortcuts-hint';
 import {QuoteBar} from './components/quote-bar';
+import {FirstDayTour} from './components/tour/first-day-tour';
 import {DataFreshnessIndicator} from './components/data-freshness-indicator';
 import {StalePricesNotice} from './components/stale-prices-notice';
 import {summarizeFetchSource} from './utils/fetch-source';
@@ -224,6 +225,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
                         size="icon"
                         className="cursor-pointer"
                         title="Toggle pricing tools panel (t)"
+                        data-tour="tools-toggle"
                         aria-label="Toggle pricing tools panel"
                         onClick={toggleToolsPanel}
                     >
@@ -316,6 +318,7 @@ function PricingWorkbookPage({workbook}: { workbook: ReturnType<typeof usePricin
 
             <KeyboardShortcutsHint isAdmin={isAdmin} notebook={canUseNotebook}/>
             <QuoteBar/>
+            {preview.v19 && <FirstDayTour ready={!loading}/>}
         </BaseLayout>
     );
 }

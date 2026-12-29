@@ -10799,6 +10799,8 @@ var TradeSheetCodeSchema = z49.string().trim().max(6).regex(/^[\p{L}\p{N}]*$/u, 
 var UserPreferencesSchema = z49.object({
   /** The page-wide Simple / Detailed switch. */
   detail: z49.enum(["simple", "detailed"]).default("detailed"),
+  /** True once the first-day tour has been taken or skipped, so it is not offered again. */
+  tourSeen: z49.boolean().default(false),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
   singleKeyShortcuts: z49.boolean().default(true),
   quote: z49.object({

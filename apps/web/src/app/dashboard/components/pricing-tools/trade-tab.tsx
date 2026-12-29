@@ -312,7 +312,7 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
             {scrapError && <ErrorBanner message={scrapError.message} next={scrapError.next} />}
 
             {/* ── Results ─────────────────────────────────────────────────── */}
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-2" data-tour="total">
                 {!quote && <SectionLabel>RESULTS</SectionLabel>}
 
                 {trade.cartResult?.lines.map((line, index) => (

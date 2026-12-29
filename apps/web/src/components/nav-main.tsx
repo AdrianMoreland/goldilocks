@@ -88,7 +88,7 @@ export function NavMain({
               ) : (
                 // Native title, not the Radix tooltip: Tooltip > Slot > router Link stacks three composed refs (one state-setting) and threw "Maximum update depth exceeded" on load.
                 <SidebarMenuButton asChild title={item.title} className={cn("cursor-pointer", preview.v14 && "phone:min-h-[44px]")} isActive={location.pathname === item.url || location.pathname.startsWith(`${item.url}/`)}>
-                  <Link to={item.url}>
+                  <Link to={item.url} data-tour={item.url === "/knowledge" ? "help" : undefined}>
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>
                   </Link>

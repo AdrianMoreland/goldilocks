@@ -71,6 +71,7 @@ export function ProductTableBody({
                                 {headerGroup.headers.map((header) => (
                                     <TableHead
                                         key={header.id}
+                                        data-tour={header.column.id === "priceSell" || header.column.id === "priceBuy" ? "prices" : undefined}
                                         colSpan={header.colSpan}
                                         // Sticky on each cell rather than on <thead> — sticky
                                         // positioning on a <thead> is unreliable across browsers'

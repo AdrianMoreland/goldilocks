@@ -5,6 +5,7 @@ describe('UserPreferencesSchema', () => {
   it('fills every default from an empty record, so a new person needs no row', () => {
     expect(UserPreferencesSchema.parse({})).toEqual({
       detail: 'detailed',
+      tourSeen: false,
       singleKeyShortcuts: true,
       quote: { signOff: '', defaultChannel: null },
       board: { view: 'GOLD', pins: [] },

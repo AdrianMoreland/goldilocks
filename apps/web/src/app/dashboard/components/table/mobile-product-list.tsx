@@ -43,10 +43,10 @@ export function MobileProductList({ table, isLoading, hasError, isFiltered, onRe
     const tickable = table.getColumn("select")?.getIsVisible() !== false
 
     return (
-        <div data-product-list className={cn("flex flex-col", held && "border-status-warn rounded-lg border-2")}>
+        <div data-product-list data-tour="products" className={cn("flex flex-col", held && "border-status-warn rounded-lg border-2")}>
             {/* Pinned while the page scrolls, so the choice of price is always in view. Pixel heights: the group headings pin
                 right under it (top 56px) and the theme's spacing unit is compact. */}
-            <div role="group" aria-label="Which price to show" className="bg-background sticky top-0 z-20 grid h-[56px] grid-cols-2 items-center gap-1">
+            <div role="group" aria-label="Which price to show" data-tour="prices" className="bg-background sticky top-0 z-20 grid h-[56px] grid-cols-2 items-center gap-1">
                 <SideButton active={side === "price"} tone="price" onClick={() => setSide("price")}>Price</SideButton>
                 <SideButton active={side === "buyback"} tone="buyback" onClick={() => setSide("buyback")}>Buyback</SideButton>
             </div>

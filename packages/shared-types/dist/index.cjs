@@ -11751,6 +11751,8 @@ var TradeSheetCodeSchema = import_zod49.z.string().trim().max(6).regex(/^[\p{L}\
 var UserPreferencesSchema = import_zod49.z.object({
   /** The page-wide Simple / Detailed switch. */
   detail: import_zod49.z.enum(["simple", "detailed"]).default("detailed"),
+  /** True once the first-day tour has been taken or skipped, so it is not offered again. */
+  tourSeen: import_zod49.z.boolean().default(false),
   /** Single-key shortcuts (1–4, T, G, A, P, Q, /). Ctrl+K and arrows always work. */
   singleKeyShortcuts: import_zod49.z.boolean().default(true),
   quote: import_zod49.z.object({
