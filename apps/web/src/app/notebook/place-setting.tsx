@@ -2,7 +2,7 @@ import { useMyPermissions } from "@/api/permissions.api"
 import { Switch } from "@/components/ui/switch"
 import { useNotebookPlace } from "@/lib/notebook-place"
 
-/** A person's own choice of where the Notebook opens (`preview.v13`), remembered on this browser. */
+/** A person's own choice of where the Notebook opens (`preview.v13`), set in Settings and remembered on this browser. */
 export function NotebookPlaceSetting() {
     const { can } = useMyPermissions()
     const [place, setPlace] = useNotebookPlace()
@@ -16,7 +16,7 @@ export function NotebookPlaceSetting() {
             <Switch
                 checked={place === "beside"}
                 onCheckedChange={(on) => setPlace(on ? "beside" : "window")}
-                className="cursor-pointer data-[state=checked]:bg-[var(--tab-accent)]"
+                className="cursor-pointer"
                 aria-label="Open the Notebook beside the page"
             />
         </label>
