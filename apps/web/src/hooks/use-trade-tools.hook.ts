@@ -253,9 +253,19 @@ export function useTradeTools(
         });
     }, [metal, productsByMetal, lineFor, setItems]);
 
+    /** Takes a line out, and gives back how to undo that: the same line in its old place, repriced if the side or a mode changed since. */
     const removeItem = useCallback((id: number) => {
+        const at = items.findIndex((item) => item.id === id);
+        const removed = items[at];
+        const was = removed && memory.current.pricedOn[removed.metal];
         setItems((current) => current.filter((item) => item.id !== id));
-    }, [setItems]);
+        return () => {
+            if (!removed) return;
+            const now = memory.current.pricedOn[removed.metal];
+            const line = was && now ? repriceItems([removed], productsByMetal[removed.metal], was, now)[0]! : removed;
+            setItems((current) => (current.some((item) => item.id === id) ? current : [...current.slice(0, at), line, ...current.slice(at)]));
+        };
+    }, [items, productsByMetal, memory, setItems]);
 
     /** Changes a line's product (or variant) and takes that product's own premium or discount. */
     const updateItemProduct = useCallback(

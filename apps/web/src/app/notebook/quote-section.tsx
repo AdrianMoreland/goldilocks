@@ -75,7 +75,7 @@ function Quotes({ session, parsed }: QuoteProps) {
     const settingsApi = useSettingsApi()
     const { prefs } = useMyPreferences()
     const { user } = useAuth()
-    const { getAdjustmentDelta, adjustmentsReady } = usePricingSettings()
+    const { getAdjustmentDelta, adjustmentsReady, adjustmentsUnavailable } = usePricingSettings()
     const marketModeApi = useMarketModeApi()
     // Same cache entry as the pricing settings': no price is worked out before the market mode is known.
     const marketMode = useQuery({ queryKey: queryKeys.marketMode, queryFn: marketModeApi.getMarketMode })
@@ -96,7 +96,11 @@ function Quotes({ session, parsed }: QuoteProps) {
 
     const { corrections } = state.draft
     const side = sideOf(parsed)
-    const carts = marketMode.data && adjustmentsReady
+    const modeOn = Boolean(marketMode.data && (marketMode.data.weekend || marketMode.data.volatile || marketMode.data.shortage))
+    // With a mode on, the standard percentages may not be the shared ones, and nothing here would say so.
+    const carts = modeOn && adjustmentsUnavailable
+        ? "Could not load the market mode percentages, so this cannot be priced. Reload and try again."
+        : marketMode.data && adjustmentsReady
         ? cartsFrom(parsed, products, corrections, getAdjustmentDelta)
         : marketMode.isError
           ? "Could not load the market mode, so this cannot be priced. Reload and try again."
@@ -397,7 +401,7 @@ function Quotes({ session, parsed }: QuoteProps) {
                             +{CARD_FEE_PERCENT}% card/cash fee
                         </label>
                     )}
-                    {!current && <p className="text-muted-foreground text-xs">The note has changed. Save the new price before copying.</p>}
+                    {!current && typeof carts !== "string" && <p className="text-muted-foreground text-xs">The note has changed. Save the new price before copying.</p>}
                     {current && current.side === "buying" && (
                         <label className="flex items-center gap-2 text-xs">
                             <input type="checkbox" className="accent-primary size-4" checked={inStock} onChange={(e) => setInStock(e.target.checked)} />

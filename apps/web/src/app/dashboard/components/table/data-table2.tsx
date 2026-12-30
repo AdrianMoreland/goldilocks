@@ -49,7 +49,7 @@ function initialTabFor(metal?: MetalType | null) {
 
 export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, hasError, onRetry, metalPicks = 0, detailLevel }: DataTableProps) {
     const simple = detailLevel?.value === "simple"
-    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee, focusTradeQuantity, setActiveTab, openTools, setMarketModeOpen } = usePricingTools()
+    const { setActiveMetal, rowSelection, setRowSelection, tableCopySource, pendingTradeList, cardFee, setCardFee, focusTradeQuantity, setActiveTab, openTools, setMarketModeOpen, setTransactionType } = usePricingTools()
     const priced = React.useMemo(() => (cardFee ? feeProducts(data) : data), [data, cardFee])
     // rowSelection is owned by pricing-tools-context (not local state) so the
     // Trade tab can also write to it — removing a cart item there unchecks
@@ -135,11 +135,14 @@ export function DataTable({ data, activeMetal, onActiveMetalChange, isLoading, h
 
     const assistant = useOptionalAssistantDock()
 
-    // v20: what the search box asked for. Declared after the effect that follows the page's metal, so it wins on arrival.
+    // What the search box (v20) or the Today page (v17) asked for. Declared after the effect that follows the page's metal, so it wins on arrival.
     usePricingRequest((request) => {
         // The assistant takes the tools' slot, so it makes way, as the tools shortcut does.
         if (request.kind !== "product" && assistant?.open) assistant.close()
-        if (request.kind === "quote") return focusTradeQuantity()
+        if (request.kind === "quote") {
+            if (request.side) setTransactionType(request.side)
+            return focusTradeQuantity()
+        }
         if (request.kind === "market-mode") {
             if (request.button) return setMarketModeOpen(true)
             setActiveTab("settings")

@@ -20,7 +20,7 @@ import { useStaleSpotGuard } from "./stale-spot-guard"
 import { QuoteAdjust } from "./quote-adjust"
 import { listTotal, TRADE_METALS, withMetalName } from "@/lib/trade-list"
 import { isWeighed, quoteTotal, scrapMetal, scrapName } from "@/lib/scrap"
-import { preview } from "@/config/features"
+import { features, preview } from "@/config/features"
 import { useMyPermissions } from "@/api/permissions.api"
 import { useMyPreferences } from "@/api/settings.api"
 import { sendToNotebook } from "@/lib/notebook-channel"
@@ -274,7 +274,15 @@ function TradePanel({ trade, deselectProductId }: { trade: TradeTools; deselectP
                                 aria-label="Remove item"
                                 onClick={() => {
                                     const row = rowToUntick(trade.items, item.id)
-                                    trade.removeItem(item.id)
+                                    const undo = trade.removeItem(item.id)
+                                    if (preview.v09 && item.product) {
+                                        // As the message after adding: at the top on a phone, with a thumb-sized Undo.
+                                        const phone = features.redesign && window.matchMedia("(max-width: 900px)").matches
+                                        toast(`Removed ${named(item.product.id, item.product.name)}`, {
+                                            ...(phone && { position: "top-center" as const, actionButtonStyle: { minHeight: 44, minWidth: 44 } }),
+                                            action: { label: "Undo", onClick: undo },
+                                        })
+                                    }
                                     // Keep the product table's checkbox in sync — otherwise
                                     // re-checking/unchecking that row would be the only way
                                     // to bring the item back, which is backwards from here.

@@ -15,6 +15,7 @@ const tools = vi.hoisted(() => ({
     openTools: vi.fn(),
     setMarketModeOpen: vi.fn(),
     focusTradeQuantity: vi.fn(),
+    setTransactionType: vi.fn(),
     rowSelection: {},
     tableCopySource: { current: null },
     pendingTradeList: null,
@@ -64,6 +65,26 @@ describe("what the search box asks Pricing for (preview.v20)", () => {
         act(() => askPricing({ kind }))
         expect(screen.getByTestId("assistant").textContent).toBe("closed")
         expect(shows()).toHaveBeenCalled()
+    })
+})
+
+describe("the side a quote opens on", () => {
+    it("is changed only when asked for", () => {
+        vi.clearAllMocks()
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <TooltipProvider>
+                    <DocksProvider>
+                        <DataTable data={[]} />
+                    </DocksProvider>
+                </TooltipProvider>
+            </QueryClientProvider>,
+        )
+        act(() => askPricing({ kind: "quote" }))
+        expect(tools.setTransactionType).not.toHaveBeenCalled()
+        act(() => askPricing({ kind: "quote", side: "selling" }))
+        expect(tools.setTransactionType).toHaveBeenCalledWith("selling")
+        expect(tools.focusTradeQuantity).toHaveBeenCalledTimes(2)
     })
 })
 

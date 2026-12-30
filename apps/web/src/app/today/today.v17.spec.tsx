@@ -10,6 +10,7 @@ import { useHomePath } from "./home"
 import Today from "./page"
 
 const state = vi.hoisted(() => ({ region: "IE" as "IE" | "UK", admin: false, held: [] as PermissionKey[], todayFirst: false }))
+const ask = vi.hoisted(() => ({ askPricing: vi.fn() }))
 const notebook = vi.hoisted(() => ({ show: vi.fn(() => true) }))
 const api = vi.hoisted(() => ({ today: vi.fn(), list: vi.fn(), handover: vi.fn(), getSpotStatus: vi.fn(), getMarketMode: vi.fn() }))
 
@@ -27,6 +28,7 @@ vi.mock("@/api/permissions.api", () => ({
 }))
 vi.mock("@/api/notebook.api", () => ({ useNotebookApi: () => api }))
 vi.mock("@/lib/open-notebook", () => ({ showNoteInNotebookWindow: notebook.show }))
+vi.mock("@/lib/pricing-request", () => ask)
 vi.mock("@/api/orders.api", () => ({ useOrdersApi: () => api }))
 vi.mock("@/api/market-data.api", () => ({ useMarketDataApi: () => api }))
 vi.mock("@/api/market-mode.api", () => ({ useMarketModeApi: () => api }))
@@ -105,6 +107,17 @@ describe("Today with preview v17 on", () => {
         expect(screen.queryByText(/Ready to collect/)).not.toBeInTheDocument()
         expect(api.list).not.toHaveBeenCalled()
         expect(api.handover).not.toHaveBeenCalled()
+    })
+
+    it("opens Pricing on Buyback for buying something in, and leaves the side alone otherwise", () => {
+        show()
+        fireEvent.click(screen.getByRole("link", { name: /New quote/ }))
+        expect(ask.askPricing).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByRole("link", { name: /Buy something in/ }), { ctrlKey: true })
+        fireEvent.click(screen.getByRole("link", { name: /Buy something in/ }), { altKey: true })
+        expect(ask.askPricing).not.toHaveBeenCalled()
+        fireEvent.click(screen.getByRole("link", { name: /Buy something in/ }))
+        expect(ask.askPricing).toHaveBeenCalledExactlyOnceWith({ kind: "quote", side: "selling" })
     })
 
     it("gives a manager without Orders no order lists", () => {
